@@ -2085,6 +2085,25 @@
             'Il documento memorizzato non corrisponde a questo modulo. Per non sovrascrivere nulla, non è stato aperto né modificato niente. Avvia valutazione o accordo sugli obiettivi dalla panoramica del team.',
             'The remembered document does not match this form. To avoid overwriting anything, nothing was opened or changed. Please start reviews and goal agreements from the team overview.')),
           React.createElement(NwButton, { variant: 'primary', onClick: onCancel }, getText(lang, 'Zur Übersicht', 'Alla panoramica', 'To the overview')));
+        // Audit 28.11.2026 (C16): Kopieren meldet Erfolg nur, wenn es geklappt hat.
+        const nwCopyText = (text, lang, okMsg) => {
+          const ok = () => showToast(okMsg || getText(lang, 'Link kopiert!', 'Link copiato!', 'Link copied!'), 'success');
+          const fail = () => showToast(getText(lang, 'Kopieren hat nicht geklappt. Bitte markiere den Link und kopiere ihn von Hand.', 'Copia non riuscita. Seleziona il link e copialo a mano.', 'Copying did not work. Please select the link and copy it by hand.'), 'error');
+          const legacy = () => {
+            try {
+              const ta = document.createElement('textarea');
+              ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+              document.body.appendChild(ta); ta.select();
+              const done = document.execCommand('copy');
+              document.body.removeChild(ta);
+              if (done) ok(); else fail();
+            } catch (err) { fail(); }
+          };
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).then(ok).catch(legacy);
+          } catch (err) { /* weiter mit dem alten Weg */ }
+          legacy();
+        };
         const nwCtxKey = (c) => !c || typeof c !== 'object' ? 'default'
           : [c.type || '', c.appraisalId || (c.existingData && c.existingData.id) || '', (c.employee && c.employee.id) || '', c.period || ''].join('|');
         const getUserDisplayName = (user) => {
@@ -5804,14 +5823,14 @@
                                 <p style="color: #6EBD84; font-size: 9pt; margin: 3px 0 0 0; font-weight: 600; letter-spacing: 2px;">FLEXIBLE FOOD PACKAGING</p>
                               </div>
                               <div style="text-align: right;">
-                                <p style="font-size: 8pt; color: #5F6377; margin: 0;">Dokumentdatum</p>
+                                <p style="font-size: 8pt; color: #5F6377; margin: 0;">${nwEsc(lang === 'de' ? 'Dokumentdatum' : lang === 'it' ? 'Data del documento' : 'Document date')}</p>
                                 <p style="font-size: 10pt; font-weight: 600; margin: 2px 0 0 0;">${nwEsc(formatDate(formData.date))}</p>
                               </div>
                             </div>
                             
                             <!-- DOKUMENTTITEL -->
                             <div style="text-align: center; margin-bottom: 25px;">
-                              <h2 style="color: #243186; font-size: 20pt; margin: 0 0 5px 0; font-weight: 700;">${nwEsc(lang === 'de' ? 'Zielvereinbarung' : lang === 'it' ? 'Accordo sugli Obiettivi' : 'Goal Agreement')}</h2>
+                              <h2 style="color: #243186; font-size: 20pt; margin: 0 0 5px 0; font-weight: 700;">${nwEsc((lang === 'de' ? 'Zielvereinbarung' : lang === 'it' ? 'Accordo sugli Obiettivi' : 'Goal Agreement') + (teamContext && teamContext.period ? ' ' + teamContext.period : ''))}</h2>
                               <p style="color: #6EBD84; font-size: 11pt; margin: 0; font-weight: 600;">Annual Performance Review | Strategie 2035</p>
                             </div>
                             
@@ -5901,7 +5920,7 @@
                                   ${devGoals.length > 0 && devGoals.some(d => d.name) ? devGoals.map((d, idx) => `
                                     <tr style="background: ${nwEsc(idx % 2 === 0 ? '#FFFFFF' : '#FFFFFF')};">
                                       <td style="padding: 10px 15px; border-bottom: 1px solid #E6E8F2; vertical-align: top; white-space: pre-wrap;">${nwEsc(d.name || '–')}</td>
-                                      <td style="padding: 10px 15px; border-bottom: 1px solid #E6E8F2; vertical-align: top;">${nwEsc(d.category === 'skill' ? (lang === 'de' ? 'Fachlich' : lang === 'it' ? 'Tecnico' : 'Skill') : d.category === 'leadership' ? (lang === 'de' ? 'Führung' : lang === 'it' ? 'Leadership' : 'Leadership') : d.category === 'personal' ? (lang === 'de' ? 'Persönlich' : lang === 'it' ? 'Personale' : 'Personal') : (d.category || '–'))}</td>
+                                      <td style="padding: 10px 15px; border-bottom: 1px solid #E6E8F2; vertical-align: top;">${nwEsc(({ skill: ['Fachkompetenz', 'Competenza tecnica', 'Technical Skill'], leadership: ['Führung', 'Leadership', 'Leadership'], certification: ['Zertifizierung', 'Certificazione', 'Certification'], career: ['Karriere', 'Carriera', 'Career'], soft: ['Soft Skills', 'Soft Skills', 'Soft Skills'], personal: ['Persönlich', 'Personale', 'Personal'] }[d.category || 'skill'] || [d.category, d.category, d.category])[lang === 'de' ? 0 : lang === 'it' ? 1 : 2] || '–')}</td>
                                       <td style="padding: 10px 15px; border-bottom: 1px solid #E6E8F2; vertical-align: top; white-space: pre-wrap;">${nwEsc(d.target || '–')}</td>
                                       <td style="padding: 10px 15px; border-bottom: 1px solid #E6E8F2; vertical-align: top;">${nwEsc(d.deadline ? formatDate(d.deadline) : '–')}</td>
                                     </tr>
@@ -6074,7 +6093,7 @@
                             onClick: () => removeItem(goals, setGoals, item.id), 
                             className: "inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap border font-medium leading-none transition-[color,background-color,border-color,opacity,transform] duration-fast hover:scale-[1.02] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100 disabled:active:scale-100 bg-transparent text-danger border-transparent hover:bg-danger-bg h-7 w-7 rounded-ctl coarse:h-11 coarse:w-11",
                             title: lang === 'de' ? 'Ziel entfernen' : lang === 'it' ? 'Rimuovi obiettivo' : 'Remove goal'
-                        }, e(Trash2, { size: 16 }))
+                        }, e(Trash2, { size: 16, role: 'img', 'aria-label': getText(lang, 'Löschen', 'Elimina', 'Delete') }))
                     )
                 );
             };
@@ -6097,7 +6116,7 @@
                             onClick: () => removeItem(goals, setGoals, item.id), 
                             className: 'inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap border font-medium leading-none transition-[color,background-color,border-color,opacity,transform] duration-fast hover:scale-[1.02] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100 disabled:active:scale-100 bg-transparent text-danger border-transparent hover:bg-danger-bg h-8 w-8 rounded-lg coarse:h-11 coarse:w-11',
                             title: lang === 'de' ? 'Ziel entfernen' : lang === 'it' ? 'Rimuovi obiettivo' : 'Remove goal'
-                        }, e(Trash2, { size: 18 }))
+                        }, e(Trash2, { size: 18, role: 'img', 'aria-label': getText(lang, 'Löschen', 'Elimina', 'Delete') }))
                     ),
                     
                     // Zielbezeichnung
@@ -6210,7 +6229,7 @@
                         e('button', { 
                             onClick: () => removeItem(devPlan, setDevPlan, item.id), 
                             className: "text-nw-grey hover:text-danger" 
-                        }, e(Trash2, { size: 14 }))
+                        }, e(Trash2, { size: 14, role: 'img', 'aria-label': getText(lang, 'Löschen', 'Elimina', 'Delete') }))
                     )
                 )
             );
@@ -6228,7 +6247,7 @@
                         e('button', { 
                             onClick: () => removeItem(devPlan, setDevPlan, item.id), 
                             className: 'text-ink-60 hover:text-danger p-1'
-                        }, e(Trash2, { size: 16 }))
+                        }, e(Trash2, { size: 16, role: 'img', 'aria-label': getText(lang, 'Löschen', 'Elimina', 'Delete') }))
                     ),
                     e('div', { className: 'space-y-3' },
                         e('div', null,
@@ -6343,8 +6362,10 @@
                       )
                     ),
                     
-                    // === VERSION HISTORY DROPDOWN (IMMER anzeigen wenn teamContext) ===
-                    teamButtonsVisible && teamContext && e('div', {
+                    // === VERSION HISTORY DROPDOWN ===
+                    // Audit 28.11.2026 (A8): Der Zielbogen legt beim Speichern keine Versionen an. Der Kasten erscheint
+                    // deshalb nur, wenn das Dokument tatsächlich Versionen mitbringt (z. B. aus „Versionshistorie initialisieren“).
+                    teamButtonsVisible && teamContext && teamContext.existingData && Array.isArray(teamContext.existingData.versionHistory) && teamContext.existingData.versionHistory.length > 0 && e('div', {
                       className: 'mb-6 p-4 ' + (teamContext?.existingData?.versionHistory?.length > 0 ? 'bg-warn-bg border border-warn/30' : 'bg-panel border border-line') + ' rounded-card'
                     },
                       e('div', { className: 'flex items-center gap-3 flex-wrap' },
@@ -6372,32 +6393,9 @@
                                       setGoals(version.goals);
                                     }
                                     
-                                    if (version.coreScores) {
-                                      const defs = DEFAULTS[lang] || DEFAULTS['de'];
-                                      const restoredCore = defs.core.map(c => ({
-                                        ...c,
-                                        rating: version.coreScores[c.id] !== undefined ? version.coreScores[c.id] : c.rating,
-                                        comment: version.coreComments?.[c.id] || ''
-                                      }));
-                                      setCoreList(restoredCore);
-                                    }
-                                    
-                                    if (version.leaderScores) {
-                                      const defs = DEFAULTS[lang] || DEFAULTS['de'];
-                                      const restoredLead = defs.lead.map(c => ({
-                                        ...c,
-                                        rating: version.leaderScores[c.id] !== undefined ? version.leaderScores[c.id] : c.rating,
-                                        comment: version.leaderComments?.[c.id] || ''
-                                      }));
-                                      setLeadList(restoredLead);
-                                    }
-                                    
+                                    // Kompetenzen und Karriere-Häkchen gibt es im Zielbogen nicht (nur Ziele, Maßnahmen, Kopfdaten).
                                     if (version.formData) {
                                       setFormData(prev => ({ ...prev, ...version.formData }));
-                                    }
-                                    
-                                    if (version.careerChecks) {
-                                      setCareerChecks(version.careerChecks);
                                     }
                                     
                                     if (version.devPlan) {
@@ -6744,7 +6742,7 @@
                                         e('button', { 
                                             onClick: () => setDevGoals(devGoals.filter(g => g.id !== item.id)), 
                                             className: "text-nw-grey hover:text-danger" 
-                                        }, e(Trash2, { size: 14 }))
+                                        }, e(Trash2, { size: 14, role: 'img', 'aria-label': getText(lang, 'Löschen', 'Elimina', 'Delete') }))
                                     )
                                 )
                             ))
@@ -6762,7 +6760,7 @@
                                     e('button', { 
                                         onClick: () => setDevGoals(devGoals.filter(g => g.id !== item.id)),
                                         className: 'text-ink-60 hover:text-danger'
-                                    }, e(Trash2, { size: 16 }))
+                                    }, e(Trash2, { size: 16, role: 'img', 'aria-label': getText(lang, 'Löschen', 'Elimina', 'Delete') }))
                                 ),
                                 e('div', { className: 'space-y-3' },
                                     e('textarea', { 
@@ -6772,6 +6770,17 @@
                                         placeholder: lang === 'de' ? 'Entwicklungsziel...' : 'Development goal...',
                                         onChange: (ev) => {
                                             const newList = devGoals.map(g => g.id === item.id ? {...g, name: ev.target.value} : g);
+                                            setDevGoals(newList);
+                                        }
+                                    }),
+                                    e('textarea', {
+                                        className: 'rounded-lg border border-line bg-white text-ink placeholder:text-ink-60 px-3 py-2 text-sm leading-normal transition-[border-color,box-shadow] duration-fast focus:border-nw-blue focus:shadow-[0_0_0_3px_#F2F3F8] focus:outline-none w-full resize-none',
+                                        value: item.target || '',
+                                        rows: 2,
+                                        'aria-label': lang === 'de' ? 'Erfolgskriterium' : lang === 'it' ? 'Criterio di successo' : 'Success criteria',
+                                        placeholder: lang === 'de' ? 'Erfolgskriterium: Woran messen wir den Erfolg?' : lang === 'it' ? 'Criterio di successo: come misuriamo il risultato?' : 'Success criteria: how do we measure success?',
+                                        onChange: (ev) => {
+                                            const newList = devGoals.map(g => g.id === item.id ? {...g, target: ev.target.value} : g);
                                             setDevGoals(newList);
                                         }
                                     }),
@@ -8521,7 +8530,7 @@
                                 onClick: () => removeItem(list, setList, item.id), 
                                 className: "text-nw-grey hover:text-danger transition-colors",
                                 title: lang === 'de' ? 'Ziel löschen' : lang === 'it' ? 'Elimina obiettivo' : 'Delete Goal'
-                            }, e(Trash2, { size: 14 }))
+                            }, e(Trash2, { size: 14, role: 'img', 'aria-label': getText(lang, 'Löschen', 'Elimina', 'Delete') }))
                         )
                     ),
                     !isGoal && item.rating && (() => {
@@ -8569,7 +8578,7 @@
                         e('input', { type: "date", className: "w-full bg-transparent outline-none rounded-ctl transition-colors duration-fast focus:bg-nw-blue-06", value: item.deadline, onChange: (ev) => updateItem(devPlan, setDevPlan, item.id, 'deadline', ev.target.value) })
                     ),
                     e('td', { className: "p-2 border text-center no-print w-8 align-top" }, 
-                        e('button', { onClick: () => removeItem(devPlan, setDevPlan, item.id), className: "text-nw-grey hover:text-danger" }, e(Trash2, { size: 14 }))
+                        e('button', { onClick: () => removeItem(devPlan, setDevPlan, item.id), className: "text-nw-grey hover:text-danger" }, e(Trash2, { size: 14, role: 'img', 'aria-label': getText(lang, 'Löschen', 'Elimina', 'Delete') }))
                     )
                 )
             );
@@ -8599,7 +8608,7 @@
                                 onClick: () => removeItem(goals, setGoals, item.id), 
                                 className: 'inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap border font-medium leading-none transition-[color,background-color,border-color,opacity,transform] duration-fast hover:scale-[1.02] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100 disabled:active:scale-100 bg-transparent text-danger border-transparent hover:bg-danger-bg h-8 w-8 rounded-lg coarse:h-11 coarse:w-11',
                                 title: lang === 'de' ? 'Ziel entfernen' : lang === 'it' ? 'Rimuovi obiettivo' : 'Remove goal'
-                            }, e(Trash2, { size: 18 }))
+                            }, e(Trash2, { size: 18, role: 'img', 'aria-label': getText(lang, 'Löschen', 'Elimina', 'Delete') }))
                         )
                     ),
                     // Zielbezeichnung
@@ -8762,7 +8771,7 @@
                         e('button', { 
                             onClick: () => removeItem(devPlan, setDevPlan, item.id), 
                             className: 'text-ink-60 hover:text-danger p-1'
-                        }, e(Trash2, { size: 16 }))
+                        }, e(Trash2, { size: 16, role: 'img', 'aria-label': getText(lang, 'Löschen', 'Elimina', 'Delete') }))
                     ),
                     e('div', { className: 'space-y-3' },
                         e('div', null,
@@ -9011,9 +9020,7 @@
                           onClick: () => {
                             const baseUrl = window.location.href.split('?')[0];
                             const competencyUrl = baseUrl + '?view=competencies';
-                            navigator.clipboard.writeText(competencyUrl).then(() => {
-                              showToast(lang === 'de' ? 'Link kopiert!' : lang === 'it' ? 'Link copiato!' : 'Link copied!', 'success');
-                            });
+                            nwCopyText(competencyUrl, lang);
                           },
                           className: 'inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap border font-medium leading-none transition-[color,background-color,border-color,opacity,transform] duration-fast hover:scale-[1.02] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100 disabled:active:scale-100 bg-white text-ink border-line hover:border-nw-blue-25 hover:bg-nw-blue-06 h-8 px-3 text-sm gap-2 rounded-lg coarse:h-10'
                         },
@@ -12557,6 +12564,9 @@ Weight more important goals higher!`
           // Restore Modal State
           const [showRestoreModal, setShowRestoreModal] = useState(false);
           const [restoreData, setRestoreData] = useState(null);
+          const [nwRestoreSearch, setNwRestoreSearch] = React.useState(''); // Audit D6: Suche in der Backup-Liste
+          const nwRestoreList = ((restoreData && restoreData.data && Array.isArray(restoreData.data.teamAppraisals)) ? restoreData.data.teamAppraisals : [])
+            .filter(a => !nwRestoreSearch.trim() || String(a.employeeName || (a.formData && a.formData.employee) || '').toLowerCase().includes(nwRestoreSearch.trim().toLowerCase()));
           const [restorePreview, setRestorePreview] = useState([]);
           
           // Backup-Datei laden und analysieren
@@ -12568,14 +12578,23 @@ Weight more important goals higher!`
             reader.onload = (e) => {
               try {
                 const backup = JSON.parse(e.target.result);
+                // Audit 28.11.2026 (D6): andere JSON-Dateien (z. B. die Sicherung beim Entfernen eines Mitarbeiters)
+                // führten zu einer leeren Vorschau und beim Wiederherstellen zu einem stillen Fehler.
+                if (!backup || typeof backup !== 'object' || !backup.data || !Array.isArray(backup.data.teamAppraisals)) {
+                  showToast(getText(lang, 'Das ist keine vollständige Sicherung dieser App (der Bereich „teamAppraisals“ fehlt). Es wurde nichts geladen.', 'Questo non è un backup completo di questa app. Non è stato caricato nulla.', 'This is not a full backup of this app (section “teamAppraisals” is missing). Nothing was loaded.'), 'error');
+                  return;
+                }
+                setNwRestoreSearch('');
                 setRestoreData(backup);
                 setRestorePreview(backup.data?.teamAppraisals || []);
                 devLog('📦 Backup geladen:', backup.exportedAt, '-', backup.data?.teamAppraisals?.length, 'Appraisals');
               } catch (err) {
-                showToast('Fehler beim Laden der Backup-Datei', 'error');
+                showToast(getText(lang, 'Die Datei lässt sich nicht lesen (kein gültiges JSON). Es wurde nichts geladen.', 'Impossibile leggere il file (JSON non valido). Non è stato caricato nulla.', 'The file cannot be read (not valid JSON). Nothing was loaded.'), 'error');
               }
             };
+            reader.onerror = () => showToast(getText(lang, 'Die Datei lässt sich nicht lesen. Es wurde nichts geladen.', 'Impossibile leggere il file.', 'The file cannot be read. Nothing was loaded.'), 'error');
             reader.readAsText(file);
+            try { event.target.value = ''; } catch (err) { /* dieselbe Datei soll erneut wählbar sein */ }
           };
           
           // Alle Appraisals aus Backup wiederherstellen
@@ -14722,6 +14741,9 @@ Weight more important goals higher!`
                   batch.delete(doc.ref);
                 });
                 await batch.commit();
+                // Audit 28.11.2026 (C12): Der Listener behält bei leerem Ergebnis den letzten Stand (Schutz vor Flackern).
+                // Beim Entfernen des letzten Mitarbeiters blieb die Zeile deshalb stehen; hier gezielt aus der Anzeige nehmen.
+                setTeamMembers(prev => prev.filter(m => m.id !== id));
                 if (nwTrashed) showToast(getText(lang, `${nwMember.name || 'Mitarbeiter'} ist im Papierkorb. HR kann wiederherstellen.`, 'Spostato nel cestino.', 'Moved to trash.'), 'success');
               } catch (error) {
                 console.error('Error deleting team member:', error);
@@ -14997,7 +15019,14 @@ Weight more important goals higher!`
             } catch (error) {
               console.error('Error saving appraisal:', error);
               addDebugLog('error', `Speichern fehlgeschlagen: ${error.message}`);
-              showToast(lang === 'de' ? 'Fehler beim Speichern!' : lang === 'it' ? 'Errore durante il salvataggio!' : 'Error saving!', 'error'); // v92: Toast statt alert
+              // Audit 28.11.2026 (E5): sagen, woran es liegt und was mit den Eingaben ist
+              const nwOffline = (typeof navigator !== 'undefined' && navigator.onLine === false) || (error && (error.code === 'unavailable' || /offline|network/i.test(String(error.message || ''))));
+              const nwDenied = error && error.code === 'permission-denied';
+              showToast(nwOffline
+                ? getText(lang, 'Nicht gespeichert: keine Verbindung. Deine Eingaben stehen noch im Bogen. Bitte speichere erneut, sobald du wieder online bist.', 'Non salvato: nessuna connessione. I tuoi dati sono ancora nella scheda. Salva di nuovo quando sei online.', 'Not saved: no connection. Your entries are still in the form. Please save again once you are back online.')
+                : nwDenied
+                  ? getText(lang, 'Nicht gespeichert: Dir fehlt die Berechtigung für dieses Dokument. Deine Eingaben stehen noch im Bogen.', 'Non salvato: non hai l’autorizzazione per questo documento. I tuoi dati sono ancora nella scheda.', 'Not saved: you do not have permission for this document. Your entries are still in the form.')
+                  : getText(lang, 'Nicht gespeichert: Es ist ein Fehler aufgetreten. Deine Eingaben stehen noch im Bogen. Bitte versuche es erneut.', 'Non salvato: si è verificato un errore. I tuoi dati sono ancora nella scheda. Riprova.', 'Not saved: something went wrong. Your entries are still in the form. Please try again.'), 'error');
               throw error; // v93: Re-throw damit Child-Komponente isSaving zurücksetzen kann
             }
           };
@@ -15127,7 +15156,7 @@ Best regards`
                   const win = window.open(`https://outlook.office.com/mail/deeplink/compose?to=${to}&subject=${subject}&body=${body}`, '_blank', 'noopener');
                   if (win === null) showToast(getText(lang, 'Der Browser hat das neue Fenster blockiert. Bitte Pop-ups für diese Seite erlauben.', 'Il browser ha bloccato la nuova finestra. Consenti i pop-up per questa pagina.', 'The browser blocked the new window. Please allow pop-ups for this page.'), 'warning');
                 } else if (choice === 'alt') {
-                  window.location.href = `mailto:${member.email || ''}?subject=${subject}&body=${body}`;
+                  window.location.href = `mailto:${encodeURIComponent(member.email || '').replace(/%40/g, '@')}?subject=${subject}&body=${body}`;
                 }
               });
             };
@@ -15135,7 +15164,7 @@ Best regards`
             // Link kopieren
             const copyLink = (member) => {
               const link = getSelfLink(member);
-              if (link) { navigator.clipboard.writeText(link); showToast(lang === 'de' ? 'Link kopiert!' : 'Link copied!', 'success'); }
+              if (link) nwCopyText(link, lang);
             };
             
             // === GENERISCHE PDF UPLOAD/DELETE FUNKTIONEN ===
@@ -15568,18 +15597,7 @@ Best regards`
               // Funktion: Link kopieren
               const handleCopyLink = () => {
                 const textToCopy = currentLink || window.location.origin + window.location.pathname;
-                navigator.clipboard.writeText(textToCopy)
-                  .then(() => showToast(lang === 'de' ? 'Link kopiert!' : 'Link copied!', 'success'))
-                  .catch(() => {
-                    // Fallback
-                    const ta = document.createElement('textarea');
-                    ta.value = textToCopy;
-                    document.body.appendChild(ta);
-                    ta.select();
-                    document.execCommand('copy');
-                    document.body.removeChild(ta);
-                    showToast(lang === 'de' ? 'Link kopiert!' : 'Link copied!', 'success');
-                  });
+                nwCopyText(textToCopy, lang);
               };
               
               // Funktion: Per E-Mail senden
@@ -15596,7 +15614,7 @@ Best regards`
                     ? `Hallo,\n\nich habe den Mitarbeiter "${memberName}" im Performance Management System mit dir geteilt.\n\nBitte logge dich unter folgendem Link ein:\n${appUrl}\n\nNach dem Login siehst du den Mitarbeiter in deiner Team-Übersicht.\n\nViele Grüße`
                     : `Hello,\n\nI have shared the employee "${memberName}" with you in the Performance Management System.\n\nPlease log in at:\n${appUrl}\n\nAfter logging in, you will see the employee in your team overview.\n\nBest regards`
                 );
-                window.open('mailto:' + currentEmail + '?subject=' + subject + '&body=' + body);
+                window.open('mailto:' + encodeURIComponent(currentEmail || '').replace(/%40/g, '@') + '?subject=' + subject + '&body=' + body);
               };
               
               // Modal schließen
@@ -16397,7 +16415,7 @@ Best regards`
                               title: isOwner 
                                 ? (lang === 'de' ? 'Entfernen' : 'Remove')
                                 : (lang === 'de' ? 'Aus meiner Ansicht entfernen' : 'Remove from my view')
-                            }, React.createElement(Trash2, { size: 14 }))
+                            }, React.createElement(Trash2, { size: 14, role: 'img', 'aria-label': getText(lang, 'Löschen', 'Elimina', 'Delete') }))
                           )
                         ),
                         
@@ -16527,7 +16545,7 @@ Best regards`
                                     onClick: (e) => { e.stopPropagation(); handleDeletePdf(member, 'self'); },
                                     className: 'inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap border font-medium leading-none transition-[color,background-color,border-color,opacity,transform] duration-fast hover:scale-[1.02] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100 disabled:active:scale-100 bg-danger text-white border-transparent hover:bg-[#82241C] h-7 w-7 rounded-ctl coarse:h-11 coarse:w-11',
                                     title: lang === 'de' ? 'PDF löschen' : lang === 'it' ? 'Elimina PDF' : 'Delete PDF'
-                                  }, React.createElement(Trash2, { size: 10 }))
+                                  }, React.createElement(Trash2, { size: 10, role: 'img', 'aria-label': getText(lang, 'Löschen', 'Elimina', 'Delete') }))
                                 ),
                                 // Buttons
                                 React.createElement('div', { className: 'flex gap-1' },
@@ -16695,7 +16713,7 @@ Best regards`
                                   onClick: (e) => { e.stopPropagation(); handleDeletePdf(member, 'review'); },
                                   className: 'inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap border font-medium leading-none transition-[color,background-color,border-color,opacity,transform] duration-fast hover:scale-[1.02] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100 disabled:active:scale-100 bg-danger text-white border-transparent hover:bg-[#82241C] h-8 w-8 rounded-lg coarse:h-11 coarse:w-11',
                                   title: lang === 'de' ? 'Löschen' : lang === 'it' ? 'Elimina' : 'Delete'
-                                }, React.createElement(Trash2, { size: 12 }))
+                                }, React.createElement(Trash2, { size: 12, role: 'img', 'aria-label': getText(lang, 'Löschen', 'Elimina', 'Delete') }))
                               ),
                               // Upload Button
                               React.createElement('label', {
@@ -16775,7 +16793,7 @@ Best regards`
                                   onClick: (e) => { e.stopPropagation(); handleDeletePdf(member, 'goals'); },
                                   className: 'inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap border font-medium leading-none transition-[color,background-color,border-color,opacity,transform] duration-fast hover:scale-[1.02] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100 disabled:active:scale-100 bg-danger text-white border-transparent hover:bg-[#82241C] h-8 w-8 rounded-lg coarse:h-11 coarse:w-11',
                                   title: lang === 'de' ? 'Löschen' : lang === 'it' ? 'Elimina' : 'Delete'
-                                }, React.createElement(Trash2, { size: 12 }))
+                                }, React.createElement(Trash2, { size: 12, role: 'img', 'aria-label': getText(lang, 'Löschen', 'Elimina', 'Delete') }))
                               ),
                               // Upload Button
                               React.createElement('label', {
@@ -17761,7 +17779,7 @@ Best regards`
                       (a.accessGoals !== false) && React.createElement('span', { className: 'px-1.5 py-0.5 rounded-lg text-2xs bg-nw-blue-12 text-nw-blue', title: 'Goals Dashboard' }, React.createElement(Target, { size: 12, 'aria-hidden': true })),
                       React.createElement('span', { className: 'px-2 py-0.5 rounded-lg text-xs ml-1 ' + (a.role === 'executive' ? 'bg-nw-blue-12 text-nw-blue' : 'bg-white border border-warn/30 text-warn') }, a.role)
                     ),
-                    React.createElement('button', { type: 'button', onClick: () => removeSalaryReviewAccess(a.email), 'aria-label': getText(lang, 'Zugriff entfernen', 'Rimuovi accesso', 'Remove access') + ': ' + a.email, title: getText(lang, 'Zugriff entfernen', 'Rimuovi accesso', 'Remove access'), className: nwBtnClass('danger', 'sm', true) + ' ml-1' }, React.createElement(X, { size: 14, 'aria-hidden': true }))
+                    React.createElement('button', { type: 'button', onClick: async () => { if (await nwConfirm({ danger: true, title: getText(lang, 'Zugriff entfernen?', 'Rimuovere l’accesso?', 'Remove access?'), text: getText(lang, a.email + ' sieht die Salary Review danach nicht mehr. Du kannst den Zugriff jederzeit wieder vergeben.', a.email + ' non vedrà più la Salary Review. Puoi riassegnare l’accesso in qualsiasi momento.', a.email + ' will no longer see the Salary Review. You can grant access again at any time.'), okLabel: getText(lang, 'Zugriff entfernen', 'Rimuovi accesso', 'Remove access'), cancelLabel: getText(lang, 'Abbrechen', 'Annulla', 'Cancel') })) { const nwOk = await removeSalaryReviewAccess(a.email); if (nwOk) showToast(getText(lang, 'Zugriff entfernt.', 'Accesso rimosso.', 'Access removed.'), 'success'); } }, 'aria-label': getText(lang, 'Zugriff entfernen', 'Rimuovi accesso', 'Remove access') + ': ' + a.email, title: getText(lang, 'Zugriff entfernen', 'Rimuovi accesso', 'Remove access'), className: nwBtnClass('danger', 'sm', true) + ' ml-1' }, React.createElement(X, { size: 14, 'aria-hidden': true }))
                   ))
                 )
               ),
@@ -18435,8 +18453,16 @@ Best regards`
                     React.createElement('div', { className: 'bg-nw-grey-40 px-4 py-2 font-semibold text-sm' }, 
                       'Beurteilungen im Backup (' + (restoreData.data?.teamAppraisals?.length || 0) + ')'
                     ),
+                    (restoreData.data?.teamAppraisals?.length || 0) > 10 && React.createElement('div', { className: 'border-b px-4 py-2' },
+                      React.createElement('input', {
+                        type: 'search', value: nwRestoreSearch, onChange: (ev) => setNwRestoreSearch(ev.target.value),
+                        'aria-label': getText(lang, 'Im Backup nach Namen suchen', 'Cerca per nome nel backup', 'Search the backup by name'),
+                        placeholder: getText(lang, 'Nach Namen suchen …', 'Cerca per nome …', 'Search by name …'),
+                        className: 'w-full rounded-lg border border-line bg-white text-ink placeholder:text-ink-60 h-9 coarse:h-11 text-sm px-3 focus:border-nw-blue focus:outline-none'
+                      })
+                    ),
                     React.createElement('div', { className: 'max-h-64 overflow-y-auto' },
-                      (restoreData.data?.teamAppraisals || []).slice(0, 50).map((a, idx) => 
+                      nwRestoreList.slice(0, 50).map((a, idx) => 
                         React.createElement('div', { 
                           key: a.id || idx, 
                           className: 'px-4 py-2 border-b text-sm flex justify-between items-center hover:bg-panel'
@@ -18464,9 +18490,11 @@ Best regards`
                           }, 'Wiederherstellen')
                         )
                       ),
-                      (restoreData.data?.teamAppraisals?.length || 0) > 50 && 
+                      nwRestoreList.length === 0 && React.createElement('div', { className: 'px-4 py-3 text-center text-ink-60 text-sm' },
+                        getText(lang, 'Kein Eintrag passt zur Suche.', 'Nessuna voce corrisponde.', 'No entry matches the search.')),
+                      nwRestoreList.length > 50 && 
                         React.createElement('div', { className: 'px-4 py-2 text-center text-ink-60 text-sm' },
-                          '... und ' + ((restoreData.data?.teamAppraisals?.length || 0) - 50) + ' weitere'
+                          getText(lang, '… und ' + (nwRestoreList.length - 50) + ' weitere. Nutze die Suche, um einen bestimmten Eintrag einzeln wiederherzustellen.', '… e altri ' + (nwRestoreList.length - 50) + '. Usa la ricerca.', '… and ' + (nwRestoreList.length - 50) + ' more. Use the search to restore a specific entry.')
                         )
                     )
                   ),
@@ -26811,10 +26839,10 @@ const renderDashboard = () => {
                 textArea.value = shareLink;
                 document.body.appendChild(textArea);
                 textArea.select();
-                document.execCommand('copy');
+                const nwDone = document.execCommand('copy');
                 document.body.removeChild(textArea);
-                setLinkCopied(true);
-                setTimeout(() => setLinkCopied(false), 3000);
+                if (nwDone) { setLinkCopied(true); setTimeout(() => setLinkCopied(false), 3000); }
+                else showToast(lang === 'de' ? 'Kopieren hat nicht geklappt. Bitte markiere den Link und kopiere ihn von Hand.' : lang === 'it' ? 'Copia non riuscita. Seleziona il link e copialo a mano.' : 'Copying did not work. Please select the link and copy it by hand.', 'error');
               }
             };
             
@@ -27391,7 +27419,7 @@ const renderDashboard = () => {
               e('td', { className: 'p-2 border w-20' }, e('input', { type: 'number', value: goal.weight, onChange: (ev) => updateItem(goals, setGoals, goal.id, 'weight', parseInt(ev.target.value) || 0), className: 'w-full outline-none text-center rounded-ctl transition-colors duration-fast focus:bg-nw-blue-06', min: 0, max: 100 })),
               e('td', { className: 'p-2 border w-24' }, e('input', { type: 'number', value: goal.achievement, onChange: (ev) => updateItem(goals, setGoals, goal.id, 'achievement', parseInt(ev.target.value) || 0), className: 'w-full outline-none text-center rounded-ctl transition-colors duration-fast focus:bg-nw-blue-06', min: 0, max: 150 })),
               e('td', { className: 'p-2 border w-20 text-center' }, e('span', { className: 'text-sm font-medium' }, getBarsScore(goal.achievement || 0))),
-              e('td', { className: 'p-2 border w-10 no-print' }, e('button', { onClick: () => removeItem(goals, setGoals, goal.id), className: 'text-danger hover:text-danger' }, e(Trash2, { size: 16 })))
+              e('td', { className: 'p-2 border w-10 no-print' }, e('button', { onClick: () => removeItem(goals, setGoals, goal.id), className: 'text-danger hover:text-danger' }, e(Trash2, { size: 16, role: 'img', 'aria-label': getText(lang, 'Löschen', 'Elimina', 'Delete') })))
             );
             
             // Kompetenz-Zeile - MIT TEXTAREA statt Input für Kommentare
@@ -27445,7 +27473,7 @@ const renderDashboard = () => {
               })),
               e('td', { className: 'p-2 border w-32 align-top' }, e('input', { type: 'text', value: dev.responsible, onChange: (ev) => updateItem(devPlan, setDevPlan, dev.id, 'responsible', ev.target.value), className: 'w-full outline-none rounded-ctl transition-colors duration-fast focus:bg-nw-blue-06' })),
               e('td', { className: 'p-2 border w-28 align-top' }, e('input', { type: 'date', value: dev.deadline, onChange: (ev) => updateItem(devPlan, setDevPlan, dev.id, 'deadline', ev.target.value), className: 'w-full outline-none rounded-ctl transition-colors duration-fast focus:bg-nw-blue-06' })),
-              e('td', { className: 'p-2 border w-10 no-print align-top' }, e('button', { onClick: () => removeItem(devPlan, setDevPlan, dev.id), className: 'text-danger hover:text-danger' }, e(Trash2, { size: 16 })))
+              e('td', { className: 'p-2 border w-10 no-print align-top' }, e('button', { onClick: () => removeItem(devPlan, setDevPlan, dev.id), className: 'text-danger hover:text-danger' }, e(Trash2, { size: 16, role: 'img', 'aria-label': getText(lang, 'Löschen', 'Elimina', 'Delete') })))
             );
             
             // === RENDER ===
@@ -27604,7 +27632,9 @@ const renderDashboard = () => {
                 
                 // Hinweis
                 e('div', { className: 'mb-3 px-1 no-print' },
-                  e('p', { className: 'text-xs text-ink-60' }, (lang === 'de' ? 'Hinweis: Alle Felder außer Name und FK-E-Mail sind freiwillig!' : lang === 'it' ? 'Nota: Tutti i campi tranne nome e e-mail FK sono facoltativi!' : 'Note: All fields except name and manager email are optional!'))
+                  e('p', { className: 'text-xs text-ink-60' }, (isGuestMode
+                    ? (lang === 'de' ? 'Hinweis: Alle Felder außer deinem Namen sind freiwillig.' : lang === 'it' ? 'Nota: tutti i campi tranne il tuo nome sono facoltativi.' : 'Note: all fields except your name are optional.')
+                    : (lang === 'de' ? 'Hinweis: Alle Felder außer deinem Namen und der E-Mail-Adresse deiner Führungskraft sind freiwillig.' : lang === 'it' ? 'Nota: tutti i campi tranne il tuo nome e l’e-mail del tuo responsabile sono facoltativi.' : 'Note: all fields except your name and your manager’s email address are optional.')))
                 ),
                 
                 // === NEU: BARS-Kompetenz-Hinweis mit Link zum Öffnen in neuem Tab ===
@@ -27648,18 +27678,7 @@ const renderDashboard = () => {
                             ev.preventDefault();
                             const baseUrl = window.location.href.split('?')[0];
                             const competencyUrl = baseUrl + '?view=competencies';
-                            navigator.clipboard.writeText(competencyUrl).then(() => {
-                              showToast(lang === 'de' ? 'Link kopiert!' : lang === 'it' ? 'Link copiato!' : 'Link copied!', 'success');
-                            }).catch(() => {
-                              // Fallback
-                              const textArea = document.createElement('textarea');
-                              textArea.value = competencyUrl;
-                              document.body.appendChild(textArea);
-                              textArea.select();
-                              document.execCommand('copy');
-                              document.body.removeChild(textArea);
-                              showToast(lang === 'de' ? 'Link kopiert!' : lang === 'it' ? 'Link copiato!' : 'Link copied!', 'success');
-                            });
+                            nwCopyText(competencyUrl, lang);
                           },
                           className: 'flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium text-ink-60 bg-white border border-line hover:bg-panel transition-[color,background-color,border-color,opacity,box-shadow,transform] cursor-pointer'
                         },
@@ -27764,7 +27783,7 @@ const renderDashboard = () => {
                     type: 'email', 
                     value: formData.managerEmail || '', 
                     onChange: (ev) => handleFormChange('managerEmail', ev.target.value), 
-                    placeholder: lang === 'de' ? 'vorname.nachname@niederwieser.com' : 'nome.cognome@niederwieser.com',
+                    placeholder: lang === 'de' ? 'vorname.nachname@niederwiesergroup.com' : lang === 'it' ? 'nome.cognome@niederwiesergroup.com' : 'firstname.lastname@niederwiesergroup.com',
                     className: 'rounded-lg border border-line bg-white text-ink placeholder:text-ink-60 h-9 coarse:h-11 text-sm px-3 transition-[border-color,box-shadow] duration-fast focus:border-nw-blue focus:shadow-[0_0_0_3px_#F2F3F8] focus:outline-none w-full' 
                   }),
                   e('div', { className: 'mt-3 p-3 bg-white/70 rounded-lg border border-nw-green/40' },

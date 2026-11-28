@@ -182,3 +182,86 @@ test('HR-Copilot: erklärt das entfernte 9-Box-Grid nicht mehr und zeigt Fettsch
   await expect(panel).toContainText('Korrekturen bleiben möglich');
   await expect(panel).not.toContainText('**');
 });
+
+// ---- zweite Runde (kleinere Befunde ohne Eingriff in den Schutzbereich) ----
+
+test('Letzten Mitarbeiter entfernen: die Zeile verschwindet sofort, ohne Neuladen', async ({ page }) => {
+  await loginTeam(page, USERS.managerB, '1 Mitarbeiter');
+  page.removeAllListeners('dialog');
+  page.on('dialog', (d) => (d.type() === 'prompt' ? d.accept('Frieda Geteilt') : d.accept()).catch(() => {}));
+  await memberRow(page, 'Frieda Geteilt').getByRole('button', { name: /Weitere Aktionen/ }).click();
+  await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Entfernen' }).click()]);
+  await expect(page.getByText('Frieda Geteilt ist im Papierkorb')).toBeVisible();
+  await expect(memberRow(page, 'Frieda Geteilt')).toHaveCount(0);
+  expect(await getDoc('teamMembers/tm-frieda')).toBe(null);
+});
+
+test('Backup laden: fremde JSON-Datei wird abgelehnt, danach lässt sich eine echte Sicherung laden (auch zweimal dieselbe)', async ({ page }) => {
+  await loginTeam(page, USERS.hr, null);
+  await nav(page).getByText('HR Dashboard', { exact: true }).click();
+  await page.getByRole('tab', { name: 'Backup & Restore' }).click();
+  const input = page.locator('input[type="file"][accept=".json"]');
+  const file = (name, obj) => ({ name, mimeType: 'application/json', buffer: Buffer.from(typeof obj === 'string' ? obj : JSON.stringify(obj)) });
+  await input.setInputFiles(file('sicherung-mitarbeiter.json', { exportedAt: '2026-01-01', member: { name: 'X' }, appraisals: [] }));
+  await expect(page.getByText(/keine vollständige Sicherung dieser App/)).toBeVisible();
+  await expect(page.getByTestId('restore-compare')).toHaveCount(0);
+  await input.setInputFiles(file('kaputt.json', '{ das ist kein json'));
+  await expect(page.getByText(/kein gültiges JSON/)).toBeVisible();
+  await expect(page.getByTestId('restore-compare')).toHaveCount(0);
+  const many = Array.from({ length: 60 }, (_, i) => ({ id: 'bk-' + i, type: 'review', employeeName: i === 57 ? 'Zora Spät' : 'Person ' + i, updatedAt: '2025-01-01T00:00:00.000Z' }));
+  const backup = { exportedAt: '2025-01-01T00:00:00.000Z', data: { teamMembers: [], teamAppraisals: many } };
+  await input.setInputFiles(file('backup.json', backup));
+  await expect(page.getByTestId('restore-compare')).toContainText('60 neu');
+  // Eintrag 58 war bisher nicht einzeln erreichbar (nur die ersten 50); jetzt über die Suche
+  await expect(page.getByText('Zora Spät')).toHaveCount(0);
+  await page.getByRole('searchbox', { name: 'Im Backup nach Namen suchen' }).fill('zora');
+  await expect(page.locator('div.px-4.py-2.border-b').filter({ hasText: 'Zora Spät' }).getByRole('button', { name: 'Wiederherstellen' })).toBeVisible();
+  // dieselbe Datei erneut wählen funktioniert (Auswahl wird zurückgesetzt)
+  await page.getByRole('button', { name: 'Abbrechen', exact: true }).last().click();
+  await expect(page.getByTestId('restore-compare')).toHaveCount(0);
+  await input.setInputFiles(file('backup.json', backup));
+  await expect(page.getByTestId('restore-compare')).toContainText('60 neu');
+  expect((await listDocs('teamAppraisals')).some((d) => d.name.includes('bk-'))).toBe(false); // nur Vorschau, nichts geschrieben
+});
+
+test('Zielbogen am Handy: Entwicklungsziel hat das Feld „Erfolgskriterium“ und speichert es', async ({ page }) => {
+  await loginTeam(page, USERS.managerA);
+  await page.getByRole('radio', { name: 'Karten' }).click();
+  await page.getByText('→ Erstellen').first().click();
+  await expect(page.getByRole('button', { name: /Entwurf speichern/ }).first()).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const crit = page.getByRole('textbox', { name: 'Erfolgskriterium' }).first();
+  await crit.scrollIntoViewIfNeeded();
+  await expect(crit).toBeVisible();
+  await page.getByPlaceholder('Entwicklungsziel...').first().fill('Audit-Entwicklungsziel');
+  await crit.fill('Zertifikat liegt bis Juni vor');
+  acceptDialogs(page);
+  await page.getByRole('button', { name: /Entwurf speichern/ }).first().click();
+  await expect.poll(async () => (await listDocs('teamAppraisals')).some((d) => JSON.stringify(d.fields).includes('Zertifikat liegt bis Juni vor') && field(d, 'type') === 'goals'), { timeout: 10000 }).toBe(true);
+});
+
+test('Link kopieren: meldet einen Fehler, wenn die Zwischenablage nicht erreichbar ist', async ({ page }) => {
+  await loginTeam(page, USERS.managerA);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('gesperrt')) } });
+    document.execCommand = () => false;
+  });
+  await memberRow(page, 'Clara Beispiel').getByRole('button', { name: /Weitere Aktionen/ }).click();
+  await page.getByRole('menuitem', { name: 'Selbstreflexion-Link kopieren' }).click();
+  await expect(page.getByText(/Kopieren hat nicht geklappt/)).toBeVisible();
+  await expect(page.getByText('Link kopiert!')).toHaveCount(0);
+});
+
+test('Salary Review: „Zugriff entfernen“ fragt nach; „Abbrechen“ lässt den Zugriff bestehen', async ({ page }) => {
+  await loginTeam(page, USERS.hr, null);
+  await nav(page).getByText('Salary Review', { exact: true }).click();
+  await page.getByText(/Zugriffsmanagement/).click();
+  const log = []; dismissDialogs(page, log);
+  await page.getByRole('button', { name: 'Zugriff entfernen: fk.anna@test.local' }).click();
+  await expect.poll(() => log.join(' ')).toContain('Zugriff entfernen?');
+  expect(await getDoc('salaryReviewAccess/fk_anna_test_local')).not.toBe(null);
+  acceptDialogs(page, log);
+  await page.getByRole('button', { name: 'Zugriff entfernen: fk.anna@test.local' }).click();
+  await expect(page.getByText('Zugriff entfernt.')).toBeVisible();
+  await expect.poll(async () => (await getDoc('salaryReviewAccess/fk_anna_test_local')) === null, { timeout: 10000 }).toBe(true);
+});

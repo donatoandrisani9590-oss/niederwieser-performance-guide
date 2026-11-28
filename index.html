@@ -2058,6 +2058,33 @@
         // gemerkte Stand als Text. Seit „Entwurf speichern“ im Bogen bleibt, ändert sich dieser Stand beim Speichern;
         // der Bogen würde dann neu aufgebaut und seither Getipptes ginge verloren. Ein anderer Bogen ergibt weiterhin
         // einen anderen Schlüssel.
+        // Nur Anzeige: Summen auf zwei Nachkommastellen (33,4 + 33,3 + 33,3 ergab „99.99999999999999 %“)
+        const nwR2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+        // Art eines Dokuments für die Bögen: 'review' | 'goals' | 'other' (Selbstreflexion, PDF-Upload …)
+        const nwDocKind = (d) => {
+          if (!d) return '';
+          const ty = String(d.type || '');
+          if (d.isPdfUpload === true || /_pdf$/.test(ty) || /^self/.test(ty)) return 'other';
+          if (ty === 'goals' || ty === 'goal') return 'goals';
+          return (ty === 'review' || ty === '') ? 'review' : 'other';
+        };
+        // Passt der gemerkte Bogen-Kontext zu diesem Bogen und zu diesem Konto? Verhindert, dass ein Bogen ein Dokument
+        // anderer Art (Beurteilung ↔ Zielvereinbarung ↔ Selbstreflexion ↔ PDF) oder einen liegen gebliebenen Bogen eines
+        // anderen Kontos öffnet und beim Speichern überschreibt. Ohne Kontext (leerer Bogen) gibt es nichts zu prüfen.
+        const nwCtxFits = (ctx, kind, currentUid) => {
+          if (!ctx || typeof ctx !== 'object') return true;
+          if (ctx.type && ctx.type !== kind) return false;
+          if (ctx.existingData && nwDocKind(ctx.existingData) !== kind) return false;
+          if (!ctx.isHREdit && ctx.managerId && currentUid && ctx.managerId !== currentUid) return false;
+          return true;
+        };
+        const nwWrongCtxNotice = (lang, onCancel) => React.createElement('div', { className: 'mx-auto max-w-xl rounded-card border border-line bg-white p-6 shadow-card', role: 'alert', 'data-testid': 'wrong-form-context' },
+          React.createElement('h2', { className: 'mb-2 text-lg font-semibold text-nw-blue' }, getText(lang, 'Dieser Bogen wurde nicht geöffnet', 'Questo modulo non è stato aperto', 'This form was not opened')),
+          React.createElement('p', { className: 'mb-4 text-sm text-ink-60' }, getText(lang,
+            'Das gemerkte Dokument passt nicht zu diesem Bogen. Damit nichts überschrieben wird, wurde nichts geöffnet und nichts geändert. Starte Beurteilung oder Zielvereinbarung bitte in der Team-Übersicht beim jeweiligen Mitarbeiter.',
+            'Il documento memorizzato non corrisponde a questo modulo. Per non sovrascrivere nulla, non è stato aperto né modificato niente. Avvia valutazione o accordo sugli obiettivi dalla panoramica del team.',
+            'The remembered document does not match this form. To avoid overwriting anything, nothing was opened or changed. Please start reviews and goal agreements from the team overview.')),
+          React.createElement(NwButton, { variant: 'primary', onClick: onCancel }, getText(lang, 'Zur Übersicht', 'Alla panoramica', 'To the overview')));
         const nwCtxKey = (c) => !c || typeof c !== 'object' ? 'default'
           : [c.type || '', c.appraisalId || (c.existingData && c.existingData.id) || '', (c.employee && c.employee.id) || '', c.period || ''].join('|');
         const getUserDisplayName = (user) => {
@@ -5242,9 +5269,10 @@
         };
 
         // === ZIELVEREINBARUNG COMPONENT (Simplified Goal Agreement) ===
-        const Zielvereinbarung = ({ lang, onSaveTeam, onCancel }) => {
+        const Zielvereinbarung = ({ lang, onSaveTeam, onCancel, currentUid }) => {
             const t = FORM_TEXT[lang] || FORM_TEXT['de'];
             const formRef = useRef(null);
+            const [nwWrongCtx, setNwWrongCtx] = useState(false); // gemerkter Bogen gehört nicht hierher (siehe nwCtxFits)
 
             
             // === TEAM CONTEXT ===
@@ -5262,6 +5290,7 @@
                   devLog('✓ Parsed team context:', data);
                   devLog('   employee:', data.employee?.name);
                   devLog('   existingData:', data.existingData ? 'present' : 'none');
+                  if (!nwCtxFits(data, 'goals', currentUid)) { setNwWrongCtx(true); return; }
                   
                   setTeamContext(data);
                   setTeamButtonsVisible(true);
@@ -5426,6 +5455,18 @@
                 showToast(getText(lang, 'Team-Kontext fehlt!', 'Contesto team mancante!', 'Team context missing!'), 'error');
                 return;
               }
+              // Abgeschlossenes Dokument: „Entwurf speichern“ würde es still zurück auf Entwurf setzen (es fiele aus
+              // „abgeschlossen“ in Übersicht und Kennzahlen). Deshalb vorher ausdrücklich nachfragen.
+              if (status === 'draft' && teamContext.existingData && teamContext.existingData.status === 'completed') {
+                const nwReopen = await nwConfirm({ danger: true,
+                  title: getText(lang, 'Abgeschlossenes Dokument wieder öffnen?', 'Riaprire il documento completato?', 'Reopen the completed document?'),
+                  text: getText(lang, 'Dieses Dokument ist abgeschlossen. „Entwurf speichern“ setzt es zurück auf Entwurf: Es zählt dann nicht mehr als abgeschlossen, bis du es erneut abschließt. Wenn du nur etwas korrigieren willst, nimm „Abschließen“.',
+                    'Questo documento è completato. «Salva bozza» lo riporta a bozza: non conta più come completato finché non lo completi di nuovo. Per una semplice correzione usa «Completa».',
+                    'This document is completed. "Save draft" sets it back to draft: it no longer counts as completed until you complete it again. To just correct something, use "Complete".'),
+                  okLabel: getText(lang, 'Zurück auf Entwurf setzen', 'Riporta a bozza', 'Set back to draft'),
+                  cancelLabel: getText(lang, 'Abbrechen', 'Annulla', 'Cancel') });
+                if (!nwReopen) return;
+              }
               
               setIsSaving(true); // v92: Doppelklick-Schutz
               hasUnsavedChanges.current = false; // v92: beforeunload deaktivieren
@@ -5490,6 +5531,7 @@
               
               try {
                 const nwSaved = await onSaveTeam(appraisal);
+                if (!nwSaved) { hasUnsavedChanges.current = true; setIsSaving(false); return; } // nicht gespeichert (Meldung kam schon)
                 // Entwurf: im Bogen bleiben, Knöpfe wieder freigeben, gemerkten Stand erneuern
                 if (status === 'draft') {
                   setIsSaving(false);
@@ -5527,6 +5569,15 @@
               };
               window.addEventListener('beforeunload', handler);
               return () => window.removeEventListener('beforeunload', handler);
+            }, []);
+            // Jede Eingabe im Bogen gilt als ungespeichert (auch Felder, die das Flag nicht selbst setzen). Die App fragt
+            // beim Verlassen nur dann nach, wenn wirklich etwas ungespeichert ist (confirmLeaveForm liest window.__nwFormDirty).
+            React.useEffect(() => {
+              const mark = (ev) => { if (ev.target && ev.target.closest && ev.target.closest('main')) hasUnsavedChanges.current = true; };
+              document.addEventListener('input', mark, true);
+              document.addEventListener('change', mark, true);
+              window.__nwFormDirty = () => hasUnsavedChanges.current;
+              return () => { document.removeEventListener('input', mark, true); document.removeEventListener('change', mark, true); window.__nwFormDirty = null; };
             }, []);
             
             const [formData, setFormData] = useState({
@@ -6216,6 +6267,7 @@
                 );
             };
 
+            if (nwWrongCtx) return nwWrongCtxNotice(lang, onCancel);
             return e('div', { ref: formRef, className: "max-w-5xl mx-auto space-y-8 pb-20" },
                 
                 e('div', { className: "bg-white p-8 rounded-card shadow-card border border-line-2" },
@@ -6255,7 +6307,12 @@
                             ),
                             e('p', { className: 'mt-0.5 text-xs text-ink-60' }, 
                               (lang === 'de' ? 'Bewertungszeitraum: ' : lang === 'it' ? 'Periodo: ' : 'Assessment period: ') + (teamContext.period || new Date().getFullYear())
-                            )
+                            ),
+                            // Status des Dokuments, damit klar ist, ob man einen Entwurf oder ein abgeschlossenes Dokument vor sich hat
+                            teamContext.existingData && teamContext.existingData.status && e('div', { className: 'mt-1.5', 'data-testid': 'form-doc-status' },
+                              teamContext.existingData.status === 'completed'
+                                ? e(NwChip, { tone: 'ok', icon: CheckCircle2 }, getText(lang, 'Abgeschlossen', 'Completato', 'Completed'))
+                                : e(NwChip, { tone: 'warn' }, getText(lang, 'Entwurf', 'Bozza', 'Draft')))
                           ),
                           e('button', {
                             onClick: handleCancelTeam,
@@ -6765,7 +6822,7 @@
         };
 
         // === APPRAISAL FORM COMPONENT ===
-        const AppraisalForm = ({ lang, onSaveTeam, onCancel, db, setActiveView }) => {
+        const AppraisalForm = ({ lang, onSaveTeam, onCancel, db, setActiveView, currentUid }) => {
             devLog('🔄 AppraisalForm wird gerendert...');
             devLog('   Props:', { lang, onSaveTeam: !!onSaveTeam, onCancel: !!onCancel, db: !!db });
             
@@ -6890,7 +6947,9 @@
                   feedbackQ5: fd.feedbackQ5 !== undefined ? fd.feedbackQ5 : base.feedbackQ5,
                   feedbackQ6: fd.feedbackQ6 !== undefined ? fd.feedbackQ6 : base.feedbackQ6,
                   feedbackQ7: fd.feedbackQ7 !== undefined ? fd.feedbackQ7 : base.feedbackQ7,
-                  plannedBonus: fd.plannedBonus !== undefined ? fd.plannedBonus : base.plannedBonus
+                  plannedBonus: fd.plannedBonus !== undefined ? fd.plannedBonus : base.plannedBonus,
+                  // Wurde gespeichert, aber beim erneuten Öffnen nie wieder geladen (Feld erschien leer)
+                  wishesNextYear: fd.wishesNextYear !== undefined ? fd.wishesNextYear : ''
                 };
                 
                 devLog('     Loaded values:', {
@@ -6934,7 +6993,22 @@
               window.addEventListener('beforeunload', handler);
               return () => window.removeEventListener('beforeunload', handler);
             }, []);
+            // Jede Eingabe im Bogen gilt als ungespeichert (auch Felder, die das Flag nicht selbst setzen). Die App fragt
+            // beim Verlassen nur dann nach, wenn wirklich etwas ungespeichert ist (confirmLeaveForm liest window.__nwFormDirty).
+            React.useEffect(() => {
+              const mark = (ev) => { if (ev.target && ev.target.closest && ev.target.closest('main')) hasUnsavedChanges.current = true; };
+              document.addEventListener('input', mark, true);
+              document.addEventListener('change', mark, true);
+              window.__nwFormDirty = () => hasUnsavedChanges.current;
+              return () => { document.removeEventListener('input', mark, true); document.removeEventListener('change', mark, true); window.__nwFormDirty = null; };
+            }, []);
             
+            // Zur Beurteilung gehört nur die Selbstreflexion desselben Beurteilungsjahres (vorher: die neueste aller Jahre,
+            // sodass eine Beurteilung 2026 die Selbstreflexion 2025 zeigte). Als PDF-Selbstreflexion zählt nur ein
+            // Selbstreflexions-PDF, nicht jedes hochgeladene PDF (Beurteilung, Zielvereinbarung).
+            const nwReviewYear = initialContext?.existingData ? nwCycleYear(initialContext.existingData) : nwDocYear({ period: initialContext?.period });
+            const nwSelfOfYear = (a) => nwCycleYear(a) === nwReviewYear;
+            const nwIsSelfPdf = (a) => a.type === 'self_pdf' || (a.isPdfUpload === true && !/review|goal/.test(String(a.type || '')));
             // === LINKED SELF ASSESSMENT (Selbstreflexion des Mitarbeiters) ===
             const [linkedSelfAssessment, setLinkedSelfAssessment] = useState(null);
             // Zielvereinbarung desselben Jahres (nur gelesen; Übernahme erst beim Speichern durch die Führungskraft)
@@ -6964,11 +7038,11 @@
                   // Digitale Selbstreflexionen (OHNE isPdfUpload)
                   allSelf = allDocs.filter(a => 
                     (a.type === 'self' || a.type === 'self_assessment' || a.type === 'self-reflection' || a.type === 'self_assessment_standalone') &&
-                    !a.isPdfUpload
+                    !a.isPdfUpload && nwSelfOfYear(a)
                   );
                   
                   // PDF-Selbstreflexion (separat)
-                  pdfSelf = allDocs.find(a => a.type === 'self_pdf' || a.isPdfUpload === true);
+                  pdfSelf = allDocs.find(a => nwIsSelfPdf(a) && nwSelfOfYear(a));
                 }
                 
                 // 2. Falls nichts gefunden und Email vorhanden: Suche nach employeeEmail
@@ -6980,11 +7054,11 @@
                   
                   allSelf = allDocs.filter(a => 
                     (a.type === 'self' || a.type === 'self_assessment' || a.type === 'self-reflection' || a.type === 'self_assessment_standalone') &&
-                    !a.isPdfUpload
+                    !a.isPdfUpload && nwSelfOfYear(a)
                   );
                   
                   if (!pdfSelf) {
-                    pdfSelf = allDocs.find(a => a.type === 'self_pdf' || a.isPdfUpload === true);
+                    pdfSelf = allDocs.find(a => nwIsSelfPdf(a) && nwSelfOfYear(a));
                   }
                 }
                 
@@ -7129,7 +7203,7 @@
                   .filter(a => 
                     (a.type === 'self' || a.type === 'self_assessment' || 
                      a.type === 'self-reflection' || a.type === 'self_assessment_standalone') &&
-                    !a.isPdfUpload
+                    !a.isPdfUpload && nwSelfOfYear(a)
                   );
                 
                 if (selfDocs.length > 0) {
@@ -7150,7 +7224,7 @@
                   // Prüfe ob PDF vorhanden
                   const pdfDoc = docs
                     .map(doc => ({ id: doc.id, ...doc.data() }))
-                    .find(a => a.type === 'self_pdf' || a.isPdfUpload === true);
+                    .find(a => nwIsSelfPdf(a) && nwSelfOfYear(a));
                   
                   if (pdfDoc) {
                     latestSelf._hasPdf = true;
@@ -7244,6 +7318,18 @@
               if (!teamContext || !onSaveTeam) {
                 showToast(getText(lang, 'Team-Kontext fehlt!', 'Contesto team mancante!', 'Team context missing!'), 'error');
                 return;
+              }
+              // Abgeschlossenes Dokument: „Entwurf speichern“ würde es still zurück auf Entwurf setzen (es fiele aus
+              // „abgeschlossen“ in Übersicht und Kennzahlen). Deshalb vorher ausdrücklich nachfragen.
+              if (status === 'draft' && teamContext.existingData && teamContext.existingData.status === 'completed') {
+                const nwReopen = await nwConfirm({ danger: true,
+                  title: getText(lang, 'Abgeschlossenes Dokument wieder öffnen?', 'Riaprire il documento completato?', 'Reopen the completed document?'),
+                  text: getText(lang, 'Dieses Dokument ist abgeschlossen. „Entwurf speichern“ setzt es zurück auf Entwurf: Es zählt dann nicht mehr als abgeschlossen, bis du es erneut abschließt. Wenn du nur etwas korrigieren willst, nimm „Abschließen“.',
+                    'Questo documento è completato. «Salva bozza» lo riporta a bozza: non conta più come completato finché non lo completi di nuovo. Per una semplice correzione usa «Completa».',
+                    'This document is completed. "Save draft" sets it back to draft: it no longer counts as completed until you complete it again. To just correct something, use "Complete".'),
+                  okLabel: getText(lang, 'Zurück auf Entwurf setzen', 'Riporta a bozza', 'Set back to draft'),
+                  cancelLabel: getText(lang, 'Abbrechen', 'Annulla', 'Cancel') });
+                if (!nwReopen) return;
               }
               
               setIsSaving(true); // v92: Doppelklick-Schutz
@@ -7382,6 +7468,7 @@
               
               try {
                 const nwSaved = await onSaveTeam(appraisal);
+                if (!nwSaved) { hasUnsavedChanges.current = true; setIsSaving(false); return; } // nicht gespeichert (Meldung kam schon)
                 // Entwurf: im Bogen bleiben, Knöpfe wieder freigeben, gemerkten Stand erneuern
                 if (status === 'draft') {
                   setIsSaving(false);
@@ -8722,6 +8809,7 @@
             const SelfAssessmentSidebar = () => null;
             
             // === MAIN LAYOUT ===
+            if (!nwCtxFits(initialContext, 'review', currentUid)) return nwWrongCtxNotice(lang, onCancel);
             return e('div', { className: '' },
               
               // Hauptformular
@@ -8753,7 +8841,12 @@
                             ),
                             e('p', { className: 'text-ink-60 text-xs mt-1' }, 
                               (lang === 'de' ? 'Bewertungszeitraum: ' : lang === 'it' ? 'Periodo: ' : 'Assessment period: ') + (teamContext.period || new Date().getFullYear())
-                            )
+                            ),
+                            // Status des Dokuments, damit klar ist, ob man einen Entwurf oder ein abgeschlossenes Dokument vor sich hat
+                            teamContext.existingData && teamContext.existingData.status && e('div', { className: 'mt-1.5', 'data-testid': 'form-doc-status' },
+                              teamContext.existingData.status === 'completed'
+                                ? e(NwChip, { tone: 'ok', icon: CheckCircle2 }, getText(lang, 'Abgeschlossen', 'Completato', 'Completed'))
+                                : e(NwChip, { tone: 'warn' }, getText(lang, 'Entwurf', 'Bozza', 'Draft')))
                           ),
                           e('button', {
                             onClick: handleCancelTeam,
@@ -9279,14 +9372,14 @@
                         goals.map((item, index) => renderGoalCardAppraisal(item, index)),
                         goals.length > 0 && e('div', { 
                             className: `mt-3 p-3 rounded-lg flex items-center justify-between ${
-                                totalGoalWeight === 100 ? 'bg-nw-green-15 border border-nw-green/40' : 'bg-warn-bg border border-warn/30'
+                                nwR2(totalGoalWeight) === 100 ? 'bg-nw-green-15 border border-nw-green/40' : 'bg-warn-bg border border-warn/30'
                             }`
                         },
                             e('span', { className: 'font-semibold text-sm' }, 
                                 lang === 'de' ? 'Gewichtungssumme:' : lang === 'it' ? 'Somma pesi:' : 'Weight Sum:'
                             ),
-                            e('span', { className: `text-xl font-semibold ${totalGoalWeight === 100 ? 'text-ok' : 'text-warn'}` }, 
-                                `${totalGoalWeight}%`
+                            e('span', { className: `text-xl font-semibold ${nwR2(totalGoalWeight) === 100 ? 'text-ok' : 'text-warn'}` }, 
+                                `${nwR2(totalGoalWeight)}%`
                             )
                         )
                     ),
@@ -9388,13 +9481,13 @@
                                     : 'Formula: 100% Competenze Core'
                         )
                     ),
-                    goals.length > 0 && totalGoalWeight !== 100 && e('div', { 
+                    goals.length > 0 && nwR2(totalGoalWeight) !== 100 && e('div', { 
                         className: `no-print text-sm p-3 mt-3 rounded-lg ${
-                            totalGoalWeight > 100 ? 'bg-danger-bg text-danger border border-danger/30' : 
+                            nwR2(totalGoalWeight) > 100 ? 'bg-danger-bg text-danger border border-danger/30' : 
                             'bg-white border border-warn/30 text-warn border border-warn/30'
                         }`
                     }, 
-                        `${t.totalWeight}: ${totalGoalWeight}% ${totalGoalWeight !== 100 ? `(${t.shouldBe100})` : ''}`
+                        `${t.totalWeight}: ${nwR2(totalGoalWeight)}% ${nwR2(totalGoalWeight) !== 100 ? `(${t.shouldBe100})` : ''}`
                     ),
                     
                     // Geplanter Bonus (100%) Feld und Berechnung
@@ -10210,9 +10303,9 @@ If an email is on file, you can also use the button.`
 • Ideal für mehrtägige Bewertungen
 
 **"Bewertung abschließen":**
-• **Fixiert** die Bewertung endgültig
+• Schließt die Bewertung ab
 • Berechnet den finalen GPS-Score
-• Danach ist **keine Änderung** mehr möglich
+• Korrekturen bleiben möglich: Öffnen, ändern, erneut **abschließen**. „Entwurf speichern“ setzt sie nach Rückfrage zurück auf Entwurf
 • Wird in HR-Reports aufgenommen
 
 Erst abschließen, wenn das Feedbackgespräch geführt wurde!`
@@ -10226,9 +10319,9 @@ Erst abschließen, wenn das Feedbackgespräch geführt wurde!`
 • Ideale per valutazioni su più giorni
 
 **"Completa valutazione":**
-• **Fissa** la valutazione definitivamente
+• Conclude la valutazione
 • Calcola il GPS finale
-• Dopo **non è più modificabile**
+• Le correzioni restano possibili: apri, modifica e **completa** di nuovo. «Salva bozza» la riporta a bozza dopo conferma
 • Viene inclusa nei report HR
 
 Completa solo dopo il colloquio di feedback!`
@@ -10242,9 +10335,9 @@ Completa solo dopo il colloquio di feedback!`
 • Ideal for multi-day evaluations
 
 **"Complete Appraisal":**
-• **Locks** the appraisal permanently
+• Completes the appraisal
 • Calculates final GPS score
-• **No changes** possible afterwards
+• Corrections stay possible: open, change and **complete** again. "Save draft" sets it back to draft after a confirmation
 • Included in HR reports
 
 Only complete after the feedback conversation!`
@@ -10312,16 +10405,7 @@ The CSV opens directly in Excel with correct characters.`
 
 **Grün** = Bewertung abgeschlossen
 **Gelb** = Entwurf vorhanden (in Arbeit)
-**Grau** = Noch keine Bewertung gestartet
-
-**In der Kalibrierung (9-Box):**
-
-**Grüne Bubble** = Rating 4-5 (Top Performer)
-**Blaue gestrichelte Zone** = Solid Backbone (Rating 3)
-**Amber-Bubble** = Rating 2 (Entwicklungsbedarf)
-**Rote Bubble** = Rating 1 (Handlungsbedarf)
-
-Bubble-Größe = GPS-Score (größer = höher)`
+**Grau** = Noch keine Bewertung gestartet`
             },
             it: {
               title: 'Colori di stato spiegati',
@@ -10329,16 +10413,7 @@ Bubble-Größe = GPS-Score (größer = höher)`
 
 **Verde** = Valutazione completata
 **Giallo** = Bozza presente (in corso)
-**Grigio** = Nessuna valutazione iniziata
-
-**Nella calibrazione (9-Box):**
-
-**Bolla verde** = Rating 4-5 (Top Performer)
-**Zona tratteggiata blu** = Solid Backbone (Rating 3)
-**Bolla ambra** = Rating 2 (Da sviluppare)
-**Bolla rossa** = Rating 1 (Azione richiesta)
-
-Dimensione bolla = GPS Score (più grande = più alto)`
+**Grigio** = Nessuna valutazione iniziata`
             },
             en: {
               title: 'Status Colors Explained',
@@ -10346,16 +10421,7 @@ Dimensione bolla = GPS Score (più grande = più alto)`
 
 **Green** = Appraisal completed
 **Yellow** = Draft exists (in progress)
-**Gray** = No appraisal started yet
-
-**In calibration (9-Box):**
-
-**Green bubble** = Rating 4-5 (Top Performer)
-**Blue dashed zone** = Solid Backbone (Rating 3)
-**Amber bubble** = Rating 2 (Development needed)
-**Red bubble** = Rating 1 (Action required)
-
-Bubble size = GPS score (larger = higher)`
+**Gray** = No appraisal started yet`
             }
           },
           
@@ -10623,7 +10689,7 @@ Weight more important goals higher!`
         
         // === SUGGESTED CHIPS per View ===
         const VIEW_CHIPS = {
-          team: [
+          teamoverview: [
             { de: 'Link generieren?', it: 'Generare link?', en: 'Generate link?', query: 'selbstreflexion link' },
             { de: 'Neuer MA', it: 'Nuovo collab.', en: 'New employee', query: 'mitarbeiter anlegen' },
             { de: 'Status Farben', it: 'Colori stato', en: 'Status colors', query: 'status farben' }
@@ -10634,7 +10700,6 @@ Weight more important goals higher!`
             { de: 'Bonus?', it: 'Bonus?', en: 'Bonus?', query: 'bonus gehalt' }
           ],
           teamcalibration: [
-            { de: '4 Quadranten', it: '4 Quadranti', en: '4 Quadrants', query: '9 box grid' },
             { de: 'Solid Backbone', it: 'Solid Backbone', en: 'Solid Backbone', query: 'solid backbone' },
             { de: 'Warnungen?', it: 'Avvisi?', en: 'Warnings?', query: 'killer criteria' }
           ],
@@ -10655,6 +10720,10 @@ Weight more important goals higher!`
           ]
         };
         
+        // Antworten des HR-Copilot nutzen **fett** als Auszeichnung. Vorher erschienen die Sternchen wörtlich.
+        // Als React-Textknoten gerendert (kein HTML), Nutzereingaben bleiben damit ungefährlich.
+        const nwChatText = (text) => String(text == null ? '' : text).split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
+          /^\*\*[^*]+\*\*$/.test(part) ? React.createElement('strong', { key: i, className: 'font-semibold' }, part.slice(2, -2)) : part);
         function HelpChat({ lang, setActiveView, activeView, setSelectedCompetencyId }) {
           const [isOpen, setIsOpen] = useState(false);
           const [messages, setMessages] = useState([]);
@@ -10684,9 +10753,9 @@ Weight more important goals higher!`
           // Kontextsensitive Willkommensnachricht
           const getWelcomeMessage = () => {
             const contextMsg = {
-              team: { de: 'Du bist im Team-Bereich. Brauchst du Hilfe beim Einladen oder Link erstellen?', it: 'Sei nella sezione team. Hai bisogno di aiuto per invitare o creare link?', en: 'You\'re in the team section. Need help inviting or creating links?' },
+              teamoverview: { de: 'Du bist im Team-Bereich. Brauchst du Hilfe beim Einladen oder Link erstellen?', it: 'Sei nella sezione team. Hai bisogno di aiuto per invitare o creare link?', en: 'You\'re in the team section. Need help inviting or creating links?' },
               formular: { de: 'Du füllst gerade eine Bewertung aus. Frag mich zu den BARS-Leveln!', it: 'Stai compilando una valutazione. Chiedimi dei livelli BARS!', en: 'You\'re filling out an appraisal. Ask me about BARS levels!' },
-              teamcalibration: { de: 'Willkommen zur Kalibrierung! Ich erkläre dir gerne das 9-Box Grid.', it: 'Benvenuto alla calibrazione! Ti spiego volentieri il 9-Box Grid.', en: 'Welcome to calibration! I\'ll gladly explain the 9-Box Grid.' },
+              teamcalibration: { de: 'Willkommen zur Kalibrierung! Ich erkläre dir gerne Heatmap und Warnungen.', it: 'Benvenuto alla calibrazione! Ti spiego volentieri heatmap e avvisi.', en: 'Welcome to calibration! I\'ll gladly explain the heatmap and the warnings.' },
               zielvereinbarung: { de: 'Du bist bei den Zielen. Soll ich SMART erklären?', it: 'Sei negli obiettivi. Devo spiegare SMART?', en: 'You\'re in goals. Shall I explain SMART?' },
               hrdashboard: { de: 'Du bist im HR Dashboard. Ich kann dir beim Export helfen!', it: 'Sei nella Dashboard HR. Posso aiutarti con l\'export!', en: 'You\'re in the HR Dashboard. I can help with exports!' }
             };
@@ -10797,7 +10866,7 @@ Weight more important goals higher!`
             }
             
             // === WORKFLOW: 9-BOX GRID ===
-            if (input.match(/9.?box|nine.?box|quadrant|bubble.*chart|grid|verteilung|distribu/)) {
+            if (NW_SHOW_9BOX && input.match(/9.?box|nine.?box|quadrant|bubble.*chart|grid|verteilung|distribu/)) { // 9-Box ist ausgeblendet: nicht mehr erklären
               const ans = WF.nineBox[lang] || WF.nineBox.de;
               return {
                 text: `${ans.title}\n\n${ans.text}`,
@@ -10810,7 +10879,7 @@ Weight more important goals higher!`
               const ans = WF.smartGoals[lang] || WF.smartGoals.de;
               return {
                 text: `${ans.title}\n\n${ans.text}`,
-                actions: [{ label: lang === 'de' ? 'Zielvereinbarung' : lang === 'it' ? 'Obiettivi' : 'Goals', action: () => { setActiveView('zielvereinbarung'); setIsOpen(false); }}]
+                actions: [{ label: lang === 'de' ? 'Zur Team-Übersicht' : lang === 'it' ? 'Alla panoramica team' : 'To team overview', action: () => { setActiveView('teamoverview'); setIsOpen(false); }}]
               };
             }
             
@@ -10837,7 +10906,7 @@ Weight more important goals higher!`
             // === KONTEXT-SENSITIVITÄT: Proaktive Tipps je nach View ===
             if (input.match(/tipp|tip|consiglio|wo bin ich|where am i|dove sono/)) {
               const contextTips = {
-                team: { de: '**Du bist im Team-Bereich**\n\nHier kannst du:\n• Mitarbeiter anlegen\n• Selbstreflexions-Links erstellen\n• Bewertungen starten\n\nTipp: Klicke im ⋯-Menü auf „Selbstreflexion-Link kopieren“, um einen Link zu generieren!', it: '**Sei nella sezione team**\n\nQui puoi:\n• Creare collaboratori\n• Generare link autovalutazione\n• Avviare valutazioni\n\nSuggerimento: Clicca su „Copia link autovalutazione“ nel menu ⋯ per generare un link!', en: '**You\'re in the team section**\n\nHere you can:\n• Create employees\n• Generate self-reflection links\n• Start appraisals\n\nTip: Click “Copy self-reflection link” in the ⋯ menu to generate a link!' },
+                teamoverview: { de: '**Du bist im Team-Bereich**\n\nHier kannst du:\n• Mitarbeiter anlegen\n• Selbstreflexions-Links erstellen\n• Bewertungen starten\n\nTipp: Klicke im ⋯-Menü auf „Selbstreflexion-Link kopieren“, um einen Link zu generieren!', it: '**Sei nella sezione team**\n\nQui puoi:\n• Creare collaboratori\n• Generare link autovalutazione\n• Avviare valutazioni\n\nSuggerimento: Clicca su „Copia link autovalutazione“ nel menu ⋯ per generare un link!', en: '**You\'re in the team section**\n\nHere you can:\n• Create employees\n• Generate self-reflection links\n• Start appraisals\n\nTip: Click “Copy self-reflection link” in the ⋯ menu to generate a link!' },
                 formular: { de: '**Du füllst eine Bewertung aus**\n\nTipps:\n• Level 3 ist die Baseline (nicht schlecht!)\n• Nutze "Entwurf" für mehrtägige Bewertungen\n• Konkrete Beispiele in Freitexten nennen', it: '**Stai compilando una valutazione**\n\nSuggerimenti:\n• Livello 3 è la baseline (non negativo!)\n• Usa "Bozza" per valutazioni su più giorni\n• Cita esempi concreti nei testi liberi', en: '**You\'re filling out an appraisal**\n\nTips:\n• Level 3 is the baseline (not bad!)\n• Use "Draft" for multi-day evaluations\n• Mention concrete examples in free text' },
                 teamcalibration: { de: '**Du bist in der Kalibrierung**\n\nTipps:\n• Achte auf "Killer Criteria" Warnungen\n• Solid Backbone (Rating 3) ist das Rückgrat\n• Nutze die Peer-Learning Matches!', it: '**Sei nella calibrazione**\n\nSuggerimenti:\n• Fai attenzione agli avvisi "Killer Criteria"\n• Solid Backbone (Rating 3) è la spina dorsale\n• Usa i match Peer-Learning!', en: '**You\'re in calibration**\n\nTips:\n• Watch for "Killer Criteria" warnings\n• Solid Backbone (Rating 3) is the backbone\n• Use the Peer-Learning matches!' }
               };
@@ -10997,9 +11066,9 @@ Weight more important goals higher!`
             // === FALLBACK ===
             return {
               text: lang === 'de' 
-                ? `Dazu habe ich keine spezifische Antwort.\n\n**Versuch es mit:**\n• "Selbstreflexion starten"\n• "Entwurf vs. Abschließen"\n• "BARS Level erklärt"\n• "9-Box Grid"\n• Name einer Kompetenz\n\nOder tippe "Hilfe" für eine Übersicht!`
-                : lang === 'it' ? `Non ho una risposta specifica.\n\n**Prova con:**\n• "Avviare autovalutazione"\n• "Bozza vs. Completare"\n• "Livelli BARS spiegati"\n• "9-Box Grid"\n• Nome di una competenza\n\nOppure scrivi "Aiuto" per una panoramica!`
-                : `I don't have a specific answer for that.\n\n**Try:**\n• "Start self-reflection"\n• "Draft vs. Complete"\n• "BARS levels explained"\n• "9-Box Grid"\n• Name of a competency\n\nOr type "Help" for an overview!`,
+                ? `Dazu habe ich keine spezifische Antwort.\n\n**Versuch es mit:**\n• "Selbstreflexion starten"\n• "Entwurf vs. Abschließen"\n• "BARS Level erklärt"\n• Name einer Kompetenz\n\nOder tippe "Hilfe" für eine Übersicht!`
+                : lang === 'it' ? `Non ho una risposta specifica.\n\n**Prova con:**\n• "Avviare autovalutazione"\n• "Bozza vs. Completare"\n• "Livelli BARS spiegati"\n• Nome di una competenza\n\nOppure scrivi "Aiuto" per una panoramica!`
+                : `I don't have a specific answer for that.\n\n**Try:**\n• "Start self-reflection"\n• "Draft vs. Complete"\n• "BARS levels explained"\n• Name of a competency\n\nOr type "Help" for an overview!`,
               actions: getQuickActions()
             };
           };
@@ -11101,7 +11170,7 @@ Weight more important goals higher!`
                       React.createElement('p', { 
                         className: 'text-sm whitespace-pre-line',
                         style: { lineHeight: '1.5' }
-                      }, msg.text),
+                      }, nwChatText(msg.text)),
                       msg.actions && msg.actions.length > 0 && React.createElement('div', { className: 'mt-2 flex flex-wrap gap-1.5' },
                         ...msg.actions.map((action, i) => 
                           React.createElement('button', {
@@ -11222,7 +11291,9 @@ Weight more important goals higher!`
           useEffect(() => {
             const prev = navRef.current;
             if (prev.view === activeView && prev.area === competencyArea) return;
-            if (!prev.skip) setNavHistory(h => [...h, { view: prev.view, area: prev.area }].slice(-30));
+            // Bögen und die Einzelansicht einer Selbstreflexion sind kein Ziel für „Zurück“: Ihr Kontext ist nach dem
+            // Schließen weg, „Zurück“ würde sonst in einen leeren Bogen ohne Speichern-Knöpfe führen.
+            if (!prev.skip && !['formular', 'zielvereinbarung', 'viewSelfAssessment'].includes(prev.view)) setNavHistory(h => [...h, { view: prev.view, area: prev.area }].slice(-30));
             navRef.current = { view: activeView, area: competencyArea, skip: false };
           }, [activeView, competencyArea]);
           // Seitenwechsel beginnt immer oben: Der Inhaltsbereich (<main>) scrollt selbst und behielt sonst die Position
@@ -11234,7 +11305,8 @@ Weight more important goals higher!`
             nwGlossHide();
           }, [activeView, competencyArea]);
           // Formulare: vor dem Verlassen nachfragen (nicht gespeicherte Eingaben)
-          const confirmLeaveForm = async () => !(activeView === 'formular' || activeView === 'zielvereinbarung') ||
+          const confirmLeaveForm = async () => !(activeView === 'formular' || activeView === 'zielvereinbarung' || activeView === 'mySelfReflection') ||
+            (typeof window.__nwFormDirty === 'function' && !window.__nwFormDirty()) ||
             await nwConfirm({ danger: true,
               title: getText(lang, 'Formular verlassen?', 'Lasciare il modulo?', 'Leave the form?'),
               text: getText(lang, 'Nicht gespeicherte Eingaben gehen verloren.', 'Le modifiche non salvate andranno perse.', 'Unsaved input will be lost.'),
@@ -12996,8 +13068,8 @@ Weight more important goals higher!`
                 pdfHTML += '<tr>';
                 pdfHTML += '<td style="border: 1px solid #C9CDE3; padding: 5px; text-align: center;">' + (i+1) + '</td>';
                 pdfHTML += '<td style="border: 1px solid #C9CDE3; padding: 5px;">' + escapeHtml(g.name || g.n || '–') + '</td>';
-                pdfHTML += '<td style="border: 1px solid #C9CDE3; padding: 5px; text-align: center;">' + (g.weight || g.w || 0) + '%</td>';
-                pdfHTML += '<td style="border: 1px solid #C9CDE3; padding: 5px; text-align: center; font-weight: bold; color: ' + achColor + ';">' + ach + '%</td>';
+                pdfHTML += '<td style="border: 1px solid #C9CDE3; padding: 5px; text-align: center;">' + escapeHtml(String(g.weight || g.w || 0)) + '%</td>';
+                pdfHTML += '<td style="border: 1px solid #C9CDE3; padding: 5px; text-align: center; font-weight: bold; color: ' + achColor + ';">' + escapeHtml(String(ach)) + '%</td>';
                 pdfHTML += '</tr>';
               });
               pdfHTML += '</tbody></table></div>';
@@ -13128,13 +13200,13 @@ Weight more important goals higher!`
             
             // === FEEDBACK-FRAGEN (Q1-Q7) ===
             const feedbackQuestions = [
-              {key: 'feedbackQ1', label: lang === 'de' ? 'Was lief gut in der Zusammenarbeit?' : 'What went well?'},
-              {key: 'feedbackQ2', label: lang === 'de' ? 'Was könnte verbessert werden?' : 'What could be improved?'},
-              {key: 'feedbackQ3', label: lang === 'de' ? 'Welche Unterstützung wird benötigt?' : 'What support is needed?'},
-              {key: 'feedbackQ4', label: lang === 'de' ? 'Welche Weiterbildung ist geplant?' : 'What training is planned?'},
-              {key: 'feedbackQ5', label: lang === 'de' ? 'Karrierewünsche?' : 'Career aspirations?'},
-              {key: 'feedbackQ6', label: lang === 'de' ? 'Sonstiges Feedback?' : 'Other feedback?'},
-              {key: 'feedbackQ7', label: lang === 'de' ? 'Gesamtzufriedenheit (1-10)' : 'Overall satisfaction (1-10)'}
+              {key: 'feedbackQ1', label: (FORM_TEXT[lang] || FORM_TEXT.de).feedbackQ1},
+              {key: 'feedbackQ2', label: (FORM_TEXT[lang] || FORM_TEXT.de).feedbackQ2},
+              {key: 'feedbackQ3', label: (FORM_TEXT[lang] || FORM_TEXT.de).feedbackQ3},
+              {key: 'feedbackQ4', label: (FORM_TEXT[lang] || FORM_TEXT.de).feedbackQ4},
+              {key: 'feedbackQ5', label: (FORM_TEXT[lang] || FORM_TEXT.de).feedbackQ5},
+              {key: 'feedbackQ6', label: (FORM_TEXT[lang] || FORM_TEXT.de).feedbackQ6},
+              {key: 'feedbackQ7', label: (FORM_TEXT[lang] || FORM_TEXT.de).feedbackQ7}
             ];
             
             const hasFeedback = feedbackQuestions.some(q => formData[q.key]);
@@ -13145,9 +13217,9 @@ Weight more important goals higher!`
                 const value = formData[q.key];
                 if (value) {
                   pdfHTML += '<div style="margin-bottom: 8px;">';
-                  pdfHTML += '<p style="margin: 0 0 3px 0; font-weight: bold; color: #5F6377; font-size: 9pt;">' + q.label + '</p>';
+                  pdfHTML += '<p style="margin: 0 0 3px 0; font-weight: bold; color: #5F6377; font-size: 9pt;">' + escapeHtml(q.label) + '</p>';
                   if (q.key === 'feedbackQ7') {
-                    pdfHTML += '<p style="margin: 0; font-size: 14pt; font-weight: bold; color: #243186;">' + value + '/10</p>';
+                    pdfHTML += '<p style="margin: 0; font-size: 14pt; font-weight: bold; color: #243186;">' + escapeHtml(String(value)) + ' / 5</p>';
                   } else {
                     pdfHTML += '<p style="margin: 0; font-size: 9pt; color: #1C1F2E; white-space: pre-wrap; background: #FFFFFF; padding: 5px; border-radius: 3px;">' + escapeHtml(value) + '</p>';
                   }
@@ -13314,8 +13386,8 @@ Weight more important goals higher!`
                 const achColor = ach >= 100 ? '#2F7A48' : (ach >= 80 ? '#243186' : '#9A6414');
                 html += '<tr><td style="padding: 6px; border: 1px solid #E6E8F2; text-align: center;">' + (i+1) + '</td>';
                 html += '<td style="padding: 6px; border: 1px solid #E6E8F2;">' + escapeHtml(g.name || g.n || '–') + '</td>';
-                html += '<td style="padding: 6px; border: 1px solid #E6E8F2; text-align: center;">' + (g.weight || g.w || 0) + '%</td>';
-                html += '<td style="padding: 6px; border: 1px solid #E6E8F2; text-align: center; font-weight: bold; color: ' + achColor + ';">' + ach + '%</td></tr>';
+                html += '<td style="padding: 6px; border: 1px solid #E6E8F2; text-align: center;">' + escapeHtml(String(g.weight || g.w || 0)) + '%</td>';
+                html += '<td style="padding: 6px; border: 1px solid #E6E8F2; text-align: center; font-weight: bold; color: ' + achColor + ';">' + escapeHtml(String(ach)) + '%</td></tr>';
               });
               html += '</table></div>';
             }
@@ -13432,13 +13504,13 @@ Weight more important goals higher!`
             
             // Feedback-Fragen
             const feedbackQuestions = [
-              {key: 'feedbackQ1', label: 'Was lief gut in der Zusammenarbeit?'},
-              {key: 'feedbackQ2', label: 'Was könnte verbessert werden?'},
-              {key: 'feedbackQ3', label: 'Welche Unterstützung wird benötigt?'},
-              {key: 'feedbackQ4', label: 'Welche Weiterbildung ist geplant?'},
-              {key: 'feedbackQ5', label: 'Karrierewünsche?'},
-              {key: 'feedbackQ6', label: 'Sonstiges Feedback?'},
-              {key: 'feedbackQ7', label: 'Gesamtzufriedenheit (1-10)'}
+              {key: 'feedbackQ1', label: (FORM_TEXT[lang] || FORM_TEXT.de).feedbackQ1},
+              {key: 'feedbackQ2', label: (FORM_TEXT[lang] || FORM_TEXT.de).feedbackQ2},
+              {key: 'feedbackQ3', label: (FORM_TEXT[lang] || FORM_TEXT.de).feedbackQ3},
+              {key: 'feedbackQ4', label: (FORM_TEXT[lang] || FORM_TEXT.de).feedbackQ4},
+              {key: 'feedbackQ5', label: (FORM_TEXT[lang] || FORM_TEXT.de).feedbackQ5},
+              {key: 'feedbackQ6', label: (FORM_TEXT[lang] || FORM_TEXT.de).feedbackQ6},
+              {key: 'feedbackQ7', label: (FORM_TEXT[lang] || FORM_TEXT.de).feedbackQ7}
             ];
             
             const hasFeedback = feedbackQuestions.some(q => formData[q.key]);
@@ -13449,9 +13521,9 @@ Weight more important goals higher!`
                 const value = formData[q.key];
                 if (value) {
                   html += '<div style="margin-bottom: 8px;">';
-                  html += '<p style="margin: 0 0 3px 0; font-weight: bold; color: #5F6377; font-size: 10px;">' + q.label + '</p>';
+                  html += '<p style="margin: 0 0 3px 0; font-weight: bold; color: #5F6377; font-size: 10px;">' + escapeHtml(q.label) + '</p>';
                   if (q.key === 'feedbackQ7') {
-                    html += '<p style="margin: 0; font-size: 16px; font-weight: bold; color: #243186;">' + value + '/10</p>';
+                    html += '<p style="margin: 0; font-size: 16px; font-weight: bold; color: #243186;">' + escapeHtml(String(value)) + ' / 5</p>';
                   } else {
                     html += '<p style="margin: 0; font-size: 10px; color: #1C1F2E; white-space: pre-wrap; background: #FFFFFF; padding: 5px; border-radius: 3px;">' + escapeHtml(value) + '</p>';
                   }
@@ -14790,6 +14862,8 @@ Weight more important goals higher!`
           const saveTeamAppraisal = async (appraisal) => {
             if (!user || !db) {
               addDebugLog('error', 'Speichern fehlgeschlagen: ' + (!user ? 'Kein User' : 'Keine DB'));
+              // Nicht still scheitern (z. B. in einem anderen Tab abgemeldet): Der Bogen bleibt offen, nichts geht verloren.
+              showToast(getText(lang, 'Nicht gespeichert: Du bist nicht mehr angemeldet. Lass dieses Fenster offen, melde dich in einem neuen Tab an und speichere dann erneut.', 'Non salvato: non sei più connesso. Lascia aperta questa finestra, accedi in una nuova scheda e salva di nuovo.', 'Not saved: you are no longer signed in. Keep this window open, sign in in a new tab and save again.'), 'error');
               return;
             }
             
@@ -14847,7 +14921,16 @@ Weight more important goals higher!`
               
               // === SMART-SYNC: Termin automatisch übernehmen ===
               // Wenn im Formular ein Datum eingetragen ist, sync es zum teamMember
-              if (appraisalWithType.formData?.date && appraisalWithType.employeeId) {
+              // Ein von Hand geplanter Termin bleibt stehen: übernommen wird das Bogen-Datum nur, wenn es noch keinen
+              // Termin gibt, der Termin schon aus einem Bogen stammt oder das Datum im Bogen bewusst geändert wurde.
+              // Bögen aus früheren Jahren (HR bearbeitet Altbestand) fassen den aktuellen Termin nie an.
+              const nwSyncMember = teamMembers.find(m => m.id === appraisalWithType.employeeId) || allCompanyMembers.find(m => m.id === appraisalWithType.employeeId);
+              const nwSyncToday = new Date().toISOString().split('T')[0];
+              const nwSyncChanged = existingData ? ((existingData.formData && existingData.formData.date) !== appraisalWithType.formData?.date) : (appraisalWithType.formData?.date !== nwSyncToday);
+              const nwSyncCycle = nwDocCycle(appraisalWithType);
+              const nwSyncAllowed = nwSyncCycle === nwCurrentCycleYear() &&
+                (!nwSyncMember || !nwSyncMember.scheduledAt || nwSyncMember.scheduledSource === 'form' || nwSyncChanged);
+              if (nwSyncAllowed && appraisalWithType.formData?.date && appraisalWithType.employeeId) {
                 try {
                   const dateStr = appraisalWithType.formData.date;
                   // Versuche das Datum zu parsen (Format: YYYY-MM-DD oder mit Zeit)
@@ -15947,41 +16030,62 @@ Best regards`
                 React.createElement('div', { className: 'flex min-h-[46px] items-center gap-2.5 border-b border-line-2 px-4 py-2' },
                   React.createElement(UserPlus, { size: 16, className: 'text-nw-blue', 'aria-hidden': true }),
                   React.createElement('h2', { className: 'text-base font-semibold text-nw-blue' }, 
-                    lang === 'de' ? 'Neuen Mitarbeiter hinzufügen' : 'Add new employee'
+                    getText(lang, 'Neuen Mitarbeiter hinzufügen', 'Aggiungi nuovo collaboratore', 'Add new employee')
                   )
                 ),
                 React.createElement('div', { className: 'flex flex-wrap gap-2 items-center p-4' },
                   React.createElement('input', { 
-                    id: 'add-name', type: 'text', 
-                    placeholder: lang === 'de' ? 'Name *' : 'Name *',
+                    id: 'add-name', type: 'text', maxLength: 80, autoComplete: 'off',
+                    'aria-label': getText(lang, 'Name (Pflichtfeld)', 'Nome (obbligatorio)', 'Name (required)'),
+                    onKeyDown: (ev) => { if (ev.key === 'Enter') document.getElementById('add-submit').click(); },
+                    placeholder: getText(lang, 'Vor- und Nachname *', 'Nome e cognome *', 'First and last name *'),
                     className: 'rounded-lg border border-line bg-white text-ink placeholder:text-ink-60 h-9 coarse:h-11 text-sm px-3 transition-[border-color,box-shadow] duration-fast focus:border-nw-blue focus:shadow-[0_0_0_3px_#F2F3F8] focus:outline-none flex-1 min-w-[150px]' 
                   }),
                   React.createElement('input', { 
-                    id: 'add-pos', type: 'text', 
-                    placeholder: lang === 'de' ? 'Position *' : 'Position *',
+                    id: 'add-pos', type: 'text', maxLength: 80, autoComplete: 'off',
+                    'aria-label': getText(lang, 'Position (Pflichtfeld)', 'Posizione (obbligatoria)', 'Position (required)'),
+                    onKeyDown: (ev) => { if (ev.key === 'Enter') document.getElementById('add-submit').click(); },
+                    placeholder: getText(lang, 'Position *', 'Posizione *', 'Position *'),
                     className: 'rounded-lg border border-line bg-white text-ink placeholder:text-ink-60 h-9 coarse:h-11 text-sm px-3 transition-[border-color,box-shadow] duration-fast focus:border-nw-blue focus:shadow-[0_0_0_3px_#F2F3F8] focus:outline-none flex-1 min-w-[150px]' 
                   }),
                   React.createElement('input', { 
-                    id: 'add-email', type: 'email', 
+                    id: 'add-email', type: 'email', maxLength: 120, autoComplete: 'off',
+                    'aria-label': getText(lang, 'E-Mail (freiwillig)', 'E-mail (facoltativa)', 'Email (optional)'),
+                    onKeyDown: (ev) => { if (ev.key === 'Enter') document.getElementById('add-submit').click(); },
                     placeholder: getText(lang, 'E-Mail (optional)', 'Email (opzionale)', 'Email (optional)'),
                     className: 'rounded-lg border border-line bg-white text-ink placeholder:text-ink-60 h-9 coarse:h-11 text-sm px-3 transition-[border-color,box-shadow] duration-fast focus:border-nw-blue focus:shadow-[0_0_0_3px_#F2F3F8] focus:outline-none flex-1 min-w-[180px]' 
                   }),
                   React.createElement('button', {
-                    onClick: () => {
-                      const name = document.getElementById('add-name').value.trim();
-                      const position = document.getElementById('add-pos').value.trim();
-                      const email = document.getElementById('add-email').value.trim();
-                      if (name && position) {
-                        addTeamMember({ name, position, email });
-                        document.getElementById('add-name').value = '';
-                        document.getElementById('add-pos').value = '';
-                        document.getElementById('add-email').value = '';
-                      } else {
-                        showToast(lang === 'de' ? 'Name und Position sind Pflichtfelder' : 'Name and position required', 'warning');
+                    id: 'add-submit',
+                    onClick: async () => {
+                      const name = document.getElementById('add-name').value.trim().replace(/\s+/g, ' ').slice(0, 80);
+                      const position = document.getElementById('add-pos').value.trim().replace(/\s+/g, ' ').slice(0, 80);
+                      const email = document.getElementById('add-email').value.trim().toLowerCase().slice(0, 120);
+                      if (!name || !position) {
+                        showToast(getText(lang, 'Name und Position sind Pflichtfelder', 'Nome e posizione sono obbligatori', 'Name and position required'), 'warning');
+                        document.getElementById(name ? 'add-pos' : 'add-name').focus();
+                        return;
                       }
+                      // E-Mail ist freiwillig; wenn angegeben, muss sie gültig sein (sonst scheitern später Link und Teilen)
+                      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                        showToast(getText(lang, 'Die E-Mail-Adresse ist nicht gültig. Bitte korrigieren oder leer lassen.', 'L\'indirizzo e-mail non è valido. Correggilo o lascialo vuoto.', 'The email address is not valid. Please correct it or leave it empty.'), 'warning');
+                        document.getElementById('add-email').focus();
+                        return;
+                      }
+                      // Doppelt angelegte Mitarbeiter lassen sich später nicht zusammenführen: vorher nachfragen
+                      const twin = teamMembers.find(m => String(m.name || '').trim().toLowerCase() === name.toLowerCase() || (email && String(m.email || '').trim().toLowerCase() === email));
+                      if (twin && !(await nwConfirm({
+                        title: getText(lang, 'Mitarbeiter gibt es schon', 'Collaboratore già presente', 'Employee already exists'),
+                        text: getText(lang, `„${twin.name}“ steht bereits in deinem Team${twin.email && email && String(twin.email).toLowerCase() === email ? ' (gleiche E-Mail-Adresse)' : ''}. Trotzdem ein zweites Mal anlegen?`, `«${twin.name}» è già nel tuo team. Aggiungerlo comunque una seconda volta?`, `"${twin.name}" is already in your team. Add a second time anyway?`),
+                        okLabel: getText(lang, 'Trotzdem anlegen', 'Aggiungi comunque', 'Add anyway'),
+                        cancelLabel: getText(lang, 'Abbrechen', 'Annulla', 'Cancel') }))) return;
+                      addTeamMember({ name, position, email });
+                      document.getElementById('add-name').value = '';
+                      document.getElementById('add-pos').value = '';
+                      document.getElementById('add-email').value = '';
                     },
                     className: nwBtnClass('primary', 'lg')
-                  }, React.createElement(UserPlus, { size: 16, 'aria-hidden': true }), lang === 'de' ? 'Hinzufügen' : 'Add')
+                  }, React.createElement(UserPlus, { size: 16, 'aria-hidden': true }), getText(lang, 'Hinzufügen', 'Aggiungi', 'Add'))
                 )
               ),
               
@@ -16530,7 +16634,7 @@ Best regards`
                           },
                             // Klickbarer Header-Bereich für Navigation
                             React.createElement('div', { 
-                              onClick: () => startTeamAppraisal(member.id, status.review && status.review.period != null && status.review.period !== '' ? status.review.period : teamYear, status.review || null),
+                              onClick: () => startTeamAppraisal(member.id, status.reviewDigital && status.reviewDigital.period != null && status.reviewDigital.period !== '' ? status.reviewDigital.period : teamYear, status.reviewDigital || null),
                               className: 'cursor-pointer'
                             },
                               React.createElement('div', { className: 'flex items-center gap-3 mb-2' },
@@ -16628,7 +16732,7 @@ Best regards`
                           },
                             // Klickbarer Header-Bereich für Navigation
                             React.createElement('div', { 
-                              onClick: () => startTeamGoalSetting(member.id, status.goals && status.goals.period != null && status.goals.period !== '' ? status.goals.period : String(Number(teamYear) + 1), status.goals || null),
+                              onClick: () => startTeamGoalSetting(member.id, status.goalsDigital && status.goalsDigital.period != null && status.goalsDigital.period !== '' ? status.goalsDigital.period : String(Number(teamYear) + 1), status.goalsDigital || null),
                               className: 'cursor-pointer'
                             },
                               React.createElement('div', { className: 'flex items-center gap-3 mb-2' },
@@ -17495,24 +17599,51 @@ Best regards`
                 }),
                 isHRAdmin && React.createElement('button', {
                   onClick: () => {
-                    const imported = [];
-                    allCompanyAppraisals.forEach((a, j) => {
-                      if ((a.type === 'review' || !a.type) && a.gpsScore > 0) {
-                        imported.push({ 
-                          id: Date.now() + j, 
-                          name: a.employeeName || (a.formData ? a.formData.employee : '') || 'N/A', 
-                          position: (a.formData ? a.formData.position : '') || '', 
-                          baseSalary: 0, 
-                          currentBonus: 0, 
-                          gpsScore: a.gpsScore || 0, 
-                          increasePercent: 0, 
-                          newBonus: 0 
-                        });
-                      }
+                    // Zusammenführen statt Ersetzen: Bestehende Zeilen (Gehalt, Bonus, Erhöhung) bleiben unverändert,
+                    // nur der GPS wird aktualisiert; neu hinzu kommen nur Personen, die noch nicht in der Liste stehen.
+                    // Vorher ersetzte der Knopf die ganze Liste durch leere Zeilen (alle erfassten Gehälter weg).
+                    const norm = (n) => String(n || '').trim().toLowerCase().replace(/\s+/g, ' ');
+                    const latest = new Map(); // je Person die jüngste Beurteilung, abgeschlossene vor Entwürfen
+                    allCompanyAppraisals.forEach((a) => {
+                      if (!((a.type === 'review' || !a.type) && a.gpsScore > 0)) return;
+                      const name = a.employeeName || (a.formData ? a.formData.employee : '') || '';
+                      if (!norm(name)) return;
+                      const prev = latest.get(norm(name));
+                      const better = !prev || ((a.status === 'completed') - (prev.status === 'completed')) > 0 ||
+                        ((a.status === 'completed') === (prev.status === 'completed') && String(a.updatedAt || a.createdAt || '') > String(prev.updatedAt || prev.createdAt || ''));
+                      if (better) latest.set(norm(name), a);
                     });
-                    devLog('📥 Import aus Reviews:', imported.length, 'Mitarbeiter');
-                    setCompEmployees(imported);
-                    triggerAutoSave(compBudget, imported);
+                    let added = 0, updated = 0;
+                    const merged = compEmployees.map((emp) => {
+                      const a = latest.get(norm(emp.name));
+                      if (!a) return emp;
+                      latest.delete(norm(emp.name));
+                      if (emp.gpsScore === a.gpsScore) return emp;
+                      updated++;
+                      return { ...emp, gpsScore: a.gpsScore || 0 };
+                    });
+                    let j = 0;
+                    latest.forEach((a) => {
+                      added++;
+                      merged.push({
+                        id: Date.now() + (j++),
+                        name: a.employeeName || (a.formData ? a.formData.employee : '') || 'N/A',
+                        position: (a.formData ? a.formData.position : '') || '',
+                        baseSalary: 0,
+                        currentBonus: 0,
+                        gpsScore: a.gpsScore || 0,
+                        increasePercent: 0,
+                        newBonus: 0
+                      });
+                    });
+                    devLog('📥 Import aus Reviews:', added, 'neu,', updated, 'GPS aktualisiert');
+                    if (added === 0 && updated === 0) {
+                      showToast(getText(lang, 'Alles aktuell: keine neuen Personen, kein geänderter GPS.', 'Tutto aggiornato: nessuna nuova persona, nessun GPS modificato.', 'Up to date: no new people, no changed GPS.'), 'info');
+                      return;
+                    }
+                    setCompEmployees(merged);
+                    triggerAutoSave(compBudget, merged);
+                    showToast(getText(lang, `Import: ${added} neu, ${updated} GPS aktualisiert. Erfasste Gehälter und Boni bleiben unverändert.`, `Import: ${added} nuovi, ${updated} GPS aggiornati. Stipendi e bonus restano invariati.`, `Import: ${added} new, ${updated} GPS updated. Entered salaries and bonuses stay unchanged.`), 'success');
                   },
                   className: 'inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap border font-medium leading-none transition-[color,background-color,border-color,opacity,transform] duration-fast hover:scale-[1.02] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100 disabled:active:scale-100 bg-nw-blue text-white hover:bg-nw-blue-90 border-transparent h-8 px-3 text-sm gap-2 rounded-lg coarse:h-10'
                 }, lang === 'de' ? 'Import aus Reviews' : lang === 'it' ? 'Importa da Reviews' : 'Import from Reviews'),
@@ -21976,8 +22107,9 @@ Best regards`
                                     'aria-label': getText(lang, 'Ansehen', 'Visualizza', 'View')
                                   }, React.createElement(Eye, { size: 14, 'aria-hidden': true })),
                                   React.createElement(NwRowMenu, { label: getText(lang, 'Weitere Aktionen', 'Altre azioni', 'More actions') },
-                                  // Im Formular bearbeiten Button (öffnet AppraisalForm)
-                                  React.createElement('button', {
+                                  // Im Formular bearbeiten: Beurteilung → Beurteilungsbogen, Zielvereinbarung → Zielbogen.
+                                  // Selbstreflexionen und PDF-Uploads haben keinen Bogen für HR (sonst würde das Dokument umgeschrieben).
+                                  nwDocKind(a) !== 'other' && React.createElement('button', {
                                     onClick: () => {
                                       devLog('🔧 HR Edit - Originaldaten:', a);
                                       devLog('   - coreScores:', a.coreScores);
@@ -21993,6 +22125,7 @@ Best regards`
                                         appraisalId: a.id || a.docId, // WICHTIG: ID für Update
                                         period: a.period || new Date().getFullYear(),
                                         existingData: a, // Die komplette Beurteilung als existingData
+                                        type: nwDocKind(a), // 'review' | 'goals': der Bogen prüft das (nwCtxFits)
                                         isHREdit: true, // Markierung dass HR Admin bearbeitet
                                         // WICHTIG: Manager-Referenz beibehalten damit FK Zugriff behält!
                                         managerId: a.managerId || a.userId || null,
@@ -22001,8 +22134,8 @@ Best regards`
                                       devLog('🔧 HR Edit - TeamContext wird gespeichert:', teamContext);
                                       // WICHTIG: safeLocalStorage.setItem macht bereits JSON.stringify!
                                       safeLocalStorage.setItem('nw_current_employee', teamContext);
-                                      // Wechsle zur Formular-Ansicht
-                                      setActiveView('formular');
+                                      // Wechsle zum passenden Bogen
+                                      setActiveView(nwDocKind(a) === 'goals' ? 'zielvereinbarung' : 'formular');
                                     },
                                     role: 'menuitem', type: 'button',
                                     className: NW_MENU_ITEM,
@@ -22901,8 +23034,8 @@ Best regards`
                   ),
                   React.createElement('p', { className: "text-warn mb-4 leading-relaxed" },
                     lang === 'de' 
-                      ? 'Um Bubble Chart, Heatmap und Warnungen zu sehen, müssen zuerst Performance Reviews mit GPS-Bewertung für deine Team-Mitglieder erstellt werden.'
-                      : 'Per visualizzare Bubble Chart, Heatmap e avvisi, devono prima essere create le Performance Review con valutazione GPS per i membri del team.'
+                      ? 'Um Heatmap und Warnungen zu sehen, müssen zuerst Performance Reviews mit GPS-Bewertung für deine Team-Mitglieder erstellt werden.'
+                      : 'Per visualizzare heatmap e avvisi, devono prima essere create le Performance Review con valutazione GPS per i membri del team.'
                   ),
                   // Checkliste
                   React.createElement('div', { className: "bg-white rounded-card p-4 mb-4 text-left border border-warn/30" },
@@ -24510,7 +24643,7 @@ Best regards`
                   getText(lang, 'Team-Übersicht', 'Panoramica team', 'Team Overview')
                 ),
                 reviewsWithGPS.length > 0 && React.createElement('button', {
-                  onClick: () => setActiveView('formular'),
+                  onClick: () => setActiveView('teamoverview'), // nie mit liegen gebliebenem Bogen-Kontext in den Bogen springen
                   className: "inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap border font-medium leading-none transition-[color,background-color,border-color,opacity,transform] duration-fast hover:scale-[1.02] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100 disabled:active:scale-100 bg-nw-blue text-white hover:bg-nw-blue-90 border-transparent h-8 px-3 text-sm gap-2 rounded-lg coarse:h-10"
                 },
                   React.createElement(FileText, { size: 16 }),
@@ -25184,7 +25317,7 @@ const renderDashboard = () => {
                 { num: 5, icon: React.createElement(ClipboardList, { size: 18, 'aria-hidden': true }), title: 'Beurteilung durchführen', goal: 'Leistung fair und objektiv bewerten', items: ['In der Team-Übersicht beim Mitarbeiter auf „Starten“ klicken (später „Fortsetzen“)', 'Teil B: Zielerreichung bewerten (WAS) – Erreichungsgrad in %', 'Teil C: Kompetenzen bewerten (WIE) – BARS-Skala 1-5', 'Selbstreflexion des MA erscheint links als Referenz', 'Zwischendurch „Entwurf speichern“', 'Nach dem Feedbackgespräch auf „Abschließen“ klicken'], tip: 'Die Split-Screen Ansicht zeigt links die Selbstreflexion, rechts dein Formular. Abgeschlossene Bewertungen können jederzeit bearbeitet werden.', productionNote: 'Für Produktion & Logistik: Im Gespräch fragst du zu jeder Kompetenz: „Wie schätzt du dich selbst ein?" Dokumentiere die Einschätzung des Mitarbeiters im Kommentarfeld. Dies fördert den Dialog und ermöglicht direktes Eingehen auf Abweichungen.' },
                 { num: 6, icon: React.createElement(Target, { size: 18, 'aria-hidden': true }), title: 'Zielvereinbarung erstellen', goal: 'Klare Ziele für das Folgejahr', items: ['In der Spalte „Zielvereinbarung“ auf „Erstellen“ klicken', 'SMART-Ziele formulieren', 'Gewichtung festlegen (Summe = 100%)', 'Bonus-Relevanz markieren', 'Entwicklungsmaßnahmen hinzufügen'] },
                 { num: 7, icon: React.createElement(CheckCircle2, { size: 18, 'aria-hidden': true }), title: 'Fortschritt verfolgen', goal: 'Überblick über alle Aufgaben', items: ['Die Checkliste zeigt pro Mitarbeiter 3 Status-Badges:', '• Selbstreflexion – eingegangen oder ausstehend', '• Beurteilung – erstellt oder offen', '• Zielvereinbarung – vorhanden oder fehlt', 'Graue Badges = Aktion erforderlich (anklickbar)'], productionNote: 'Für Produktion & Logistik: Das Badge „Selbstreflexion" bleibt leer – das ist korrekt, da diese mündlich im Gespräch erfolgt.' },
-                { num: 8, icon: React.createElement(TrendingUp, { size: 18, 'aria-hidden': true }), title: 'Team-Kalibrierung nutzen', goal: 'Verzerrungen vermeiden, Fairness sichern', items: ['Menü: „Team-Kalibrierung"', '9-Box Grid: Leistung (WAS) vs. Verhalten (WIE)', 'Heatmap: Kompetenz-Stärken und -Lücken im Team', 'Killer Criteria: Warnung bei toxischem Verhalten', 'Peer-Learning: Mentoring-Vorschläge'] }
+                { num: 8, icon: React.createElement(TrendingUp, { size: 18, 'aria-hidden': true }), title: 'Team-Kalibrierung nutzen', goal: 'Verzerrungen vermeiden, Fairness sichern', items: ['Menü: „Team-Kalibrierung"', 'Heatmap: Kompetenz-Stärken und -Lücken im Team', 'Killer Criteria: Warnung bei toxischem Verhalten', 'Peer-Learning: Mentoring-Vorschläge'] }
               ],
               it: [
                 { num: 1, icon: React.createElement(Lock, { size: 18, 'aria-hidden': true }), title: 'Accesso al sistema', goal: 'Ottenere accesso all\'app', items: ['Nel menu cliccare su „Panoramica team"', 'Se non registrato: selezionare „Registrati"', 'Inserire email aziendale e password (min. 6 caratteri)', 'Per visite successive: usare „Accedi"'], tip: 'La registrazione avviene direttamente da „Panoramica team" – nessun processo separato.' },
@@ -25194,7 +25327,7 @@ const renderDashboard = () => {
                 { num: 5, icon: React.createElement(ClipboardList, { size: 18, 'aria-hidden': true }), title: 'Eseguire valutazione', goal: 'Valutare in modo equo e oggettivo', items: ['In „Panoramica team" cliccare „Review" sul collaboratore', 'Parte B: Valutare raggiungimento obiettivi (COSA) – % raggiungimento', 'Parte C: Valutare competenze (COME) – Scala BARS 1-5', 'Autovalutazione del collaboratore appare a sinistra', 'Salvare regolarmente come bozza', 'Cliccare „Completa" dopo il colloquio'], tip: 'La vista Split-Screen mostra l\'autovalutazione a sinistra, il tuo modulo a destra. Le valutazioni completate possono essere modificate.', productionNote: 'Per Produzione & Logistica: Durante il colloquio chiedi per ogni competenza: „Come ti valuti?" Documenta la valutazione del collaboratore nel campo commento. Questo favorisce il dialogo e permette di affrontare subito le divergenze.' },
                 { num: 6, icon: React.createElement(Target, { size: 18, 'aria-hidden': true }), title: 'Creare accordo obiettivi', goal: 'Obiettivi chiari per l\'anno prossimo', items: ['Cliccare „Obiettivi" sul collaboratore', 'Formulare obiettivi SMART', 'Definire peso (somma = 100%)', 'Indicare rilevanza bonus', 'Aggiungere misure di sviluppo'] },
                 { num: 7, icon: React.createElement(CheckCircle2, { size: 18, 'aria-hidden': true }), title: 'Monitorare progressi', goal: 'Panoramica di tutte le attività', items: ['La checklist mostra per collaboratore 3 badge:', '• Autovalutazione – ricevuta o in attesa', '• Valutazione – creata o aperta', '• Accordo obiettivi – presente o mancante', 'Badge grigi = Azione richiesta (cliccabili)'], productionNote: 'Per Produzione & Logistica: Il badge „Autovalutazione" rimane vuoto – è corretto, poiché avviene verbalmente durante il colloquio.' },
-                { num: 8, icon: React.createElement(TrendingUp, { size: 18, 'aria-hidden': true }), title: 'Usare calibrazione team', goal: 'Evitare distorsioni, garantire equità', items: ['Menu: „Calibrazione Team"', '9-Box Grid: Prestazione (COSA) vs. Comportamento (COME)', 'Heatmap: Punti di forza e lacune nel team', 'Killer Criteria: Avviso per comportamenti tossici', 'Peer-Learning: Suggerimenti mentoring'] }
+                { num: 8, icon: React.createElement(TrendingUp, { size: 18, 'aria-hidden': true }), title: 'Usare calibrazione team', goal: 'Evitare distorsioni, garantire equità', items: ['Menu: „Calibrazione Team"', 'Heatmap: Punti di forza e lacune nel team', 'Killer Criteria: Avviso per comportamenti tossici', 'Peer-Learning: Suggerimenti mentoring'] }
               ],
               en: [
                 { num: 1, icon: React.createElement(Lock, { size: 18, 'aria-hidden': true }), title: 'System Login', goal: 'Get app access', items: ['Click „My Team" in the menu', 'If not registered: select „Register"', 'Enter company email and password (min. 6 chars)', 'For return visits: use „Sign In"'], tip: 'Registration happens directly via „My Team" – no separate process needed.' },
@@ -25204,7 +25337,7 @@ const renderDashboard = () => {
                 { num: 5, icon: React.createElement(ClipboardList, { size: 18, 'aria-hidden': true }), title: 'Conduct Evaluation', goal: 'Assess fairly and objectively', items: ['In „My Team" click „Review" on employee', 'Part B: Rate goal achievement (WHAT) – % achieved', 'Part C: Rate competencies (HOW) – BARS scale 1-5', 'Employee self-reflection appears on the left', 'Save regularly as draft', 'Click „Complete" after the feedback meeting'], tip: 'Split-Screen view shows self-reflection on left, your form on right. Completed evaluations can be edited anytime.', productionNote: 'For Production & Logistics: During the meeting ask for each competency: "How do you rate yourself?" Document the employee\'s assessment in the comment field. This promotes dialogue and allows immediate discussion of differences.' },
                 { num: 6, icon: React.createElement(Target, { size: 18, 'aria-hidden': true }), title: 'Create Goal Agreement', goal: 'Clear goals for the next year', items: ['Click „Goals" on employee', 'Formulate SMART goals', 'Set weights (sum = 100%)', 'Mark bonus relevance', 'Add development measures'] },
                 { num: 7, icon: React.createElement(CheckCircle2, { size: 18, 'aria-hidden': true }), title: 'Track Progress', goal: 'Overview of all tasks', items: ['The checklist shows 3 status badges per employee:', '• Self-reflection – received or pending', '• Review – created or open', '• Goal agreement – exists or missing', 'Gray badges = Action required (clickable)'], productionNote: 'For Production & Logistics: The "Self-reflection" badge remains empty – this is correct, as it happens verbally during the meeting.' },
-                { num: 8, icon: React.createElement(TrendingUp, { size: 18, 'aria-hidden': true }), title: 'Use Team Calibration', goal: 'Avoid bias, ensure fairness', items: ['Menu: „Team Calibration"', '9-Box Grid: Performance (WHAT) vs. Behavior (HOW)', 'Heatmap: Competency strengths and gaps', 'Killer Criteria: Warning for toxic behavior', 'Peer-Learning: Mentoring suggestions'] }
+                { num: 8, icon: React.createElement(TrendingUp, { size: 18, 'aria-hidden': true }), title: 'Use Team Calibration', goal: 'Avoid bias, ensure fairness', items: ['Menu: „Team Calibration"', 'Heatmap: Competency strengths and gaps', 'Killer Criteria: Warning for toxic behavior', 'Peer-Learning: Mentoring suggestions'] }
               ]
             };
             const steps = guideSteps[lang] || guideSteps.de;
@@ -26012,6 +26145,18 @@ const renderDashboard = () => {
             // UI States
             const [isSaving, setIsSaving] = React.useState(false);
             const [saveStatus, setSaveStatus] = React.useState(null);
+            // Ungespeicherte Eingaben merken: Die App fragt vor dem Verlassen nach (confirmLeaveForm, „Zurück“ im
+            // Mitarbeiter-Link), der Browser beim Schließen des Tabs. Zurückgesetzt nach jedem erfolgreichen Speichern.
+            const nwDirty = React.useRef(false);
+            React.useEffect(() => {
+              const mark = (ev) => { if (isGuestMode || (ev.target && ev.target.closest && ev.target.closest('main'))) nwDirty.current = true; };
+              const unload = (ev) => { if (nwDirty.current) { ev.preventDefault(); ev.returnValue = ''; } };
+              document.addEventListener('input', mark, true);
+              document.addEventListener('change', mark, true);
+              window.addEventListener('beforeunload', unload);
+              window.__nwFormDirty = () => nwDirty.current;
+              return () => { document.removeEventListener('input', mark, true); document.removeEventListener('change', mark, true); window.removeEventListener('beforeunload', unload); window.__nwFormDirty = null; };
+            }, []);
             
             // Draft-ID: Im Guest-Modus basierend auf guestEmployee.id
             const draftId = isGuestMode && guestEmployee 
@@ -26358,6 +26503,7 @@ const renderDashboard = () => {
                       setFirestoreDocId(docRef.id);
                     }
                     setLastAutoSave(new Date());
+                    nwDirty.current = false;
                     devLog('✅ Auto-Save erfolgreich');
                   }
                 } catch (err) {
@@ -26489,6 +26635,7 @@ const renderDashboard = () => {
                   DraftManager.saveDraft(draftId, { ...saveData, firestoreId: firestoreDocId });
                   
                   setSaveStatus(status === 'completed' ? 'firebase_completed' : 'firebase_draft');
+                  nwDirty.current = false;
                   devLog('💾 === SAVE COMPLETE ===');
                   
                   // USER FEEDBACK: Erfolgsmeldung anzeigen
@@ -29757,7 +29904,16 @@ const renderDashboard = () => {
                   className: 'bg-white border-b border-line px-4 py-3 flex items-center justify-between sticky top-0 z-40 no-print'
                 },
                   React.createElement('button', {
-                    onClick: () => setActiveView('guestWelcome'),
+                    onClick: async () => {
+                      if (typeof window.__nwFormDirty === 'function' && window.__nwFormDirty() && !(await nwConfirm({ danger: true,
+                        title: getText(lang, 'Zurück zur Startseite?', 'Tornare alla pagina iniziale?', 'Back to the start page?'),
+                        text: getText(lang, 'Deine letzten Eingaben sind noch nicht gespeichert. Bleib im Bogen und tippe auf „Entwurf speichern“, damit nichts verloren geht.',
+                          'Le ultime modifiche non sono ancora salvate. Resta nel modulo e tocca «Salva bozza» per non perdere nulla.',
+                          'Your latest entries are not saved yet. Stay in the form and tap "Save draft" so nothing gets lost.'),
+                        okLabel: getText(lang, 'Ohne Speichern zurück', 'Indietro senza salvare', 'Back without saving'),
+                        cancelLabel: getText(lang, 'Im Bogen bleiben', 'Resta nel modulo', 'Stay in the form') }))) return;
+                      setActiveView('guestWelcome');
+                    },
                     type: 'button', className: nwBtnClass('ghost', 'md') + ' -ml-2'
                   },
                     React.createElement(ArrowLeft, { size: 16, 'aria-hidden': true }),
@@ -30057,7 +30213,7 @@ const renderDashboard = () => {
               const loggedIn = !!(user && !user.isAnonymous);
               const tier = nwNarrow ? 'mobile' : nwWide ? 'desktop' : 'tablet';
               const overlayOpen = mobileNavOpen && tier !== 'desktop';
-              const leave = (fn) => () => { fn(); setUserMenuOpen(false); if (mobileNavOpen) nwCloseNav(); };
+              const leave = (fn) => async () => { if (!(await confirmLeaveForm())) return; fn(); setUserMenuOpen(false); if (mobileNavOpen) nwCloseNav(); };
               const open = (view) => leave(() => { setActiveView(view); setActiveScore(3); });
               // Navigation als Daten: dieselben Einträge für Seitenleiste, schmale Leiste und Schublade
               const entries = [
@@ -30230,10 +30386,10 @@ const renderDashboard = () => {
                 activeView === 'detail' && renderDetailView(),
                 activeView === 'gpsexplainer' && renderGPSExplainer(),
                 activeView === 'mySelfReflection' && React.createElement(MySelfReflectionComponent, { lang: lang, user: user }),
-                activeView === 'zielvereinbarung' && React.createElement(Zielvereinbarung, { key: nwCtxKey(safeLocalStorage.getItem('nw_current_employee', 'default')), lang: lang, onSaveTeam: saveTeamAppraisal, onCancel: () => setActiveView(isHRAdmin ? 'hrdashboard' : 'teamoverview') }),
+                activeView === 'zielvereinbarung' && React.createElement(Zielvereinbarung, { key: nwCtxKey(safeLocalStorage.getItem('nw_current_employee', 'default')), lang: lang, onSaveTeam: saveTeamAppraisal, currentUid: user && user.uid, onCancel: () => setActiveView(isHRAdmin ? 'hrdashboard' : 'teamoverview') }),
                 activeView === 'teamoverview' && renderTeamOverview(),
                 activeView === 'viewSelfAssessment' && renderViewSelfAssessment(),
-                activeView === 'formular' && React.createElement(AppraisalForm, { key: nwCtxKey(safeLocalStorage.getItem('nw_current_employee', 'default')), lang: lang, onSaveTeam: saveTeamAppraisal, onCancel: () => { safeLocalStorage.removeItem('nw_hr_edit_appraisal_id'); setActiveView(isHRAdmin ? 'hrdashboard' : 'teamoverview'); }, db: db, setActiveView: setActiveView }),
+                activeView === 'formular' && React.createElement(AppraisalForm, { key: nwCtxKey(safeLocalStorage.getItem('nw_current_employee', 'default')), lang: lang, onSaveTeam: saveTeamAppraisal, onCancel: () => { safeLocalStorage.removeItem('nw_hr_edit_appraisal_id'); setActiveView(isHRAdmin ? 'hrdashboard' : 'teamoverview'); }, db: db, setActiveView: setActiveView, currentUid: user && user.uid }),
                 activeView === 'teamcalibration' && renderTeamCalibration(),
                 activeView === 'hrdashboard' && isHRAdmin && renderHRDashboard(),
                 activeView === 'salaryreview' && (isHRAdmin || salaryReviewUserRole?.accessSalary) && renderSalaryReviewModule(),
@@ -30243,7 +30399,12 @@ const renderDashboard = () => {
             // HelpChat - Smart HR Assistant (nur für eingeloggte User)
             React.createElement(HelpChat, { 
               lang: lang, 
-              setActiveView: setActiveView, 
+              // Knöpfe im HR-Copilot wechseln die Seite wie die Seitenleiste: mit Rückfrage bei ungespeichertem Bogen,
+              // und nie in einen Bereich, den das Konto nicht sehen darf (sonst leere Seite).
+              setActiveView: async (v) => {
+                if (v === 'hrdashboard' && !isHRAdmin) { showToast(getText(lang, 'Das HR Dashboard ist nur für HR-Admins sichtbar.', 'La dashboard HR è visibile solo agli admin HR.', 'The HR dashboard is only visible to HR admins.'), 'info'); return; }
+                if (await confirmLeaveForm()) setActiveView(v);
+              }, 
               activeView: activeView,
               setSelectedCompetencyId: setSelectedCompetencyId 
             }),

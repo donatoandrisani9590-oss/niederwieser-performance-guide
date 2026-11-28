@@ -1,0 +1,184 @@
+// Audit 28.11.2026: feste Tests zu den behobenen Befunden (siehe docs/audit/AUDITBERICHT.md).
+// Nur Emulator und Testdaten.
+import { test, expect, openApp, manualDialogs } from './fixtures.mjs';
+import { seed, USERS, YEAR, PREV_YEAR, getDoc, setDoc, listDocs } from './seed.mjs';
+
+const field = (doc, name) => { const v = doc && doc.fields && doc.fields[name]; return v ? Object.values(v)[0] : undefined; };
+const memberRow = (page, name) => page.getByRole('row').filter({ hasText: name });
+const nav = (page) => page.getByRole('navigation', { name: 'Hauptnavigation' });
+async function loginTeam(page, user, count = '4 Mitarbeiter') {
+  await openApp(page);
+  await nav(page).getByText('Team-Übersicht', { exact: true }).click();
+  await page.locator('input[type="email"]').fill(user.email);
+  await page.locator('input[type="password"]').first().fill(user.password);
+  await page.locator('form button[type="submit"]').click();
+  if (count) await expect(page.getByText(count)).toBeVisible();
+  else await expect(page.getByTestId('user-card')).toBeVisible();
+}
+const kind = async (id) => { const d = await getDoc('teamAppraisals/' + id); return [field(d, 'type'), field(d, 'status')].join('/'); };
+const acceptDialogs = (page, log) => { page.removeAllListeners('dialog'); page.on('dialog', (d) => { if (log) log.push(d.message()); d.accept().catch(() => {}); }); };
+const dismissDialogs = (page, log) => { page.removeAllListeners('dialog'); page.on('dialog', (d) => { if (log) log.push(d.message()); d.dismiss().catch(() => {}); }); };
+
+let ids;
+test.beforeEach(async () => { ids = await seed(); });
+
+test('HR-Copilot: „SMART Ziele“ führt in die Team-Übersicht, die offene Beurteilung bleibt eine Beurteilung', async ({ page, consoleErrors }) => {
+  await loginTeam(page, USERS.managerA);
+  await memberRow(page, 'David Muster').getByRole('button', { name: 'Fortsetzen', exact: true }).first().click();
+  await expect(page.getByRole('button', { name: /Entwurf speichern/ }).first()).toBeVisible();
+  await page.keyboard.press('Control+j');
+  const input = page.locator('input[placeholder*="rag"]').last();
+  await input.fill('smart ziele'); await input.press('Enter');
+  await expect(page.getByRole('button', { name: 'Zielvereinbarung', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Zur Team-Übersicht' }).last().click();
+  await expect(page.getByText('4 Mitarbeiter')).toBeVisible();
+  expect(await kind('ap-david-draft')).toBe('review/draft');
+  expect(consoleErrors).toEqual([]);
+});
+
+test('HR „Im Formular bearbeiten“: nicht für Selbstreflexionen; Zielvereinbarung öffnet den Zielbogen und bleibt Zielvereinbarung', async ({ page }) => {
+  await loginTeam(page, USERS.hr, null);
+  await nav(page).getByText('HR Dashboard', { exact: true }).click();
+  const rows = page.getByRole('row');
+  const self = rows.filter({ hasText: 'Clara Beispiel' }).filter({ hasText: /Self|Selbst/ }).first();
+  await self.getByRole('button', { name: /Weitere Aktionen/ }).click();
+  await expect(page.getByRole('menu')).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: /Im Formular bearbeiten/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  const goals = rows.filter({ hasText: 'David Muster' }).filter({ hasText: /Goals|Ziel/ }).first();
+  await goals.getByRole('button', { name: /Weitere Aktionen/ }).click();
+  await page.getByRole('menuitem', { name: /Im Formular bearbeiten/ }).click();
+  await expect(page.getByText('OEE auf 85 %').or(page.locator('input[value="OEE auf 85 %"]')).first()).toBeAttached();
+  const log = []; acceptDialogs(page, log);
+  await page.getByRole('button', { name: /Entwurf speichern/ }).first().click();
+  await expect.poll(() => kind('ap-david-goals'), { timeout: 10000 }).toBe('goals/draft');
+  const d = await getDoc('teamAppraisals/ap-david-goals');
+  expect(field(d, 'userId')).toBe(ids.uidA); // Besitzer bleibt die Führungskraft
+  expect(log.join(' ')).toContain('Abgeschlossenes Dokument wieder öffnen?');
+});
+
+test('Geplanter Termin bleibt stehen, wenn ein Bogen als Entwurf gespeichert wird', async ({ page }) => {
+  const future = `${Number(YEAR) + 1}-03-15T13:00:00.000Z`;
+  const m = await getDoc('teamMembers/tm-emil');
+  await setDoc('teamMembers/tm-emil', { name: 'Emil Probe', position: 'Techniker', department: '', email: 'tm-emil@test.local', userId: ids.uidA, ownerEmail: USERS.managerA.email, accessCode: 'CODE-tm-emil', createdAt: field(m, 'createdAt'), scheduledAt: future, scheduledSource: 'manual' });
+  await loginTeam(page, USERS.managerA);
+  await memberRow(page, 'Emil Probe').getByRole('button', { name: 'Starten', exact: true }).click();
+  await page.getByRole('button', { name: /Entwurf speichern/ }).first().click();
+  await expect.poll(async () => (await listDocs('teamAppraisals')).filter((d) => field(d, 'employeeId') === 'tm-emil' && field(d, 'type') === 'review').length, { timeout: 10000 }).toBe(1);
+  await page.waitForTimeout(800);
+  const after = await getDoc('teamMembers/tm-emil');
+  expect(field(after, 'scheduledAt')).toBe(future);
+  expect(field(after, 'scheduledSource')).toBe('manual');
+});
+
+test('Abgeschlossene Beurteilung: Status im Bogen sichtbar, „Entwurf speichern“ fragt nach und ändert bei „Abbrechen“ nichts', async ({ page }) => {
+  await loginTeam(page, USERS.managerA);
+  const before = JSON.stringify((await getDoc('teamAppraisals/ap-clara-review')).fields);
+  await memberRow(page, 'Clara Beispiel').getByRole('button', { name: 'Öffnen', exact: true }).first().click();
+  await expect(page.getByTestId('form-doc-status')).toHaveText('Abgeschlossen');
+  const log = []; dismissDialogs(page, log);
+  await page.getByRole('button', { name: /Entwurf speichern/ }).first().click();
+  await expect.poll(() => log.join(' ')).toContain('Abgeschlossenes Dokument wieder öffnen?');
+  await page.waitForTimeout(1000);
+  expect(JSON.stringify((await getDoc('teamAppraisals/ap-clara-review')).fields)).toBe(before);
+});
+
+test('Beurteilungsbogen zeigt nur die Selbstreflexion des eigenen Beurteilungsjahres', async ({ page }) => {
+  await setDoc('teamAppraisals/ap-emil-self-prev', { id: 'ap-emil-self-prev', type: 'self_assessment', status: 'completed', period: PREV_YEAR, employeeId: 'tm-emil', employeeName: 'Emil Probe', userId: ids.uidA,
+    isSelfAssessment: true, createdAt: `${PREV_YEAR}-11-10T09:00:00.000Z`, updatedAt: `${PREV_YEAR}-11-10T09:00:00.000Z`, selfCoreScores: { fach: 5, komm: 5, prob: 5, adapt: 5, orga: 5 }, formData: { employee: 'Emil Probe' } });
+  await loginTeam(page, USERS.managerA);
+  await memberRow(page, 'Emil Probe').getByRole('button', { name: 'Starten', exact: true }).click();
+  await expect(page.getByText('Keine Selbstreflexion eingereicht')).toBeVisible();
+  await expect(page.getByText(/Selbstreflexion von Emil Probe/)).toHaveCount(0);
+  // Clara hat eine Selbstreflexion im laufenden Jahr: die erscheint weiterhin
+  await nav(page).getByText('Team-Übersicht', { exact: true }).click();
+  await memberRow(page, 'Clara Beispiel').getByRole('button', { name: 'Öffnen', exact: true }).first().click();
+  await expect(page.getByText(/Selbstreflexion von Clara Beispiel/).first()).toBeVisible();
+});
+
+test('Mitarbeiter anlegen: ungültige E-Mail wird abgelehnt, Doppelte fragen nach, Enter legt an', async ({ page }) => {
+  const names = async () => (await listDocs('teamMembers')).map((d) => field(d, 'name')).sort();
+  await loginTeam(page, USERS.managerA);
+  await page.getByRole('button', { name: 'Mitarbeiter hinzufügen' }).click();
+  await page.locator('#add-name').fill('Mail Falsch'); await page.locator('#add-pos').fill('Test'); await page.locator('#add-email').fill('keine-mail');
+  await page.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
+  await expect(page.getByText('Die E-Mail-Adresse ist nicht gültig')).toBeVisible();
+  expect(await names()).not.toContain('Mail Falsch');
+  // Duplikat: Rückfrage, „Abbrechen“ legt nichts an
+  const log = []; dismissDialogs(page, log);
+  await page.locator('#add-name').fill('clara beispiel'); await page.locator('#add-email').fill('');
+  await page.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
+  await expect.poll(() => log.join(' ')).toContain('Mitarbeiter gibt es schon');
+  expect((await names()).filter((n) => /clara beispiel/i.test(n))).toHaveLength(1);
+  // Enter im Feld legt an; E-Mail wird klein gespeichert; überlange Eingaben sind begrenzt
+  await page.locator('#add-name').fill('Neu ' + 'X'.repeat(200)); await page.locator('#add-pos').fill('Lager'); await page.locator('#add-email').fill('Neu.Person@Test.Local');
+  await page.locator('#add-email').press('Enter');
+  await expect(page.getByText('5 Mitarbeiter')).toBeVisible();
+  await expect.poll(async () => (await listDocs('teamMembers')).some((d) => /^Neu X/.test(field(d, 'name'))), { timeout: 10000 }).toBe(true);
+  const neu = (await listDocs('teamMembers')).find((d) => /^Neu X/.test(field(d, 'name')));
+  expect(field(neu, 'name').length).toBe(80);
+  expect(field(neu, 'email')).toBe('neu.person@test.local');
+});
+
+test('Salary Review: „Import aus Reviews“ ergänzt, erfasste Gehälter bleiben erhalten', async ({ page }) => {
+  await loginTeam(page, USERS.hr, null);
+  await nav(page).getByText('Salary Review', { exact: true }).click();
+  await expect(page.getByText('Clara Beispiel').first()).toBeVisible();
+  await page.getByRole('button', { name: /Import aus Reviews/ }).click();
+  await expect(page.getByText(/Import: \d+ neu/)).toBeVisible();
+  await expect.poll(async () => (await getDoc('salaryReviewData/current')).fields.employees.arrayValue.values.length, { timeout: 10000 }).toBeGreaterThan(1);
+  const emps = (await getDoc('salaryReviewData/current')).fields.employees.arrayValue.values.map((v) => v.mapValue.fields);
+  const clara = emps.filter((e) => e.name.stringValue === 'Clara Beispiel');
+  expect(clara).toHaveLength(1); // keine zweite Zeile
+  expect(Number(Object.values(clara[0].baseSalary)[0])).toBe(42000);
+  expect(Number(Object.values(clara[0].currentBonus)[0])).toBe(1000);
+  expect(Number(Object.values(clara[0].increasePercent)[0])).toBe(3);
+  // je Person höchstens eine Zeile
+  const all = emps.map((e) => e.name.stringValue);
+  expect(new Set(all).size).toBe(all.length);
+});
+
+test('Seitenleiste: ungespeicherter Bogen fragt vor dem Wechsel, gespeicherter nicht; „Zurück“ führt nie in einen leeren Bogen', async ({ page }) => {
+  await loginTeam(page, USERS.managerA);
+  await memberRow(page, 'Emil Probe').getByRole('button', { name: 'Starten', exact: true }).click();
+  await expect(page.getByRole('button', { name: /Entwurf speichern/ }).first()).toBeVisible();
+  await page.locator('main textarea:visible').first().fill('noch nicht gespeichert');
+  const log = []; dismissDialogs(page, log);
+  await nav(page).getByText('Kompetenzen', { exact: true }).click();
+  await expect.poll(() => log.join(' ')).toContain('Formular verlassen?');
+  await expect(page.getByRole('button', { name: /Entwurf speichern/ }).first()).toBeVisible(); // geblieben
+  // Nach dem Speichern: Wechsel ohne Rückfrage
+  await page.getByRole('button', { name: /Entwurf speichern/ }).first().click();
+  await expect(page.getByText(/als Entwurf gespeichert/)).toBeVisible();
+  log.length = 0;
+  await nav(page).getByText('Kompetenzen', { exact: true }).click();
+  await expect(page.getByRole('button', { name: /Entwurf speichern/ })).toHaveCount(0);
+  expect(log).toEqual([]);
+  // „Zurück“ springt nicht in den Bogen zurück, sondern zur Team-Übersicht
+  await page.getByRole('navigation', { name: 'Seitennavigation' }).getByRole('button', { name: 'Zurück' }).click();
+  await expect(page.getByText('4 Mitarbeiter')).toBeVisible();
+});
+
+test('Mitarbeiter-Link: „Zurück“ fragt bei ungespeicherter Eingabe nach', async ({ page }) => {
+  await openApp(page, '?accessCode=CODE-tm-emil');
+  await page.getByRole('button', { name: /Selbstreflexion starten/ }).click();
+  await page.locator('textarea:visible').first().fill('Meine Eingabe');
+  const log = []; dismissDialogs(page, log);
+  await page.getByRole('button', { name: 'Zurück', exact: true }).first().click();
+  await expect.poll(() => log.join(' ')).toContain('Zurück zur Startseite?');
+  await expect(page.locator('textarea:visible').first()).toHaveValue('Meine Eingabe');
+});
+
+test('HR-Copilot: erklärt das entfernte 9-Box-Grid nicht mehr und zeigt Fettschrift statt Sternchen', async ({ page }) => {
+  await loginTeam(page, USERS.managerA);
+  await nav(page).getByText('Kalibrierung', { exact: true }).click();
+  await page.keyboard.press('Control+j');
+  const chat = page.locator('input[placeholder*="rag"]').last();
+  await expect(chat).toBeVisible();
+  const panel = chat.locator('xpath=ancestor::div[contains(@class,"fixed")][1]');
+  await expect(panel).not.toContainText('9-Box');
+  await expect(panel).not.toContainText('Quadranten');
+  await chat.fill('entwurf abschließen'); await chat.press('Enter');
+  await expect(panel).toContainText('Korrekturen bleiben möglich');
+  await expect(panel).not.toContainText('**');
+});

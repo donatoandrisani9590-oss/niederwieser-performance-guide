@@ -393,6 +393,8 @@ test('Zurück und Start: auf jeder Seite, Schritt für Schritt zurück, Formular
   const before = JSON.stringify((await listDocs('teamAppraisals')).map((d) => d.fields));
   await rowButton(page, 'David Muster', 'Fortsetzen').first().click();
   await expect(page.getByRole('button', { name: /Entwurf speichern/ }).first()).toBeVisible();
+  // angepasst (Audit 28.11.2026): Die Rückfrage kommt nur noch, wenn etwas ungespeichert ist; deshalb erst etwas eintippen
+  await page.locator('main textarea').first().fill('ungespeicherte Eingabe');
   await back.click();
   await expect(page.getByRole('button', { name: /Entwurf speichern/ }).first()).toBeVisible();
   // Rückfrage bestätigt → zurück zur Team-Übersicht

@@ -15,13 +15,13 @@ Schutzbereich = Bewertungslogik, Datenmodell, Anmeldung, Datenbankzugriffe, Spei
 | A5 | mittel | Bonusfeld: „1500,50“ wird zu 150.050 €, „2.500,00“ zu 250.000 € | bestätigt (Code) · Freigabe nötig (Paket 2) |
 | A6 | mittel | Lokale Entwürfe werden nach 24 Stunden still gelöscht (Mitarbeiter-Link) | bestätigt (Code) · offen, Schutzbereich (DraftManager) |
 | A7 | mittel | Zielgewichte: keine Grenzen, keine Summe am Desktop im Zielbogen, PDF ohne Warnung bei ≠ 100 % | bestätigt · Freigabe nötig (Paket 2) |
-| A8 | mittel | Zielbogen: Kasten „Versionshistorie“ verspricht Versionen, die nie entstehen; Wiederherstellen ruft nicht vorhandene Funktionen auf | offen (nächster Schritt) |
+| A8 | mittel | Zielbogen: Kasten „Versionshistorie“ verspricht Versionen, die nie entstehen; Wiederherstellen ruft nicht vorhandene Funktionen auf | behoben (Kasten nur bei vorhandenen Versionen; Wiederherstellen ohne nicht vorhandene Funktionen) |
 | A9 | mittel | Speichern ohne Anmeldung (Sitzung in anderem Tab beendet) schlägt still fehl; Änderungen an Entwicklungszielen setzen „ungespeichert“ nicht | behoben (Meldung bei fehlender Anmeldung; Entwicklungsziele zählen als Änderung) |
-| A10 | mittel | Handy: Entwicklungsziel-Karte ohne Feld „Erfolgskriterium“ | offen (nächster Schritt) |
-| A11 | niedrig | Ziel-PDF: Kategorien certification/career/soft unübersetzt, Jahr fehlt, „Dokumentdatum“ fest deutsch | offen (nächster Schritt) |
+| A10 | mittel | Handy: Entwicklungsziel-Karte ohne Feld „Erfolgskriterium“ | behoben (Test „Zielbogen am Handy“) |
+| A11 | niedrig | Ziel-PDF: Kategorien certification/career/soft unübersetzt, Jahr fehlt, „Dokumentdatum“ fest deutsch | behoben (Kategorien, Jahr, „Dokumentdatum“) |
 | A12 | mittel | „Maßnahmen aus letzter Beurteilung“ kommen ggf. aus falschem Dokument und ersetzen gespeicherte | bestätigt (Code) · offen |
-| A13 | niedrig | Barrierefreiheit: Labels nicht verknüpft (Anmeldung, Teil A), Lösch-Icons ohne Namen, Ziel löschen ohne Rückfrage | teilweise behoben (Mitarbeiter anlegen); Rest offen |
-| A14 | niedrig | Anmeldung: kein „Passwort vergessen“, alle Fehler dieselbe Meldung | bestätigt · Freigabe nötig (Paket 4) |
+| A13 | niedrig | Barrierefreiheit: Labels nicht verknüpft (Anmeldung, Teil A), Lösch-Icons ohne Namen, Ziel löschen ohne Rückfrage | teilweise behoben (Mitarbeiter anlegen, Registrierung, Papierkorb-Symbole; Tests); Labels in Teil A der Bögen offen |
+| A14 | niedrig | Anmeldung: kein „Passwort vergessen“, alle Fehler dieselbe Meldung | berichtigt: Fehler werden unterschieden (falsches Passwort, E-Mail vergeben, Passwort zu schwach/ungleich; im Browser geprüft). Offen: „Passwort vergessen“ · Freigabe nötig (Paket 4) |
 | A15 | niedrig | Toter Code: `PrintLayout` samt Seiten wird nie verwendet (damit ist die 130/131-%-Abweichung nicht erreichbar) | bestätigt (Code): `PrintLayout` ist unbenutzt; die 130-%-Kopie lebt aber in „Selbstreflexion ansehen“ (siehe S8) |
 
 ## B. Beurteilungsbogen und HR-Copilot (Zeilen 6768–11170)
@@ -42,7 +42,7 @@ Schutzbereich = Bewertungslogik, Datenmodell, Anmeldung, Datenbankzugriffe, Spei
 | B12 | niedrig | Versionshistorie erfasst reine Textänderungen nicht; Zeitstempel irreführend | bestätigt (Code) · offen |
 | B13 | mittel | HR-Copilot: veraltete/falsche Antworten (9-Box, alte Knopfnamen, Schlüsselwort-Treffer daneben, `**` sichtbar, HR-Dashboard-Knopf für Nicht-HR) | behoben (Test „Copilot ohne 9-Box und Sternchen“); Schlüsselwort-Treffer teils offen |
 | B14 | niedrig | Jeder PDF-Upload gilt im Bogen als PDF-Selbstreflexion | behoben (mit B5) |
-| B15 | niedrig | Barrierefreiheit im Bogen; italienischer Text für Englisch-Nutzer; „mit dem-Button“ | offen |
+| B15 | niedrig | Barrierefreiheit im Bogen; italienischer Text für Englisch-Nutzer; „mit dem-Button“ | teilweise behoben (italienischer Text für Englisch-Nutzer, Test „Englisch“); Rest offen |
 
 ## E. Eigene Browser-Erkundung
 
@@ -51,7 +51,7 @@ Schutzbereich = Bewertungslogik, Datenmodell, Anmeldung, Datenbankzugriffe, Spei
 | E1 | mittel | Mitarbeiter anlegen: ungültige E-Mail wird gespeichert, Duplikat ohne Hinweis, keine Längengrenze, Enter löst nichts aus, Felder ohne Label | behoben (Test „Mitarbeiter anlegen prüft Eingaben“) |
 | E2 | mittel | Zahlenfelder im Bogen ohne min/max; −50 % Gewicht und 99999 % Erreichung werden im Entwurf gespeichert | bestätigt · Freigabe nötig (Paket 2) |
 | E3 | offen | Mitarbeiter-Link: Eingabe nach 4 s und Neuladen nicht wieder da (Auto-Save-Takt prüfen) | bestätigt: Auto-Save erst nach 60 s (siehe S3) |
-| E5 | mittel | Offline speichern: Meldung nur „Fehler beim Speichern!“, kein Hinweis auf die Verbindung | offen (nächster Schritt) |
+| E5 | mittel | Offline speichern: Meldung nur „Fehler beim Speichern!“, kein Hinweis auf die Verbindung | behoben (Meldung nennt Grund und sagt, dass die Eingaben im Bogen bleiben) |
 
 ## S. Selbstreflexion, Mitarbeiter-Link, Rahmen (Zeilen 1–1650, 25958–30281)
 
@@ -67,8 +67,8 @@ Schutzbereich = Bewertungslogik, Datenmodell, Anmeldung, Datenbankzugriffe, Spei
 | S8 | mittel | Ansicht „Selbstreflexion ansehen“ rät die Skala (`achievement > 5`) → bei 0 %/100 % erscheint WAS 40,00 | bestätigt (Code): eigene Umrechnung mit Stufe 5 ab 130 % · Freigabe nötig (Paket 2) |
 | S9 | niedrig | „Zurück“-Verlauf führt in Bögen ohne Kontext (leerer Bogen ohne Speichern-Knöpfe) | behoben (mit B2) |
 | S10 | niedrig | `submittedAt` wird praktisch nie gesetzt; Bogen zeigt das Anlagedatum als Abgabedatum | bestätigt (Code) · Freigabe nötig (Paket 1) |
-| S11 | niedrig | Irreführende Texte: „außer Name und FK-E-Mail“ im Mitarbeiter-Link, Platzhalter `@niederwieser.com`, „Bisher nur als Entwurf“ | offen (nächster Schritt) |
-| S12 | niedrig | Sprachmix: Englisch-Nutzer bekommen Italienisch (Willkommen, Meldungen); Statuszeilen nur deutsch; Profil-Radios ohne `name` | offen |
+| S11 | niedrig | Irreführende Texte: „außer Name und FK-E-Mail“ im Mitarbeiter-Link, Platzhalter `@niederwieser.com`, „Bisher nur als Entwurf“ | behoben (Hinweis zu Pflichtfeldern, Beispiel-Adresse); „Bisher nur als Entwurf“ offen |
+| S12 | niedrig | Sprachmix: Englisch-Nutzer bekommen Italienisch (Willkommen, Meldungen); Statuszeilen nur deutsch; Profil-Radios ohne `name` | teilweise behoben (Englisch ohne italienische Reste, Test); HR-Reiter „Backup & Restore“ nur deutsch, Statuszeilen offen |
 | S13 | niedrig | Weiße Seite ohne Meldung, wenn esm.sh blockiert ist; CSP mit `unsafe-inline`/`unsafe-eval` | bestätigt (Code) · offen |
 
 ## C. App-Kern, Team-Übersicht, Uploads (Zeilen 11168–17600)
@@ -86,11 +86,11 @@ Schutzbereich = Bewertungslogik, Datenmodell, Anmeldung, Datenbankzugriffe, Spei
 | C9 | mittel | Vertrauliche Daten bleiben nach dem Abmelden im Browser (`nw_team_appraisals_cache`, `nw_view_self_assessment`); `?view=viewSelfAssessment` zeigt sie ohne Anmeldung | bestätigt (Code) · Freigabe nötig (Paket 4) |
 | C10 | mittel | = A4 (Termin wird überschrieben) | behoben (= A4) |
 | C11 | mittel | Teilen mit anderer Führungskraft lässt sich nicht zurücknehmen; „Aus meiner Ansicht entfernen“ scheitert an den Regeln | bestätigt (Code) · offen |
-| C12 | mittel | Letzten Mitarbeiter entfernen: bleibt bis zum Neuladen sichtbar, zweites Entfernen erzeugt leeren Papierkorb-Eintrag | offen (nächster Schritt) |
+| C12 | mittel | Letzten Mitarbeiter entfernen: bleibt bis zum Neuladen sichtbar, zweites Entfernen erzeugt leeren Papierkorb-Eintrag | behoben (Test „Letzten Mitarbeiter entfernen“) |
 | C13 | mittel | Termin löschen nimmt „Gespräch geführt“ still zurück (Altdaten ohne `meetingsByYear`) | bestätigt (Code) · Freigabe nötig (Paket 3) |
 | C14 | mittel | Alter Bogen-Kontext (`nw_current_employee`) wird in „Neues Review“ (Kalibrierung) und nach Abmelden wiederverwendet → Speichern in fremdes Dokument | behoben (Kalibrierung führt zur Team-Übersicht; Typ- und Team-Prüfung im Bogen) |
 | C15 | niedrig | Selbstreflexion übernehmen/importieren legt Mitarbeiter doppelt an (Abgleich nur über exakte E-Mail) | bestätigt (Code) · offen |
-| C16 | niedrig | Kleineres: „Link kopiert!“ auch bei Fehler; mailto-Empfänger unkodiert; Überfällig-Kennzahl nutzt alten Merker | offen (nächster Schritt) |
+| C16 | niedrig | Kleineres: „Link kopiert!“ auch bei Fehler; mailto-Empfänger unkodiert; Überfällig-Kennzahl nutzt alten Merker | behoben (Test „Link kopieren meldet Fehler“); Überfällig-Kennzahl offen |
 
 ## D. HR-Dashboard, Salary Review, Backup (Zeilen 17600–25960)
 
@@ -101,7 +101,7 @@ Schutzbereich = Bewertungslogik, Datenmodell, Anmeldung, Datenbankzugriffe, Spei
 | D3 | hoch | = C2 | = C2 · Freigabe nötig (Paket 3) |
 | D4 | hoch | = C7 | behoben (= C7) |
 | D5 | hoch | HR löscht Beurteilungen endgültig: kein Papierkorb, kein Protokoll, eine Rückfrage, PDF-Datei bleibt im Speicher | bestätigt (Code) · Freigabe nötig (Paket 3) |
-| D6 | hoch | Wiederherstellen: nur die ersten 50 Einträge einzeln wählbar; andere JSON-Exporte führen zu stillem Fehler; Datei-Auswahl wird nicht zurückgesetzt | offen (nächster Schritt) |
+| D6 | hoch | Wiederherstellen: nur die ersten 50 Einträge einzeln wählbar; andere JSON-Exporte führen zu stillem Fehler; Datei-Auswahl wird nicht zurückgesetzt | behoben (Test „Backup laden“) |
 | D7 | hoch | CSV-Export: Formel-Injektion (`=`, `+`, `-`, `@`), Dezimalpunkt in `;`-Datei (Excel liest Datum), Selbstreflexions-Spalten leer | bestätigt (Code) · Freigabe nötig (Paket 3, Exportformat) |
 | D8 | mittel | „Vollständiges Backup“ ohne Papierkorb, Konten, Protokoll, Gehalts-Verlauf, PDF-Dateien | bestätigt (Code) · Freigabe nötig (Paket 3) |
 | D9 | mittel | Kalibrierung „Intelligente Analyse“: Text „GPS ≥ 4,0“ meint tatsächlich nur Stufe 5; widerspricht dem Diagramm | gemeldet · offen, fachliche Entscheidung |
@@ -110,4 +110,19 @@ Schutzbereich = Bewertungslogik, Datenmodell, Anmeldung, Datenbankzugriffe, Spei
 | D12 | mittel | Gehalts-Rolle „manager“ funktioniert nicht (leere Tabelle), sieht aber Firmen-Summen | gemeldet · offen |
 | D13 | mittel | = C6 | = C6 · Freigabe nötig (Paket 3) |
 | D14 | mittel | Notizen in der Kalibrierung werden nie gespeichert | gemeldet · offen |
-| D15 | niedrig | Kleineres: 9-Box-Resttexte; „[object Object]“ im Radar; „0“ im Ansichtsdialog; Rater-Bias „Keine“ zeigt alle; Versions-Initialisierung scheitert an `undefined`; Zugriff entfernen ohne Rückfrage; Gehaltstabelle springt beim Tippen; PDF-Kopf mit Kalenderjahr | teilweise behoben (9-Box-Texte); Rest offen |
+| D15 | niedrig | Kleineres: 9-Box-Resttexte; „[object Object]“ im Radar; „0“ im Ansichtsdialog; Rater-Bias „Keine“ zeigt alle; Versions-Initialisierung scheitert an `undefined`; Zugriff entfernen ohne Rückfrage; Gehaltstabelle springt beim Tippen; PDF-Kopf mit Kalenderjahr | teilweise behoben (9-Box-Texte, Rückfrage bei „Zugriff entfernen“ mit Test); Rest offen |
+
+## X. Sicherheit: direkte Anfragen an die Datenbank (Regeln „Stufe 1b“, `tests/rules/pruefen.mjs`)
+
+| ID | Schwere | Befund | Status |
+|---|---|---|---|
+| X1 | kritisch | Jede Person kann sich mit einer beliebigen E-Mail-Adresse registrieren (keine Bestätigung, keine Beschränkung auf die Firmen-Domain) und danach über direkte Anfragen **alle Mitarbeiter und alle Beurteilungen lesen und Beurteilungen ändern oder löschen**. In der Sicherung vom 08.11.2026 gibt es 31 Konten mit E-Mail: 25 mit Firmen-Domain, 6 mit anderer Domain, keines mit bestätigter E-Mail | bestätigt (Regel-Prüfung: „Selbst registriertes fremdes Konto liest/ändert“) · Entscheidung nötig |
+| X2 | hoch | Wer einen Mitarbeiter-Link hat, kann über direkte Anfragen alle Mitarbeiter und alle Beurteilungen **lesen** (nicht ändern) | bestätigt (Regel-Prüfung) · offen bis Regeln „Stufe 2“ |
+| X3 | mittel | Eine Führungskraft kann über direkte Anfragen Beurteilungen fremder Teams ändern (die App selbst bietet das nicht an) | bestätigt (Regel-Prüfung) · offen bis Regeln „Stufe 2“ |
+| X4 | – | Mitarbeiter-Link kann keine Beurteilung ändern, keine Selbstreflexion in eine Beurteilung umwandeln, nichts löschen, keine Gehaltsdaten, Konten, Papierkorb, Protokoll lesen | geprüft, in Ordnung |
+
+## Betrieb der Testumgebung
+
+| ID | Schwere | Befund | Status |
+|---|---|---|---|
+| T1 | – | Die Emulator-Protokolle (`tests/firebase-debug.log`, `tests/firestore-debug.log`) wuchsen in dieser Sitzung auf 27 GB und füllten die Platte; Tests wurden dadurch langsam und brachen ab | behoben für diese Sitzung (Protokolle geleert und nach `/dev/null` umgeleitet); betrifft die App nicht |

@@ -31,6 +31,8 @@ const signUp = async (email) => {
   return (await r.json()).idToken;
 };
 const fremdHr = await signUp('hr@niederwiesergroup.com');
+// Irgendjemand registriert sich mit einer beliebigen Adresse (die App prüft weder Domain noch E-Mail-Bestätigung)
+const fremd = await signUp('irgendwer@example.org');
 const t = { anon: await anonToken(), a: await token(USERS.managerA), b: await token(USERS.managerB), hr: await token(USERS.hr) };
 
 // [Beschreibung, erwartet im Vorschlag (true = erlaubt), Aufruf]
@@ -75,8 +77,18 @@ const checks = [
   ['Mitarbeiter-Link (anonym) übernimmt einen Mitarbeiter', false, () => call(t.anon, 'PATCH', 'teamMembers/tm-clara', fields({ userId: 'anon' }), ['userId'])],
   ['Besitzer ändert den eigenen Mitarbeiter', true, () => call(t.a, 'PATCH', 'teamMembers/tm-clara', fields({ position: 'Sachbearbeiterin Einkauf' }), ['position'])],
   ['Fremde FK trägt bei nicht geteiltem Mitarbeiter einen Termin ein', false, () => call(t.b, 'PATCH', 'teamMembers/tm-clara', fields({ scheduledAt: '2026-12-01T09:00:00.000Z', scheduledByName: 'Bernd Testmann' }), ['scheduledAt', 'scheduledByName'])],
-  // Bleibt bis Stufe 2 offen (bewusst, sonst funktioniert die heutige App nicht):
+  // Audit 28.11.2026: Umgehungsversuche über den Mitarbeiter-Link
+  ['Mitarbeiter-Link (anonym) ändert eine bestehende Beurteilung', false, () => call(t.anon, 'PATCH', 'teamAppraisals/ap-clara-review', fields({ status: 'draft' }), ['status'])],
+  ['Mitarbeiter-Link (anonym) macht aus einer Selbstreflexion eine Beurteilung', false, () => call(t.anon, 'PATCH', 'teamAppraisals/self-neu', fields({ type: 'review' }), ['type'])],
+  ['Mitarbeiter-Link (anonym) löscht eine Selbstreflexion', false, () => call(t.anon, 'DELETE', 'teamAppraisals/self-neu')],
+  ['Mitarbeiter-Link (anonym) schreibt ins Protokoll eines Kontos', false, () => call(t.anon, 'PATCH', 'auditLog/anon-versuch', fields({ actorUid: ids.uidA, action: 'x' }))],
+  // Bleibt bis Stufe 2 offen (bewusst, sonst funktioniert die heutige App nicht). Im Auditbericht als
+  // wichtigster offener Sicherheitspunkt geführt: Lesen ist für jede Anmeldung offen, Schreiben für jedes Konto.
   ['(Stufe 2) Mitarbeiter-Link (anonym) liest alle Beurteilungen', true, () => call(t.anon, 'GET', 'teamAppraisals')],
+  ['(Stufe 2) Mitarbeiter-Link (anonym) liest alle Mitarbeiter', true, () => call(t.anon, 'GET', 'teamMembers')],
+  ['(Stufe 2) Selbst registriertes fremdes Konto liest alle Beurteilungen', true, () => call(fremd, 'GET', 'teamAppraisals')],
+  ['(Stufe 2) Selbst registriertes fremdes Konto ändert eine Beurteilung', true, () => call(fremd, 'PATCH', 'teamAppraisals/ap-emil-goals', fields({ auditProbe: 'x' }), ['auditProbe'])],
+  ['(Stufe 2) Führungskraft ändert die Beurteilung eines fremden Teams', true, () => call(t.b, 'PATCH', 'teamAppraisals/ap-emil-goals', fields({ auditProbe: 'y' }), ['auditProbe'])],
 ];
 
 let failed = 0;

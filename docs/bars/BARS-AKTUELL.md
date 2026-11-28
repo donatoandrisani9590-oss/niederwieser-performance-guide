@@ -1,6 +1,6 @@
 # BARS – was die App aktuell verwendet
 
-Automatisch aus `index.html` erzeugt (Commit `3461dbc`, 2026-11-24). **Nicht von Hand ändern**: Quelle ist die App; neu erzeugen mit `cd tests && node tools/bars-export.mjs`.
+Automatisch aus `index.html` erzeugt (Commit `ba48025`, 2026-11-28). **Nicht von Hand ändern**: Quelle ist die App; neu erzeugen mit `cd tests && node tools/bars-export.mjs`.
 Alle Sprachen (DE/IT/EN) maschinenlesbar in [bars-aktuell.json](bars-aktuell.json).
 
 ## Skala und Umrechnung
@@ -349,4 +349,9 @@ Beziehungen pflegen, politische Interessen moderieren. Brückenbauer zwischen Si
 
 ## Hinweis (Befund, an der App nichts geändert)
 
-Der Bogen und die gespeicherten Werte vergeben Stufe 5 ab **131 %** (Tabelle oben). Nur die Druck-/PDF-Vorlage (`PrintLayout`) rechnet mit einer eigenen Kopie und vergibt Stufe 5 bereits ab **130 %**. Bei genau 130 % Zielerreichung kann der Ausdruck also eine andere Stufe zeigen als die App. Das ist Berechnungslogik (Schutzbereich) und bleibt, bis HR entscheidet, welche Grenze gilt.
+Der Bogen und die gespeicherten Werte vergeben Stufe 5 ab **131 %** (Tabelle oben). Zwei Stellen im Quelltext haben eine eigene Kopie der Umrechnung mit Stufe 5 bereits ab **130 %**:
+
+- die Ansicht „Selbstreflexion ansehen“ (`percentToBARS`): Bei genau 130 % zeigt sie Stufe 5, der Bogen Stufe 4.
+- eine alte Druckvorlage (`PrintLayout`), die an keiner Stelle mehr aufgerufen wird und keine Wirkung hat.
+
+Zielerreichungen mit Nachkommastellen zwischen zwei Stufen (z. B. 110,5 %) ordnet der Bogen keiner Stufe zu und rechnet mit Stufe 1; die Ansicht „Selbstreflexion ansehen“ rechnet dort mit Stufe 3 (Befunde A1 und S8 in `docs/audit/BEFUNDE.md`). Das ist Berechnungslogik (Schutzbereich) und bleibt, bis HR entscheidet.

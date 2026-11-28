@@ -1893,6 +1893,7 @@
                                     value: fullName,
                                     onChange: (e) => setFullName(e.target.value),
                                     required: !isLogin,
+                                    'aria-label': txt.fullName, autoComplete: 'name',
                                     className: 'rounded-lg border border-line bg-white text-ink placeholder:text-ink-60 h-9 coarse:h-11 text-sm pl-9 pr-3 transition-[border-color,box-shadow] duration-fast focus:border-nw-blue focus:shadow-[0_0_0_3px_#F2F3F8] focus:outline-none w-full',
                                     placeholder: txt.fullNamePlaceholder
                                 })
@@ -1930,6 +1931,7 @@
                                     value: confirmPassword,
                                     onChange: (e) => setConfirmPassword(e.target.value),
                                     required: true,
+                                    'aria-label': txt.confirmPassword, autoComplete: 'new-password',
                                     minLength: 6,
                                     className: 'rounded-lg border border-line bg-white text-ink placeholder:text-ink-60 h-9 coarse:h-11 text-sm pl-9 pr-3 transition-[border-color,box-shadow] duration-fast focus:border-nw-blue focus:shadow-[0_0_0_3px_#F2F3F8] focus:outline-none w-full',
                                     placeholder: '••••••••'
@@ -25039,7 +25041,7 @@ const renderDashboard = () => {
                     React.createElement('p', { className: "text-ink-60 text-sm text-center" },
                       lang === 'de' 
                         ? 'GPS = 50% WAS-Zielerreichung + 50% WIE-Kompetenzbewertung'
-                        : 'GPS = 50% Raggiungimento COSA + 50% Valutazione COME'
+                        : lang === 'it' ? 'GPS = 50% Raggiungimento COSA + 50% Valutazione COME' : 'GPS = 50% WHAT (goal achievement) + 50% HOW (competency rating)'
                     )
                   )
                 ),
@@ -25081,7 +25083,7 @@ const renderDashboard = () => {
                   React.createElement('p', { className: "text-ink text-center text-sm mb-4" },
                     lang === 'de' 
                       ? 'Der finale GPS-Score wird in ein 5-stufiges Rating überführt:'
-                      : 'Il punteggio GPS finale viene convertito in un rating a 5 livelli:'
+                      : lang === 'it' ? 'Il punteggio GPS finale viene convertito in un rating a 5 livelli:' : 'The final GPS score is converted into a 5-level rating:'
                   ),
                   React.createElement('div', { className: "overflow-hidden rounded-lg border border-line" },
                     // Header Row
@@ -25187,7 +25189,7 @@ const renderDashboard = () => {
                         lang === 'de' ? 'PHASE 1' : 'FASE 1'
                       ),
                       React.createElement('h3', { className: "text-xl font-semibold text-nw-blue" },
-                        lang === 'de' ? 'Entwurf & Kalibrierung' : 'Bozza & Calibrazione'
+                        lang === 'de' ? 'Entwurf & Kalibrierung' : lang === 'it' ? 'Bozza & Calibrazione' : 'Draft & Calibration'
                       )
                     ),
                     // Inhalt ohne Aufzählungspunkte/Striche
@@ -25196,20 +25198,20 @@ const renderDashboard = () => {
                         React.createElement(ClipboardList, { size: 16, className: "text-ok mt-1 shrink-0" }), 
                         React.createElement('span', { className: "text-ink" }, lang === 'de' 
                           ? 'Führungskraft erstellt GPS-Entwurf.' 
-                          : 'Il manager crea la bozza GPS.')
+                          : lang === 'it' ? 'Il manager crea la bozza GPS.' : 'The manager drafts the GPS.')
                       ),
                       React.createElement('div', { className: "flex items-start gap-2" },
                         React.createElement(CalendarCheck, { size: 16, className: "text-ok mt-1 shrink-0" }), 
                         React.createElement('span', { className: "text-ink" }, lang === 'de' 
                           ? 'Kalibrierungs-Meeting im Führungskreis sichert Fairness.' 
-                          : 'Meeting di calibrazione nel team di leadership garantisce equità.')
+                          : lang === 'it' ? 'Meeting di calibrazione nel team di leadership garantisce equità.' : 'A calibration meeting in the leadership team ensures fairness.')
                       )
                     ),
                     React.createElement('div', { className: "bg-nw-green-15 rounded-card p-3 mt-auto" },
                       React.createElement('p', { className: "text-xs font-semibold text-nw-blue" },
                         lang === 'de' 
                           ? 'WICHTIG: Nach diesem Meeting ist der GPS-Score final und verbindlich.' 
-                          : 'IMPORTANTE: Dopo questo meeting il punteggio GPS è finale e vincolante.'
+                          : lang === 'it' ? 'IMPORTANTE: Dopo questo meeting il punteggio GPS è finale e vincolante.' : 'IMPORTANT: After this meeting the GPS score is final and binding.'
                       )
                     )
                   ),
@@ -25232,20 +25234,20 @@ const renderDashboard = () => {
                         React.createElement(BookOpen, { size: 16, className: "text-ok mt-1 shrink-0" }), 
                         React.createElement('span', { className: "text-ink" }, lang === 'de' 
                           ? 'Mitarbeiter bereitet Selbstreflexion vor.' 
-                          : 'Il collaboratore prepara l\'autoriflessione.')
+                          : lang === 'it' ? 'Il collaboratore prepara l\'autoriflessione.' : 'The employee prepares the self-reflection.')
                       ),
                       React.createElement('div', { className: "flex items-start gap-2" },
                         React.createElement(Users, { size: 16, className: "text-ok mt-1 shrink-0" }), 
                         React.createElement('span', { className: "text-ink" }, lang === 'de' 
                           ? 'Dient als Basis für den Dialog auf Augenhöhe.' 
-                          : 'Serve come base per il dialogo alla pari.')
+                          : lang === 'it' ? 'Serve come base per il dialogo alla pari.' : 'It is the basis for a dialogue between equals.')
                       )
                     ),
                     React.createElement('div', { className: "bg-nw-green-15 rounded-card p-3 mt-auto" },
                       React.createElement('p', { className: "text-xs font-semibold text-nw-blue" },
                         lang === 'de' 
                           ? 'TIMING: Zusendung an FK ca. eine Woche vor Gesprächstermin' 
-                          : 'TIMING: Invio al manager ca. una settimana prima del colloquio'
+                          : lang === 'it' ? 'TIMING: Invio al manager ca. una settimana prima del colloquio' : 'TIMING: Sent to the manager about one week before the meeting'
                       )
                     )
                   ),
@@ -25259,7 +25261,7 @@ const renderDashboard = () => {
                         lang === 'de' ? 'PHASE 3' : 'FASE 3'
                       ),
                       React.createElement('h3', { className: "text-xl font-semibold text-nw-blue" },
-                        lang === 'de' ? 'Review-Gespräch' : 'Colloquio di Review'
+                        lang === 'de' ? 'Review-Gespräch' : lang === 'it' ? 'Colloquio di Review' : 'Review Meeting'
                       )
                     ),
                     // Inhalt ohne Aufzählungspunkte/Striche
@@ -25268,20 +25270,20 @@ const renderDashboard = () => {
                         React.createElement(Scale, { size: 16, className: "text-ok mt-1 shrink-0" }), 
                         React.createElement('span', { className: "text-ink" }, lang === 'de' 
                           ? 'Erklärung des GPS-Scores' 
-                          : 'Spiegazione del punteggio GPS')
+                          : lang === 'it' ? 'Spiegazione del punteggio GPS' : 'Explanation of the GPS score')
                       ),
                       React.createElement('div', { className: "flex items-start gap-2" },
                         React.createElement(Target, { size: 16, className: "text-ok mt-1 shrink-0" }), 
                         React.createElement('span', { className: "text-ink" }, lang === 'de' 
                           ? 'Feedback zu Zielerreichung (WAS) & Kompetenzen (WIE)' 
-                          : 'Feedback sul raggiungimento obiettivi (COSA) & competenze (COME)')
+                          : lang === 'it' ? 'Feedback sul raggiungimento obiettivi (COSA) & competenze (COME)' : 'Feedback on goal achievement (WHAT) & competencies (HOW)')
                       )
                     ),
                     React.createElement('div', { className: "bg-nw-green-15 rounded-card p-3 mt-auto" },
                       React.createElement('p', { className: "text-xs font-semibold text-nw-blue" },
                         lang === 'de' 
                           ? 'Keine Verhandlung des GPS-Scores, aber offenes Ohr.' 
-                          : 'Nessuna negoziazione del punteggio GPS, ma ascolto aperto.'
+                          : lang === 'it' ? 'Nessuna negoziazione del punteggio GPS, ma ascolto aperto.' : 'The GPS score is not negotiated, but there is an open ear.'
                       )
                     )
                   ),
@@ -25295,7 +25297,7 @@ const renderDashboard = () => {
                         lang === 'de' ? 'PHASE 4' : 'FASE 4'
                       ),
                       React.createElement('h3', { className: "text-xl font-semibold text-nw-blue" },
-                        lang === 'de' ? 'Zielvereinbarung' : 'Definizione Obiettivi'
+                        lang === 'de' ? 'Zielvereinbarung' : lang === 'it' ? 'Definizione Obiettivi' : 'Goal Agreement'
                       )
                     ),
                     // Inhalt ohne Aufzählungspunkte/Striche
@@ -25304,26 +25306,26 @@ const renderDashboard = () => {
                         React.createElement(TrendingUp, { size: 16, className: "text-ok mt-1 shrink-0" }), 
                         React.createElement('span', { className: "text-ink" }, lang === 'de' 
                           ? 'Blick nach vorne.' 
-                          : 'Sguardo al futuro.')
+                          : lang === 'it' ? 'Sguardo al futuro.' : 'Looking ahead.')
                       ),
                       React.createElement('div', { className: "flex items-start gap-2" },
                         React.createElement(Briefcase, { size: 16, className: "text-ok mt-1 shrink-0" }), 
                         React.createElement('span', { className: "text-ink" }, lang === 'de' 
                           ? 'Vereinbarung der neuen Ziele.' 
-                          : 'Definizione dei nuovi obiettivi.')
+                          : lang === 'it' ? 'Definizione dei nuovi obiettivi.' : 'Agreeing the new goals.')
                       ),
                       React.createElement('div', { className: "flex items-start gap-2" },
                         React.createElement(Lightbulb, { size: 16, className: "text-ok mt-1 shrink-0" }), 
                         React.createElement('span', { className: "text-ink" }, lang === 'de' 
                           ? 'Erstellung des Entwicklungsplans' 
-                          : 'Creazione del piano di sviluppo')
+                          : lang === 'it' ? 'Creazione del piano di sviluppo' : 'Creating the development plan')
                       )
                     ),
                     React.createElement('div', { className: "bg-nw-green-15 rounded-card p-3 mt-auto" },
                       React.createElement('p', { className: "text-xs font-semibold text-nw-blue" },
                         lang === 'de' 
                           ? 'HALBJAHRES-CHECK: Kurzer Boxenstopp zur Kurskorrektur.' 
-                          : 'CHECK SEMESTRALE: Breve pit-stop per correzione di rotta.'
+                          : lang === 'it' ? 'CHECK SEMESTRALE: Breve pit-stop per correzione di rotta.' : 'HALF-YEAR CHECK: A short pit stop to correct the course.'
                       )
                     )
                   )
@@ -25770,10 +25772,10 @@ const renderDashboard = () => {
                   },
                     React.createElement('div', { className: "t-kpi mb-2 text-center" }, "50%"),
                     React.createElement('div', { className: "text-lg md:text-xl font-semibold mb-1 text-center text-ok" }, 
-                      lang === 'de' ? 'WAS' : 'COSA'
+                      lang === 'de' ? 'WAS' : lang === 'it' ? 'COSA' : 'WHAT'
                     ),
                     React.createElement('div', { className: "text-xs opacity-80 text-center" }, 
-                      lang === 'de' ? 'Ziele & KPIs' : 'Obiettivi & KPI'
+                      lang === 'de' ? 'Ziele & KPIs' : lang === 'it' ? 'Obiettivi & KPI' : 'Goals & KPIs'
                     )
                   ),
                   
@@ -25786,7 +25788,7 @@ const renderDashboard = () => {
                   },
                     React.createElement('div', { className: "t-kpi mb-2 text-center" }, "50%"),
                     React.createElement('div', { className: "text-lg md:text-xl font-semibold mb-1 text-center text-ok" }, 
-                      lang === 'de' ? 'WIE' : 'COME'
+                      lang === 'de' ? 'WIE' : lang === 'it' ? 'COME' : 'HOW'
                     ),
                     React.createElement('div', { className: "text-xs opacity-80 text-center" }, 
                       lang === 'de' ? 'Kompetenzen' : 'Competenze'
@@ -27303,10 +27305,10 @@ const renderDashboard = () => {
                       <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
                         ${(t.careerOptions || ['Zufrieden mit aktueller Position', 'Strebe Fachkarriere an', 'Strebe Führungskarriere an', 'Offen für Abteilungswechsel', 'Offen für Standortwechsel']).map((opt, i) => careerChecks[i] ? `
                           <span style="padding: 6px 12px; background: #E8F5EC; border: 1px solid #6EBD84; border-radius: 20px; font-size: 9pt; color: #2F7A48;">✓ ${nwEsc(opt)}</span>
-                        ` : '').join('') || `<span style="font-size: 9pt; color: #8B8FA1; font-style: italic;">${nwEsc(lang === 'de' ? 'Keine Auswahl getroffen' : 'Nessuna selezione')}</span>`}
+                        ` : '').join('') || `<span style="font-size: 9pt; color: #8B8FA1; font-style: italic;">${nwEsc(lang === 'de' ? 'Keine Auswahl getroffen' : lang === 'it' ? 'Nessuna selezione' : 'No selection made')}</span>`}
                       </div>
                       <div style="padding: 10px 12px; border: 1px solid #E6E8F2; border-radius: 4px; background: #FFFFFF; font-size: 9pt; word-wrap: break-word; white-space: pre-wrap; min-height: 40px;">
-                        ${formData.careerComment ? nwEsc(formData.careerComment) : `<span style="color: #8B8FA1; font-style: italic;">${nwEsc(lang === 'de' ? 'Kein Kommentar' : 'Nessun commento')}</span>`}
+                        ${formData.careerComment ? nwEsc(formData.careerComment) : `<span style="color: #8B8FA1; font-style: italic;">${nwEsc(lang === 'de' ? 'Kein Kommentar' : lang === 'it' ? 'Nessun commento' : 'No comment')}</span>`}
                       </div>
                     </div>
                     
@@ -27505,7 +27507,7 @@ const renderDashboard = () => {
                 e('div', { className: 'sticky top-0 z-10 mb-6 rounded-card border border-line bg-white p-4 shadow-card no-print' },
                   e('div', { className: 'flex flex-col gap-4' },
                     e('div', { className: 'text-ink' },
-                      e('h2', { className: 'text-lg font-semibold text-nw-blue' }, lang === 'de' ? 'Selbstreflexionsbogen' : 'Autovalutazione'),
+                      e('h2', { className: 'text-lg font-semibold text-nw-blue' }, lang === 'de' ? 'Selbstreflexionsbogen' : lang === 'it' ? 'Autovalutazione' : 'Self-Reflection Form'),
                       e('p', { className: 'text-ink-60 text-sm' }, t.headerSubtitle)
                     ),
                     
@@ -27542,7 +27544,7 @@ const renderDashboard = () => {
                     saveStatus && e('div', { className: 'text-center font-medium ' + (saveStatus.includes('firebase') ? 'text-ok' : 'text-warn') }, 
                       saveStatus === 'firebase_completed' 
                         ? (isGuestMode 
-                            ? (lang === 'de' ? 'Erfolgreich an deine Führungskraft gesendet!' : 'Inviato con successo al tuo responsabile!')
+                            ? (lang === 'de' ? 'Erfolgreich an deine Führungskraft gesendet!' : lang === 'it' ? 'Inviato con successo al tuo responsabile!' : 'Successfully sent to your manager!')
                             : (lang === 'de' ? 'Erfolgreich an deine Führungskraft übermittelt!' : 'Inviato con successo!'))
                         : saveStatus === 'firebase_draft' ? 'In Cloud als Entwurf gespeichert' 
                         : saveStatus === 'local_fallback' ? 'Lokal gespeichert (offline)' 
@@ -27817,7 +27819,7 @@ const renderDashboard = () => {
               e('div', { className: 'bg-white p-8 rounded-card shadow-card border border-line-2 break-inside-avoid' },
                 e('div', { className: 'flex justify-between items-center mb-4 border-b pb-2' },
                   e('h3', { className: 'text-lg font-semibold text-nw-blue' }, nwGloss(t.partB, lang)),
-                  e('span', { className: 'bg-nw-blue-12 text-nw-blue px-2 py-1 rounded-lg text-xs font-semibold' }, goals.length > 0 ? 'Score: ' + wasScore.toFixed(2) : (lang === 'de' ? 'Keine Ziele' : 'Nessun obiettivo'))
+                  e('span', { className: 'bg-nw-blue-12 text-nw-blue px-2 py-1 rounded-lg text-xs font-semibold' }, goals.length > 0 ? 'Score: ' + wasScore.toFixed(2) : (lang === 'de' ? 'Keine Ziele' : lang === 'it' ? 'Nessun obiettivo' : 'No goals'))
                 ),
                 
                 // "Keine Ziele" Checkbox
@@ -27951,11 +27953,11 @@ const renderDashboard = () => {
               e('div', { className: 'bg-white p-8 rounded-card shadow-card border border-line-2 break-inside-avoid' },
                 e('h3', { className: 'text-lg font-semibold text-nw-blue mb-4 border-b pb-2' }, t.partE),
                 e('div', { className: 'space-y-3' },
-                  [lang === 'de' ? 'Ich bin zufrieden mit meiner aktuellen Position' : 'Sono soddisfatto/a della mia posizione attuale',
-                   lang === 'de' ? 'Ich strebe eine Fachkarriere an' : 'Aspiro a una carriera tecnica',
-                   lang === 'de' ? 'Ich strebe eine Führungskarriere an' : 'Aspiro a una carriera manageriale',
-                   lang === 'de' ? 'Ich bin offen für einen Abteilungswechsel' : 'Sono aperto/a a un cambio di reparto',
-                   lang === 'de' ? 'Ich bin offen für einen Standortwechsel' : 'Sono aperto/a a un cambio di sede'
+                  [lang === 'de' ? 'Ich bin zufrieden mit meiner aktuellen Position' : lang === 'it' ? 'Sono soddisfatto/a della mia posizione attuale' : 'I am satisfied with my current position',
+                   lang === 'de' ? 'Ich strebe eine Fachkarriere an' : lang === 'it' ? 'Aspiro a una carriera tecnica' : 'I am aiming for a specialist career',
+                   lang === 'de' ? 'Ich strebe eine Führungskarriere an' : lang === 'it' ? 'Aspiro a una carriera manageriale' : 'I am aiming for a leadership career',
+                   lang === 'de' ? 'Ich bin offen für einen Abteilungswechsel' : lang === 'it' ? 'Sono aperto/a a un cambio di reparto' : 'I am open to moving to another department',
+                   lang === 'de' ? 'Ich bin offen für einen Standortwechsel' : lang === 'it' ? 'Sono aperto/a a un cambio di sede' : 'I am open to moving to another site'
                   ].map((label, idx) => e('label', { key: idx, className: 'flex items-center gap-3 cursor-pointer' },
                     e('input', { type: 'checkbox', checked: careerChecks[idx], onChange: (ev) => { const n = [...careerChecks]; n[idx] = ev.target.checked; setCareerChecks(n); }, className: 'w-4 h-4 accent-nw-green' }),
                     e('span', { className: 'text-sm text-ink' }, label)
@@ -28138,7 +28140,7 @@ const renderDashboard = () => {
                   React.createElement('p', { className: 'text-ink text-lg' },
                     lang === 'de'
                       ? 'Bitte nimm dir Zeit für deine Selbstreflexion zur Vorbereitung auf das Jahresgespräch mit deiner Führungskraft.'
-                      : 'Per favore, prenditi del tempo per la tua autovalutazione in preparazione al colloquio annuale con il tuo responsabile.'
+                      : lang === 'it' ? 'Per favore, prenditi del tempo per la tua autovalutazione in preparazione al colloquio annuale con il tuo responsabile.' : 'Please take your time for your self-reflection in preparation for the annual meeting with your manager.'
                   )
                 ),
                 
@@ -28146,7 +28148,7 @@ const renderDashboard = () => {
                 React.createElement('div', { className: 'bg-nw-blue-06 border border-nw-blue-25 rounded-card p-5 mb-6' },
                   React.createElement('h4', { className: 'font-semibold text-nw-blue mb-3 flex items-center gap-2' },
                     React.createElement(Info, { size: 20 }),
-                    lang === 'de' ? 'Was erwartet dich?' : 'Cosa ti aspetta?'
+                    lang === 'de' ? 'Was erwartet dich?' : lang === 'it' ? 'Cosa ti aspetta?' : 'What to expect'
                   ),
                   React.createElement('div', { className: 'grid md:grid-cols-2 gap-3' },
                     // Punkt 1
@@ -28234,7 +28236,7 @@ const renderDashboard = () => {
                 React.createElement('p', { className: 'text-xs text-ink-60 mt-6 text-center' },
                   lang === 'de'
                     ? 'Deine Eingaben werden vertraulich behandelt und dienen der Vorbereitung auf das Gespräch mit deiner Führungskraft.'
-                    : 'I tuoi dati saranno trattati in modo confidenziale e serviranno a preparare il colloquio con il tuo responsabile.'
+                    : lang === 'it' ? 'I tuoi dati saranno trattati in modo confidenziale e serviranno a preparare il colloquio con il tuo responsabile.' : 'Your entries are treated confidentially and serve to prepare the meeting with your manager.'
                 )
               )
             );
@@ -28334,7 +28336,7 @@ const renderDashboard = () => {
             // Speichern-Handler MIT Duplikations-Prüfung
             const handleGuestSave = async () => {
               if (!db || !guestEmployee) {
-                showToast(lang === 'de' ? 'Keine Verbindung zur Datenbank' : 'Nessuna connessione al database', 'error');
+                showToast(lang === 'de' ? 'Keine Verbindung zur Datenbank' : lang === 'it' ? 'Nessuna connessione al database' : 'No connection to the database', 'error');
                 return;
               }
               

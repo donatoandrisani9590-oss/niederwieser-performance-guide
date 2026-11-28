@@ -265,3 +265,27 @@ test('Salary Review: „Zugriff entfernen“ fragt nach; „Abbrechen“ lässt 
   await expect(page.getByText('Zugriff entfernt.')).toBeVisible();
   await expect.poll(async () => (await getDoc('salaryReviewAccess/fk_anna_test_local')) === null, { timeout: 10000 }).toBe(true);
 });
+
+test('Englisch: Dashboard-Grundlagen und Mitarbeiter-Link zeigen keinen italienischen Text', async ({ page }) => {
+  const italian = /\b(della|punteggio|collaboratore|responsabile|colloquio|autovalutazione|Raggiungimento|Cosa ti aspetta|Sono aperto)\b/i;
+  await openApp(page);
+  const seg = page.getByRole('radiogroup', { name: 'Select Language' }).first();
+  if (await seg.isVisible().catch(() => false)) await seg.getByRole('radio', { name: 'EN' }).click();
+  else { await page.locator('button[aria-label^="Sprache"]').first().click(); await page.getByRole('menuitemradio', { name: /English/ }).click(); }
+  for (const d of await page.locator('main details:not([open]) > summary').all()) await d.click({ timeout: 1500 }).catch(() => {});
+  await expect(page.locator('main')).toContainText('The final GPS score is converted into a 5-level rating');
+  expect((await page.locator('main').innerText()).split('\n').filter((l) => italian.test(l))).toEqual([]);
+  await openApp(page, '?accessCode=CODE-tm-emil');
+  await expect(page.getByText(/Emil/).first()).toBeVisible({ timeout: 15000 });
+  await page.getByRole('button', { name: 'EN', exact: true }).click();
+  await expect(page.getByText('What to expect')).toBeVisible();
+  expect((await page.locator('body').innerText()).split('\n').filter((l) => italian.test(l))).toEqual([]);
+});
+
+test('Registrierung: alle Felder haben einen Namen für Screenreader', async ({ page }) => {
+  await openApp(page);
+  await nav(page).getByText('Team-Übersicht', { exact: true }).click();
+  await page.getByRole('tab', { name: 'Registrieren' }).click();
+  const unnamed = await page.locator('form input').evaluateAll((els) => els.filter((e) => !(e.getAttribute('aria-label') || (e.labels && e.labels.length))).map((e) => e.type + ':' + e.placeholder));
+  expect(unnamed).toEqual([]);
+});

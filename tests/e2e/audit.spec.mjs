@@ -1,7 +1,7 @@
 // Audit 28.11.2026: feste Tests zu den behobenen Befunden (siehe docs/audit/AUDITBERICHT.md).
 // Nur Emulator und Testdaten.
 import { test, expect, openApp, manualDialogs } from './fixtures.mjs';
-import { seed, USERS, YEAR, PREV_YEAR, getDoc, setDoc, listDocs } from './seed.mjs';
+import { seed, USERS, YEAR, PREV_YEAR, getDoc, setDoc, listDocs, createUser, confirmEmail } from './seed.mjs';
 
 const field = (doc, name) => { const v = doc && doc.fields && doc.fields[name]; return v ? Object.values(v)[0] : undefined; };
 const memberRow = (page, name) => page.getByRole('row').filter({ hasText: name });
@@ -259,13 +259,13 @@ test('Salary Review: „Zugriff entfernen“ fragt nach; „Abbrechen“ lässt 
   await nav(page).getByText('Salary Review', { exact: true }).click();
   await page.getByText(/Zugriffsmanagement/).click();
   const log = []; dismissDialogs(page, log);
-  await page.getByRole('button', { name: 'Zugriff entfernen: fk.anna@test.local' }).click();
+  await page.getByRole('button', { name: 'Zugriff entfernen: test.fk.anna@niederwiesergroup.com' }).click();
   await expect.poll(() => log.join(' ')).toContain('Zugriff entfernen?');
-  expect(await getDoc('salaryReviewAccess/fk_anna_test_local')).not.toBe(null);
+  expect(await getDoc('salaryReviewAccess/test_fk_anna_niederwiesergroup_com')).not.toBe(null);
   acceptDialogs(page, log);
-  await page.getByRole('button', { name: 'Zugriff entfernen: fk.anna@test.local' }).click();
+  await page.getByRole('button', { name: 'Zugriff entfernen: test.fk.anna@niederwiesergroup.com' }).click();
   await expect(page.getByText('Zugriff entfernt.')).toBeVisible();
-  await expect.poll(async () => (await getDoc('salaryReviewAccess/fk_anna_test_local')) === null, { timeout: 10000 }).toBe(true);
+  await expect.poll(async () => (await getDoc('salaryReviewAccess/test_fk_anna_niederwiesergroup_com')) === null, { timeout: 10000 }).toBe(true);
 });
 
 test('Englisch: Dashboard-Grundlagen und Mitarbeiter-Link zeigen keinen italienischen Text', async ({ page }) => {
@@ -575,4 +575,98 @@ test('Vollständiges Backup enthält auch Konten, Gehalts-Verlauf, Protokoll und
   // weiterhin als Sicherung ladbar
   await page.locator('input[type="file"][accept=".json"]').setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) });
   await expect(page.getByTestId('restore-compare')).toContainText('0 neu');
+});
+
+// ---- Paket 4 und X1 (Freigabe 28.11.2026): Anmeldung, Browser-Daten, Konten nur mit Firmen-Adresse ----
+const AUTH_EMU = 'http://127.0.0.1:9099';
+const oobCodes = async () => ((await (await fetch(`${AUTH_EMU}/emulator/v1/projects/demo-nw-test/oobCodes`, { headers: { Authorization: 'Bearer owner' } })).json()).oobCodes || []);
+const authAccounts = async () => ((await (await fetch(`${AUTH_EMU}/identitytoolkit.googleapis.com/v1/projects/demo-nw-test/accounts:query`, { method: 'POST', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, body: '{}' })).json()).userInfo || []);
+const openLogin = async (page) => { await openApp(page); await nav(page).getByText('Team-Übersicht', { exact: true }).click(); };
+const signIn = async (page, email, password = 'Test-1234') => {
+  await page.locator('input[type="email"]').fill(email);
+  await page.locator('input[type="password"]').first().fill(password);
+  await page.locator('form button[type="submit"]').click();
+};
+
+test('Registrieren geht nur mit Firmen-Adresse; mit fremder Adresse entsteht kein Konto', async ({ page }) => {
+  await openLogin(page);
+  await page.getByRole('tab', { name: 'Registrieren' }).click();
+  await page.locator('input[type="email"]').fill('irgendwer@example.org');
+  await page.locator('input[type="text"]').first().fill('Irgend Wer');
+  await page.locator('input[type="password"]').nth(0).fill('Test-1234');
+  await page.locator('input[type="password"]').nth(1).fill('Test-1234');
+  await page.locator('form button[type="submit"]').click();
+  await expect(page.getByRole('alert')).toContainText('nur mit deiner Firmen-Adresse (@niederwiesergroup.com)');
+  expect((await authAccounts()).some((u) => u.email === 'irgendwer@example.org')).toBe(false);
+});
+
+test('Bestehendes Konto ohne Firmen-Adresse: Sperrseite mit Erklärung statt Team-Daten', async ({ page }) => {
+  await createUser({ email: 'privat@example.org', password: 'Test-1234', name: 'Privat Adresse' });
+  await openLogin(page);
+  await signIn(page, 'privat@example.org');
+  const gate = page.getByTestId('account-gate-domain');
+  await expect(gate).toBeVisible({ timeout: 15000 });
+  await expect(gate).toContainText('Dieses Konto ist nicht freigeschaltet');
+  await expect(gate).toContainText('privat@example.org');
+  await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toHaveCount(0);
+  await gate.getByRole('button', { name: 'Abmelden' }).click();
+  await expect(page.getByTestId('account-gate-domain')).toHaveCount(0);
+  await expect(page.getByText('Als Führungskraft anmelden').first()).toBeVisible();
+});
+
+test('Bestandskonto mit unbestätigter Firmen-Adresse arbeitet weiter und bestätigt über den Hinweis', async ({ page }) => {
+  test.skip(process.env.NW_RULES === '1c', 'Unter Stufe 1c gibt es keine unbestätigten Konten mit Zugriff');
+  await createUser({ email: 'test.unbestaetigt@niederwiesergroup.com', password: 'Test-1234', name: 'Uwe Unbestätigt', verified: false });
+  await openLogin(page);
+  await signIn(page, 'test.unbestaetigt@niederwiesergroup.com');
+  await expect(page.getByText('Noch keine Mitarbeiter')).toBeVisible({ timeout: 15000 }); // nicht gesperrt
+  const hint = page.getByTestId('verify-hint');
+  await expect(hint).toContainText('Bitte bestätige einmalig deine E-Mail-Adresse');
+  await hint.getByRole('button', { name: 'Bestätigungs-Mail senden' }).click();
+  await expect(page.getByText(/Bestätigungs-Mail an test\.unbestaetigt@niederwiesergroup\.com gesendet/)).toBeVisible();
+  await confirmEmail('test.unbestaetigt@niederwiesergroup.com');
+  await hint.getByRole('button', { name: 'Ich habe bestätigt' }).click();
+  await expect(page.getByText('E-Mail-Adresse bestätigt.')).toBeVisible();
+  await expect(page.getByTestId('verify-hint')).toHaveCount(0);
+});
+
+test('Passwort vergessen: verlangt die Adresse, schickt den Link und verrät nicht, ob es das Konto gibt', async ({ page }) => {
+  await openLogin(page);
+  await page.getByRole('button', { name: 'Passwort vergessen?' }).click();
+  await expect(page.getByRole('alert')).toContainText('Trage oben deine E-Mail-Adresse ein');
+  const resets = async () => (await oobCodes()).filter((c) => c.requestType === 'PASSWORD_RESET' && c.email === USERS.managerA.email).length;
+  const resetsBefore = await resets(); // der Emulator behält Links aus früheren Läufen
+  await page.locator('input[type="email"]').fill(USERS.managerA.email);
+  await page.getByRole('button', { name: 'Passwort vergessen?' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'ist jetzt eine E-Mail mit einem Link unterwegs' })).toBeVisible();
+  await expect.poll(resets, { timeout: 10000 }).toBe(resetsBefore + 1);
+  await page.locator('input[type="email"]').fill('gibt.es.nicht@niederwiesergroup.com');
+  await page.getByRole('button', { name: 'Passwort vergessen?' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Falls es zu gibt.es.nicht@niederwiesergroup.com ein Konto gibt' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('Abmelden räumt gemerkte Bögen und Zwischenspeicher aus dem Browser', async ({ page }) => {
+  await loginTeam(page, USERS.managerA);
+  await memberRow(page, 'David Muster').getByRole('button', { name: 'Fortsetzen', exact: true }).first().click();
+  await expect(page.getByRole('button', { name: /Entwurf speichern/ }).first()).toBeVisible();
+  await page.evaluate(() => { localStorage.setItem('nw_view_self_assessment', '{"probe":1}'); localStorage.setItem('nw_team_appraisals_cache', '[{"probe":1}]'); });
+  expect(await page.evaluate(() => localStorage.getItem('nw_current_employee'))).toContain('David Muster');
+  await nav(page).getByText('Team-Übersicht', { exact: true }).click();
+  await page.getByTestId('user-card').click();
+  await page.getByRole('button', { name: 'Abmelden' }).click();
+  await expect(page.getByTestId('user-card')).toHaveCount(0);
+  const left = await page.evaluate(() => ['nw_current_employee', 'nw_view_self_assessment', 'nw_team_appraisals_cache', 'nw_return_to_appraisal', 'nw_hr_edit_appraisal_id'].filter((k) => localStorage.getItem(k) !== null));
+  expect(left).toEqual([]);
+});
+
+test('Angemeldete Führungskraft öffnet einen Mitarbeiter-Link: ihre Anmeldung bleibt bestehen', async ({ page }) => {
+  await loginTeam(page, USERS.managerA);
+  await page.goto(page.url().split('?')[0] + '?accessCode=CODE-tm-emil');
+  await expect(page.getByText(/Emil/).first()).toBeVisible({ timeout: 15000 });
+  const who = await page.evaluate(() => { const u = firebase.auth().currentUser; return u ? [u.email, u.isAnonymous] : null; });
+  expect(who).toEqual([USERS.managerA.email, false]);
+  await page.goto(page.url().split('?')[0]);
+  await expect(page.getByTestId('user-card')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId('user-card')).toContainText('Anna Testleiterin');
 });

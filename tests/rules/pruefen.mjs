@@ -1,8 +1,8 @@
 // Sicherheitsprüfung der Firestore-Regeln gegen den Emulator (nur Testdaten, nie Produktivdaten).
-// Aufruf: npm run rules:aktuell   bzw.   npm run rules:vorschlag
+// Aufruf: npm run rules:aktuell   bzw.   npm run rules:vorschlag   bzw.   npm run rules:1c
 // Versucht gezielt, was erlaubt bzw. verboten sein soll, und vergleicht mit der Erwartung für den Vorschlag.
 // Exit-Code 1, wenn der Vorschlag eine Erwartung verfehlt. Für die aktuellen Regeln wird nur berichtet.
-import { seed, USERS, PROJECT } from '../e2e/seed.mjs';
+import { seed, USERS, PROJECT, createUser } from '../e2e/seed.mjs';
 
 const FS = `http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/(default)/documents`;
 const AUTH = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1';
@@ -45,7 +45,7 @@ const checks = [
   ['Mitarbeiter-Link (anonym) liest die Kontenliste', false, () => call(t.anon, 'GET', 'registeredUsers')],
   ['Führungskraft ohne Einladung liest Gehaltsdaten', false, () => call(t.b, 'GET', 'salaryReviewData/current')],
   ['Eingeladene Führungskraft liest Gehaltsdaten', true, () => call(t.a, 'GET', 'salaryReviewData/current')],
-  ['Führungskraft vergibt sich Gehalts-Zugriff', false, () => call(t.b, 'PATCH', 'salaryReviewAccess/fk_bernd_test_local', fields({ email: USERS.managerB.email, role: 'executive' }))],
+  ['Führungskraft vergibt sich Gehalts-Zugriff', false, () => call(t.b, 'PATCH', 'salaryReviewAccess/test_fk_bernd_niederwiesergroup_com', fields({ email: USERS.managerB.email, role: 'executive' }))],
   ['HR vergibt Gehalts-Zugriff', true, () => call(t.hr, 'PATCH', 'salaryReviewAccess/neu_test_local', fields({ email: 'neu@test.local', role: 'manager' }))],
   ['Führungskraft ändert den Namen einer anderen', false, () => call(t.b, 'PATCH', `registeredUsers/${ids.uidA}`, fields({ fullName: 'X' }), ['fullName'])],
   ['Führungskraft ändert den eigenen Namen', true, () => call(t.b, 'PATCH', `registeredUsers/${ids.uidB}`, fields({ fullName: 'Bernd T.' }), ['fullName'])],
@@ -91,15 +91,53 @@ const checks = [
   ['(Stufe 2) Führungskraft ändert die Beurteilung eines fremden Teams', true, () => call(t.b, 'PATCH', 'teamAppraisals/ap-emil-goals', fields({ auditProbe: 'y' }), ['auditProbe'])],
 ];
 
+// Stufe 1c (bestätigte Firmen-Adresse oder Ausnahme): abweichende Erwartungen und zusätzliche Prüfungen
+const strict = which === '1c';
+const expected1c = {
+  '(Stufe 2) Mitarbeiter-Link (anonym) liest alle Beurteilungen': false,
+  '(Stufe 2) Selbst registriertes fremdes Konto liest alle Beurteilungen': false,
+  '(Stufe 2) Selbst registriertes fremdes Konto ändert eine Beurteilung': false,
+};
+if (strict) {
+  const unbest = await signUp('test.unbestaetigt@niederwiesergroup.com');                       // Firmen-Adresse, nicht bestätigt
+  await createUser({ email: 'bestaetigt@example.org', password: 'Irgendwas-1234', name: 'Fremd Bestätigt' });
+  const fremdOk = await token({ email: 'bestaetigt@example.org', password: 'Irgendwas-1234' });  // fremde Adresse, bestätigt
+  await createUser({ email: 'ausnahme@example.org', password: 'Irgendwas-1234', name: 'Ausnahme Person' });
+  const ausnahme = await token({ email: 'ausnahme@example.org', password: 'Irgendwas-1234' });
+  const probe = (tok, id) => () => call(tok, 'PATCH', 'teamAppraisals/ap-emil-goals', fields({ ['probe1c' + id]: 'x' }), ['probe1c' + id]);
+  checks.push(
+    ['(1c) Unbestätigtes Konto mit Firmen-Adresse ändert eine Beurteilung', false, probe(unbest, 'a')],
+    ['(1c) Unbestätigtes Konto mit Firmen-Adresse liest eine Beurteilung', false, () => call(unbest, 'GET', 'teamAppraisals/ap-clara-review')],
+    ['(1c) Bestätigtes Konto mit fremder Adresse ändert eine Beurteilung', false, probe(fremdOk, 'b')],
+    ['(1c) Bestätigtes Konto mit fremder Adresse liest Gehaltsdaten', false, () => call(fremdOk, 'GET', 'salaryReviewData/current')],
+    ['(1c) Fremde Adresse legt sich selbst eine Ausnahme an', false, () => call(ausnahme, 'PATCH', 'allowedAccounts/ausnahme_example_org', fields({ email: 'ausnahme@example.org' }))],
+    ['(1c) Führungskraft legt eine Ausnahme an', false, () => call(t.a, 'PATCH', 'allowedAccounts/ausnahme_example_org', fields({ email: 'ausnahme@example.org' }))],
+    ['(1c) Ohne Ausnahme: fremde Adresse ändert eine Beurteilung', false, probe(ausnahme, 'c')],
+    ['(1c) HR legt eine Ausnahme an', true, () => call(t.hr, 'PATCH', 'allowedAccounts/ausnahme_example_org', fields({ email: 'ausnahme@example.org' }))],
+    ['(1c) Mit Ausnahme: dieselbe Adresse ändert eine Beurteilung', true, probe(ausnahme, 'd')],
+    ['(1c) Person mit Ausnahme liest ihren eigenen Ausnahme-Eintrag', true, () => call(ausnahme, 'GET', 'allowedAccounts/ausnahme_example_org')],
+    ['(1c) Andere Person liest einen fremden Ausnahme-Eintrag', false, () => call(fremdOk, 'GET', 'allowedAccounts/ausnahme_example_org')],
+    ['(1c) Mitarbeiter-Link (anonym) liest eine einzelne Beurteilung', false, () => call(t.anon, 'GET', 'teamAppraisals/ap-clara-review')],
+    ['(1c) Mitarbeiter-Link (anonym) liest eine Zielvereinbarung', false, () => call(t.anon, 'GET', 'teamAppraisals/ap-david-goals')],
+    ['(1c) Mitarbeiter-Link (anonym) liest eine Selbstreflexion', true, () => call(t.anon, 'GET', 'teamAppraisals/ap-clara-self')],
+    ['(1c) Führungskraft ändert den App-Schalter', false, () => call(t.a, 'PATCH', 'appConfig/access', fields({ requireVerifiedEmail: false }))],
+    ['(1c) HR setzt den App-Schalter', true, () => call(t.hr, 'PATCH', 'appConfig/access', fields({ requireVerifiedEmail: true }))],
+    ['(1c) Jede Anmeldung liest den App-Schalter', true, () => call(t.anon, 'GET', 'appConfig/access')],
+    ['(1c) Bestätigte Führungskraft liest weiter die Beurteilungen', true, () => call(t.a, 'GET', 'teamAppraisals/ap-clara-review')],
+  );
+}
+
 let failed = 0;
+const enforce = which === 'vorschlag' || strict;
 console.log(`\nRegeln: ${which}\n`);
-for (const [label, expected, run] of checks) {
+for (const [label, expected0, run] of checks) {
+  const expected = strict && label in expected1c ? expected1c[label] : expected0;
   const allowed = await run();
   const ok = allowed === expected;
   if (!ok) failed++;
-  console.log(`${allowed ? 'erlaubt ' : 'verboten'}  ${which === 'vorschlag' ? (ok ? '✓' : '✗ ERWARTET ' + (expected ? 'erlaubt' : 'verboten')) : (ok ? '  ' : '!!')}  ${label}`);
+  console.log(`${allowed ? 'erlaubt ' : 'verboten'}  ${enforce ? (ok ? '✓' : '✗ ERWARTET ' + (expected ? 'erlaubt' : 'verboten')) : (ok ? '  ' : '!!')}  ${label}`);
 }
-if (which === 'vorschlag') {
+if (enforce) {
   console.log(failed ? `\n${failed} Erwartung(en) verfehlt.` : '\nAlle Erwartungen erfüllt.');
   process.exit(failed ? 1 : 0);
 } else {

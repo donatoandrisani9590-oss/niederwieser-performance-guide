@@ -114,7 +114,24 @@ Collections, Feldnamen und Typen (abgeleitet aus dem Datenbestand, **nur Struktu
   `_autoRepairedAt`, `_autoRepairedBy`, `_autoRepairedUserIdFrom`
 
 ### `registeredUsers/<uid>`
-`email`, `uid`, `createdAt`, `fullName`, `fullNameUpdatedAt` string
+`email`, `uid`, `createdAt`, `fullName`, `fullNameUpdatedAt` string ·
+`verifyRequired` bool (neu, optional, Freigabe 28.11.2026: nur bei Konten, die seit dieser Freigabe registriert wurden)
+
+### Neu seit der Freigabe vom 28.11.2026 (alles zusätzlich, bestehende Felder unverändert)
+- `allowedAccounts/<Schlüssel>`: von HR freigegebene Konten ohne Firmen-Adresse. Schlüssel = E-Mail klein,
+  Sonderzeichen → `_` (wie `salaryReviewAccess`). Feld `email` string.
+- `appConfig/access`: `requireVerifiedEmail` bool (Schalter für die Sperrseite „E-Mail bestätigen“).
+- `trash/<id>` mit `kind: 'appraisal'`: einzeln von HR gelöschte Unterlage (neben `kind: 'teamMember'`); Felder
+  `appraisalId`, `memberId`, `memberName`, `docType`, `docYear`, `appraisalCount`, `deletedAt`, `deletedBy`,
+  `deletedByUid`, `restoredAt`, `status`; Inhalt unter `items/<appraisalId>.data`.
+- `teamAppraisals` (Selbstreflexion): `submittedAt` wird bei jedem Abschicken gesetzt. Gesucht wird nach dem
+  Beurteilungszyklus (Juli–Juni) statt nach `period`; ein gespeichertes `period` bleibt beim erneuten Speichern stehen.
+- Vollständiges Backup: zusätzlich `data.registeredUsers`, `data.salaryReviewHistory`, `data.auditLog`, `data.trash`
+  (mit `items`), dazu `formatVersion: 2`, `incomplete[]`, `notIncluded[]`. Die bisherigen vier Bereiche unverändert.
+- Umrechnung Zielerreichung → Stufe: lückenlos, untere Grenze entscheidet (ganze Zahlen wie bisher).
+- Konten: Registrierung nur mit Firmen-Adresse (`NW_ALLOWED_EMAIL_DOMAINS`), „Passwort vergessen“, Abmelden entfernt
+  `nw_current_employee`, `nw_view_self_assessment`, `nw_team_appraisals_cache`, `nw_return_to_appraisal`,
+  `nw_hr_edit_appraisal_id` aus dem Browser.
 
 ### `salaryReviewData/current`
 `budget` int · `employees` array · `lastModifiedAt`, `lastModifiedBy` string

@@ -1,7 +1,7 @@
 // Kritische Wege: Anmeldung, Daten laden, Datensatz anlegen/ändern/speichern, nach Neuladen wiederfinden.
 // Läuft nur gegen den Firebase-Emulator mit synthetischen Testdaten (siehe fixtures.mjs / seed.mjs).
 import { test, expect, openApp, manualDialogs } from './fixtures.mjs';
-import { seed, USERS, ACCESS_CODE, YEAR, PREV_YEAR, NEXT_YEAR, listDocs, getDoc, setDoc } from './seed.mjs';
+import { seed, USERS, ACCESS_CODE, YEAR, PREV_YEAR, NEXT_YEAR, listDocs, getDoc, setDoc, confirmEmail } from './seed.mjs';
 
 const field = (doc, name) => {
   const v = doc.fields?.[name];
@@ -43,7 +43,7 @@ test('Führungskraft sieht nach Anmeldung genau ihre eigenen und geteilten Mitar
   await expect(memberRow(page, 'Frieda Geteilt')).toContainText('Geteilt');
   // Kartenansicht zeigt dieselben Daten
   await page.getByRole('radio', { name: 'Karten' }).click();
-  await expect(page.getByText('Geteilt von: fk.bernd@test.local')).toBeVisible();
+  await expect(page.getByText('Geteilt von: test.fk.bernd@niederwiesergroup.com')).toBeVisible();
   await expect(page.getByText('GPS 3.9').first()).toBeVisible();
   await expect(page.getByText('Entwurf gespeichert').first()).toBeVisible(); // angepasst: ohne das Zeichen ✎ davor (Designsystem: keine Symbolzeichen)
 });
@@ -181,22 +181,32 @@ test('Neue Führungskraft registriert sich: Konto mit Namen und registeredUsers 
   await openApp(page);
   await page.getByText('Team-Übersicht', { exact: true }).first().click();
   await page.getByRole('tab', { name: 'Registrieren' }).click();
-  await page.locator('input[type="email"]').fill('nina.neu@test.local');
+  await page.locator('input[type="email"]').fill('test.nina.neu@niederwiesergroup.com');
   await page.locator('input[type="text"]').first().fill('Nina Neu');
   await page.locator('input[type="password"]').nth(0).fill('Test-1234');
   await page.locator('input[type="password"]').nth(1).fill('Test-1234');
   await page.locator('form button[type="submit"]').click();
+  // angepasst (Freigabe 28.11.2026, X1): Neue Konten bestätigen zuerst ihre E-Mail-Adresse
+  await expect(page.getByTestId('account-gate-verify')).toBeVisible({ timeout: 15000 });
+  await page.getByRole('button', { name: 'Ich habe bestätigt' }).click();
+  await expect(page.getByText('Noch nicht bestätigt.')).toBeVisible();
+  await confirmEmail('test.nina.neu@niederwiesergroup.com');
+  await page.getByRole('button', { name: 'Ich habe bestätigt' }).click();
+  // Nach der Bestätigung lädt die App neu (alle Daten frisch mit dem bestätigten Konto) und zeigt das Dashboard
+  await expect(page.getByTestId('user-card')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId('account-gate-verify')).toHaveCount(0);
+  await page.getByText('Team-Übersicht', { exact: true }).first().click();
   await expect(page.getByText('Noch keine Mitarbeiter')).toBeVisible({ timeout: 15000 });
   await expect(page.getByText('0 Mitarbeiter')).toBeVisible();
   // Konto im Auth-Emulator angelegt, Name gesetzt (updateProfile) und in der Nutzerkarte sichtbar
   const all = await (await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/demo-nw-test/accounts:query', { method: 'POST', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, body: '{}' })).json();
-  const nina = (all.userInfo || []).find((u) => u.email === 'nina.neu@test.local');
+  const nina = (all.userInfo || []).find((u) => u.email === 'test.nina.neu@niederwiesergroup.com');
   expect(nina, 'Auth-Konto angelegt').toBeTruthy();
   expect(nina.displayName).toBe('Nina Neu');
   await expect(page.locator('aside').getByText('Nina Neu')).toBeVisible();
   // registeredUsers/<uid> wird angelegt (behoben 08.11.2026: window.db war nie gesetzt), Feldnamen unverändert
-  await expect.poll(async () => (await listDocs('registeredUsers')).filter((d) => field(d, 'email') === 'nina.neu@test.local').length, { timeout: 15000 }).toBe(1);
-  const reg = (await listDocs('registeredUsers')).find((d) => field(d, 'email') === 'nina.neu@test.local');
+  await expect.poll(async () => (await listDocs('registeredUsers')).filter((d) => field(d, 'email') === 'test.nina.neu@niederwiesergroup.com').length, { timeout: 15000 }).toBe(1);
+  const reg = (await listDocs('registeredUsers')).find((d) => field(d, 'email') === 'test.nina.neu@niederwiesergroup.com');
   expect(field(reg, 'fullName')).toBe('Nina Neu');
   expect(field(reg, 'uid')).toBe(nina.localId);
   expect(reg.name.split('/').pop()).toBe(nina.localId);
@@ -224,13 +234,13 @@ test('Bestehendes Konto ohne registeredUsers-Eintrag: Anmeldung trägt ihn nach,
   // Konto wie aus der Zeit vor dem Fix: Auth-Konto mit Namen, aber ohne registeredUsers-Dokument
   const r = await (await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-api-key', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: 'alt.konto@test.local', password: 'Test-1234', displayName: 'Alt Konto', returnSecureToken: true }) })).json();
+    body: JSON.stringify({ email: 'test.alt.konto@niederwiesergroup.com', password: 'Test-1234', displayName: 'Alt Konto', returnSecureToken: true }) })).json();
   const before = JSON.stringify((await listDocs('teamMembers')).map((d) => d.fields));
-  expect((await listDocs('registeredUsers')).filter((d) => field(d, 'email') === 'alt.konto@test.local')).toHaveLength(0);
-  await gotoTeamAndLogin(page, { email: 'alt.konto@test.local', password: 'Test-1234' });
+  expect((await listDocs('registeredUsers')).filter((d) => field(d, 'email') === 'test.alt.konto@niederwiesergroup.com')).toHaveLength(0);
+  await gotoTeamAndLogin(page, { email: 'test.alt.konto@niederwiesergroup.com', password: 'Test-1234' });
   await expect(page.getByText('Noch keine Mitarbeiter')).toBeVisible({ timeout: 15000 });
-  await expect.poll(async () => (await listDocs('registeredUsers')).filter((d) => field(d, 'email') === 'alt.konto@test.local').length, { timeout: 15000 }).toBe(1);
-  const reg = (await listDocs('registeredUsers')).find((d) => field(d, 'email') === 'alt.konto@test.local');
+  await expect.poll(async () => (await listDocs('registeredUsers')).filter((d) => field(d, 'email') === 'test.alt.konto@niederwiesergroup.com').length, { timeout: 15000 }).toBe(1);
+  const reg = (await listDocs('registeredUsers')).find((d) => field(d, 'email') === 'test.alt.konto@niederwiesergroup.com');
   expect(field(reg, 'uid')).toBe(r.localId);
   expect(JSON.stringify((await listDocs('teamMembers')).map((d) => d.fields))).toBe(before);
 });

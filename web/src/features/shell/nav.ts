@@ -1,0 +1,35 @@
+import type { Texts } from '@/i18n/de'
+import type { Role } from '@/domain/roles'
+import type { IconName } from '@/ui/components/Icon'
+
+// Navigation als Daten: dieselben Einträge für Seitenleiste, Handy-Menü, Wegweiser und Startseite.
+export interface NavEntry { href: string; label: string; icon: IconName; roles: Role[]; stage: number; text: string }
+
+export function navEntries(t: Texts): NavEntry[] {
+  const all: Role[] = ['hr', 'manager', 'employee']
+  return [
+    { href: '/', label: t.nav.start, icon: 'home', roles: all, stage: 0, text: '' },
+    { href: '/ich', label: t.nav.me, icon: 'user', roles: all, stage: 1, text: t.areas.me.text },
+    { href: '/team', label: t.nav.team, icon: 'users', roles: all, stage: 1, text: t.areas.team.text },
+    { href: '/hr', label: t.nav.hr, icon: 'building', roles: ['hr'], stage: 3, text: t.areas.hr.text },
+    { href: '/gehalt', label: t.nav.salary, icon: 'table', roles: ['hr'], stage: 3, text: t.areas.salary.text },
+    { href: '/wissen', label: t.nav.knowledge, icon: 'info', roles: all, stage: 0, text: t.areas.knowledge.text },
+  ]
+}
+
+/** Namen der Unterseiten für den Wegweiser (Hauptseiten kommen aus navEntries). */
+export function pageTitles(t: Texts): Record<string, string> {
+  return { '/wissen/gps': t.knowledge.gps.title }
+}
+
+/** Der Menüpunkt, zu dem eine Adresse gehört (auch für Unterseiten). */
+export function activeEntry(entries: NavEntry[], pathname: string): NavEntry | undefined {
+  return entries.filter((e) => e.href !== '/').find((e) => pathname === e.href || pathname.startsWith(e.href + '/')) || entries.find((e) => e.href === '/' && pathname === '/')
+}
+
+/** Wegweiser: ab der zweiten Ebene. */
+export function crumbs(entries: NavEntry[], titles: Record<string, string>, pathname: string): { href?: string; label: string }[] {
+  const top = activeEntry(entries, pathname)
+  if (!top || pathname === top.href) return []
+  return [{ href: top.href, label: top.label }, { label: titles[pathname] || pathname.split('/').pop() || '' }]
+}

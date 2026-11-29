@@ -1,0 +1,25 @@
+@import "tailwindcss";
+@import "./n-org-theme.css";
+
+/* Inter liegt in der App selbst (kein Abruf bei Dritten). */
+@theme {
+  --font-sans: 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+@layer base {
+  html, body { height: 100%; }
+  /* Eingaben auf Touch-Geräten mindestens 16 px, sonst zoomt iOS beim Fokus */
+  @media (pointer: coarse) { input, select, textarea { font-size: 16px; } }
+}
+
+/* Flächige Einblendungen dürfen nicht durch Abstands-Hilfen des Elterncontainers verrutschen */
+.fixed.inset-0 { margin: 0 !important; }
+
+/* Menü-Schublade am Handy */
+@theme {
+  --animate-drawer-in-left: drawer-in-left 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  @keyframes drawer-in-left {
+    from { opacity: 0; transform: translateX(-16px) }
+    to { opacity: 1; transform: translateX(0) }
+  }
+}

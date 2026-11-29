@@ -1,0 +1,136 @@
+'use client'
+import { useEffect, useState, type ReactNode } from 'react'
+import Link from 'next/link'
+import { usePathname, useRouter } from 'next/navigation'
+import { useAuth } from '@/features/auth/auth'
+import { useTexts } from '@/i18n'
+import { IS_LIVE } from '@/data/firebase'
+import { Icon } from '@/ui/components/Icon'
+import { Tag } from '@/ui/components/Badge'
+import { Skeleton } from '@/ui/components/Layout'
+import { activeEntry, crumbs, navEntries, pageTitles } from './nav'
+
+// Hülle der App: Seitenleiste (Marke · Navigation · Konto), Wegweiser, Inhalt.
+// Am Handy eine schmale Kopfzeile, das Menü öffnet als Schublade.
+export function AppShell({ children }: { children: ReactNode }) {
+  const t = useTexts()
+  const { user, roles, displayName, signOut } = useAuth()
+  const pathname = usePathname()
+  const router = useRouter()
+  const [open, setOpen] = useState(false)
+
+  useEffect(() => { if (user === null) router.replace('/anmelden') }, [user, router])
+  useEffect(() => {
+    if (!open) return
+    const onKey = (ev: KeyboardEvent) => { if (ev.key === 'Escape') setOpen(false) }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open])
+
+  const entries = navEntries(t).filter((e) => e.roles.some((r) => roles.includes(r)))
+  const active = activeEntry(entries, pathname)
+  const trail = crumbs(entries, pageTitles(t), pathname)
+  const role = roles[0] ? t.nav.roles[roles[0]] : ''
+  const initials = displayName.split(/[\s.]+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '?'
+
+  if (!user) {
+    return (
+      <div className="grid min-h-full place-items-center p-6" aria-busy="true">
+        <div className="w-full max-w-md space-y-3"><Skeleton className="h-8 w-1/2" /><Skeleton className="h-24 w-full" /><Skeleton className="h-24 w-full" /></div>
+        <span className="sr-only">{t.common.loading}</span>
+      </div>
+    )
+  }
+
+  const nav = (
+    <nav aria-label={t.nav.label} className="flex flex-col gap-0.5">
+      {entries.map((e) => {
+        const on = active?.href === e.href
+        return (
+          <Link key={e.href} href={e.href} aria-current={on ? 'page' : undefined} onClick={() => setOpen(false)}
+            className={`flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors duration-150 ${on ? 'bg-nw-blue-06 font-semibold text-nw-blue' : 'text-ink-60 hover:bg-nw-grey-40/60 hover:text-ink'}`}>
+            <Icon name={e.icon} size={16} className="shrink-0" />
+            <span className="min-w-0 flex-1 truncate">{e.label}</span>
+          </Link>
+        )
+      })}
+    </nav>
+  )
+
+  const brand = (
+    <Link href="/" aria-label={`${t.app.company} – ${t.nav.start}`} className="block rounded-lg px-1 py-1">
+      {/* eslint-disable-next-line @next/next/no-img-element -- SVG-Wortmarke, keine Bildoptimierung nötig */}
+      <img src="/nw-logo.svg" alt={t.app.company} width={196} height={46} className="h-auto w-[196px] max-w-full" />
+      <span className="mt-1 flex items-center gap-2 pl-0.5 text-sm font-semibold text-nw-blue">
+        {t.app.name}{!IS_LIVE && <Tag tone="warn">{t.app.testData}</Tag>}
+      </span>
+    </Link>
+  )
+
+  const account = (
+    <div className="mt-auto border-t border-line pt-3" data-testid="user-card">
+      <div className="flex items-center gap-2.5 px-1">
+        <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-nw-blue text-xs font-semibold tracking-[.04em] text-white">{initials}</span>
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-semibold text-ink">{displayName}</div>
+          <div className="truncate text-xs text-ink-60">{role}</div>
+        </div>
+      </div>
+      <button type="button" onClick={() => signOut()}
+        className="mt-2 flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-ink-60 transition-colors duration-150 hover:bg-nw-grey-40/60 hover:text-ink">
+        <Icon name="log-out" size={16} className="shrink-0" />{t.nav.signOut}
+      </button>
+    </div>
+  )
+
+  const side = <div className="flex h-full flex-col gap-5 rounded-xl border border-line bg-white p-3 shadow-card">{brand}{nav}{account}</div>
+
+  return (
+    <div className="flex min-h-full flex-col lg:flex-row">
+      <button type="button" data-testid="skip-link" onClick={() => document.getElementById('nw-main')?.focus()}
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-nw-blue focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white focus:shadow-float">
+        {t.app.skip}
+      </button>
+
+      {/* Handy und Tablet: Kopfzeile */}
+      <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-white px-3 lg:hidden">
+        <button type="button" onClick={() => setOpen(true)} aria-label={t.nav.open} aria-expanded={open}
+          className="grid h-10 w-10 place-items-center rounded-lg text-ink-60 hover:bg-nw-grey-40/60 hover:text-ink">
+          <Icon name="layout-grid" size={18} />
+        </button>
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold text-nw-blue">{active?.label || t.app.name}</span>
+        {!IS_LIVE && <Tag tone="warn">{t.app.testData}</Tag>}
+      </header>
+      {open && (
+        <div className="fixed inset-0 z-30 animate-fade-in bg-ink/30 lg:hidden" onMouseDown={(ev) => { if (ev.target === ev.currentTarget) setOpen(false) }}>
+          <div role="dialog" aria-modal="true" aria-label={t.nav.label} className="h-full w-[min(300px,86%)] animate-drawer-in-left p-2">
+            {side}
+          </div>
+        </div>
+      )}
+
+      {/* Desktop: Seitenleiste im Fluss */}
+      <aside className="sticky top-0 hidden h-screen w-[264px] shrink-0 p-3 pr-0 lg:block">{side}</aside>
+
+      <main id="nw-main" tabIndex={-1} className="min-w-0 flex-1 px-4 pb-16 pt-5 focus:outline-none md:px-8 lg:pt-7">
+        <div className="mx-auto w-full max-w-5xl animate-fade-in">
+          {trail.length > 1 && (
+            <nav aria-label={t.nav.here} data-testid="crumbs" className="mb-3">
+              <ol className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-sm text-ink-60">
+                {trail.map((c, i) => (
+                  <li key={i} className="flex min-w-0 items-center gap-1">
+                    {i > 0 && <Icon name="chevron-right" size={14} className="shrink-0" />}
+                    {c.href && i < trail.length - 1
+                      ? <Link href={c.href} className="truncate rounded-sm underline-offset-2 transition-colors duration-150 hover:text-nw-blue hover:underline">{c.label}</Link>
+                      : <span aria-current="page" className="truncate font-semibold text-ink">{c.label}</span>}
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          )}
+          {children}
+        </div>
+      </main>
+    </div>
+  )
+}

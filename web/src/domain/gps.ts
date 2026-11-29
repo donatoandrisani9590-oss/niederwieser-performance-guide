@@ -63,3 +63,7 @@ export function gpsScore(input: { goals: WeightedGoal[]; core: WeightedRating[];
     : (input.isLeader ? was * 0.5 + wieCore * 0.25 + wieLead * 0.25 : was * 0.5 + wieCore * 0.5)
   return { was, wieCore, wieLead, gps, hasGoals }
 }
+
+/** Kennungen der Kompetenzen, unter denen Stufen und Kommentare in einer Beurteilung gespeichert sind. */
+export const CORE_IDS = ['fach', 'komm', 'prob', 'adapt', 'orga'] as const
+export const LEAD_IDS = ['lead', 'strat', 'decide', 'exec', 'stake'] as const

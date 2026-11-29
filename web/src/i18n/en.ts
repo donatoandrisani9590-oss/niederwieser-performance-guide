@@ -269,6 +269,7 @@ export const en: Texts = {
     shareNeedsEmail: (n: string) => `${n} needs an email address for sharing.`, shareNeedsDone: 'Complete first, then share.', sharedChip: 'Shared',
   },
   hr: {
+    backup: 'Create backup', backupDone: (n: number) => `Backup with ${n} documents downloaded. PDF files and passwords are not included.`, backupPartial: (list: string) => `Backup downloaded, but these areas could not be read: ${list}.`, backupFailed: 'The backup could not be created.',
     title: 'HR', lead: 'Status by manager and all documents of the company.', onlyHr: 'This area is reserved for HR.', toStart: 'To the home page',
     errorTitle: 'The data could not be loaded', errorHint: 'Check your connection and reload the page.',
     process: {

@@ -34,7 +34,8 @@ nicht gebaut.
 | 23 | Wartende Selbstreflexionen | Übernahme über die Adresse der Führungskraft | offen | Abschicken an eine Adresse ist fertig, das Übernehmen fehlt |
 | 24 | Kalibrierung | Kennzahlen, Heatmap, Warnungen | teilweise | Kennzahlen, Verteilung, Stufen je Kompetenz und Hinweise ja; Sortierung und Peer-Learning fehlen |
 | 25 | HR | Übersicht: Jahresfilter, Liste mit Suche/Filter, Ansehen, Bearbeiten | teilweise | Stand je Führungskraft und Liste ja; Kennzahlen, Löschen, CSV und Drucken fehlen |
-| 26, 27 | HR | Auswertungen, Versionen, Sicherung | offen | Etappe 3 |
+| 26 | HR | Auswertungen (Normalverteilung, Rater-Bias, Kompetenz-Radar) | offen | Etappe 3 |
+| 27 | HR | Versionen, Backup erstellen, Backup laden mit Vergleich, wiederherstellen | teilweise | Sicherung erstellen ja (gleiches Dateiformat); Versionen ansehen, Backup laden und wiederherstellen fehlen |
 | 28 | HR | Papierkorb: Wiederherstellen, endgültig löschen | fertig | getestet: nach Entfernen und Wiederherstellen steht jede Unterlage Feld für Feld wie vorher |
 | 29, 30 | HR | Benutzer, Werkzeuge | offen | Etappe 3 |
 | 31 | Gehaltsrunde | Budget, Tabelle, Zugriffe, Verlauf, Export | offen | Etappe 3 |

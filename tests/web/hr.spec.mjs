@@ -62,3 +62,25 @@ test('Ohne HR-Rolle: die Seite sagt, dass sie HR vorbehalten ist, und lädt kein
   await expect(page.getByTestId('hr-process')).toHaveCount(0);
   await expect(page.getByText('Frieda Geteilt')).toHaveCount(0);
 });
+
+test('Sicherung: eine Datei im Format der bisherigen App mit allen Unterlagen; es wird nichts geschrieben', async ({ page }) => {
+  const before = await snapshot();
+  await login(page, USERS.hr);
+  await page.goto('/hr');
+  const download = page.waitForEvent('download');
+  await page.getByTestId('hr-tools').getByRole('button', { name: 'Sicherung erstellen' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^niederwieser_backup_\d{4}-\d{2}-\d{2}_\d+\.json$/);
+  const { readFileSync } = await import('node:fs');
+  const backup = JSON.parse(readFileSync(await file.path(), 'utf8'));
+  expect([backup.version, backup.formatVersion, backup.exportedBy, backup.incomplete]).toEqual(['v83', 2, USERS.hr.email, []]);
+  expect(Object.keys(backup.data).sort()).toEqual(['auditLog', 'registeredUsers', 'salaryReviewAccess', 'salaryReviewData', 'salaryReviewHistory', 'teamAppraisals', 'teamMembers', 'trash']);
+  expect(backup.data.teamAppraisals).toHaveLength((await listDocs('teamAppraisals')).length);
+  expect(backup.data.teamMembers.map((m) => m.id).sort()).toEqual(['tm-clara', 'tm-david', 'tm-emil', 'tm-frieda']);
+  const clara = backup.data.teamAppraisals.find((d) => d.id === 'ap-clara-review');
+  expect([clara.gpsScore, clara.goals.length, clara.formData.strengths1]).toEqual([3.9, 2, 'Verhandlungsgeschick']);
+  expect(backup.data.salaryReviewData[0].budget).toBe(10000);
+  expect(backup.notIncluded).toHaveLength(2);
+  await expect(page.getByRole('status').filter({ hasText: 'Sicherung mit' })).toBeVisible();
+  expect(await snapshot()).toBe(before);
+});

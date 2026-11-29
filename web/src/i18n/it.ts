@@ -269,6 +269,7 @@ export const it: Texts = {
     shareNeedsEmail: (n: string) => `Per condividere serve un indirizzo e-mail per ${n}.`, shareNeedsDone: 'Prima concludi, poi condividi.', sharedChip: 'Condivisa',
   },
   hr: {
+    backup: 'Crea backup', backupDone: (n: number) => `Backup con ${n} documenti scaricato. File PDF e password non sono inclusi.`, backupPartial: (list: string) => `Backup scaricato, ma queste aree non erano leggibili: ${list}.`, backupFailed: 'Impossibile creare il backup.',
     title: 'HR', lead: 'Stato per responsabile e tutti i documenti dell’azienda.', onlyHr: 'Quest’area è riservata a HR.', toStart: 'Alla pagina iniziale',
     errorTitle: 'Impossibile caricare i dati', errorHint: 'Controlla la connessione e ricarica la pagina.',
     process: {

@@ -2,7 +2,10 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@/features/auth/auth'
+import { buildBackup, downloadJson } from '@/data/backup'
 import { useHrData } from '@/data/hr'
+import { Button } from '@/ui/components/Button'
+import { useUiStore } from '@/state/uiStore'
 import { docRows, managerRows, type DocKind } from '@/domain/hrView'
 import { currentCycleYear, reviewYears } from '@/domain/placement'
 import { locale, useTexts } from '@/i18n'
@@ -24,6 +27,17 @@ export function HrScreen() {
   const [search, setSearch] = useState('')
   const [kind, setKind] = useState<'all' | DocKind>('all')
   const [status, setStatus] = useState<'all' | 'draft' | 'done'>('all')
+  const [backing, setBacking] = useState(false)
+  const backup = async () => {
+    if (!user) return
+    setBacking(true)
+    try {
+      const file = await buildBackup(user)
+      downloadJson(`niederwieser_backup_${new Date().toISOString().split('T')[0]}_${Date.now()}.json`, file)
+      const toast = useUiStore.getState().showToast
+      if (file.incomplete.length) toast(h.backupPartial(file.incomplete.join(', ')), 'info'); else toast(h.backupDone((file.data.teamAppraisals || []).length), 'success')
+    } catch { useUiStore.getState().showToast(h.backupFailed, 'error') } finally { setBacking(false) }
+  }
 
   if (!isHr) return <Pane><div role="alert" data-testid="hr-denied"><EmptyState icon="lock" title={<span className="font-semibold text-ink">{h.onlyHr}</span>} action={<Link href="/" className="text-sm font-medium text-nw-blue underline-offset-2 hover:underline">{h.toStart}</Link>} /></div></Pane>
 
@@ -60,6 +74,7 @@ export function HrScreen() {
           <>
             <div className="mb-4 flex flex-wrap items-center justify-end gap-2" data-testid="hr-tools">
               <Link href="/hr/papierkorb" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{h.trash.open}</Link>
+              <Button size="sm" icon="download" loading={backing} disabled={backing} onClick={backup}>{h.backup}</Button>
             </div>
             <Pane className="mb-5">
               <PaneHeader title={h.process.title} hint={t.team.yearOf(year)} />

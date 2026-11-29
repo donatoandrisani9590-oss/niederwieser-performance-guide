@@ -268,6 +268,7 @@ export const de = {
     shareNeedsEmail: (n: string) => `Für die Freigabe braucht ${n} eine E-Mail-Adresse.`, shareNeedsDone: 'Erst abschließen, dann freigeben.', sharedChip: 'Freigegeben',
   },
   hr: {
+    backup: 'Sicherung erstellen', backupDone: (n: number) => `Sicherung mit ${n} Unterlagen heruntergeladen. PDF-Dateien und Passwörter sind nicht enthalten.`, backupPartial: (list: string) => `Sicherung heruntergeladen, aber diese Bereiche ließen sich nicht lesen: ${list}.`, backupFailed: 'Die Sicherung konnte nicht erstellt werden.',
     title: 'HR', lead: 'Stand je Führungskraft und alle Unterlagen des Unternehmens.', onlyHr: 'Dieser Bereich ist HR vorbehalten.', toStart: 'Zur Startseite',
     errorTitle: 'Die Daten konnten nicht geladen werden', errorHint: 'Prüfe deine Verbindung und lade die Seite neu.',
     process: {

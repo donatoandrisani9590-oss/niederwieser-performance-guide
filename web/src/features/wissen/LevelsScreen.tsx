@@ -1,13 +1,13 @@
 'use client'
 import Link from 'next/link'
 import { LEVEL_RANGES, RESULT_BANDS } from '@/domain/gps'
-import { useTexts } from '@/i18n'
+import { locale, useTexts } from '@/i18n'
 import { Tag } from '@/ui/components/Badge'
 import { Icon } from '@/ui/components/Icon'
 import { PageHeader, Pane, PaneHeader } from '@/ui/components/Layout'
 
 // „Die fünf Stufen“: dieselbe Skala an drei Stellen (Kompetenzen, Ziele, Ergebnis). Grenzen kommen aus dem Rechenkern.
-const fmt = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const fmt = (n: number) => n.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const more = 'inline-flex items-center gap-1 rounded-sm text-sm font-medium text-nw-blue underline-offset-2 hover:underline'
 
 export function LevelsScreen() {

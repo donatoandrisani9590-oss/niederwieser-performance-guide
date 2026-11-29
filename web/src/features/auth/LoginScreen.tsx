@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/features/auth/auth'
 import { LoginForm } from '@/features/auth/LoginForm'
+import { LangSwitch } from '@/features/common/LangSwitch'
 import { useTexts } from '@/i18n'
 import { IS_LIVE } from '@/data/firebase'
 import { Tag } from '@/ui/components/Badge'
@@ -37,7 +38,8 @@ export function LoginScreen() {
           ))}
         </ol>
       </section>
-      <main className="grid place-items-center bg-white px-6 py-10">
+      <main className="relative grid place-items-center bg-white px-6 py-14">
+        <LangSwitch className="absolute right-4 top-4" />
         <LoginForm />
       </main>
     </div>

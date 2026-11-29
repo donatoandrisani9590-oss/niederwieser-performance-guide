@@ -1,13 +1,13 @@
 'use client'
 import { useState } from 'react'
 import { achievementToLevel, gpsScore } from '@/domain/gps'
-import { useTexts } from '@/i18n'
+import { locale, useTexts } from '@/i18n'
 import { PageHeader, Pane, PaneHeader } from '@/ui/components/Layout'
 import { Toggle } from '@/ui/components/Field'
 
 // „So entsteht dein GPS“: Die Formel zum Anfassen. Jede Zahl auf der Seite rechnet mit demselben Rechenkern
 // wie später die Bögen (src/domain/gps.ts).
-const fmt = (n: number, digits = 2) => n.toLocaleString('de-DE', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+const fmt = (n: number, digits = 2) => n.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })
 const clamp = (v: string, max: number) => { const n = Number(v); return Number.isFinite(n) ? Math.min(max, Math.max(0, n)) : 0 }
 
 function Stepper({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
@@ -160,8 +160,8 @@ export function GpsExplainer() {
               <p className="mt-3 rounded-lg bg-nw-grey-40 px-3 py-2 text-xs tnum text-ink-60" data-testid="gps-formula">
                 <span className="font-semibold text-ink">{t.formula}: </span>
                 {isLeader
-                  ? `0,5 × ${fmt(r.was)} + 0,25 × ${fmt(r.wieCore)} + 0,25 × ${fmt(r.wieLead)} = ${fmt(r.gps)}`
-                  : `0,5 × ${fmt(r.was)} + 0,5 × ${fmt(r.wieCore)} = ${fmt(r.gps)}`}
+                  ? `${fmt(0.5, 1)} × ${fmt(r.was)} + ${fmt(0.25)} × ${fmt(r.wieCore)} + ${fmt(0.25)} × ${fmt(r.wieLead)} = ${fmt(r.gps)}`
+                  : `${fmt(0.5, 1)} × ${fmt(r.was)} + ${fmt(0.5, 1)} × ${fmt(r.wieCore)} = ${fmt(r.gps)}`}
               </p>
             </div>
           </Pane>

@@ -1,15 +1,20 @@
 'use client'
-import { useState } from 'react'
-import content from '@/content/competencies.de.json'
-import { useTexts } from '@/i18n'
+import { useEffect, useState } from 'react'
+import type deContent from '@/content/competencies.de.json'
+import { useLang, useTexts, type Lang } from '@/i18n'
 import { Tag } from '@/ui/components/Badge'
-import { PageHeader, Pane } from '@/ui/components/Layout'
+import { PageHeader, Pane, Skeleton } from '@/ui/components/Layout'
 import { Segmented } from '@/ui/components/Tabs'
 
 // „Kompetenzen“: Definition und fünf Verhaltensanker je Kompetenz. Die Texte stammen Wort für Wort aus der
 // bisherigen App (scripts/content-from-old-app.mjs); hier wird nur dargestellt.
-type SetKey = keyof typeof content
-type Competency = (typeof content)[SetKey][number]
+type Content = typeof deContent
+type SetKey = keyof Content
+type Competency = Content[SetKey][number]
+// Je Sprache eine eigene Datei: geladen wird nur die gewählte
+const loaders: Record<Lang, () => Promise<{ default: Content }>> = {
+  de: () => import('@/content/competencies.de.json'), it: () => import('@/content/competencies.it.json'), en: () => import('@/content/competencies.en.json'),
+}
 
 // Beispiele stehen in der Quelle als „Bereich: Text | Bereich: Text“
 function examples(raw: string): { area: string; text: string }[] {
@@ -22,16 +27,27 @@ function examples(raw: string): { area: string; text: string }[] {
 export function CompetenciesScreen() {
   const all = useTexts()
   const t = all.comp
+  const lang = useLang()
+  const [loaded, setLoaded] = useState<{ lang: Lang; content: Content } | null>(null)
   const [set, setSet] = useState<SetKey>('standard')
-  const [picked, setPicked] = useState<Record<SetKey, string>>({ standard: content.standard[0].id, production: content.production[0].id })
-  const list: Competency[] = content[set]
+  const [picked, setPicked] = useState<Partial<Record<SetKey, string>>>({})
+  useEffect(() => {
+    let alive = true
+    loaders[lang]().then((m) => { if (alive) setLoaded({ lang, content: m.default }) })
+    return () => { alive = false }
+  }, [lang])
+  const header = (
+    <PageHeader title={t.title} meta={t.lead}
+      actions={<Segmented ariaLabel={t.set} value={set} onChange={setSet} options={[{ value: 'standard', label: t.sets.standard }, { value: 'production', label: t.sets.production }]} />} />
+  )
+  if (!loaded) return <>{header}<div aria-busy="true" className="space-y-3"><Skeleton className="h-16 w-full" /><Skeleton className="h-64 w-full" /></div></>
+  const list: Competency[] = loaded.content[set]
   const current = list.find((c) => c.id === picked[set]) || list[0]
   const groups = (['core', 'leadership'] as const).map((g) => ({ key: g, items: list.filter((c) => c.category === g) })).filter((g) => g.items.length > 0)
 
   return (
     <>
-      <PageHeader title={t.title} meta={t.lead}
-        actions={<Segmented ariaLabel={t.set} value={set} onChange={setSet} options={[{ value: 'standard', label: t.sets.standard }, { value: 'production', label: t.sets.production }]} />} />
+      {header}
 
       <div className="grid gap-5 lg:grid-cols-[250px_minmax(0,1fr)]">
         <nav aria-label={t.pick} className="lg:sticky lg:top-6 lg:self-start" data-testid="comp-nav">

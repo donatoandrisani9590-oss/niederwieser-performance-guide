@@ -1,6 +1,8 @@
 // Texte der Oberfläche (Deutsch). Ein Wort je Sache, siehe Glossar in docs/konzept/NEXT-APP-PLAN.md.
-// Italienisch und Englisch folgen in Etappe 1 als gleich aufgebaute Dateien.
+// Italienisch (it.ts) und Englisch (en.ts) sind gleich aufgebaut; der Typ Texts erzwingt, dass nichts fehlt.
 export const de = {
+  locale: 'de-DE',
+  lang: { label: 'Sprache', names: { de: 'Deutsch', it: 'Italiano', en: 'English' } },
   app: { name: 'Performance Manager', company: 'Niederwieser', testData: 'Testdaten', skip: 'Zum Inhalt springen' },
   nav: {
     label: 'Hauptnavigation', start: 'Start', me: 'Mein Bereich', team: 'Mein Team', hr: 'HR', salary: 'Gehaltsrunde', knowledge: 'Wissen',
@@ -26,7 +28,8 @@ export const de = {
   start: {
     hello: (name: string) => `Hallo ${name}`, lead: 'Das steht für dich an.',
     nowTitle: 'Jetzt dran', nowEmpty: 'Im Moment ist nichts zu tun.',
-    nowEmptyHint: 'Deine Aufgaben erscheinen hier, sobald dieser Bereich in der neuen App fertig ist. Bis dahin arbeitest du wie gewohnt in der bisherigen App.',
+    nowEmptyHint: 'Sobald etwas für dich ansteht, erscheint es hier.',
+    mySelf: { title: (y: string) => `Deine Selbstreflexion ${y}`, notStarted: 'Noch nicht begonnen', draft: 'Als Entwurf gespeichert, noch nicht abgeschickt' }, toMe: 'Zu meinem Bereich',
     nowTeam: (y: string) => `Dein Team im Jahr ${y}`, nowDone: (y: string) => `Dein Team ist für ${y} durch.`, nowDoneHint: 'Alle Selbstreflexionen, Beurteilungen, Gespräche und Zielvereinbarungen sind erledigt.',
     toTeam: 'Zum Team', more: (n: number) => `und ${n} weitere`,
     tasks: {

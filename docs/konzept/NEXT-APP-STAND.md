@@ -39,7 +39,7 @@ nicht gebaut.
 | 27 | HR | Versionen, Backup erstellen, Backup laden mit Vergleich, wiederherstellen | teilweise | Sicherung erstellen ja (gleiches Dateiformat); Versionen ansehen, Backup laden und wiederherstellen fehlen |
 | 28 | HR | Papierkorb: Wiederherstellen, endgültig löschen | fertig | getestet: nach Entfernen und Wiederherstellen steht jede Unterlage Feld für Feld wie vorher |
 | 29, 30 | HR | Benutzer, Werkzeuge | offen | Etappe 3 |
-| 31 | Gehaltsrunde | Budget, Tabelle, Zugriffe, Verlauf, Export | offen | Etappe 3 |
+| 31 | Gehaltsrunde | Budget, Tabelle, Zugriffe, Verlauf, Export | fertig | gleiche Unterlage und Rechnung (Zwillings-Prüfung); Schutz vor Überschreiben wie bisher; Zugriffe vergibt HR, neu mit Auswahl der zugewiesenen Zeilen; Verlauf zum Lesen. Einen Export hat die bisherige App an dieser Stelle nicht |
 | 32 | Ziel-Dashboard | Kennzahlen, Details | offen | Etappe 3 |
 | 33 | Wissen | Anleitung, Kompetenzen, GPS, Stufen, Ablauf | fertig | Glossar fehlt |
 | 34 | Daten | Zyklus Juli–Juni, alte Daten laden unverändert | fertig | Zwillings-Prüfung und Rundlauf über die Sicherung |
@@ -68,6 +68,7 @@ die eine Beurteilung geführt hat, bleibt in der Unterlage stehen.
 - Gleicher Platz: 187 Unterlagen der Sicherung, 7.040 Felder der Team-Übersicht, 0 Abweichungen zur bisherigen App.
 - Gleiche Form beim Speichern: 34 Zielvereinbarungen, 63 Beurteilungen und 80 Selbstreflexionen der Sicherung geöffnet
   und neu gebaut, Inhalt verändert: 0.
+- Gehaltsrunde: 10 Zeilen der Sicherung geladen und neu gebaut, verändert: 0; alle 3 Zugriffe werden erkannt.
 - Gleiche Unterlage in beiden Apps: Zielvereinbarung, Beurteilung und Selbstreflexion aus der neuen App erscheinen in
   der bisherigen App am selben Platz und mit demselben Ergebnis (Browser-Tests).
 

@@ -1,19 +1,22 @@
 'use client'
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { onAuthStateChanged, signOut as fbSignOut, type User } from 'firebase/auth'
-import { collection, getCountFromServer, query, where } from 'firebase/firestore'
+import { collection, doc, getCountFromServer, getDoc, query, where } from 'firebase/firestore'
 import { firebase } from '@/data/firebase'
 import { isHrAdmin, type Role } from '@/domain/roles'
+import { accessFor, accessKey, type SalaryAccessDoc } from '@/domain/salary'
 
 interface AuthState {
   /** undefined: wird noch geprüft · null: nicht angemeldet */
   user: User | null | undefined
   roles: Role[]
+  /** Zugriff auf die Gehaltsrunde: HR oder eingeladen (salaryReviewAccess) */
+  salary: boolean
   displayName: string
   signOut: () => Promise<void>
 }
 
-const Ctx = createContext<AuthState>({ user: undefined, roles: [], displayName: '', signOut: async () => {} })
+const Ctx = createContext<AuthState>({ user: undefined, roles: [], salary: false, displayName: '', signOut: async () => {} })
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null | undefined>(undefined)
@@ -34,6 +37,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then(([own, shared]) => { if (alive) setTeam({ uid, count: own + shared }) })
     return () => { alive = false }
   }, [user])
+  // Gehaltsrunde: HR immer, sonst nur mit eigenem Eintrag in salaryReviewAccess (wie in der bisherigen App)
+  const [invited, setInvited] = useState<{ uid: string; ok: boolean } | null>(null)
+  useEffect(() => {
+    let alive = true
+    if (!user || !user.email || isHrAdmin(user.email)) return
+    const uid = user.uid, email = user.email
+    getDoc(doc(firebase().db, 'salaryReviewAccess', accessKey(email)))
+      .then((snap) => { if (alive) setInvited({ uid, ok: snap.exists() && !!accessFor(email, [snap.data() as SalaryAccessDoc], false)?.accessSalary }) })
+      .catch(() => { if (alive) setInvited({ uid, ok: false }) })
+    return () => { alive = false }
+  }, [user])
+  const salary = !!user && (isHrAdmin(user.email) || (!!invited && invited.uid === user.uid && invited.ok))
   // Das Ergebnis gilt nur für das Konto, für das es geladen wurde
   const teamSize = user && team && team.uid === user.uid ? team.count : 0
 
@@ -45,8 +60,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       roles.push('employee')
     }
     const displayName = user ? (user.displayName || (user.email || '').split('@')[0]) : ''
-    return { user, roles, displayName, signOut: () => fbSignOut(firebase().auth) }
-  }, [user, teamSize])
+    return { user, roles, salary, displayName, signOut: () => fbSignOut(firebase().auth) }
+  }, [user, teamSize, salary])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

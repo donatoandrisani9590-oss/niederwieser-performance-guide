@@ -7,7 +7,7 @@ import { isSubmitted, myAreaYears } from '@/domain/myArea'
 import { currentCycleYear, memberStatus } from '@/domain/placement'
 import { openSteps } from '@/domain/teamView'
 import { YearCycle } from '@/features/common/YearCycle'
-import { navEntries } from '@/features/shell/nav'
+import { entriesFor } from '@/features/shell/nav'
 import { useTexts } from '@/i18n'
 import { EmptyState, PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
 import type { IconName } from '@/ui/components/Icon'
@@ -17,7 +17,7 @@ import { Tag } from '@/ui/components/Badge'
 // Startseite: Begrüßung, „Jetzt dran“, der Ablauf im Jahr, die Bereiche der eigenen Rolle.
 export function StartScreen() {
   const t = useTexts()
-  const { user, displayName, roles } = useAuth()
+  const { user, displayName, roles, salary } = useAuth()
   const team = useTeam(user?.uid, user?.email)
   const area = useMyArea(user)
   const year = currentCycleYear(), nextYear = String(Number(year) + 1)
@@ -29,7 +29,7 @@ export function StartScreen() {
   const loading = team.loading || area.status === 'loading'
   const names = (who: string[]) => who.slice(0, 3).join(', ') + (who.length > 3 ? ' ' + t.start.more(who.length - 3) : '')
   const first = displayName.split(/[\s.]+/)[0] || displayName
-  const areas = navEntries(t).filter((e) => e.href !== '/' && e.roles.some((r) => roles.includes(r)))
+  const areas = entriesFor(t, roles, salary).filter((e) => e.href !== '/')
 
   return (
     <>

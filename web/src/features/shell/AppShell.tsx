@@ -11,13 +11,13 @@ import { IS_LIVE } from '@/data/firebase'
 import { Icon } from '@/ui/components/Icon'
 import { Tag } from '@/ui/components/Badge'
 import { Skeleton } from '@/ui/components/Layout'
-import { activeEntry, crumbs, navEntries, pageTitles } from './nav'
+import { activeEntry, crumbs, entriesFor, pageTitles } from './nav'
 
 // Hülle der App: Seitenleiste (Marke · Navigation · Konto), Wegweiser, Inhalt.
 // Am Handy eine schmale Kopfzeile, das Menü öffnet als Schublade.
 export function AppShell({ children }: { children: ReactNode }) {
   const t = useTexts()
-  const { user, roles, displayName, signOut } = useAuth()
+  const { user, roles, salary, displayName, signOut } = useAuth()
   const pathname = usePathname()
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -34,7 +34,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('keydown', onKey)
   }, [open])
 
-  const entries = navEntries(t).filter((e) => e.roles.some((r) => roles.includes(r)))
+  const entries = entriesFor(t, roles, salary)
   const active = activeEntry(entries, pathname)
   const trail = crumbs(entries, pageTitles(t), pathname)
   const role = roles[0] ? t.nav.roles[roles[0]] : ''

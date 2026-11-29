@@ -59,7 +59,8 @@ test('Führungskraft: Startseite mit Begrüßung, Jahreskreis und nur den eigene
   expect(guard.errors).toEqual([]);
 });
 
-test('HR sieht zusätzlich HR und Gehaltsrunde; Bereiche im Umzug sagen ehrlich, wann sie kommen', async ({ page }) => {
+// geändert am 29.11.2026: Die Gehaltsrunde ist umgezogen, es gibt keinen Platzhalter „zieht gerade um“ mehr
+test('HR sieht zusätzlich HR und Gehaltsrunde', async ({ page }) => {
   await login(page, USERS.hr);
   await expect(nav(page).getByRole('link')).toHaveText(['Start', 'Mein Bereich', 'Mein Team', 'HR', 'Gehaltsrunde', 'Wissen']);
   await expect(page.getByTestId('user-card')).toContainText('HR');
@@ -67,10 +68,9 @@ test('HR sieht zusätzlich HR und Gehaltsrunde; Bereiche im Umzug sagen ehrlich,
   await expect(page.getByTestId('now-list')).toContainText('Deine Selbstreflexion');
   await nav(page).getByRole('link', { name: 'Gehaltsrunde', exact: true }).click();
   await expect(page).toHaveURL(/\/gehalt$/);
-  await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toHaveText('Gehaltsrunde');
-  await expect(page.getByText('Dieser Bereich zieht gerade um').filter({ visible: true })).toHaveCount(1);
   // Das Framework hält die vorige Seite unsichtbar bereit; deshalb nur Sichtbares prüfen
-  await expect(page.getByText('Geplant für Etappe 3').filter({ visible: true })).toHaveCount(1);
+  await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toHaveText(`Gehaltsrunde ${new Date().getFullYear()}`);
+  await expect(page.getByText('Dieser Bereich zieht gerade um').filter({ visible: true })).toHaveCount(0);
   await expect(nav(page).locator('[aria-current="page"]')).toHaveText('Gehaltsrunde');
   await page.goBack();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Hallo');

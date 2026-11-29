@@ -67,6 +67,16 @@ service cloud.firestore {
                  'goalMeetingDone', 'goalMeetingDoneAt', 'goalMeetingDoneByName',
                  'meetingsByYear']);
       }
+      // Berichtslinien ändern sich: Die eingeladene Führungskraft darf sich selbst austragen. Erlaubt ist genau das:
+      // nur die Teilen-Liste ändert sich, und der neue Stand ist der alte ohne die eigene Adresse.
+      function sharedManagerLeaves() {
+        return isAccount() && request.auth.token.email != null &&
+               resource.data.sharedWith is list &&
+               request.auth.token.email.lower() in resource.data.sharedWith &&
+               request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sharedWith']) &&
+               request.resource.data.sharedWith is list &&
+               request.resource.data.sharedWith == resource.data.sharedWith.removeAll([request.auth.token.email.lower()]);
+      }
       // Vermerk „eingetragen von“: Der Name kommt aus der App. Damit niemand einen fremden Namen einträgt, muss ein
       // geänderter Vermerk leer sein oder dem Namen im Anmelde-Token entsprechen. Hat das Token (noch) keinen Namen,
       // etwa direkt nach der Registrierung, bleibt der Eintrag erlaubt, sonst würde das Speichern scheitern.
@@ -96,7 +106,7 @@ service cloud.firestore {
                (isAccount() && (!('userId' in resource.data) || resource.data.userId == null));
       }
       allow update: if isAuthenticated() &&
-        (isHRAdmin() || (byNamesOk() && ((ownsOrAdoptsOrphan() && request.resource.data.userId == request.auth.uid) || sharedManagerSetsMeeting())));
+        (isHRAdmin() || (byNamesOk() && ((ownsOrAdoptsOrphan() && request.resource.data.userId == request.auth.uid) || sharedManagerSetsMeeting())) || sharedManagerLeaves());
       allow delete: if isAuthenticated() &&
         (resource.data.userId == request.auth.uid || isHRAdmin());
     }

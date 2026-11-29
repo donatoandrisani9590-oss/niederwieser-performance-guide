@@ -131,7 +131,7 @@ test('Geteilte Mitarbeiterin: keine Freigabe durch die zweite Führungskraft; Ha
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
 
-test('Mit einer zweiten Führungskraft teilen und das Teilen beenden; die geteilte Führungskraft kann die Teilen-Liste nicht ändern', async ({ page }) => {
+test('Mit einer zweiten Führungskraft teilen und das Teilen beenden; die geteilte Führungskraft kann sich nur selbst austragen', async ({ page }) => {
   await openTeam(page, USERS.managerA);
   await menu(page, 'tm-emil', 'Emil Probe', 'Mit Führungskraft teilen');
   const dialog = page.getByRole('dialog');
@@ -142,7 +142,9 @@ test('Mit einer zweiten Führungskraft teilen und das Teilen beenden; die geteil
   // Frieda ist mit Anna geteilt: Die Teilen-Liste gehört Friedas Führungskraft, Anna kann sie nicht ändern
   await row(page, 'tm-frieda').getByRole('button', { name: 'Aktionen für Frieda Geteilt' }).click();
   await expect(page.getByRole('menuitem', { name: 'Termin planen' })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: /entfernen|teilen/i })).toHaveCount(0);
+  // geändert am 29.11.2026 (Vorgabe des Auftraggebers): Austragen ist möglich, teilen und entfernen weiterhin nicht
+  await expect(page.getByRole('menuitem', { name: 'Aus meiner Ansicht entfernen' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: /teilen|Mitarbeiter entfernen/i })).toHaveCount(0);
   await page.keyboard.press('Escape');
   // Anna beendet das Teilen von Emil wieder und teilt erneut
   await menu(page, 'tm-emil', 'Emil Probe', 'Mit Führungskraft teilen');
@@ -159,6 +161,33 @@ test('Mit einer zweiten Führungskraft teilen und das Teilen beenden; die geteil
   await openTeam(page, USERS.managerB);
   await expect(row(page, 'tm-emil').locator('th')).toContainText('Geteilt');
   await expect(page.getByTestId('team-table').locator('tbody tr')).toHaveCount(2);
+
+  // Bernd trägt sich selbst aus: nur seine Adresse verlässt die Teilen-Liste, sonst ändert sich nichts
+  const before = await readDoc('teamMembers/tm-emil');
+  await menu(page, 'tm-emil', 'Emil Probe', 'Aus meiner Ansicht entfernen');
+  await page.getByRole('dialog').getByRole('button', { name: 'Entfernen', exact: true }).click();
+  await expect(page.getByTestId('team-table').locator('tbody tr')).toHaveCount(1);
+  await expect.poll(async () => (await readDoc('teamMembers/tm-emil')).sharedWith).toEqual([]);
+  expect(await readDoc('teamMembers/tm-emil')).toEqual({ ...before, sharedWith: [] });
+});
+
+// Direkt gegen die Regeln, mit dem Anmelde-Token der geteilten Führungskraft (ohne Oberfläche)
+test('Regeln: Die geteilte Führungskraft kann nur sich selbst austragen, sonst nichts an der Teilen-Liste ändern', async () => {
+  const signIn = await (await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake-api-key', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: USERS.managerA.email, password: USERS.managerA.password, returnSecureToken: true }) })).json();
+  const str = (v) => ({ stringValue: v });
+  const write = async (fields) => (await fetch(`http://127.0.0.1:8080/v1/projects/performance-manager-b0967/databases/(default)/documents/teamMembers/tm-frieda?${Object.keys(fields).map((k) => 'updateMask.fieldPaths=' + k).join('&')}`,
+    { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + signIn.idToken }, body: JSON.stringify({ fields }) })).status;
+  const list = (...mails) => ({ arrayValue: { values: mails.map(str) } });
+  const before = await readDoc('teamMembers/tm-frieda'); // gehört Bernd, geteilt mit Anna
+  expect(before.sharedWith).toEqual([USERS.managerA.email]);
+  expect(await write({ sharedWith: list(USERS.managerA.email, 'fremd@niederwiesergroup.com') })).toBe(403); // niemanden dazuholen
+  expect(await write({ sharedWith: list('fremd@niederwiesergroup.com') })).toBe(403); // nicht austauschen
+  expect(await write({ sharedWith: list(), name: str('Umbenannt') })).toBe(403); // nichts nebenbei ändern
+  expect(await write({ sharedWith: list(), userId: str(signIn.localId) })).toBe(403); // nicht übernehmen
+  expect(await readDoc('teamMembers/tm-frieda')).toEqual(before);
+  expect(await write({ sharedWith: list() })).toBe(200); // sich selbst austragen
+  expect(await readDoc('teamMembers/tm-frieda')).toEqual({ ...before, sharedWith: [] });
+  expect(await write({ sharedWith: list(USERS.managerA.email) })).toBe(403); // und nicht wieder eintragen
 });
 
 test('Mitarbeiter entfernen: Name eintippen, Sicherungsdatei, erst Papierkorb, dann löschen; fremde Unterlagen bleiben', async ({ page }) => {

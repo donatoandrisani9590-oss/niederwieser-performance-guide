@@ -56,7 +56,7 @@ export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatu
   const t = useTexts()
   const a = t.teamActions
   const { user } = useAuth()
-  const [dialog, setDialog] = useState<null | 'schedule' | 'email' | 'share' | 'unshare' | 'shareMgr' | 'remove'>(null)
+  const [dialog, setDialog] = useState<null | 'schedule' | 'email' | 'share' | 'unshare' | 'shareMgr' | 'remove' | 'leave'>(null)
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
   const name = String(m.name || '')
@@ -96,8 +96,8 @@ export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatu
     items.push({ label: a.shareMgr, icon: 'user-plus', separatorBefore: true, onSelect: () => { setValue(''); setDialog('shareMgr') } })
     items.push({ label: a.remove, icon: 'trash', danger: true, separatorBefore: true, onSelect: () => { setValue(''); setDialog('remove') } })
   }
-  // Eine geteilte Person aus der eigenen Ansicht zu nehmen ändert die Teilen-Liste; die gehört nach den Regeln der
-  // Führungskraft der Person und HR. Deshalb gibt es diese Aktion hier nicht.
+  // Geteilte Person: sich selbst austragen. Es wird nichts gelöscht, nur die eigene Adresse verlässt die Teilen-Liste.
+  if (m.shared && user?.email) items.push({ label: a.leave, icon: 'x', separatorBefore: true, onSelect: () => setDialog('leave') })
   const remove = async () => {
     if (!user) return
     setBusy(true)
@@ -171,6 +171,12 @@ export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatu
           <DialogButtons okLabel={a.shareMgrOk} okDisabled={!isEmail(mail) || busy}
             onOk={async () => { if (!user) return; setBusy(true); try { const ok = await shareWithManager(m, mail, user); toast(ok ? a.shareMgrDone(name, mail) : a.shareMgrAlready, ok ? 'success' : 'info'); if (ok) setDialog(null) } catch { toast(a.failed, 'error') } finally { setBusy(false) } }}
             onCancel={() => setDialog(null)} />
+        </Modal>
+      )}
+      {dialog === 'leave' && user?.email && (
+        <Modal title={a.leaveTitle(name)} onClose={() => setDialog(null)} busy={busy}>
+          <p className="text-sm text-ink">{a.leaveText}</p>
+          <DialogButtons okLabel={a.leaveOk} okDisabled={busy} onOk={() => run(() => unshareManager(m, user.email!), a.leaveDone(name))} onCancel={() => setDialog(null)} />
         </Modal>
       )}
       {dialog === 'remove' && (

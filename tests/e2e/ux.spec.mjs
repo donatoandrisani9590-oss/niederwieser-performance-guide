@@ -149,3 +149,18 @@ test('Salary Review: Hauptüberschrift, „Entfernen“ als benannter Knopf in a
     expect(box.height).toBeGreaterThanOrEqual(24);
   }
 });
+
+test('⋯-Menü folgt seinem Knopf, wenn die Seite nach dem Öffnen noch nachlädt und die Zeile rutscht', async ({ page }) => {
+  await login(page, USERS.managerA);
+  await go(page, 'Team-Übersicht');
+  const btn = row(page, 'David Muster').getByRole('button', { name: /Weitere Aktionen/ });
+  await btn.click();
+  const menu = page.getByRole('menu');
+  await expect(menu).toBeVisible();
+  const before = await btn.boundingBox();
+  // Nachladen nachstellen: über der Tabelle wächst der Inhalt um 30 px
+  await page.evaluate(() => { const t = document.querySelector('main table'); const spacer = document.createElement('div'); spacer.style.height = '30px'; t.parentElement.insertBefore(spacer, t); });
+  await expect.poll(async () => Math.round((await btn.boundingBox()).y - before.y)).toBe(30);
+  await expect.poll(async () => { const b = await btn.boundingBox(), m = await menu.boundingBox(); return Math.abs(m.y - (b.y + b.height + 4)); }).toBeLessThan(2);
+  await expect(menu).toBeVisible(); // bleibt offen
+});

@@ -1122,6 +1122,7 @@
           const [pos, setPos] = useState(null);
           const ref = useRef(null);
           const btnRef = useRef(null);
+          const anchorRef = useRef(null); // Lage des Knopfes beim Öffnen bzw. beim letzten Nachziehen
           // Nach dem Öffnen messen und ganz in den sichtbaren Bereich schieben, noch vor dem ersten Zeichnen (kein Springen).
           // Unten am Bildschirm ragte der letzte Eintrag („Entfernen“) sonst heraus und war nicht erreichbar, weil
           // Scrollen das Menü schließt.
@@ -1154,11 +1155,25 @@
             window.addEventListener('scroll', onScroll, true);
             const first = ref.current && ref.current.querySelector('[role=menu] button');
             first && first.focus({ preventScroll: true }); // Fokus ohne Scrollen (Scrollen schließt das Menü)
-            return () => { document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onKey, true); window.removeEventListener('scroll', onScroll, true); };
+            // Dem Knopf folgen: Lädt die Seite nach dem Öffnen noch Inhalte nach, rutscht die Zeile und das fest
+            // positionierte Menü blieb an der alten Stelle stehen (14 px daneben). Solange das Menü offen ist, wird
+            // die Lage des Knopfes je Bild verglichen und das Menü um dieselbe Strecke nachgezogen.
+            let raf = 0;
+            const follow = () => {
+              const b = btnRef.current && btnRef.current.getBoundingClientRect();
+              if (b && anchorRef.current) {
+                const dy = b.bottom - anchorRef.current.bottom, dx = b.right - anchorRef.current.right;
+                if (Math.abs(dy) > 0.5 || Math.abs(dx) > 0.5) { anchorRef.current = { bottom: b.bottom, right: b.right }; setPos(p => p && ({ top: p.top + dy, left: p.left + dx })); return; }
+              }
+              raf = requestAnimationFrame(follow);
+            };
+            raf = requestAnimationFrame(follow);
+            return () => { cancelAnimationFrame(raf); document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onKey, true); window.removeEventListener('scroll', onScroll, true); };
           }, [pos]);
           const toggle = () => {
             if (pos) { setPos(null); return; }
             const r = btnRef.current.getBoundingClientRect();
+            anchorRef.current = { bottom: r.bottom, right: r.right };
             setPos({ top: Math.min(r.bottom + 4, window.innerHeight - 220), left: Math.max(8, r.right - 220) });
           };
           return React.createElement('div', { ref, className: 'inline-block' },

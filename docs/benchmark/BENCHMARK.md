@@ -107,7 +107,7 @@ unverändert) und kämen hinter einen Schalter.
 |---|---|---|---|---|---|---|
 | V1 | **Zwischenstand je Ziel** (ein- bis zweimal im Jahr: Stand in %, Ampel, Notiz, Datum) | Projekte 2 und 3 | Neue optionale Liste `checkIns` an der Zielvereinbarung | Keine Überraschung im Jahresgespräch, Führungskraft und Mitarbeiter sehen denselben Stand | mittel | P2 |
 | V2 | **Messbare Ziele**: Startwert, Zielwert, Richtung; Zielerreichung als Vorschlag, den die Führungskraft übernimmt oder ändert | Projekte 2 und 3 | Neue optionale Felder je Ziel; die bestehende Eingabe in % bleibt | Weniger Diskussion über die Zahl, gleiche Maßstäbe | mittel | P2 |
-| V3 | **Begründung bei HR-Änderungen** an abgeschlossenen Beurteilungen (Pflichtfeld, Vorher/Nachher im Verlauf) | Projekt 1 | Neues Feld im Versionsverlauf | Nachvollziehbar gegenüber Betriebsrat und Beschäftigten | klein | P1 |
+| V3 | **Begründung bei HR-Änderungen** an abgeschlossenen Beurteilungen (Pflichtfeld, Vorher/Nachher im Verlauf). **Gebaut am 29.11.2026 hinter dem Schalter `changeReason` (aus), Freigabe erteilt; gilt nur für HR.** | Projekt 1 | Drei optionale Felder am Verlaufs-Eintrag, ein Protokoll-Eintrag | Nachvollziehbar gegenüber Betriebsrat und Beschäftigten | klein | P1 |
 | V4 | **Status je Entwicklungsmaßnahme** (offen, läuft, erledigt) mit Wiedervorlage im nächsten Gespräch | Projekt 1 | Neues optionales Feld je Maßnahme | Entwicklungspläne versanden nicht | klein | P2 |
 | V5 | **Jahr abschließen**: HR sperrt ein Beurteilungsjahr, Änderungen danach nur mit Begründung | Projekte 1 und 2 | Neuer Eintrag je Jahr, Prüfung beim Speichern | Abgeschlossene Jahre bleiben stabil, Salary Review rechnet auf festem Stand | mittel | P2 |
 | V6 | **Interne Notiz**, die beim Teilen mit dem Mitarbeiter nicht mitgeht | Projekt 1 | Neues optionales Feld, wird aus der geteilten Fassung herausgelassen | HR und Führungskraft können sich abstimmen, ohne dass es der Mitarbeiter liest | klein | P3 |
@@ -153,7 +153,7 @@ Siehe `docs/audit/UX-AUDIT.md`, Abschnitt F. Alle Browser-Tests laufen gegen den
 
 ## 12. Empfehlung für die nächste Phase
 
-1. V3 (Begründung bei HR-Änderungen): klein, großer Nutzen für die Nachvollziehbarkeit.
+1. V3 (Begründung bei HR-Änderungen): gebaut, wartet aufs Einschalten.
 2. V1 (Zwischenstand je Ziel): die fachlich größte Lücke.
 3. V4 (Status der Entwicklungsmaßnahmen).
 4. V2 (messbare Ziele), danach V5 (Jahr abschließen).

@@ -1234,7 +1234,8 @@
         // shareWithEmployee: Führungskraft teilt Beurteilung/Zielvereinbarung mit dem Mitarbeiter (Phase 1)
         // employeeArea: „Mein Bereich“ für Mitarbeiter (Phase 2, erst nach Einspielen der Sicherheitsregeln!)
         // userAdmin: Benutzerverwaltung für HR (Phase 3)
-        const NW_FEATURES = Object.assign({ shareWithEmployee: false, employeeArea: false, userAdmin: false },
+        // changeReason: HR begründet jede Änderung an einer abgeschlossenen Beurteilung (Vergleich 29.11.2026, Vorschlag V3)
+        const NW_FEATURES = Object.assign({ shareWithEmployee: false, employeeArea: false, userAdmin: false, changeReason: false },
           (typeof window !== 'undefined' && window.__NW_FEATURES__) || {});
         const NW_SHOW_9BOX = false; // Kalibrierung: GPS-Verteilung (9-Box Grid) – ausgeblendet, siehe renderTeamCalibration
         // Konten nur mit Firmen-Adresse (Freigabe 28.11.2026, Befund X1). Ausnahmen legt HR als Dokument in
@@ -7704,6 +7705,47 @@
                 leaderCommentsObj[c.id] = c.comment || '';
               });
               
+              // === Begründung bei HR-Änderungen (Schalter changeReason, standardmäßig aus) ===
+              // Ändert HR den Inhalt einer abgeschlossenen Beurteilung, ist eine Begründung Pflicht. Sie wandert mit dem
+              // bisherigen Stand in den Versionsverlauf (neue, optionale Felder am Verlaufs-Eintrag) und ins Protokoll.
+              // Ohne Schalter, ohne HR oder ohne inhaltliche Änderung läuft das Speichern wie bisher.
+              let nwChangeReason = '';
+              const nwMe = (auth && auth.currentUser) || {}; // wer speichert (für Verlauf und Protokoll)
+              if (NW_FEATURES.changeReason && teamContext.isHREdit === true && teamContext.existingData && teamContext.existingData.status === 'completed') {
+                const nwEx = teamContext.existingData;
+                // Vergleich ohne Leerwerte: Der Bogen ergänzt beim Öffnen leere Felder und Zeilen (''/false/0, leere
+                // Maßnahmen-Zeile, Zeilen-Nummern). Das ist keine inhaltliche Änderung und braucht keine Begründung.
+                const nwNorm = (v) => {
+                  if (v == null || v === '' || v === false || v === 0) return undefined;
+                  if (typeof v === 'string') { const t = v.trim(); return t === '' ? undefined : (/^-?\d+(\.\d+)?$/.test(t) ? (Number(t) || undefined) : t); }
+                  if (Array.isArray(v)) {
+                    const arr = v.map(nwNorm);
+                    if (arr.every(x => x === undefined)) return undefined;
+                    return v.some(x => x && typeof x === 'object') ? arr.filter(x => x !== undefined) : arr.map(x => x === undefined ? null : x); // Reihenfolge von Häkchen zählt
+                  }
+                  if (typeof v === 'object') { const o = {}; Object.keys(v).sort().forEach(k => { if (k === 'id') return; const n = nwNorm(v[k]); if (n !== undefined) o[k] = n; }); return Object.keys(o).length ? o : undefined; }
+                  return v;
+                };
+                const nwSame = (a, b) => JSON.stringify(nwNorm(a) === undefined ? null : nwNorm(a)) === JSON.stringify(nwNorm(b) === undefined ? null : nwNorm(b));
+                const nwContentChanged = !nwSame(nwEx.goals || [], goals) || !nwSame(nwEx.coreScores || {}, coreScoresObj) || !nwSame(nwEx.coreComments || {}, coreCommentsObj)
+                  || !nwSame(nwEx.leaderScores || {}, leaderScoresObj) || !nwSame(nwEx.leaderComments || {}, leaderCommentsObj)
+                  || !nwSame(nwEx.formData || {}, formData) || !nwSame(nwEx.careerChecks || null, careerChecks || null) || !nwSame(nwEx.devPlan || null, devPlan || null);
+                if (nwContentChanged) {
+                  const nwInput = await nwPrompt({
+                    title: getText(lang, 'Warum änderst du diese abgeschlossene Beurteilung?', 'Perché modifichi questa valutazione conclusa?', 'Why are you changing this completed review?'),
+                    text: getText(lang, 'Die Begründung steht mit deinem Namen und dem bisherigen Stand im Versionsverlauf. Führungskraft und HR sehen sie, der Mitarbeiter nicht.',
+                      'La motivazione viene salvata con il tuo nome e lo stato precedente nella cronologia. La vedono responsabile e HR, non il collaboratore.',
+                      'The reason is stored with your name and the previous state in the version history. Manager and HR can see it, the employee cannot.'),
+                    label: getText(lang, 'Begründung (mindestens 10 Zeichen)', 'Motivazione (almeno 10 caratteri)', 'Reason (at least 10 characters)'),
+                    okLabel: getText(lang, 'Mit Begründung speichern', 'Salva con motivazione', 'Save with reason') });
+                  if (nwInput === null) { setIsSaving(false); return; }
+                  nwChangeReason = String(nwInput).trim().replace(/\s+/g, ' ');
+                  if (nwChangeReason.length < 10) {
+                    showToast(getText(lang, 'Bitte eine Begründung mit mindestens 10 Zeichen angeben – nichts gespeichert.', 'Indica una motivazione di almeno 10 caratteri – nulla salvato.', 'Please give a reason of at least 10 characters – nothing saved.'), 'warning');
+                    setIsSaving(false); return;
+                  }
+                }
+              }
               // === VERSION HISTORY: Speichere aktuelle Version beim Abschließen ===
               let versionHistory = teamContext.existingData?.versionHistory || [];
               
@@ -7736,7 +7778,13 @@
                   JSON.stringify(lastVersion.goals) !== JSON.stringify(previousVersion.goals) ||
                   JSON.stringify(lastVersion.coreScores) !== JSON.stringify(previousVersion.coreScores);
                 
-                if (hasChanged) {
+                // Mit Begründung wird der bisherige Stand immer gesichert (auch wenn sich nur Texte geändert haben)
+                if (nwChangeReason) {
+                  previousVersion.changeReason = nwChangeReason;
+                  previousVersion.changedBy = nwMe.email || '';
+                  previousVersion.changedByRole = 'hr';
+                }
+                if (hasChanged || nwChangeReason) {
                   versionHistory = [previousVersion, ...versionHistory].slice(0, 15); // Max 15 Versionen
                   devLog('📚 Version History: Neue Version gespeichert, Total:', versionHistory.length);
                 }
@@ -7785,6 +7833,11 @@
               try {
                 const nwSaved = await onSaveTeam(appraisal);
                 if (!nwSaved) { hasUnsavedChanges.current = true; setIsSaving(false); return; } // nicht gespeichert (Meldung kam schon)
+                if (nwChangeReason && db) {
+                  try { // Protokoll: Fehler hier darf das Speichern nicht als fehlgeschlagen melden
+                    await db.collection('auditLog').add({ at: new Date().toISOString(), by: nwMe.email || '', byUid: nwMe.uid || '', action: 'review_changed_by_hr', target: nwSaved.id || appraisal.id || '', employeeId: appraisal.employeeId || '', reason: nwChangeReason, gpsBefore: teamContext.existingData.gpsScore || 0, gpsAfter: appraisal.gpsScore || 0 });
+                  } catch (auditErr) { console.warn('Protokoll nicht gespeichert:', auditErr); }
+                }
                 // Entwurf: im Bogen bleiben, Knöpfe wieder freigeben, gemerkten Stand erneuern
                 if (status === 'draft') {
                   setIsSaving(false);
@@ -9410,7 +9463,9 @@
                               ),
                               e('div', { className: 'text-xs text-ink-60 mt-1' },
                                 'WAS: ' + (version.wasScore || 0).toFixed(2) + ' | WIE: ' + (version.wieCoreScore || 0).toFixed(2)
-                              )
+                              ),
+                              version.changeReason && e('div', { 'data-testid': 'version-reason', className: 'mt-1 max-w-prose text-xs text-ink' },
+                                e('span', { className: 'font-semibold' }, getText(lang, 'Danach von HR geändert', 'Poi modificato da HR', 'Then changed by HR') + (version.changedBy ? ' (' + version.changedBy + ')' : '') + ': '), version.changeReason)
                             )
                           ),
                           e('div', { className: 'flex items-center gap-2 text-warn group-hover:text-warn' },
@@ -19880,7 +19935,9 @@ Best regards`
                                             ),
                                             Object.keys(version.coreScores || {}).length > 0 && React.createElement('span', { className: 'px-2 py-1 bg-nw-blue-12 text-nw-blue rounded-lg text-xs' },
                                               Object.keys(version.coreScores).length + ' ' + getText(lang, 'Kompetenzen', 'competenze', 'competencies')
-                                            )
+                                            ),
+                                            version.changeReason && React.createElement('div', { 'data-testid': 'version-reason', className: 'basis-full text-xs text-ink' },
+                                              React.createElement('span', { className: 'font-semibold' }, getText(lang, 'Danach von HR geändert', 'Poi modificato da HR', 'Then changed by HR') + (version.changedBy ? ' (' + version.changedBy + ')' : '') + ': '), version.changeReason)
                                           )
                                         ),
                                         // Action Buttons

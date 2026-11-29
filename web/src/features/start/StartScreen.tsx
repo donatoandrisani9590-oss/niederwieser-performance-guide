@@ -1,0 +1,51 @@
+'use client'
+import Link from 'next/link'
+import { useAuth } from '@/features/auth/auth'
+import { YearCycle } from '@/features/common/YearCycle'
+import { navEntries } from '@/features/shell/nav'
+import { useTexts } from '@/i18n'
+import { EmptyState, PageHeader, Pane, PaneHeader } from '@/ui/components/Layout'
+import { Icon } from '@/ui/components/Icon'
+import { Tag } from '@/ui/components/Badge'
+
+// Startseite: Begrüßung, „Jetzt dran“, der Ablauf im Jahr, die Bereiche der eigenen Rolle.
+export function StartScreen() {
+  const t = useTexts()
+  const { displayName, roles } = useAuth()
+  const first = displayName.split(/[\s.]+/)[0] || displayName
+  const areas = navEntries(t).filter((e) => e.href !== '/' && e.roles.some((r) => roles.includes(r)))
+
+  return (
+    <>
+      <PageHeader title={t.start.hello(first.charAt(0).toUpperCase() + first.slice(1))} meta={t.start.lead} />
+
+      <Pane className="mb-5">
+        <PaneHeader title={t.start.nowTitle} />
+        <EmptyState icon="check-circle" title={<span className="font-semibold text-ink">{t.start.nowEmpty}</span>} hint={t.start.nowEmptyHint} />
+      </Pane>
+
+      <section aria-labelledby="cycle-title" className="mb-6">
+        <h2 id="cycle-title" className="mb-2 text-lg font-semibold tracking-[-.012em] text-nw-blue">{t.start.cycleTitle}</h2>
+        <YearCycle />
+      </section>
+
+      <section aria-labelledby="areas-title">
+        <h2 id="areas-title" className="mb-2 text-lg font-semibold tracking-[-.012em] text-nw-blue">{t.start.areasTitle}</h2>
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {areas.map((a) => (
+            <li key={a.href}>
+              <Link href={a.href} className="group flex h-full items-start gap-3 rounded-card border border-line bg-white px-4 py-3.5 shadow-card transition-[border-color,box-shadow] duration-150 hover:border-nw-blue-25 hover:shadow-float">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-nw-blue-06 text-nw-blue"><Icon name={a.icon} size={18} /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2 text-md font-semibold text-nw-blue">{a.label}{a.stage > 0 && <Tag tone="neutral">{t.soon.stage(a.stage)}</Tag>}</span>
+                  <span className="mt-0.5 block text-sm text-ink-60">{a.text}</span>
+                </span>
+                <Icon name="chevron-right" size={16} className="mt-1 shrink-0 text-ink-60 transition-transform duration-150 group-hover:translate-x-0.5" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  )
+}

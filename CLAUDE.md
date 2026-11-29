@@ -20,6 +20,16 @@ Konkrete Liste: **`docs/PROTECTED.md`** (vor jeder Änderung lesen).
 **Würde eine Änderung einen Eingriff in diesen Bereich verlangen: STOPP, dem Auftraggeber erklären und auf seine
 Entscheidung warten.**
 
+## Zwei Apps nebeneinander (Entscheidung des Auftraggebers vom 29.11.2026)
+
+- **Bisherige App** (`index.html`): bleibt in Betrieb. Nur noch Fehlerbehebungen, keine neuen Funktionen.
+- **Neue App** (`web/`, Next.js): entsteht parallel nach `docs/konzept/NEXT-APP-PLAN.md`. Sie löst die bisherige App
+  erst ab, wenn der Auftraggeber das freigibt (Etappe 5). Neue Fachfunktionen entstehen nur hier.
+- Beide lesen dieselbe Datenbank. Die neue App verbindet sich nur mit den echten Daten, wenn
+  `NEXT_PUBLIC_NW_BACKEND=live` gesetzt ist; das geschieht erst mit der Freigabe zur Ablösung.
+- Prüfungen der neuen App: `cd web && npm run check` und `cd tests && npm run test:web`.
+- Alle Schutzregeln dieser Datei gelten für beide Apps.
+
 ## Datenmodell erweitern (Regel des Auftraggebers vom 29.11.2026)
 
 Das Datenmodell darf verändert werden, **wenn historische Daten unverändert bleiben und immer wieder an ihrem

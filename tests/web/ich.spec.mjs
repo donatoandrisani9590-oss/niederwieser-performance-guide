@@ -63,6 +63,23 @@ test('Freigegebene Beurteilung: gezeigt wird die freigegebene Fassung, nicht der
   await expect(year(page, YEAR).getByTestId('row-review')).toContainText('Noch nicht freigegeben');
 });
 
+test('Startseite: die eigene Selbstreflexion steht unter „Jetzt dran“ und führt in den eigenen Bereich; abgeschickt verschwindet sie', async ({ page }) => {
+  await account(DAVID);
+  await login(page, DAVID);
+  const now = page.getByTestId('now-list').getByRole('listitem');
+  await expect(now).toHaveCount(1);
+  await expect(now.first()).toContainText('Als Entwurf gespeichert, noch nicht abgeschickt');
+  await now.first().getByRole('link').click();
+  await expect(page).toHaveURL(/\/ich$/);
+  await page.getByRole('button', { name: 'Abmelden' }).click();
+  await expect(page).toHaveURL(/\/anmelden$/);
+  // Clara hat ihre Selbstreflexion abgeschickt: nichts mehr zu tun
+  const CLARA = { id: 'tm-clara', email: 'test.c.beispiel@niederwiesergroup.com', password: 'Test-1234', name: 'Clara Beispiel' };
+  await account(CLARA);
+  await login(page, CLARA);
+  await expect(page.getByText('Im Moment ist nichts zu tun.').filter({ visible: true })).toHaveCount(1);
+});
+
 test('Unbestätigte Adresse: klarer Hinweis, keine Unterlagen aus dem Mitarbeiter-Eintrag', async ({ page }) => {
   await account(DAVID, { verified: false });
   await openMe(page, DAVID);

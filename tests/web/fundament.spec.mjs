@@ -40,20 +40,21 @@ test('Führungskraft: Startseite mit Begrüßung, Jahreskreis und nur den eigene
   await expect(page.getByTestId('user-card')).toContainText('Führungskraft');
   // „Jetzt dran“: offene Schritte des Teams in der Reihenfolge des Jahres, jeder führt zum Team
   const now = page.getByTestId('now-list').getByRole('listitem');
-  await expect(now).toHaveCount(4);
-  await expect(now.nth(0)).toContainText('1 Selbstreflexion fehlt noch');
-  await expect(now.nth(0)).toContainText('Emil Probe');
-  await expect(now.nth(1)).toContainText('1 Beurteilung abschließen');
-  await expect(now.nth(1)).toContainText('David Muster');
-  await expect(now.nth(2)).toContainText('1 Gespräch führen');
-  await expect(now.nth(3)).toContainText(/1 Zielvereinbarung für \d{4} beginnen/);
-  await expect(now.nth(3)).toContainText('Clara Beispiel');
+  await expect(now).toHaveCount(5);
+  await expect(now.nth(0)).toContainText(/Deine Selbstreflexion \d{4}\s*Noch nicht begonnen/); // zuerst das Eigene
+  await expect(now.nth(1)).toContainText('1 Selbstreflexion fehlt noch');
+  await expect(now.nth(1)).toContainText('Emil Probe');
+  await expect(now.nth(2)).toContainText('1 Beurteilung abschließen');
+  await expect(now.nth(2)).toContainText('David Muster');
+  await expect(now.nth(3)).toContainText('1 Gespräch führen');
+  await expect(now.nth(4)).toContainText(/1 Zielvereinbarung für \d{4} beginnen/);
+  await expect(now.nth(4)).toContainText('Clara Beispiel');
   const cycle = page.getByTestId('year-cycle').getByRole('listitem');
   await expect(cycle).toHaveCount(5);
   await expect(page.getByTestId('year-cycle').locator('[aria-current="step"]')).toHaveCount(1);
   await expect(page.locator('h1:visible')).toHaveCount(1);
   expect(await axe(page)).toEqual([]);
-  await now.nth(1).getByRole('link').click();
+  await now.nth(2).getByRole('link').click();
   await expect(page).toHaveURL(/\/team$/);
   expect(guard.errors).toEqual([]);
 });
@@ -62,7 +63,8 @@ test('HR sieht zusätzlich HR und Gehaltsrunde; Bereiche im Umzug sagen ehrlich,
   await login(page, USERS.hr);
   await expect(nav(page).getByRole('link')).toHaveText(['Start', 'Mein Bereich', 'Mein Team', 'HR', 'Gehaltsrunde', 'Wissen']);
   await expect(page.getByTestId('user-card')).toContainText('HR');
-  await expect(page.getByText('Im Moment ist nichts zu tun.')).toBeVisible(); // ohne eigenes Team keine Team-Aufgaben
+  await expect(page.getByTestId('now-list').getByRole('listitem')).toHaveCount(1); // ohne eigenes Team nur das Eigene
+  await expect(page.getByTestId('now-list')).toContainText('Deine Selbstreflexion');
   await nav(page).getByRole('link', { name: 'HR', exact: true }).click();
   await expect(page).toHaveURL(/\/hr$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('HR');
@@ -162,6 +164,46 @@ test('Wissen: Stufen, Kompetenzen und Ablauf sind erreichbar, benannt und erklä
   await expect(page.getByTestId('cycle-table').locator('tbody tr')).toHaveCount(5);
   await expect(page.getByTestId('cycle-table')).toContainText('Du als Mitarbeiter');
   await expect(main).toContainText('gehört deshalb zum Jahr davor');
+  expect(await axe(page)).toEqual([]);
+  expect(guard.errors).toEqual([]);
+});
+
+test('Sprache: Italienisch und Englisch auf allen Seiten, die Wahl bleibt gemerkt, Zahlen im Format der Sprache', async ({ page, guard }) => {
+  await page.goto('/anmelden');
+  await page.getByRole('group', { name: 'Sprache' }).getByRole('button', { name: 'IT' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Accedi');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'it');
+  await page.getByLabel('Indirizzo e-mail').fill(USERS.managerA.email);
+  await page.getByLabel('Password').fill(USERS.managerA.password);
+  await page.getByRole('button', { name: 'Accedi' }).click();
+  const h1 = page.getByRole('heading', { level: 1 }).filter({ visible: true });
+  await expect(h1).toHaveText('Ciao Anna', { timeout: 15000 });
+  const navIt = page.getByRole('navigation', { name: 'Navigazione principale' });
+  await expect(navIt.getByRole('link')).toHaveText(['Inizio', 'La mia area', 'Il mio team', 'Guida']);
+  await expect(page.getByTestId('now-list').getByRole('listitem').first()).toContainText('La tua autovalutazione');
+  await expect(page.getByTestId('now-list').getByRole('listitem').nth(1)).toContainText('Manca ancora 1 autovalutazione');
+
+  // nach dem Neuladen noch Italienisch
+  await page.reload();
+  await expect(h1).toHaveText('Ciao Anna', { timeout: 15000 });
+  await navIt.getByRole('link', { name: 'Il mio team' }).click();
+  await expect(page.getByTestId('team-table').locator('thead th').first()).toHaveText('Collaboratore');
+  await expect(page.getByTestId('team-table').locator('tr[data-member="tm-clara"] [data-col="review"]')).toHaveText(/Conclusa\s*GPS 3,9/);
+  await expect(page).toHaveTitle('Il mio team · Performance Manager · Niederwieser');
+  expect(await axe(page)).toEqual([]);
+
+  // Kompetenz-Inhalte in der gewählten Sprache
+  await page.goto('/wissen/kompetenzen');
+  await expect(page.getByTestId('comp-detail').getByRole('heading', { level: 2 })).toHaveText('Competenza tecnica & Applicazione');
+  await expect(page.getByTestId('comp-detail').locator('li[data-level="3"]')).toContainText('Livello 3');
+
+  // Englisch: Dezimalpunkt statt Komma
+  await page.getByRole('group', { name: 'Lingua' }).getByRole('button', { name: 'EN' }).click();
+  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link')).toHaveText(['Home', 'My area', 'My team', 'Guide']);
+  await expect(page.getByTestId('comp-detail').getByRole('heading', { level: 2 })).toHaveText('Technical Expertise & Application');
+  await page.goto('/wissen/gps');
+  await expect(page.getByTestId('gps-formula')).toContainText('0.5 × 3.60 + 0.5 × 3.60 = 3.60');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   expect(await axe(page)).toEqual([]);
   expect(guard.errors).toEqual([]);
 });

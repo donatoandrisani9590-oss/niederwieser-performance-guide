@@ -1,6 +1,6 @@
 # BARS – was die App aktuell verwendet
 
-Automatisch aus `index.html` erzeugt (Commit `ba48025`, 2026-11-28). **Nicht von Hand ändern**: Quelle ist die App; neu erzeugen mit `cd tests && node tools/bars-export.mjs`.
+Automatisch aus `index.html` erzeugt (Commit `f6b6887`, 2026-11-29). **Nicht von Hand ändern**: Quelle ist die App; neu erzeugen mit `cd tests && node tools/bars-export.mjs`.
 Alle Sprachen (DE/IT/EN) maschinenlesbar in [bars-aktuell.json](bars-aktuell.json).
 
 ## Skala und Umrechnung
@@ -347,11 +347,10 @@ Beziehungen pflegen, politische Interessen moderieren. Brückenbauer zwischen Si
 
 *Beispiele:* Manager: Löst historische Grabenkämpfe zwischen Abteilungen, schafft echte Zusammenarbeit. | Leiter Buchhaltung: Etabliert Finance-Netzwerk aller Standorte, das als Vorbild für andere Funktionen gilt. | HR-Leiter: Wird bei schwierigen Restrukturierungen als Mediator zwischen GF und BR hinzugezogen. | CFO: Genießt höchstes Vertrauen bei allen Stakeholdern, seine Vermittlung wird immer akzeptiert.
 
-## Hinweis (Befund, an der App nichts geändert)
+## Hinweis zur Umrechnung (Stand nach Freigabe vom 28.11.2026)
 
-Der Bogen und die gespeicherten Werte vergeben Stufe 5 ab **131 %** (Tabelle oben). Zwei Stellen im Quelltext haben eine eigene Kopie der Umrechnung mit Stufe 5 bereits ab **130 %**:
+Die Umrechnung ist lückenlos, die untere Grenze entscheidet: ab 131 % Stufe 5, ab 111 % Stufe 4, ab 90 % Stufe 3, ab 70 % Stufe 2, darunter Stufe 1. Ganze Prozentwerte ergeben dasselbe wie vorher. Werte zwischen zwei Stufen (z. B. 110,5 %) zählen zur unteren Stufe (110,5 % ist Stufe 3); vorher fielen sie durch die Tabelle und ergaben Stufe 1.
 
-- die Ansicht „Selbstreflexion ansehen“ (`percentToBARS`): Bei genau 130 % zeigt sie Stufe 5, der Bogen Stufe 4.
-- eine alte Druckvorlage (`PrintLayout`), die an keiner Stelle mehr aufgerufen wird und keine Wirkung hat.
+Bogen, gespeicherte Werte, Kalibrierung und die Ansicht „Selbstreflexion ansehen“ nutzen dieselbe Funktion (`getBarsScore`). Eingaben sind begrenzt: Gewichtung 0 bis 100 %, Zielerreichung 0 bis 300 %.
 
-Zielerreichungen mit Nachkommastellen zwischen zwei Stufen (z. B. 110,5 %) ordnet der Bogen keiner Stufe zu und rechnet mit Stufe 1; die Ansicht „Selbstreflexion ansehen“ rechnet dort mit Stufe 3 (Befunde A1 und S8 in `docs/audit/BEFUNDE.md`). Das ist Berechnungslogik (Schutzbereich) und bleibt, bis HR entscheidet.
+Im Quelltext liegt noch eine alte, nirgends aufgerufene Druckvorlage (PrintLayout) mit einer eigenen Kopie (Stufe 5 ab 130 %). Sie hat keine Wirkung.

@@ -378,3 +378,95 @@ test('Selbstreflexion lässt sich offline nicht laden: Hinweis statt leerem Boge
   await expect(page.getByTestId('self-submitted-note')).toBeVisible({ timeout: 30000 });
   expect(await selfDocs('tm-clara')).toHaveLength(1);
 });
+
+// ---- Paket 2 (Freigabe 28.11.2026): Eingaben und Umrechnung ----
+
+test('Umrechnung lückenlos: 110,5 % ist Stufe 3, 130,5 % Stufe 4, 89,5 % Stufe 2; ganze Zahlen wie bisher', async ({ page }) => {
+  test.setTimeout(120000);
+  await loginTeam(page, USERS.managerA);
+  await memberRow(page, 'David Muster').getByRole('button', { name: 'Fortsetzen', exact: true }).first().click();
+  await expect(page.getByRole('button', { name: /Entwurf speichern/ }).first()).toBeVisible();
+  const ach = page.locator('input[type="number"][max="300"]:visible').first();
+  await expect(ach).toBeVisible();
+  const was = async () => Number(Object.values((await getDoc('teamAppraisals/ap-david-draft')).fields.wasScore)[0]);
+  const stored = async () => Number(Object.values((await getDoc('teamAppraisals/ap-david-draft')).fields.goals.arrayValue.values[0].mapValue.fields.achievement)[0]);
+  for (const [value, level] of [['110.5', 3], ['130.5', 4], ['89.5', 2], ['69.9', 1], ['110', 3], ['111', 4], ['130', 4], ['131', 5], ['90', 3], ['89', 2], ['70', 2], ['69', 1]]) {
+    await ach.fill(value);
+    await page.getByRole('button', { name: /Entwurf speichern/ }).first().click();
+    await expect.poll(stored, { timeout: 10000 }).toBe(Number(value));
+    expect(await was(), `Zielerreichung ${value} %`).toBe(level);
+  }
+});
+
+test('Zahlenfelder im Bogen: Zielerreichung höchstens 300 %, Gewichtung 0 bis 100 %, mit Hinweis', async ({ page }) => {
+  await loginTeam(page, USERS.managerA);
+  await memberRow(page, 'David Muster').getByRole('button', { name: 'Fortsetzen', exact: true }).first().click();
+  const ach = page.locator('input[type="number"][max="300"]:visible').first();
+  const weight = page.locator('input[type="number"][max="100"]:visible').first();
+  await ach.fill('99999');
+  await expect(ach).toHaveValue('300');
+  await expect(page.getByText('Zielerreichung: erlaubt sind 0 bis 300 %.')).toBeVisible();
+  await weight.fill('-50');
+  await expect(weight).toHaveValue('0');
+  await weight.fill('250');
+  await expect(weight).toHaveValue('100');
+  await expect(page.getByText('Gewichtung: erlaubt sind 0 bis 100 %.').first()).toBeVisible();
+});
+
+test('Bonusfeld: „1500,50“ wird 1.500 € (eingefügt und getippt), nicht 150.050 €', async ({ page }) => {
+  await loginTeam(page, USERS.managerA);
+  await memberRow(page, 'David Muster').getByRole('button', { name: 'Fortsetzen', exact: true }).first().click();
+  const bonus = page.locator('input[inputmode="numeric"]:visible').first();
+  await bonus.scrollIntoViewIfNeeded();
+  await bonus.fill('1500,50');
+  await expect(bonus).toHaveValue('1.500');
+  await bonus.fill('2.500,00');
+  await expect(bonus).toHaveValue('2.500');
+  await bonus.fill('');
+  await bonus.pressSequentially('1500,50');
+  await expect(bonus).toHaveValue('1.500');
+  await expect(page.getByText('Bitte ganze Euro eingeben (ohne Cent).').first()).toBeVisible();
+  await bonus.press('Backspace'); // „1.50“ bleibt 150, der Punkt ist Tausenderzeichen
+  await expect(bonus).toHaveValue('150');
+});
+
+test('Selbstreflexion: unberührte Platzhalter-Ziele zählen nicht (GPS = Kompetenzen, nicht 2,00)', async ({ page }) => {
+  await openApp(page, '?accessCode=CODE-tm-emil');
+  await page.getByRole('button', { name: /Selbstreflexion starten/ }).click();
+  await page.locator('textarea:visible').first().fill('nur Kompetenzen bewertet');
+  await page.getByRole('button', { name: /Entwurf speichern/ }).first().click();
+  await expect.poll(async () => (await selfDocs('tm-emil')).length, { timeout: 10000 }).toBe(1);
+  const d = (await selfDocs('tm-emil'))[0];
+  const num = (k) => Number(Object.values(d.fields[k])[0]);
+  expect(num('wasScore')).toBe(0);
+  expect(num('finalGPS')).toBe(num('wieCoreScore'));
+  expect(num('finalGPS')).toBeGreaterThan(2);
+});
+
+test('„Selbstreflexion ansehen“: 0 % und 100 % ergeben WAS 2,00 (vorher 40,00), Stufe 5 erst ab 131 %', async ({ page }) => {
+  const d = await getDoc('teamAppraisals/ap-clara-self');
+  const plain = (v) => { const [k, x] = Object.entries(v)[0]; return k === 'mapValue' ? Object.fromEntries(Object.entries(x.fields || {}).map(([a, b]) => [a, plain(b)])) : k === 'arrayValue' ? (x.values || []).map(plain) : k === 'nullValue' ? null : k === 'integerValue' || k === 'doubleValue' ? Number(x) : x; };
+  const base = Object.fromEntries(Object.entries(d.fields).map(([k, v]) => [k, plain(v)]));
+  await setDoc('teamAppraisals/ap-clara-self', { ...base, noGoalsMode: false, goals: [{ id: 1, name: 'Erstes Ziel', weight: 50, achievement: 0 }, { id: 2, name: 'Zweites Ziel', weight: 50, achievement: 100 }, { id: 3, name: '', weight: 0, achievement: 0 }] });
+  await loginTeam(page, USERS.managerA);
+  await page.getByRole('radio', { name: 'Karten' }).click();
+  await page.getByText('Digital ansehen').first().click();
+  const tile = page.locator('div').filter({ hasText: /^WAS \(50%\)/ }).last();
+  await expect(tile).toContainText('2.00');
+  await expect(page.getByText('40.00')).toHaveCount(0);
+  await setDoc('teamAppraisals/ap-clara-self', { ...base, noGoalsMode: false, goals: [{ id: 1, name: 'Einziges Ziel', weight: 100, achievement: 130 }] });
+  await page.reload();
+  await expect(page.getByTestId('user-card')).toBeVisible({ timeout: 15000 });
+  await nav(page).getByText('Team-Übersicht', { exact: true }).click();
+  await page.getByRole('radio', { name: 'Karten' }).click();
+  await page.getByText('Digital ansehen').first().click();
+  await expect(page.locator('div').filter({ hasText: /^WAS \(50%\)/ }).last()).toContainText('4.00');
+});
+
+test('Zielbogen am Desktop zeigt die Summe der Gewichtungen', async ({ page }) => {
+  await loginTeam(page, USERS.managerA);
+  await page.getByRole('radio', { name: 'Karten' }).click();
+  await page.getByText('→ Erstellen').first().click();
+  await expect(page.getByTestId('goal-weight-sum')).toBeVisible();
+  await expect(page.getByTestId('goal-weight-sum')).toContainText(/Summe der Gewichtungen: \d/);
+});

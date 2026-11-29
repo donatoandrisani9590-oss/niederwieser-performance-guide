@@ -2062,6 +2062,32 @@
         // einen anderen Schlüssel.
         // Nur Anzeige: Summen auf zwei Nachkommastellen (33,4 + 33,3 + 33,3 ergab „99.99999999999999 %“)
         const nwR2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+        // Paket 2 (Freigabe 28.11.2026): Grenzen für Zahleneingaben in den Bögen. Gilt nur für neue Eingaben;
+        // gespeicherte Werte laden unverändert (höchste gespeicherte Zielerreichung in den Echtdaten: 248 %).
+        const NW_MAX_WEIGHT = 100;
+        const NW_MAX_ACHIEVEMENT = 300;
+        const nwClampNum = (val, max, lang, label) => {
+          const n = parseFloat(val);
+          if (!Number.isFinite(n)) return 0;
+          const c = Math.min(max, Math.max(0, n));
+          if (c !== n) showToast(getText(lang, `${label}: erlaubt sind 0 bis ${max} %.`, `${label}: sono ammessi valori da 0 a ${max} %.`, `${label}: allowed values are 0 to ${max} %.`), 'info');
+          return c;
+        };
+        // Bonus in ganzen Euro: Ein Cent-Teil nach dem Komma („1500,50“, „2.500,00“) fällt weg, der Punkt bleibt
+        // Tausenderzeichen (das Feld zeigt „1.500“). Vorher wurde aus „1500,50“ der Betrag 150.050.
+        const nwBonusDigits = (val) => String(val == null ? '' : val).replace(/,\d{0,2}$/, '').replace(/[^\d]/g, '');
+        // Getipptes Komma: wird nicht angenommen, und die bis zu zwei Cent-Ziffern danach auch nicht (sonst hingen sie
+        // als zusätzliche Stellen am Euro-Betrag). Jede andere Taste beendet den Cent-Teil.
+        let nwBonusSkipDigits = 0;
+        const nwBonusKeyGuard = (lang) => (ev) => {
+          if (ev.key === ',') {
+            ev.preventDefault(); nwBonusSkipDigits = 2;
+            showToast(getText(lang, 'Bitte ganze Euro eingeben (ohne Cent).', 'Inserisci euro interi (senza centesimi).', 'Please enter whole euros (no cents).'), 'info');
+            return;
+          }
+          if (nwBonusSkipDigits > 0 && /^\d$/.test(ev.key)) { ev.preventDefault(); nwBonusSkipDigits--; return; }
+          nwBonusSkipDigits = 0;
+        };
         // Art eines Dokuments für die Bögen: 'review' | 'goals' | 'other' (Selbstreflexion, PDF-Upload …)
         const nwDocKind = (d) => {
           if (!d) return '';
@@ -2368,8 +2394,13 @@
           { min: 0.00, max: 1.50, label: "Does Not Meet (1)", color: "bg-danger", desc: "Sofortige Eskalation" },
         ];
 
+        // Paket 2 (Freigabe 28.11.2026, Befund A1): lückenlos, die untere Grenze entscheidet (ab 131 % Stufe 5, ab 111 %
+        // Stufe 4, ab 90 % Stufe 3, ab 70 % Stufe 2). Ganze Zahlen ergeben dasselbe wie vorher; Werte zwischen zwei
+        // Stufen (110,5 · 89,5 · 130,5) fielen vorher durch die Tabelle und ergaben Stufe 1.
         const getBarsScore = (percentage) => {
-          const range = BARS_RANGES.find(r => percentage >= r.min && (r.max === undefined || percentage <= r.max));
+          const p = Number(percentage);
+          if (!Number.isFinite(p)) return 1;
+          const range = BARS_RANGES.find(r => p >= r.min);
           return range ? range.score : 1;
         };
 
@@ -5760,10 +5791,8 @@
             
             // Handler für Bonus-Feld mit Tausenderpunkt-Unterstützung
             const handleBonusChange = (val) => {
-                // Erlaube nur Zahlen und Punkte
-                const cleanVal = val.replace(/[^\d.]/g, '');
-                // Speichere den rohen Wert ohne Formatierung für die Berechnung
-                const numericVal = parseGermanNumber(cleanVal);
+                // Paket 2 (A5): ganze Euro, Cent-Teil fällt weg (vorher wurde aus „1500,50“ 150.050)
+                const numericVal = nwBonusDigits(val);
                 hasUnsavedChanges.current = true; // v92
                 setFormData({...formData, plannedBonus: numericVal});
             };
@@ -5777,7 +5806,7 @@
                     if (i.id !== id) return i;
                     // Parse numeric fields to ensure calculations work correctly
                     if (field === 'weight') {
-                        return { ...i, [field]: parseFloat(val) || 0 };
+                        return { ...i, [field]: nwClampNum(val, NW_MAX_WEIGHT, lang, getText(lang, 'Gewichtung', 'Ponderazione', 'Weight')) };
                     }
                     return { ...i, [field]: val };
                 }));
@@ -6062,7 +6091,7 @@
                                 type: "number", 
                                 className: "w-full bg-transparent outline-none text-right pr-1 rounded-ctl transition-colors duration-fast focus:bg-nw-blue-06", 
                                 value: item.weight, 
-                                onChange: (ev) => updateItem(goals, setGoals, item.id, 'weight', ev.target.value) 
+                                onChange: (ev) => updateItem(goals, setGoals, item.id, 'weight', ev.target.value), min: 0, max: NW_MAX_WEIGHT, inputMode: 'decimal' 
                             }), 
                             e('span', null, "%")
                         )
@@ -6147,7 +6176,7 @@
                                     type: 'number', 
                                     className: 'min-w-0 w-full flex-1 p-2 text-center text-lg font-semibold outline-none rounded-ctl transition-colors duration-fast focus:bg-nw-blue-06', 
                                     value: item.weight, 
-                                    onChange: (ev) => updateItem(goals, setGoals, item.id, 'weight', ev.target.value) 
+                                    onChange: (ev) => updateItem(goals, setGoals, item.id, 'weight', ev.target.value), min: 0, max: NW_MAX_WEIGHT, inputMode: 'decimal' 
                                 }),
                                 e('span', { className: 'bg-nw-grey-40 px-3 py-2 text-ink-60 font-medium' }, '%')
                             )
@@ -6489,7 +6518,7 @@
                         // Gewichtungs-Summe für Mobile
                         e('div', { 
                             className: `mt-3 p-3 rounded-lg flex items-center justify-between ${
-                                goals.reduce((sum, g) => sum + (parseFloat(g.weight) || 0), 0) === 100 
+                                Math.abs(goals.reduce((sum, g) => sum + (parseFloat(g.weight) || 0), 0) - 100) < 0.01 
                                     ? 'bg-nw-green-15 border border-nw-green/40' 
                                     : 'bg-warn-bg border border-warn/30'
                             }`
@@ -6498,10 +6527,18 @@
                                 lang === 'de' ? 'Gewichtungssumme:' : lang === 'it' ? 'Somma ponderazioni:' : 'Weight Sum:'
                             ),
                             e('span', { className: 'text-xl font-semibold' }, 
-                                `${goals.reduce((sum, g) => sum + (parseFloat(g.weight) || 0), 0)}%`
+                                `${nwR2(goals.reduce((sum, g) => sum + (parseFloat(g.weight) || 0), 0))}%`
                             )
                         )
                     ),
+                    // Paket 2 (A7): Summe der Gewichte auch am Desktop (vorher nur am Handy sichtbar)
+                    (() => {
+                        const nwSum = nwR2(goals.reduce((sum, g) => sum + (parseFloat(g.weight) || 0), 0));
+                        const nwOk = Math.abs(nwSum - 100) < 0.01;
+                        return e('div', { 'data-testid': 'goal-weight-sum', className: 'no-print mt-3 hidden items-center justify-end gap-2 text-sm md:flex ' + (nwOk ? 'text-ok' : 'text-warn') },
+                            e('span', { className: 'font-semibold' }, (lang === 'de' ? 'Summe der Gewichtungen: ' : lang === 'it' ? 'Somma delle ponderazioni: ' : 'Sum of weights: ') + String(nwSum).replace('.', lang === 'en' ? '.' : ',') + ' %'),
+                            !nwOk && e('span', null, lang === 'de' ? '(soll 100 % sein)' : lang === 'it' ? '(deve essere 100 %)' : '(should be 100 %)'));
+                    })(),
                     
                     e('button', { 
                         onClick: () => addItem(goals, setGoals, {name:'', weight:0, target:''}), 
@@ -6518,7 +6555,7 @@
                                 e('input', { 
                                     type: "text", 
                                     value: displayBonus,
-                                    onChange: (ev) => handleBonusChange(ev.target.value),
+                                    onChange: (ev) => handleBonusChange(ev.target.value), onKeyDown: nwBonusKeyGuard(lang), inputMode: 'numeric',
                                     placeholder: lang === 'de' ? 'z.B. 5.000' : lang === 'it' ? 'es. 5.000' : 'e.g. 5,000',
                                     className: "rounded-lg border border-line bg-white text-ink placeholder:text-ink-60 h-9 coarse:h-11 text-sm pl-3 pr-8 transition-[border-color,box-shadow] duration-fast focus:border-nw-blue focus:shadow-[0_0_0_3px_#F2F3F8] focus:outline-none w-full text-right font-medium"
                                 }),
@@ -7148,8 +7185,7 @@
             
             // Handler für Bonus-Feld mit Tausenderpunkt-Unterstützung
             const handleBonusChange = (val) => {
-                const cleanVal = val.replace(/[^\d.]/g, '');
-                const numericVal = parseGermanNumber(cleanVal);
+                const numericVal = nwBonusDigits(val); // Paket 2 (A5)
                 setFormData({...formData, plannedBonus: numericVal});
             };
             
@@ -7420,8 +7456,10 @@
                   leaderScores: { ...teamContext.existingData.leaderScores },
                   leaderComments: { ...teamContext.existingData.leaderComments },
                   formData: { ...teamContext.existingData.formData },
-                  careerChecks: teamContext.existingData.careerChecks,
-                  devPlan: teamContext.existingData.devPlan
+                  // Audit 28.11.2026: Fehlt eines der Felder im alten Stand, scheiterte das ganze Speichern
+                  // („Unsupported field value: undefined“). In den Echtdaten tragen alle Beurteilungen beide Felder.
+                  careerChecks: teamContext.existingData.careerChecks || null,
+                  devPlan: teamContext.existingData.devPlan || null
                 };
                 
                 // Nur hinzufügen wenn sich was geändert hat (GPS unterschiedlich oder erste Version)
@@ -7942,7 +7980,9 @@
                     if (i.id !== id) return i;
                     // Parse numeric fields to ensure calculations work correctly
                     if (field === 'weight' || field === 'achievement') {
-                        return { ...i, [field]: parseFloat(val) || 0 };
+                        return { ...i, [field]: field === 'weight'
+                          ? nwClampNum(val, NW_MAX_WEIGHT, lang, getText(lang, 'Gewichtung', 'Ponderazione', 'Weight'))
+                          : nwClampNum(val, NW_MAX_ACHIEVEMENT, lang, getText(lang, 'Zielerreichung', 'Raggiungimento', 'Achievement')) };
                     }
                     if (field === 'rating') {
                         return { ...i, [field]: parseInt(val) || 3 };
@@ -8480,12 +8520,12 @@
                         ),
                         isGoal && e('td', { className: "p-2 border text-center w-16 align-top" }, 
                             e('div', { className: "flex items-center justify-center" },
-                                e('input', { type: "number", className: "w-full bg-transparent outline-none text-right pr-1 rounded-ctl transition-colors duration-fast focus:bg-nw-blue-06", value: item.weight, onChange: (ev) => updateItem(list, setList, item.id, 'weight', ev.target.value) }), e('span', null, "%")
+                                e('input', { type: "number", className: "w-full bg-transparent outline-none text-right pr-1 rounded-ctl transition-colors duration-fast focus:bg-nw-blue-06", value: item.weight, onChange: (ev) => updateItem(list, setList, item.id, 'weight', ev.target.value), min: 0, max: NW_MAX_WEIGHT, inputMode: 'decimal' }), e('span', null, "%")
                             )
                         ),
                         isGoal && e('td', { className: "p-2 border text-center w-16 align-top" }, 
                             e('div', { className: "flex items-center justify-center" },
-                                e('input', { type: "number", className: "w-full bg-transparent outline-none text-right pr-1 rounded-ctl transition-colors duration-fast focus:bg-nw-blue-06", value: item.achievement, onChange: (ev) => updateItem(list, setList, item.id, 'achievement', ev.target.value) }), e('span', null, "%")
+                                e('input', { type: "number", className: "w-full bg-transparent outline-none text-right pr-1 rounded-ctl transition-colors duration-fast focus:bg-nw-blue-06", value: item.achievement, onChange: (ev) => updateItem(list, setList, item.id, 'achievement', ev.target.value), min: 0, max: NW_MAX_ACHIEVEMENT, inputMode: 'decimal' }), e('span', null, "%")
                             )
                         ),
                         e('td', { className: `p-2 border text-center w-24 font-semibold align-top ${hasGap ? 'bg-warn-bg' : 'bg-panel'}` }, 
@@ -8633,7 +8673,7 @@
                                     type: 'number', 
                                     className: 'min-w-0 w-full flex-1 p-2 text-center text-lg font-semibold outline-none rounded-ctl transition-colors duration-fast focus:bg-nw-blue-06', 
                                     value: item.weight, 
-                                    onChange: (ev) => updateItem(goals, setGoals, item.id, 'weight', ev.target.value) 
+                                    onChange: (ev) => updateItem(goals, setGoals, item.id, 'weight', ev.target.value), min: 0, max: NW_MAX_WEIGHT, inputMode: 'decimal' 
                                 }),
                                 e('span', { className: 'bg-nw-grey-40 px-3 py-2 text-ink-60 font-medium' }, '%')
                             )
@@ -8645,7 +8685,7 @@
                                     type: 'number', 
                                     className: 'min-w-0 w-full flex-1 p-2 text-center text-lg font-semibold outline-none rounded-ctl transition-colors duration-fast focus:bg-nw-blue-06', 
                                     value: item.achievement, 
-                                    onChange: (ev) => updateItem(goals, setGoals, item.id, 'achievement', ev.target.value) 
+                                    onChange: (ev) => updateItem(goals, setGoals, item.id, 'achievement', ev.target.value), min: 0, max: NW_MAX_ACHIEVEMENT, inputMode: 'decimal' 
                                 }),
                                 e('span', { className: 'bg-nw-grey-40 px-3 py-2 text-ink-60 font-medium' }, '%')
                             )
@@ -9510,7 +9550,7 @@
                                 e('input', { 
                                     type: "text", 
                                     value: displayBonus,
-                                    onChange: (ev) => handleBonusChange(ev.target.value),
+                                    onChange: (ev) => handleBonusChange(ev.target.value), onKeyDown: nwBonusKeyGuard(lang), inputMode: 'numeric',
                                     placeholder: lang === 'de' ? 'z.B. 5.000' : lang === 'it' ? 'es. 5.000' : 'e.g. 5,000',
                                     className: "rounded-lg border border-line bg-white text-ink placeholder:text-ink-60 h-9 coarse:h-11 text-sm pl-3 pr-8 transition-[border-color,box-shadow] duration-fast focus:border-nw-blue focus:shadow-[0_0_0_3px_#F2F3F8] focus:outline-none w-full text-right font-medium"
                                 }),
@@ -22739,13 +22779,8 @@ Best regards`
             // === STATISTIK-BERECHNUNGEN ===
             
             // Hilfsfunktion: WAS % zu BARS konvertieren
-            const convertWAStoBARS = (percentage) => {
-              if (percentage < 70) return 1;
-              if (percentage < 90) return 2;
-              if (percentage <= 110) return 3;
-              if (percentage <= 130) return 4;
-              return 5;
-            };
+            // Paket 2: dieselbe Umrechnung wie im Bogen (eine Stelle statt eigener Kopie)
+            const convertWAStoBARS = (percentage) => getBarsScore(percentage);
             
             // Hilfsfunktion: Standardabweichung berechnen
             const calculateStdDev = (values) => {
@@ -26412,9 +26447,13 @@ const renderDashboard = () => {
             const totalGoalWeight = goals.reduce((sum, g) => sum + (parseFloat(g.weight) || 0), 0);
             
             // WAS-Score
+            // Paket 2 (Freigabe 28.11.2026, Befund S7): In der Selbstreflexion sind Ziele freiwillig. Es zählen nur Ziele mit
+            // Namen; unberührte Platzhalter-Zeilen (ohne Namen, 0 %) ergaben vorher WAS 1 und drückten den GPS auf 2,00.
+            const nwCountedGoals = goals.filter(g => String(g.name || '').trim() && (parseFloat(g.weight) || 0) > 0);
+            const nwCountedGoalWeight = nwCountedGoals.reduce((sum, g) => sum + (parseFloat(g.weight) || 0), 0);
             const calculateWAS = () => {
               let sum = 0, weight = 0;
-              goals.forEach(g => {
+              nwCountedGoals.forEach(g => {
                 const w = parseFloat(g.weight) || 0;
                 if (w > 0) { sum += getBarsScore(g.achievement) * (w / 100); weight += w; }
               });
@@ -26440,7 +26479,7 @@ const renderDashboard = () => {
             let finalGPS;
             const hasLeadershipScores = isManager && wieLeadScore > 0;
             
-            if (goals.length === 0 || totalGoalWeight === 0) {
+            if (nwCountedGoals.length === 0 || nwCountedGoalWeight === 0) {
               if (isManager && hasLeadershipScores) {
                 finalGPS = (wieCoreScore * 0.5) + (wieLeadScore * 0.5);
               } else {
@@ -27496,8 +27535,8 @@ const renderDashboard = () => {
             // Ziel-Zeile
             const renderGoalRow = (goal) => e('tr', { key: goal.id },
               e('td', { className: 'p-2 border' }, e('input', { type: 'text', value: goal.name, onChange: (ev) => updateItem(goals, setGoals, goal.id, 'name', ev.target.value), className: 'w-full outline-none rounded-ctl transition-colors duration-fast focus:bg-nw-blue-06', placeholder: t.goalName })),
-              e('td', { className: 'p-2 border w-20' }, e('input', { type: 'number', value: goal.weight, onChange: (ev) => updateItem(goals, setGoals, goal.id, 'weight', parseInt(ev.target.value) || 0), className: 'w-full outline-none text-center rounded-ctl transition-colors duration-fast focus:bg-nw-blue-06', min: 0, max: 100 })),
-              e('td', { className: 'p-2 border w-24' }, e('input', { type: 'number', value: goal.achievement, onChange: (ev) => updateItem(goals, setGoals, goal.id, 'achievement', parseInt(ev.target.value) || 0), className: 'w-full outline-none text-center rounded-ctl transition-colors duration-fast focus:bg-nw-blue-06', min: 0, max: 150 })),
+              e('td', { className: 'p-2 border w-20' }, e('input', { type: 'number', value: goal.weight, onChange: (ev) => updateItem(goals, setGoals, goal.id, 'weight', Math.round(nwClampNum(ev.target.value, NW_MAX_WEIGHT, lang, getText(lang, 'Gewichtung', 'Ponderazione', 'Weight')))), className: 'w-full outline-none text-center rounded-ctl transition-colors duration-fast focus:bg-nw-blue-06', min: 0, max: NW_MAX_WEIGHT })),
+              e('td', { className: 'p-2 border w-24' }, e('input', { type: 'number', value: goal.achievement, onChange: (ev) => updateItem(goals, setGoals, goal.id, 'achievement', Math.round(nwClampNum(ev.target.value, NW_MAX_ACHIEVEMENT, lang, getText(lang, 'Zielerreichung', 'Raggiungimento', 'Achievement')))), className: 'w-full outline-none text-center rounded-ctl transition-colors duration-fast focus:bg-nw-blue-06', min: 0, max: NW_MAX_ACHIEVEMENT })),
               e('td', { className: 'p-2 border w-20 text-center' }, e('span', { className: 'text-sm font-medium' }, getBarsScore(goal.achievement || 0))),
               e('td', { className: 'p-2 border w-10 no-print' }, e('button', { onClick: () => removeItem(goals, setGoals, goal.id), className: 'text-danger hover:text-danger' }, e(Trash2, { size: 16, role: 'img', 'aria-label': getText(lang, 'Löschen', 'Elimina', 'Delete') })))
             );
@@ -27966,7 +28005,7 @@ const renderDashboard = () => {
                 !noGoalsMode && e('div', { className: 'mt-6 pt-4 border-t border-line' },
                   e('div', { className: 'flex items-center gap-4 mb-4' },
                     e('label', { className: 'text-sm font-semibold text-ink' }, lang === 'de' ? 'Geplanter Bonus (100%):' : 'Bonus pianificato:'),
-                    e('div', { className: 'flex items-center gap-1' }, e('span', { className: 'text-ink-60' }, '€'), e('input', { type: 'text', value: formData.plannedBonus, onChange: (ev) => handleFormChange('plannedBonus', ev.target.value.replace(/[^\d]/g, '')), className: 'w-32 border-b border-line py-1 outline-none text-right transition-[border-color] duration-fast focus:border-nw-blue', placeholder: '0' }))
+                    e('div', { className: 'flex items-center gap-1' }, e('span', { className: 'text-ink-60' }, '€'), e('input', { type: 'text', value: formData.plannedBonus, onChange: (ev) => handleFormChange('plannedBonus', nwBonusDigits(ev.target.value)), onKeyDown: nwBonusKeyGuard(lang), inputMode: 'numeric', className: 'w-32 border-b border-line py-1 outline-none text-right transition-[border-color] duration-fast focus:border-nw-blue', placeholder: '0' }))
                   ),
                   plannedBonusNum > 0 && e('div', { className: 'bg-nw-green-15 border border-nw-green/40 rounded-lg p-4' },
                     e('div', { className: 'flex justify-between items-center' },
@@ -29102,7 +29141,8 @@ const renderDashboard = () => {
             const formData = selfData.formData || {};
             const careerChecks = selfData.careerChecks || [false, false, false, false, false];
             const isManager = selfData.isManager || false;
-            const noGoalsMode = selfData.noGoalsMode || goals.length === 0;
+            // Paket 2 (S7): Ohne ein einziges benanntes Ziel mit Gewicht gilt „keine Ziele“ (Platzhalter-Zeilen zählen nicht)
+            const noGoalsMode = selfData.noGoalsMode || goals.length === 0 || !goals.some(g => g && String(g.name || '').trim() && (Number(g.weight) || 0) > 0);
             
             // Score-Farbe
             const getScoreColor = (score) => {
@@ -29115,34 +29155,31 @@ const renderDashboard = () => {
             
             // GPS berechnen
             // BARS-Umrechnung: Zielerreichung % → BARS-Stufe (1-5)
-            const percentToBARS = (percent) => {
-              if (percent >= 130) return 5;  // Herausragend (>130%)
-              if (percent >= 111) return 4;  // Übertroffen (111-130%)
-              if (percent >= 90) return 3;   // Baseline (90-110%)
-              if (percent >= 70) return 2;   // Teilweise (70-89%)
-              return 1;                       // Nicht erreicht (<70%)
-            };
+            // Paket 2 (Freigabe 28.11.2026, Befund S8): dieselbe Umrechnung wie im Bogen (vorher eigene Kopie mit Stufe 5
+            // schon ab 130 %).
+            const percentToBARS = (percent) => getBarsScore(percent);
+            // Alt-Dokumente können die Zielerreichung auf der Skala 1–5 tragen. Das gilt nur, wenn ALLE Werte größer 0
+            // höchstens 5 sind (vorher entschied allein das erste Ziel: bei 0 % und 100 % erschien WAS 40,00).
+            const nwAchValues = goals.map(g => Number(g && g.achievement) || 0).filter(v => v > 0);
+            const nwLegacyScale = nwAchValues.length > 0 && nwAchValues.every(v => v <= 5);
+            // Wie im Bogen zählen nur Ziele mit Namen und Gewicht (Befund S7)
+            const nwCounted = goals.filter(g => g && String(g.name || '').trim() && (Number(g.weight) || 0) > 0);
             
             const calcGPS = () => {
               // WAS (Ziele) - achievement kann Prozent (0-100+) oder 1-5 Skala sein
               let wasScore = 0;
               let wasScorePercent = 0; // Für Anzeige
-              if (!noGoalsMode && goals.length > 0) {
-                const totalWeight = goals.reduce((sum, g) => sum + (g.weight || 0), 0);
+              const nwHasGoals = !noGoalsMode && nwCounted.length > 0;
+              if (nwHasGoals) {
+                const totalWeight = nwCounted.reduce((sum, g) => sum + (Number(g.weight) || 0), 0);
                 if (totalWeight > 0) {
-                  // Prüfe ob achievement in Prozent oder 1-5 Skala ist
-                  const firstAchievement = goals[0]?.achievement || 0;
-                  const isPercent = firstAchievement > 5;
-                  
-                  if (isPercent) {
-                    // Achievement ist in Prozent (0-100+)
-                    // Erst gewichteten Durchschnitt der Prozente berechnen
-                    wasScorePercent = goals.reduce((sum, g) => sum + ((g.achievement || 0) * (g.weight || 0)), 0) / totalWeight;
-                    // Dann mit BARS-Tabelle in 1-5 Skala umrechnen
-                    wasScore = percentToBARS(wasScorePercent);
+                  if (!nwLegacyScale) {
+                    // Zielerreichung in Prozent: je Ziel in die Stufe umrechnen, dann gewichten (wie im Bogen)
+                    wasScorePercent = nwCounted.reduce((sum, g) => sum + ((Number(g.achievement) || 0) * (Number(g.weight) || 0)), 0) / totalWeight;
+                    wasScore = nwCounted.reduce((sum, g) => sum + (percentToBARS(Number(g.achievement) || 0) * (Number(g.weight) || 0)), 0) / totalWeight;
                   } else {
                     // Achievement ist bereits auf 1-5 Skala
-                    wasScore = goals.reduce((sum, g) => sum + ((g.achievement || 0) * (g.weight || 0)), 0) / totalWeight;
+                    wasScore = nwCounted.reduce((sum, g) => sum + ((Number(g.achievement) || 0) * (Number(g.weight) || 0)), 0) / totalWeight;
                     wasScorePercent = wasScore / 5 * 100;
                   }
                 }
@@ -29158,7 +29195,7 @@ const renderDashboard = () => {
               
               // Final GPS (alle Werte auf 5er-Skala)
               let finalGPS;
-              if (noGoalsMode || goals.length === 0) {
+              if (!nwHasGoals) {
                 if (isManager && leaderValues.length > 0) {
                   finalGPS = (wieCoreScore * 0.5) + (wieLeadScore * 0.5);
                 } else {
@@ -29716,7 +29753,7 @@ const renderDashboard = () => {
                   goals.map((g, idx) => {
                     // achievement kann entweder Prozent (0-100+) oder 1-5 Skala sein
                     // Wenn > 5, ist es Prozent
-                    const isPercent = g.achievement > 5;
+                    const isPercent = !nwLegacyScale;
                     // BARS-Stufe berechnen wenn Prozent
                     const barsScore = isPercent ? percentToBARS(g.achievement) : g.achievement;
                     const displayValue = isPercent ? g.achievement + '% → ' + barsScore : g.achievement + '/5';

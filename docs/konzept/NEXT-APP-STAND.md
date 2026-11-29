@@ -33,7 +33,8 @@ nicht gebaut.
 | 22 | Mitarbeiter-Link | Bogen ohne Konto über Zugangscode | teilweise | Bogen, Auto-Save und Abschicken ja; Adresse ist `/s?accessCode=…`, die bisherigen Links (`/?accessCode=…`) müssen bei der Ablösung dorthin führen; Willkommensseite fehlt |
 | 23 | Wartende Selbstreflexionen | Übernahme über die Adresse der Führungskraft | offen | Abschicken an eine Adresse ist fertig, das Übernehmen fehlt |
 | 24 | Kalibrierung | Kennzahlen, Heatmap, Warnungen | offen | Etappe 3 |
-| 25–30 | HR | Übersicht, Auswertungen, Versionen, Sicherung, Papierkorb, Benutzer, Werkzeuge | offen | Etappe 3 |
+| 25 | HR | Übersicht: Jahresfilter, Liste mit Suche/Filter, Ansehen, Bearbeiten | teilweise | Stand je Führungskraft und Liste ja; Kennzahlen, Löschen, CSV und Drucken fehlen |
+| 26–30 | HR | Auswertungen, Versionen, Sicherung, Papierkorb, Benutzer, Werkzeuge | offen | Etappe 3 |
 | 31 | Gehaltsrunde | Budget, Tabelle, Zugriffe, Verlauf, Export | offen | Etappe 3 |
 | 32 | Ziel-Dashboard | Kennzahlen, Details | offen | Etappe 3 |
 | 33 | Wissen | Anleitung, Kompetenzen, GPS, Stufen, Ablauf | fertig | Glossar fehlt |

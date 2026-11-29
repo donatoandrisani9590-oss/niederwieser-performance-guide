@@ -1,0 +1,134 @@
+'use client'
+import { useState } from 'react'
+import Link from 'next/link'
+import { useAuth } from '@/features/auth/auth'
+import { useHrData } from '@/data/hr'
+import { docRows, managerRows, type DocKind } from '@/domain/hrView'
+import { currentCycleYear, reviewYears } from '@/domain/placement'
+import { locale, useTexts } from '@/i18n'
+import { Chip } from '@/ui/components/Badge'
+import { EmptyState, PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
+import { Segmented } from '@/ui/components/Tabs'
+
+// HR: Stand je Führungskraft und alle Unterlagen eines Beurteilungsjahres. In dieser Etappe nur lesen;
+// eine Unterlage öffnet im selben Bogen bzw. in derselben Lese-Ansicht wie für die Führungskraft.
+const KINDS: DocKind[] = ['review', 'goals', 'self', 'pdf']
+
+export function HrScreen() {
+  const t = useTexts()
+  const h = t.hr
+  const { user, roles } = useAuth()
+  const isHr = roles.includes('hr')
+  const { members, appraisals, users, loading, error } = useHrData(user?.uid, isHr)
+  const [picked, setPicked] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
+  const [kind, setKind] = useState<'all' | DocKind>('all')
+  const [status, setStatus] = useState<'all' | 'draft' | 'done'>('all')
+
+  if (!isHr) return <Pane><div role="alert" data-testid="hr-denied"><EmptyState icon="lock" title={<span className="font-semibold text-ink">{h.onlyHr}</span>} action={<Link href="/" className="text-sm font-medium text-nw-blue underline-offset-2 hover:underline">{h.toStart}</Link>} /></div></Pane>
+
+  const years = reviewYears(appraisals)
+  const year = picked && years.includes(picked) ? picked : currentCycleYear()
+  const next = String(Number(year) + 1)
+  const managers = managerRows(members, appraisals, users, year, h.process.unassigned)
+  const total = managers.reduce((acc, r) => ({ n: acc.n + r.n, review: acc.review + r.review }), { n: 0, review: 0 })
+  const all = docRows(members, appraisals, managers, year)
+  const q = search.trim().toLowerCase()
+  const isDone = (s: unknown) => s !== 'draft'
+  const docs = all.filter((r) => (kind === 'all' || r.kind === kind) && (status === 'all' || (status === 'done') === isDone(r.doc.status)) && (!q || r.employee.toLowerCase().includes(q) || r.manager.toLowerCase().includes(q)))
+  const day = (raw: unknown) => { const d = new Date(String(raw || '')); return isNaN(d.getTime()) ? '' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
+  const href = (r: (typeof all)[number]) => {
+    const m = encodeURIComponent(String(r.doc.employeeId || ''))
+    if (!m) return null
+    return r.kind === 'review' ? `/team/beurteilung?m=${m}&jahr=${r.year}&id=${encodeURIComponent(r.doc.id)}` : r.kind === 'goals' ? `/team/ziele?m=${m}&jahr=${r.year}&id=${encodeURIComponent(r.doc.id)}` : r.kind === 'self' ? `/team/selbst?m=${m}&jahr=${year}` : null
+  }
+  const select = 'h-9 rounded-lg border border-line bg-white px-3 text-sm text-ink transition-[border-color,box-shadow] duration-150 focus:border-nw-blue focus:shadow-[0_0_0_3px_#f2f3f8] focus:outline-none'
+  const bar = (x: number, n: number) => (
+    <span className="flex items-center gap-2">
+      <span className={`w-16 shrink-0 text-sm tnum ${x === n ? 'font-semibold text-ok' : 'text-ink'}`}>{h.process.of(x, n)}</span>
+      <span aria-hidden className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-nw-grey-40 sm:block"><span className={`block h-full rounded-full ${x === n ? 'bg-nw-green' : 'bg-nw-blue'}`} style={{ width: `${n ? Math.round((x / n) * 100) : 0}%` }} /></span>
+    </span>
+  )
+
+  return (
+    <>
+      <PageHeader title={h.title} meta={h.lead}
+        actions={!loading && !error && years.length > 1 ? <Segmented ariaLabel={t.team.year} value={year} onChange={setPicked} options={years.slice(0, 5).map((y) => ({ value: y, label: y }))} /> : undefined} />
+      {error ? <Pane><EmptyState icon="alert-triangle" title={<span className="font-semibold text-ink">{h.errorTitle}</span>} hint={h.errorHint} /></Pane>
+        : loading ? <div aria-busy="true" className="space-y-3"><Skeleton className="h-40 w-full" /><Skeleton className="h-64 w-full" /></div>
+        : (
+          <>
+            <Pane className="mb-5">
+              <PaneHeader title={h.process.title} hint={t.team.yearOf(year)} />
+              <p className="px-4 pt-3 text-sm text-ink-60" data-testid="hr-summary">{h.process.summary(total.review, total.n)}</p>
+              <div className="overflow-x-auto p-4 pt-2">
+                <table className="w-full text-sm" data-testid="hr-process">
+                  <thead>
+                    <tr className="border-b border-line text-left text-xs text-ink-60">
+                      <th scope="col" className="py-2 pr-3 font-medium">{h.process.cols.manager}</th>
+                      <th scope="col" className="px-3 py-2 font-medium">{h.process.cols.self}</th>
+                      <th scope="col" className="px-3 py-2 font-medium">{h.process.cols.review}</th>
+                      <th scope="col" className="px-3 py-2 font-medium">{h.process.cols.goals(next)}</th>
+                      <th scope="col" className="py-2 pl-3 font-medium">{h.process.cols.open}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {managers.map((r) => (
+                      <tr key={r.uid || 'none'} className="border-b border-line align-top last:border-0">
+                        <th scope="row" className="py-2.5 pr-3 text-left font-medium text-ink">{r.name}<span className="block text-xs font-normal text-ink-60">{h.process.employees(r.n)}</span></th>
+                        <td className="px-3 py-2.5">{bar(r.self, r.n)}</td>
+                        <td className="px-3 py-2.5">{bar(r.review, r.n)}</td>
+                        <td className="px-3 py-2.5">{bar(r.goals, r.n)}</td>
+                        <td className="py-2.5 pl-3 text-ink-60">{r.open.length === 0 ? <Chip tone="ok">{h.process.nobody}</Chip> : r.open.slice(0, 4).join(', ') + (r.open.length > 4 ? h.process.more(r.open.length - 4) : '')}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Pane>
+
+            <Pane>
+              <PaneHeader title={h.docs.title} hint={h.docs.count(docs.length)} />
+              <div className="flex flex-wrap items-end gap-3 border-b border-line p-4">
+                <div className="min-w-[200px] flex-1"><label htmlFor="hr-search" className="dlg-label">{h.docs.search}</label><input id="hr-search" type="search" className="dlg-input w-full" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+                <div><label htmlFor="hr-kind" className="dlg-label">{h.docs.kind}</label><select id="hr-kind" className={select} value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}><option value="all">{h.docs.all}</option>{KINDS.map((k) => <option key={k} value={k}>{h.docs.kinds[k]}</option>)}</select></div>
+                <div><label htmlFor="hr-status" className="dlg-label">{h.docs.status}</label><select id="hr-status" className={select} value={status} onChange={(e) => setStatus(e.target.value as typeof status)}><option value="all">{h.docs.all}</option><option value="draft">{t.form.status.draft}</option><option value="done">{t.form.status.completed}</option></select></div>
+              </div>
+              {docs.length === 0 ? <EmptyState icon="search" title={h.docs.empty} /> : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm" data-testid="hr-docs">
+                    <thead>
+                      <tr className="border-b border-line text-left text-xs text-ink-60">
+                        <th scope="col" className="px-4 py-2.5 font-medium">{h.docs.cols.employee}</th>
+                        <th scope="col" className="px-3 py-2.5 font-medium">{h.docs.cols.kind}</th>
+                        <th scope="col" className="px-3 py-2.5 font-medium">{h.docs.cols.status}</th>
+                        <th scope="col" className="px-3 py-2.5 text-right font-medium">{h.docs.cols.gps}</th>
+                        <th scope="col" className="px-3 py-2.5 font-medium">{h.docs.cols.manager}</th>
+                        <th scope="col" className="px-4 py-2.5 font-medium">{h.docs.cols.updated}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {docs.map((r) => {
+                        const label = h.docs.kindYear(h.docs.kinds[r.kind], r.year)
+                        const to = href(r)
+                        return (
+                          <tr key={r.doc.id} data-doc={r.doc.id} className="border-b border-line transition-colors duration-150 last:border-0 hover:bg-nw-blue-06/60">
+                            <th scope="row" className="px-4 py-2.5 text-left font-medium text-ink">{r.employee || '–'}</th>
+                            <td className="px-3 py-2.5">{to ? <Link href={to} aria-label={h.docs.open(label, r.employee)} className="font-medium text-nw-blue underline-offset-2 hover:underline">{label}</Link> : label}</td>
+                            <td className="px-3 py-2.5">{r.doc.status === 'draft' ? <Chip tone="warn" icon="pencil">{t.form.status.draft}</Chip> : <Chip tone="ok" icon="check">{r.kind === 'pdf' ? t.team.state.pdf : t.form.status.completed}</Chip>}</td>
+                            <td className="px-3 py-2.5 text-right font-semibold tnum text-nw-blue">{r.gps === null ? '' : r.gps.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+                            <td className="px-3 py-2.5 text-ink-60">{r.manager}</td>
+                            <td className="px-4 py-2.5 tnum text-ink-60">{day(r.doc.updatedAt || r.doc.createdAt)}</td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Pane>
+          </>
+        )}
+    </>
+  )
+}

@@ -260,5 +260,20 @@ export const en: Texts = {
     unshareTitle: 'Revoke sharing?', unshareText: (n: string) => `${n} will no longer see the review.`, shared: (n: string) => `Review shared with ${n}`, unshared: 'Sharing revoked',
     shareNeedsEmail: (n: string) => `${n} needs an email address for sharing.`, shareNeedsDone: 'Complete first, then share.', sharedChip: 'Shared',
   },
+  hr: {
+    title: 'HR', lead: 'Status by manager and all documents of the company.', onlyHr: 'This area is reserved for HR.', toStart: 'To the home page',
+    errorTitle: 'The data could not be loaded', errorHint: 'Check your connection and reload the page.',
+    process: {
+      title: 'Status by manager', summary: (d: number, n: number) => `${d} of ${n} reviews are completed. Most open items first.`,
+      cols: { manager: 'Manager', self: 'Self-reflection', review: 'Review', goals: (y: string) => `Goal agreement ${y}`, open: 'Review still open for' },
+      employees: (n: number) => (n === 1 ? '1 employee' : `${n} employees`), nobody: 'No one', more: (n: number) => ` and ${n} more`, unassigned: 'Unassigned', of: (x: number, n: number) => `${x} of ${n}`,
+    },
+    docs: {
+      title: 'Documents', search: 'Search by name', kind: 'Type', status: 'Status', all: 'All', count: (n: number) => (n === 1 ? '1 document' : `${n} documents`),
+      cols: { employee: 'Employee', manager: 'Manager', kind: 'Type', status: 'Status', gps: 'GPS', updated: 'Last changed' },
+      kinds: { review: 'Review', goals: 'Goal agreement', self: 'Self-reflection', pdf: 'PDF' }, kindYear: (kind: string, y: string) => `${kind} ${y}`,
+      empty: 'No document matches this selection.', open: (kind: string, who: string) => `Open ${kind} of ${who}`,
+    },
+  },
   common: { loading: 'Loading …', back: 'Back', open: 'Open', oldApp: 'To the current app' },
 }

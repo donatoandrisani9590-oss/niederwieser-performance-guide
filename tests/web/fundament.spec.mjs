@@ -65,13 +65,13 @@ test('HR sieht zusätzlich HR und Gehaltsrunde; Bereiche im Umzug sagen ehrlich,
   await expect(page.getByTestId('user-card')).toContainText('HR');
   await expect(page.getByTestId('now-list').getByRole('listitem')).toHaveCount(1); // ohne eigenes Team nur das Eigene
   await expect(page.getByTestId('now-list')).toContainText('Deine Selbstreflexion');
-  await nav(page).getByRole('link', { name: 'HR', exact: true }).click();
-  await expect(page).toHaveURL(/\/hr$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('HR');
+  await nav(page).getByRole('link', { name: 'Gehaltsrunde', exact: true }).click();
+  await expect(page).toHaveURL(/\/gehalt$/);
+  await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toHaveText('Gehaltsrunde');
   await expect(page.getByText('Dieser Bereich zieht gerade um').filter({ visible: true })).toHaveCount(1);
   // Das Framework hält die vorige Seite unsichtbar bereit; deshalb nur Sichtbares prüfen
   await expect(page.getByText('Geplant für Etappe 3').filter({ visible: true })).toHaveCount(1);
-  await expect(nav(page).locator('[aria-current="page"]')).toHaveText('HR');
+  await expect(nav(page).locator('[aria-current="page"]')).toHaveText('Gehaltsrunde');
   await page.goBack();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Hallo');
 });

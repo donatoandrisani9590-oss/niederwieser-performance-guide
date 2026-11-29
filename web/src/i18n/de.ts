@@ -259,6 +259,21 @@ export const de = {
     unshareTitle: 'Freigabe zurücknehmen?', unshareText: (n: string) => `${n} sieht die Beurteilung danach nicht mehr.`, shared: (n: string) => `Beurteilung mit ${n} geteilt`, unshared: 'Freigabe zurückgenommen',
     shareNeedsEmail: (n: string) => `Für die Freigabe braucht ${n} eine E-Mail-Adresse.`, shareNeedsDone: 'Erst abschließen, dann freigeben.', sharedChip: 'Freigegeben',
   },
+  hr: {
+    title: 'HR', lead: 'Stand je Führungskraft und alle Unterlagen des Unternehmens.', onlyHr: 'Dieser Bereich ist HR vorbehalten.', toStart: 'Zur Startseite',
+    errorTitle: 'Die Daten konnten nicht geladen werden', errorHint: 'Prüfe deine Verbindung und lade die Seite neu.',
+    process: {
+      title: 'Stand je Führungskraft', summary: (d: number, n: number) => `${d} von ${n} Beurteilungen sind abgeschlossen. Oben steht, wo am meisten offen ist.`,
+      cols: { manager: 'Führungskraft', self: 'Selbstreflexion', review: 'Beurteilung', goals: (y: string) => `Zielvereinbarung ${y}`, open: 'Beurteilung noch offen bei' },
+      employees: (n: number) => (n === 1 ? '1 Mitarbeiter' : `${n} Mitarbeiter`), nobody: 'Niemand', more: (n: number) => ` und ${n} weitere`, unassigned: 'Ohne Zuordnung', of: (x: number, n: number) => `${x} von ${n}`,
+    },
+    docs: {
+      title: 'Unterlagen', search: 'Nach Name suchen', kind: 'Art', status: 'Stand', all: 'Alle', count: (n: number) => (n === 1 ? '1 Unterlage' : `${n} Unterlagen`),
+      cols: { employee: 'Mitarbeiter', manager: 'Führungskraft', kind: 'Art', status: 'Stand', gps: 'GPS', updated: 'Zuletzt geändert' },
+      kinds: { review: 'Beurteilung', goals: 'Zielvereinbarung', self: 'Selbstreflexion', pdf: 'PDF' }, kindYear: (kind: string, y: string) => `${kind} ${y}`,
+      empty: 'Keine Unterlage passt zu dieser Auswahl.', open: (kind: string, who: string) => `${kind} von ${who} öffnen`,
+    },
+  },
   common: { loading: 'Lädt …', back: 'Zurück', open: 'Öffnen', oldApp: 'Zur bisherigen App' },
 }
 

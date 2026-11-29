@@ -260,5 +260,20 @@ export const it: Texts = {
     unshareTitle: 'Annullare la condivisione?', unshareText: (n: string) => `${n} non vedrà più la valutazione.`, shared: (n: string) => `Valutazione condivisa con ${n}`, unshared: 'Condivisione annullata',
     shareNeedsEmail: (n: string) => `Per condividere serve un indirizzo e-mail per ${n}.`, shareNeedsDone: 'Prima concludi, poi condividi.', sharedChip: 'Condivisa',
   },
+  hr: {
+    title: 'HR', lead: 'Stato per responsabile e tutti i documenti dell’azienda.', onlyHr: 'Quest’area è riservata a HR.', toStart: 'Alla pagina iniziale',
+    errorTitle: 'Impossibile caricare i dati', errorHint: 'Controlla la connessione e ricarica la pagina.',
+    process: {
+      title: 'Stato per responsabile', summary: (d: number, n: number) => `${d} valutazioni su ${n} sono concluse. In alto dove resta più da fare.`,
+      cols: { manager: 'Responsabile', self: 'Autovalutazione', review: 'Valutazione', goals: (y: string) => `Obiettivi ${y}`, open: 'Valutazione ancora aperta per' },
+      employees: (n: number) => (n === 1 ? '1 collaboratore' : `${n} collaboratori`), nobody: 'Nessuno', more: (n: number) => ` e altri ${n}`, unassigned: 'Senza assegnazione', of: (x: number, n: number) => `${x} su ${n}`,
+    },
+    docs: {
+      title: 'Documenti', search: 'Cerca per nome', kind: 'Tipo', status: 'Stato', all: 'Tutti', count: (n: number) => (n === 1 ? '1 documento' : `${n} documenti`),
+      cols: { employee: 'Collaboratore', manager: 'Responsabile', kind: 'Tipo', status: 'Stato', gps: 'GPS', updated: 'Ultima modifica' },
+      kinds: { review: 'Valutazione', goals: 'Accordo sugli obiettivi', self: 'Autovalutazione', pdf: 'PDF' }, kindYear: (kind: string, y: string) => `${kind} ${y}`,
+      empty: 'Nessun documento corrisponde a questa selezione.', open: (kind: string, who: string) => `Apri: ${kind} di ${who}`,
+    },
+  },
   common: { loading: 'Caricamento …', back: 'Indietro', open: 'Apri', oldApp: 'All’app attuale' },
 }

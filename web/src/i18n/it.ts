@@ -277,6 +277,16 @@ export const it: Texts = {
       cols: { manager: 'Responsabile', self: 'Autovalutazione', review: 'Valutazione', goals: (y: string) => `Obiettivi ${y}`, open: 'Valutazione ancora aperta per' },
       employees: (n: number) => (n === 1 ? '1 collaboratore' : `${n} collaboratori`), nobody: 'Nessuno', more: (n: number) => ` e altri ${n}`, unassigned: 'Senza assegnazione', of: (x: number, n: number) => `${x} su ${n}`,
     },
+    lines: {
+      title: 'Linee di riporto', lead: 'Chi guida chi. Se la linea di riporto cambia, qui riassegni il collaboratore; ogni cambio resta nello storico.', open: 'Linee di riporto',
+      search: 'Cerca collaboratore o responsabile', empty: 'Nessun collaboratore trovato.', cols: { employee: 'Collaboratore', manager: 'Responsabile', shared: 'Condiviso con', last: 'Ultimo cambio' },
+      lastChange: (when: string, from: string) => `${when}, prima ${from}`, reassign: 'Riassegna', reassignFor: (n: string) => `Riassegna ${n}`,
+      dialogTitle: (n: string) => `Riassegnare ${n}`, dialogText: (m: string) => `Responsabile attuale: ${m}.`, to: 'Nuovo responsabile', choose: 'Seleziona', reason: 'Motivo',
+      keep: 'Il responsabile attuale mantiene la visibilità (il collaboratore resta condiviso con lui).',
+      note: 'Nessun documento viene modificato. Tutte le valutazioni, gli accordi sugli obiettivi e le autoriflessioni restano al collaboratore, nel loro anno.',
+      ok: 'Assegna', done: (n: string, m: string) => `${n} fa ora parte del team di ${m}`, failed: 'Assegnazione non riuscita. Riprova.',
+      history: 'Storico', change: (from: string, to: string) => `${from} → ${to}`, changedBy: (who: string) => `modificato da ${who}`, kept: 'visibilità mantenuta',
+    },
     trash: {
       title: 'Cestino', lead: 'Collaboratori rimossi e documenti eliminati. Il ripristino non sovrascrive mai nulla di esistente.', open: 'Cestino', back: 'Alla panoramica HR',
       empty: 'Il cestino è vuoto.', cols: { name: 'Voce', docs: 'Documenti', deleted: 'Rimosso', state: 'Stato' },

@@ -4,7 +4,7 @@
 import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore'
 import { firebase } from './firebase'
 import { displayNameOf } from '@/domain/documents'
-import { shareWithManagerUpdate, trashHead, unshareManagerUpdate, emailUpdate, meetingUpdate, newAccessCode, newMemberDoc, scheduleClear, scheduleUpdate, shareUpdate } from '@/domain/memberActions'
+import { reassignUpdate, type Person, shareWithManagerUpdate, trashHead, unshareManagerUpdate, emailUpdate, meetingUpdate, newAccessCode, newMemberDoc, scheduleClear, scheduleUpdate, shareUpdate } from '@/domain/memberActions'
 import type { AppraisalDoc, MemberDoc } from '@/domain/placement'
 
 type Who = { uid: string; email?: string | null; displayName?: string | null }
@@ -60,4 +60,13 @@ export async function removeMember(m: MemberDoc, user: Who): Promise<{ count: nu
   docs.forEach((d) => batch.delete(d.ref))
   await batch.commit()
   return { count: docs.length }
+}
+
+/** HR: Mitarbeiter einer anderen Führungskraft zuordnen. Schreibt nur den Mitarbeiter-Eintrag, keine Unterlage. False, wenn sich nichts ändert. */
+export async function reassignMember(m: MemberDoc, from: Person, to: Person, opts: { reason?: string; keepAccess?: boolean }, user: Who): Promise<boolean> {
+  const update = reassignUpdate(m, from, to, { ...opts, by: user.email || '' })
+  if (!update) return false
+  await updateDoc(member(m.id), update)
+  await audit(user, { action: 'member_reassigned', target: 'teamMembers/' + m.id, employeeId: m.id, fromUserId: from.uid, toUserId: to.uid })
+  return true
 }

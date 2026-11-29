@@ -277,6 +277,16 @@ export const en: Texts = {
       cols: { manager: 'Manager', self: 'Self-reflection', review: 'Review', goals: (y: string) => `Goal agreement ${y}`, open: 'Review still open for' },
       employees: (n: number) => (n === 1 ? '1 employee' : `${n} employees`), nobody: 'No one', more: (n: number) => ` and ${n} more`, unassigned: 'Unassigned', of: (x: number, n: number) => `${x} of ${n}`,
     },
+    lines: {
+      title: 'Reporting lines', lead: 'Who manages whom. When a reporting line changes, reassign the employee here; every change is kept in the history.', open: 'Reporting lines',
+      search: 'Search employee or manager', empty: 'No employee found.', cols: { employee: 'Employee', manager: 'Manager', shared: 'Shared with', last: 'Last change' },
+      lastChange: (when: string, from: string) => `${when}, previously ${from}`, reassign: 'Reassign', reassignFor: (n: string) => `Reassign ${n}`,
+      dialogTitle: (n: string) => `Reassign ${n}`, dialogText: (m: string) => `Current manager: ${m}.`, to: 'New manager', choose: 'Please choose', reason: 'Reason',
+      keep: 'The current manager keeps access (the employee stays shared with them).',
+      note: 'No document is changed. All reviews, goal agreements and self-reflections stay with the employee, in their year.',
+      ok: 'Assign', done: (n: string, m: string) => `${n} now belongs to ${m}'s team`, failed: 'Reassigning failed. Please try again.',
+      history: 'History', change: (from: string, to: string) => `${from} → ${to}`, changedBy: (who: string) => `changed by ${who}`, kept: 'access kept',
+    },
     trash: {
       title: 'Trash', lead: 'Removed employees and deleted documents. Restoring never overwrites anything that exists.', open: 'Trash', back: 'To the HR overview',
       empty: 'The trash is empty.', cols: { name: 'Entry', docs: 'Documents', deleted: 'Removed', state: 'Status' },

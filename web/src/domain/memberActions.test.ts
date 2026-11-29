@@ -1,7 +1,7 @@
 process.env.TZ = 'Europe/Rome'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { nameConfirmed, shareWithManagerUpdate, trashHead, unshareManagerUpdate, emailUpdate, isEmail, meetingUpdate, newAccessCode, newMemberDoc, scheduleClear, scheduleUpdate, shareUpdate } from './memberActions.ts'
+import { nameConfirmed, shareWithManagerUpdate, trashHead, unshareManagerUpdate, emailUpdate, isEmail, meetingUpdate, newAccessCode, newMemberDoc, scheduleClear, scheduleUpdate, shareUpdate, managerHistory, reassignUpdate } from './memberActions.ts'
 
 const NOW = new Date('2026-11-29T10:00:00.000Z')
 
@@ -44,4 +44,24 @@ test('Teilen mit einer zweiten Führungskraft, Papierkorb-Kopf, Namensbestätigu
   assert.deepEqual(trashHead('m1', { name: 'Clara', userId: 'A' }, 3, { uid: 'A', email: 'anna@x.de' }, NOW),
     { kind: 'teamMember', status: 'pending', memberId: 'm1', memberName: 'Clara', member: { name: 'Clara', userId: 'A' }, appraisalCount: 3, deletedAt: NOW.toISOString(), deletedBy: 'anna@x.de', deletedByUid: 'A', restoredAt: null })
   assert.deepEqual([nameConfirmed(' clara beispiel ', 'Clara Beispiel'), nameConfirmed('Clara', 'Clara Beispiel'), nameConfirmed('', '')], [true, false, false])
+})
+
+test('Neu zuordnen: Besitzer wechselt, Verlauf wird angehängt, sonst ändert sich nichts', () => {
+  const now = new Date('2026-11-29T10:00:00.000Z')
+  const anna = { uid: 'uA', email: 'Anna@x.com', name: 'Anna' }, bernd = { uid: 'uB', email: 'Bernd@x.com', name: 'Bernd' }, carl = { uid: 'uC', email: 'carl@x.com', name: 'Carl' }
+  const m = { id: 'm1', userId: 'uA', ownerEmail: 'anna@x.com', name: 'Emil' }
+  assert.equal(reassignUpdate(m, anna, anna, { by: 'hr@x.com' }, now), null)
+  const u = reassignUpdate(m, anna, bernd, { by: 'hr@x.com', reason: ' Wechsel in die Fertigung ' }, now)!
+  assert.deepEqual(Object.keys(u).sort(), ['managerHistory', 'ownerEmail', 'userId'])
+  assert.deepEqual([u.userId, u.ownerEmail], ['uB', 'bernd@x.com'])
+  assert.deepEqual(u.managerHistory, [{ at: now.toISOString(), fromUserId: 'uA', fromEmail: 'anna@x.com', fromName: 'Anna', toUserId: 'uB', toEmail: 'bernd@x.com', toName: 'Bernd', by: 'hr@x.com', reason: 'Wechsel in die Fertigung', keptAccess: false }])
+  // zweiter Wechsel: der erste Eintrag bleibt unverändert stehen; die neue Führungskraft verlässt die Teilen-Liste,
+  // die bisherige behält auf Wunsch Einblick
+  const m2 = { ...m, ...u, sharedWith: ['carl@x.com', 'dora@x.com'] }
+  const u2 = reassignUpdate(m2, bernd, carl, { by: 'hr@x.com', keepAccess: true }, now)!
+  assert.equal((u2.managerHistory as unknown[]).length, 2)
+  assert.deepEqual((u2.managerHistory as unknown[])[0], (u.managerHistory as unknown[])[0])
+  assert.deepEqual(u2.sharedWith, ['dora@x.com', 'bernd@x.com'])
+  assert.deepEqual(managerHistory({ id: 'x' }), [])
+  assert.deepEqual(managerHistory({ id: 'x', managerHistory: 'kaputt' }), [])
 })

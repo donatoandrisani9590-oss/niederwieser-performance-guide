@@ -276,6 +276,16 @@ export const de = {
       cols: { manager: 'Führungskraft', self: 'Selbstreflexion', review: 'Beurteilung', goals: (y: string) => `Zielvereinbarung ${y}`, open: 'Beurteilung noch offen bei' },
       employees: (n: number) => (n === 1 ? '1 Mitarbeiter' : `${n} Mitarbeiter`), nobody: 'Niemand', more: (n: number) => ` und ${n} weitere`, unassigned: 'Ohne Zuordnung', of: (x: number, n: number) => `${x} von ${n}`,
     },
+    lines: {
+      title: 'Berichtslinien', lead: 'Wer führt wen. Ändert sich die Berichtslinie, ordnest du den Mitarbeiter hier neu zu; jeder Wechsel steht im Verlauf.', open: 'Berichtslinien',
+      search: 'Nach Mitarbeiter oder Führungskraft suchen', empty: 'Kein Mitarbeiter gefunden.', cols: { employee: 'Mitarbeiter', manager: 'Führungskraft', shared: 'Geteilt mit', last: 'Letzter Wechsel' },
+      lastChange: (when: string, from: string) => `${when}, vorher ${from}`, reassign: 'Neu zuordnen', reassignFor: (n: string) => `${n} neu zuordnen`,
+      dialogTitle: (n: string) => `${n} neu zuordnen`, dialogText: (m: string) => `Bisherige Führungskraft: ${m}.`, to: 'Neue Führungskraft', choose: 'Bitte wählen', reason: 'Grund',
+      keep: 'Die bisherige Führungskraft behält Einblick (der Mitarbeiter bleibt mit ihr geteilt).',
+      note: 'Es wird keine Unterlage verändert. Alle Beurteilungen, Zielvereinbarungen und Selbstreflexionen bleiben beim Mitarbeiter, in ihrem Jahr.',
+      ok: 'Zuordnen', done: (n: string, m: string) => `${n} gehört jetzt zum Team von ${m}`, failed: 'Zuordnen fehlgeschlagen. Bitte versuch es erneut.',
+      history: 'Verlauf', change: (from: string, to: string) => `${from} → ${to}`, changedBy: (who: string) => `geändert von ${who}`, kept: 'Einblick behalten',
+    },
     trash: {
       title: 'Papierkorb', lead: 'Entfernte Mitarbeiter und gelöschte Unterlagen. Wiederherstellen überschreibt nie etwas Vorhandenes.', open: 'Papierkorb', back: 'Zur HR-Übersicht',
       empty: 'Der Papierkorb ist leer.', cols: { name: 'Eintrag', docs: 'Unterlagen', deleted: 'Entfernt', state: 'Stand' },

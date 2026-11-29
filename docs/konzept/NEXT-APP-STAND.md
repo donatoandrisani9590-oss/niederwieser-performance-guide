@@ -20,7 +20,8 @@ nicht gebaut.
 | 9 | Team | Selbstreflexion einladen (Link, Versand, Erinnern) | teilweise | Link kopieren ja; Versand-Dialog und Erinnern fehlen |
 | 10 | Team | Selbstreflexion ansehen, PDF | fertig | Druck über den Browser |
 | 11 | Team | Termin planen, Gespräch geführt, Zielgespräch geführt | fertig | je Jahr; ein Haken aus einem anderen Jahr bleibt erhalten |
-| 12 | Team | Mit Führungskraft teilen | fertig | teilen und beenden durch die eigene Führungskraft; die geteilte Führungskraft kann sich nicht selbst austragen (die vorgeschlagenen Regeln lassen das nicht zu) |
+| 12 | Team | Mit Führungskraft teilen | fertig | teilen und beenden durch die eigene Führungskraft; die geteilte Führungskraft kann sich selbst austragen (Vorgabe vom 29.11.2026; der Regel-Vorschlag erlaubt genau das Entfernen der eigenen Adresse) |
+| neu | HR | Berichtslinien: Mitarbeiter neu zuordnen, mit Verlauf | fertig | Vorgabe vom 29.11.2026; `/hr/zuordnung`; schreibt nur den Mitarbeiter-Eintrag, siehe „Erweiterung des Datenmodells“ |
 | 13 | Team | PDF hochladen, ansehen, ersetzen, löschen | offen | Status „Als PDF“ wird gezeigt |
 | 14 | Team | E-Mail ergänzen | fertig | |
 | 15 | Team | Mitarbeiter entfernen (Papierkorb) | fertig | Name eintippen, Sicherungsdatei, erst Papierkorb, dann löschen; strenger als bisher: ohne Papierkorb wird nichts gelöscht |
@@ -46,6 +47,21 @@ nicht gebaut.
 
 Zusätzlich in der neuen App, in der bisherigen nur hinter Schaltern: „Mein Bereich“ mit eigener Lese-Ansicht,
 „Gelesen und besprochen“, Selbstreflexion direkt am Mitarbeiter-Eintrag.
+
+## Erweiterung des Datenmodells (zur Freigabe vorgelegt)
+
+**`teamMembers.managerHistory`** (neu, optional): Liste der Wechsel der Führungskraft. Je Wechsel: Zeitpunkt, bisherige
+und neue Führungskraft (Kennung, Adresse, Name), wer geändert hat, Grund, ob die bisherige Führungskraft Einblick behält.
+
+- Geschrieben wird nur von der neuen App, nur durch HR, nur beim Neu-Zuordnen (`/hr/zuordnung`).
+- Beim Neu-Zuordnen ändern sich am Mitarbeiter-Eintrag außerdem die vorhandenen Felder `userId` und `ownerEmail`
+  (Besitzer, gleiche Bedeutung wie bisher) und gegebenenfalls `sharedWith`. Keine Unterlage wird angefasst.
+- Fehlt das Feld, verhält sich alles wie vorher. Die bisherige App liest das Feld nicht und lässt es stehen.
+- Bis zur Ablösung arbeitet die neue App nur mit Testdaten; in echten Daten entsteht das Feld erst danach.
+
+Zu wissen: Die bisherige App gleicht, sobald HR sie öffnet, die Kennung der Führungskraft in den Unterlagen an den
+aktuellen Besitzer an (vorhandene stille Korrektur, der alte Wert wird dabei vermerkt). Der Name der Führungskraft,
+die eine Beurteilung geführt hat, bleibt in der Unterlage stehen.
 
 ## Was die Prüfungen heute belegen
 

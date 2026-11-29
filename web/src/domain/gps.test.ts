@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
-import { achievementToLevel, wasScore, wieScore, gpsScore } from './gps.ts'
+import { achievementToLevel, wasScore, wieScore, gpsScore, RESULT_BANDS } from './gps.ts'
 
 const src = readFileSync(fileURLToPath(new URL('../../../index.html', import.meta.url)), 'utf8')
 function cut(name: string): string {
@@ -46,4 +46,9 @@ test('WAS, WIE und GPS: Rechenweg der bisherigen App', () => {
   // ohne Ziele zählen nur die Kompetenzen
   assert.equal(Math.round(gpsScore({ goals: [], core, isLeader: false }).gps * 100) / 100, 3.8)
   assert.equal(Math.round(gpsScore({ goals: [{ weight: 0, achievement: 100 }], core, lead, isLeader: true }).gps * 100) / 100, 3.7)
+})
+
+test('Ergebnis-Bänder: dieselben Grenzen wie in der bisherigen App', () => {
+  const ratings = vm.runInNewContext(`(function () { ${cut('RATINGS')}\nreturn RATINGS; })()`) as { min: number; max: number }[]
+  assert.equal(JSON.stringify(RESULT_BANDS.map((b) => [b.min, b.max])), JSON.stringify(ratings.map((r) => [r.min, r.max])))
 })

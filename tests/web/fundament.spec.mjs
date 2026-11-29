@@ -108,3 +108,47 @@ test('Handy: Menü als Schublade, Esc schließt; Abmelden führt zur Anmeldung',
   await drawer.getByRole('button', { name: 'Abmelden' }).click();
   await expect(page).toHaveURL(/\/anmelden$/);
 });
+
+test('Wissen: Stufen, Kompetenzen und Ablauf sind erreichbar, benannt und erklären sich selbst', async ({ page, guard }) => {
+  await login(page, USERS.managerA);
+  await nav(page).getByRole('link', { name: 'Wissen' }).click();
+  const main = page.locator('main');
+  await expect(main.locator('a[href^="/wissen/"]').filter({ visible: true })).toHaveCount(4);
+
+  // Die fünf Stufen: Grenzen aus dem Rechenkern
+  await main.locator('a[href="/wissen/stufen"]').filter({ visible: true }).click();
+  await expect(page).toHaveTitle('Die fünf Stufen · Performance Manager · Niederwieser');
+  await expect(crumbs(page)).toHaveText(/Wissen\s*Die fünf Stufen/);
+  await expect(page.getByTestId('levels-comp').getByRole('listitem')).toHaveCount(5);
+  await expect(page.getByTestId('levels-goals').locator('tbody tr').first()).toHaveText(/unter 70 %\s*1\s*Nicht erreicht/);
+  await expect(page.getByTestId('levels-goals').locator('tbody tr').last()).toHaveText(/ab 131 %\s*5\s*Herausragend/);
+  await expect(page.getByTestId('levels-result').locator('tbody tr').nth(2)).toHaveText(/2,51 bis 3,50\s*3\s*Erfüllt die Erwartungen/);
+  expect(await axe(page)).toEqual([]);
+
+  // Kompetenzen: Auswahl, fünf Verhaltensanker, Stufe 3 als Standard, Beispiele aufklappbar
+  await main.getByRole('link', { name: 'Kompetenzen mit Verhaltensankern ansehen' }).filter({ visible: true }).click();
+  await expect(page).toHaveURL(/\/wissen\/kompetenzen$/);
+  const detail = page.getByTestId('comp-detail');
+  await expect(detail.getByRole('heading', { level: 2 })).toHaveText('Fachkompetenz & Anwendung');
+  await expect(detail.locator('li[data-level]')).toHaveCount(5);
+  await expect(detail.locator('li[data-level="3"]')).toContainText('Standard');
+  await expect(page.getByTestId('comp-nav').getByRole('button')).toHaveCount(10);
+  await page.getByTestId('comp-nav').getByRole('button', { name: 'Strategisches Denken' }).click();
+  await expect(detail.getByRole('heading', { level: 2 })).toHaveText('Strategisches Denken');
+  await expect(detail).toContainText('Nur für Mitarbeiter mit Führungsverantwortung.');
+  await detail.locator('li[data-level="3"] summary').click();
+  await expect(detail.locator('li[data-level="3"] details ul li').first()).toBeVisible();
+  await page.getByRole('group', { name: 'Leitfaden' }).getByRole('button', { name: 'Produktion und Logistik' }).click();
+  await expect(page.getByTestId('comp-nav').getByRole('button')).toHaveCount(5);
+  await expect(detail.getByRole('heading', { level: 2 })).toHaveText('Fachkompetenz & Qualität');
+  expect(await axe(page)).toEqual([]);
+
+  // Ablauf im Jahr
+  await page.goto('/wissen/ablauf');
+  await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toHaveText('Der Ablauf im Jahr');
+  await expect(page.getByTestId('cycle-table').locator('tbody tr')).toHaveCount(5);
+  await expect(page.getByTestId('cycle-table')).toContainText('Du als Mitarbeiter');
+  await expect(main).toContainText('gehört deshalb zum Jahr davor');
+  expect(await axe(page)).toEqual([]);
+  expect(guard.errors).toEqual([]);
+});

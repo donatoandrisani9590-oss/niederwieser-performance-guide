@@ -11,9 +11,9 @@ export function KnowledgeScreen() {
   const k = t.knowledge
   const cards: { title: string; text: string; icon: IconName; href?: string }[] = [
     { ...k.gps, icon: 'sliders', href: '/wissen/gps' },
-    { ...k.levels, icon: 'table' },
-    { ...k.competencies, icon: 'shield-check' },
-    { ...k.cycle, icon: 'calendar' },
+    { ...k.levels, icon: 'table', href: '/wissen/stufen' },
+    { ...k.competencies, icon: 'shield-check', href: '/wissen/kompetenzen' },
+    { ...k.cycle, icon: 'calendar', href: '/wissen/ablauf' },
   ]
   const body = (c: (typeof cards)[number]) => (
     <>

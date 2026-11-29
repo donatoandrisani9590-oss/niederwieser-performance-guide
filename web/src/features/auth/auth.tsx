@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { onAuthStateChanged, signOut as fbSignOut, type User } from 'firebase/auth'
 import { collection, doc, getCountFromServer, getDoc, query, where } from 'firebase/firestore'
 import { firebase } from '@/data/firebase'
+import { verifyRequired, watchLocked } from '@/data/users'
 import { isHrAdmin, type Role } from '@/domain/roles'
 import { accessFor, accessKey, type SalaryAccessDoc } from '@/domain/salary'
 
@@ -14,17 +15,39 @@ interface AuthState {
   salary: boolean
   /** Zugriff auf das Ziel-Dashboard: HR oder eingeladen */
   goalsBoard: boolean
+  /** 'verify': Das Konto muss erst seine E-Mail-Adresse bestätigen · 'checking': wird geprüft */
+  gate: 'verify' | 'checking' | null
+  lockedOut: boolean
   displayName: string
   signOut: () => Promise<void>
 }
 
-const Ctx = createContext<AuthState>({ user: undefined, roles: [], salary: false, goalsBoard: false, displayName: '', signOut: async () => {} })
+const Ctx = createContext<AuthState>({ user: undefined, roles: [], salary: false, goalsBoard: false, gate: null, lockedOut: false, displayName: '', signOut: async () => {} })
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null | undefined>(undefined)
   const [team, setTeam] = useState<{ uid: string; count: number } | null>(null)
 
-  useEffect(() => onAuthStateChanged(firebase().auth, (u) => setUser(u && !u.isAnonymous ? u : null)), [])
+  // Von HR gesperrt und deshalb abgemeldet: Die Anmeldeseite sagt, warum (bis zur nächsten Anmeldung)
+  const [lockedOut, setLockedOut] = useState(false)
+  useEffect(() => onAuthStateChanged(firebase().auth, (u) => { if (u && !u.isAnonymous) setLockedOut(false); setUser(u && !u.isAnonymous ? u : null) }), [])
+
+  // Von HR gesperrt: abmelden (HR selbst ist ausgenommen, damit sich niemand aus der Verwaltung aussperrt)
+  useEffect(() => {
+    if (!user || isHrAdmin(user.email)) return
+    return watchLocked(user.uid, () => { setLockedOut(true); void fbSignOut(firebase().auth) })
+  }, [user])
+
+  // Unbestätigte Adresse: neue Konten (und alle, sobald HR es verlangt) bestätigen erst, wie in der bisherigen App
+  const [verify, setVerify] = useState<{ uid: string; required: boolean } | null>(null)
+  useEffect(() => {
+    let alive = true
+    if (!user || user.emailVerified) return
+    const uid = user.uid
+    verifyRequired(uid).then((required) => { if (alive) setVerify({ uid, required }) })
+    return () => { alive = false }
+  }, [user])
+  const gate: AuthState['gate'] = !user || user.emailVerified ? null : verify && verify.uid === user.uid ? (verify.required ? 'verify' : null) : 'checking'
 
   // Führungskraft ist, wer ein eigenes Team hat (wie in der bisherigen App). Nur zählen, keine Inhalte laden.
   useEffect(() => {
@@ -64,8 +87,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       roles.push('employee')
     }
     const displayName = user ? (user.displayName || (user.email || '').split('@')[0]) : ''
-    return { user, roles, salary, goalsBoard, displayName, signOut: () => fbSignOut(firebase().auth) }
-  }, [user, teamSize, salary, goalsBoard])
+    return { user, roles, salary, goalsBoard, gate, lockedOut, displayName, signOut: () => fbSignOut(firebase().auth) }
+  }, [user, teamSize, salary, goalsBoard, gate, lockedOut])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

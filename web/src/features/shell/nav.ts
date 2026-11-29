@@ -20,7 +20,7 @@ export function navEntries(t: Texts): NavEntry[] {
 
 /** Namen der Unterseiten für den Wegweiser (Hauptseiten kommen aus navEntries). */
 export function pageTitles(t: Texts): Record<string, string> {
-  return { '/wissen/gps': t.knowledge.gps.title, '/wissen/stufen': t.knowledge.levels.title, '/wissen/kompetenzen': t.knowledge.competencies.title, '/wissen/ablauf': t.knowledge.cycle.title, '/ich/selbstreflexion': t.selfForm.name, '/hr/papierkorb': t.hr.trash.title, '/hr/zuordnung': t.hr.lines.title, '/team/kalibrierung': t.cal.title, '/team/selbst': t.reader.kinds.self, '/team/ziele': t.form.goalsName, '/team/beurteilung': t.form.reviewName }
+  return { '/wissen/gps': t.knowledge.gps.title, '/wissen/stufen': t.knowledge.levels.title, '/wissen/kompetenzen': t.knowledge.competencies.title, '/wissen/ablauf': t.knowledge.cycle.title, '/wissen/glossar': t.knowledge.glossary.title, '/ich/selbstreflexion': t.selfForm.name, '/hr/papierkorb': t.hr.trash.title, '/hr/zuordnung': t.hr.lines.title, '/hr/sicherung': t.hr.backupPage.title, '/hr/versionen': t.hr.versions.title, '/hr/benutzer': t.hr.users.title, '/team/kalibrierung': t.cal.title, '/team/selbst': t.reader.kinds.self, '/team/ziele': t.form.goalsName, '/team/beurteilung': t.form.reviewName }
 }
 
 /** Der Menüpunkt, zu dem eine Adresse gehört (auch für Unterseiten). */

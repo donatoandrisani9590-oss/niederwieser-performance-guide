@@ -73,7 +73,10 @@ export function HrScreen() {
         : (
           <>
             <div className="mb-4 flex flex-wrap items-center justify-end gap-2" data-testid="hr-tools">
+              <Link href="/hr/benutzer" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{h.users.open}</Link>
               <Link href="/hr/zuordnung" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{h.lines.open}</Link>
+              <Link href="/hr/versionen" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{h.versions.open}</Link>
+              <Link href="/hr/sicherung" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{h.backupPage.open}</Link>
               <Link href="/hr/papierkorb" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{h.trash.open}</Link>
               <Button size="sm" icon="download" loading={backing} disabled={backing} onClick={backup}>{h.backup}</Button>
             </div>

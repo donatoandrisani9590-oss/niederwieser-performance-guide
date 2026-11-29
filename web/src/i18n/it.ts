@@ -17,6 +17,15 @@ export const it: Texts = {
     heroTitle: 'Chiarezza su obiettivi, prestazioni e sviluppo.',
     heroText: 'Accordo sugli obiettivi, autovalutazione e valutazione in un unico posto. L’app ti guida passo dopo passo.',
     linkHint: 'Hai ricevuto un link personale per la tua autovalutazione? Allora non ti serve un account: apri semplicemente il link.',
+    register: {
+      tabRegister: 'Crea account', toRegister: 'Non hai un account? Registrati', toLogin: 'Hai già un account? Vai all’accesso', lead: 'Con il tuo indirizzo aziendale. Poi confermi l’indirizzo tramite un link in un’e-mail.',
+      name: 'Nome completo', confirm: 'Ripeti la password', submit: 'Crea account',
+      errors: { name: 'Inserisci nome e cognome.', mismatch: 'Le due password non coincidono.', domain: 'Puoi registrarti solo con il tuo indirizzo aziendale (@niederwiesergroup.com). Per un’eccezione rivolgiti a HR.', exists: 'Esiste già un account per questo indirizzo. Accedi oppure usa «Password dimenticata?».', weak: 'La password è troppo corta (almeno 6 caratteri).' },
+    },
+    verify: {
+      title: 'Conferma il tuo indirizzo e-mail', text: (m: string) => `Ti abbiamo inviato un’e-mail a ${m}. Apri il link; poi qui si prosegue.`, hint: 'Non è arrivato nulla? Controlla anche lo spam.',
+      resend: 'Invia di nuovo l’e-mail', check: 'Ho confermato', sent: (m: string) => `E-mail di conferma inviata a ${m}.`, wait: 'È appena stata inviata un’e-mail. Attendi qualche minuto.', failed: 'Impossibile inviare l’e-mail. Riprova più tardi.', notYet: 'L’indirizzo non è ancora confermato. Apri prima il link nell’e-mail.',
+    },
     errors: {
       invalid: 'Indirizzo e-mail o password non corretti. Controlla entrambi e riprova.',
       domain: 'Accedi con il tuo indirizzo aziendale (@niederwiesergroup.com).',
@@ -80,6 +89,8 @@ export const it: Texts = {
     levels: { title: 'I cinque livelli', text: 'Che cosa significano i livelli da 1 a 5, con esempi.' },
     competencies: { title: 'Competenze', text: 'Ogni competenza con le sue cinque ancore comportamentali.' },
     cycle: { title: 'Il ciclo dell’anno', text: 'Chi fa che cosa e quando?' },
+    glossary: { title: 'Glossario', text: 'I termini tecnici in breve.' },
+    glossarySearch: 'Cerca un termine', glossaryNone: 'Nessun termine trovato.',
   },
   levels: {
     title: 'I cinque livelli', lead: 'Ovunque la stessa scala da 1 a 5. Livello 3 significa: i requisiti della posizione sono soddisfatti in modo affidabile.',
@@ -248,7 +259,7 @@ export const it: Texts = {
     selfOf: (name: string, y: string) => `Autovalutazione ${y} di ${name}`, noSelf: 'Per quest’anno non c’è un’autovalutazione digitale.', draftNote: 'Bozza: non ancora inviata.',
   },
   teamActions: {
-    add: 'Aggiungi collaboratore', name: 'Nome', position: 'Posizione', email: 'Indirizzo e-mail', addOk: 'Aggiungi', added: (n: string) => `${n} aggiunto`, needName: 'Inserisci nome e posizione.',
+    twin: (n: string) => `Nel tuo team esiste già «${n}». Verifica se è la stessa persona. Altrimenti crea comunque la voce.`, addAnyway: 'Aggiungi comunque', add: 'Aggiungi collaboratore', name: 'Nome', position: 'Posizione', email: 'Indirizzo e-mail', addOk: 'Aggiungi', added: (n: string) => `${n} aggiunto`, needName: 'Inserisci nome e posizione.',
     copyLink: 'Copia il link per l’autovalutazione', linkCopied: (n: string) => `Link copiato. Invialo a ${n}.`, linkFailed: (link: string) => `Impossibile copiare: ${link}`,
     shareMgr: 'Condividi con un responsabile', shareMgrTitle: (n: string) => `Condividere ${n} con un altro responsabile`, shareMgrText: 'Il secondo responsabile vede questa persona nella propria panoramica e può leggere i documenti. Deve accedere con questo indirizzo.',
     shareMgrLabel: 'Indirizzo e-mail del responsabile', shareMgrOk: 'Condividi', shareMgrDone: (n: string, mail: string) => `${n} ora è condiviso con ${mail}`, shareMgrAlready: 'Già condiviso con questo indirizzo.',
@@ -332,6 +343,37 @@ export const it: Texts = {
       ok: 'Assegna', done: (n: string, m: string) => `${n} fa ora parte del team di ${m}`, failed: 'Assegnazione non riuscita. Riprova.',
       history: 'Storico', change: (from: string, to: string) => `${from} → ${to}`, changedBy: (who: string) => `modificato da ${who}`, kept: 'visibilità mantenuta',
     },
+    users: {
+      title: 'Utenti', open: 'Utenti', lead: 'Tutti gli account registrati. Il blocco disconnette e impedisce l’accesso; tutti i dati restano.',
+      search: 'Nome o e-mail', filter: 'Selezione', filters: { all: (n: number) => `Tutti (${n})`, team: (n: number) => `Con team (${n})`, noteam: (n: number) => `Senza team (${n})`, disabled: (n: number) => `Bloccati (${n})` },
+      cols: { name: 'Nome', email: 'E-mail', role: 'Ruolo', team: 'Team', registered: 'Registrato', status: 'Stato' }, roles: { hr: 'HR', manager: 'Responsabile', none: 'Account senza team' },
+      active: 'Attivo', locked: 'Bloccato', empty: 'Nessun account trovato.', menu: (n: string) => `Azioni per ${n}`,
+      rename: 'Modifica nome', renameLabel: 'Nome completo (nome e cognome)', renameHint: 'Inserisci nome e cognome.', renameSave: 'Salva', renamed: 'Nome salvato',
+      reset: 'Invia reset della password', resetTitle: (m: string) => `Inviare il reset della password a ${m}?`, resetText: (n: string) => `${n} riceve un’e-mail con un link e imposta da sé una nuova password. Fino ad allora vale la password attuale.`, resetOk: 'Invia e-mail di reset', resetSent: (m: string) => `E-mail di reset inviata a ${m}`, resetFailed: 'Impossibile inviare l’e-mail di reset. Controlla l’indirizzo.',
+      lock: 'Blocca account', unlock: 'Sblocca account', lockTitle: (n: string) => `Bloccare l’account di ${n}?`, lockText: (n: string) => `${n} viene disconnesso e non può più accedere. Tutti i dati restano invariati. Puoi sbloccare l’account in qualsiasi momento.`, unlockTitle: (n: string) => `Sbloccare l’account di ${n}?`, lockedDone: 'Account bloccato', unlockedDone: 'Account sbloccato',
+      export: 'Esporta dati', exported: (m: number, d: number) => `Export creato: ${m} collaboratori, ${d} documenti`, failed: 'Modifica non riuscita. Riprova.',
+    },
+    versions: {
+      title: 'Versioni', open: 'Versioni', lead: 'Versioni precedenti di tutte le valutazioni. Solo consultazione ed esportazione; le modifiche si fanno nella scheda.',
+      withVersions: 'Con versioni', total: 'Versioni totali', listTitle: 'Valutazioni', count: (n: number) => (n === 1 ? '1 valutazione' : `${n} valutazioni`), empty: 'Non ci sono ancora valutazioni.',
+      n: (n: number) => (n === 0 ? 'Nessuna versione' : n === 1 ? '1 versione' : `${n} versioni`), none: 'Nessuna versione salvata. Le versioni vengono create automaticamente al salvataggio.', newestFirst: 'Più recente prima',
+      goals: (n: number) => (n === 1 ? '1 obiettivo' : `${n} obiettivi`), comps: (n: number) => (n === 1 ? '1 competenza' : `${n} competenze`), changedByHr: (who: string) => `Poi modificato da HR${who ? ` (${who})` : ''}`, reason: 'Motivo',
+      details: 'Dettagli', detailsFor: (n: string, when: string) => `Dettagli della versione di ${n} del ${when}`, detailTitle: 'Versione in dettaglio', export: 'Esporta come JSON',
+      sections: { goals: 'Obiettivi', core: 'Competenze chiave', lead: 'Competenze di leadership', meta: 'Dati' }, noGoals: 'Nessun obiettivo in questa versione.', noScores: 'Nessuna competenza valutata.',
+      weight: 'Peso', achievement: 'Raggiungimento', savedAt: 'Salvato', status: 'Stato di allora', manager: 'Responsabile',
+    },
+    backupPage: {
+      title: 'Backup', open: 'Carica backup', lead: 'Carica un file di backup, confrontalo con lo stato attuale e ripristina singoli documenti.',
+      choose: 'Scegli file di backup', badJson: 'Impossibile leggere il file (JSON non valido). Non è stato caricato nulla.', badShape: 'Questo non è un backup completo di questa app. Non è stato caricato nulla.',
+      preview: (when: string) => `Backup del ${when}`, counts: { appraisals: 'Documenti', members: 'Collaboratori', salary: 'Revisione salariale', access: 'Accessi' },
+      compare: 'Confronto con lo stato attuale', neu: (n: number) => `${n} nuovi (attualmente non esistono)`, replaced: (n: number) => `${n} verranno sostituiti dallo stato del backup (backup uguale o più recente)`, newer: (n: number) => `${n} sono attualmente PIÙ RECENTI che nel backup`,
+      tip: 'Meglio ripristinare singolarmente ciò che manca davvero.', search: 'Cerca per nome nel backup', none: 'Nessuna voce corrisponde.', more: (n: number) => `… e altri ${n}. Usa la ricerca per trovare una voce precisa.`,
+      kinds: { new: 'manca ora', replace: 'verrà sostituito', newer: 'attuale più recente' }, restore: 'Ripristina', restoreFor: (n: string, id: string) => `Ripristina ${n || id}`,
+      oneTitle: (n: string) => `Ripristinare il documento di ${n}?`, oneText: 'Il documento viene sostituito interamente dallo stato del backup.', oneNewer: 'Attenzione: lo stato attuale è PIÙ RECENTE del backup. Le modifiche più recenti andranno perse.',
+      restored: (n: string) => `Ripristinato: ${n}`, failed: 'Ripristino non riuscito.',
+      all: (n: number) => `Ripristina ${n} documenti`, allTitle: (n: number) => `Ripristinare ${n} documenti dal backup?`, allText: 'Ognuno di questi documenti viene sostituito interamente dallo stato del backup.', includeNewer: (n: number) => `Sovrascrivi anche i ${n} documenti attualmente più recenti`,
+      allDone: (ok: number, bad: number, skipped: number) => `Ripristinati: ${ok}, non riusciti: ${bad}, saltati (attuale più recente): ${skipped}`, close: 'Chiudi backup',
+    },
     trash: {
       title: 'Cestino', lead: 'Collaboratori rimossi e documenti eliminati. Il ripristino non sovrascrive mai nulla di esistente.', open: 'Cestino', back: 'Alla panoramica HR',
       empty: 'Il cestino è vuoto.', cols: { name: 'Voce', docs: 'Documenti', deleted: 'Rimosso', state: 'Stato' },
@@ -360,5 +402,5 @@ export const it: Texts = {
     level1: (name: string, gps: string) => `${name}: GPS ${gps}, ma almeno una volta livello 1. Necessità di sviluppo?`,
     emptyTitle: 'Ancora nessuna valutazione con risultato', emptyHint: 'Non appena una valutazione è salvata, compare qui.', toTeam: 'Vai al team',
   },
-  common: { loading: 'Caricamento …', back: 'Indietro', open: 'Apri', oldApp: 'All’app attuale' },
+  common: { offline: { title: 'Nessuna connessione.', text: 'Lascia aperta questa finestra e salva solo quando questo avviso sarà scomparso. I tuoi dati restano.' }, loading: 'Caricamento …', back: 'Indietro', open: 'Apri', oldApp: 'All’app attuale' },
 }

@@ -17,7 +17,7 @@ export function readContent() {
   }
   // Die Quelle nennt Symbole (Icons) als Bezeichner; hier zählt nur der Text
   const box = new Proxy({}, { has: () => true, get: (t, k) => (k in t ? t[k] : typeof k === 'string' ? k : undefined), set: (t, k, v) => { t[k] = v; return true } })
-  for (const n of ['APP_DATA', 'APP_DATA_PRODUCTION', 'FORM_TEXT']) new Function('s', `with (s) { ${grab(n)} }`)(box)
+  for (const n of ['APP_DATA', 'APP_DATA_PRODUCTION', 'FORM_TEXT', 'NW_GLOSSARY']) new Function('s', `with (s) { ${grab(n)} }`)(box)
   const shape = (list) => list.map((c) => ({
     id: String(c.id), category: String(c.category || ''), title: String(c.title), definition: String(c.definition || ''),
     levels: [1, 2, 3, 4, 5].map((n) => ({ level: n, text: String(c.levels?.[n]?.text || ''), example: String(c.levels?.[n]?.example || '') })),
@@ -35,13 +35,16 @@ export function readContent() {
       anchors: Object.fromEntries(Object.entries(t.barsCompetency || d.barsCompetency).map(([id, levels]) => [id, [1, 2, 3, 4, 5].map((n) => String(levels[n] || ''))])),
     }
   }
-  return { competencies: out, form }
+  // Glossar: dieselben Begriffe und Erklärungen wie in der bisherigen App
+  const glossary = {}
+  for (const lang of ['de', 'it', 'en']) glossary[lang] = Object.entries(box.NW_GLOSSARY).map(([key, g]) => ({ key, title: String(g.title[lang] || g.title.de), text: String(g.text[lang] || g.text.de) }))
+  return { competencies: out, form, glossary }
 }
 
 if (process.argv[1] === path('./content-from-old-app.mjs')) {
-  const { competencies, form } = readContent()
+  const { competencies, form, glossary } = readContent()
   let stale = 0
-  const files = [...Object.entries(competencies).map(([lang, data]) => [`competencies.${lang}.json`, data, `${lang}: ${data.standard.length} + ${data.production.length} Kompetenzen`]), ['form.json', form, 'Beschriftungen des Beurteilungsbogens']]
+  const files = [...Object.entries(competencies).map(([lang, data]) => [`competencies.${lang}.json`, data, `${lang}: ${data.standard.length} + ${data.production.length} Kompetenzen`]), ['form.json', form, 'Beschriftungen des Beurteilungsbogens'], ['glossary.json', glossary, `Glossar: ${glossary.de.length} Begriffe`]]
   for (const [name, data, note] of files) {
     const file = path(`../src/content/${name}`)
     const text = JSON.stringify(data, null, 1) + '\n'

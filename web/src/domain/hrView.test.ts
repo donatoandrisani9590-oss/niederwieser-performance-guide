@@ -2,7 +2,7 @@ process.env.TZ = 'Europe/Rome'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { AppraisalDoc } from './placement.ts'
-import { docRows, managerRows } from './hrView.ts'
+import { docRows, managerRows, versionOverview, versionsOf } from './hrView.ts'
 
 const d = (id: string, employeeId: string, userId: string, type: string, status: string, period: string, extra: Record<string, unknown> = {}): AppraisalDoc =>
   ({ id, employeeId, userId, type, status, period, createdAt: '2026-11-10T09:00:00.000Z', ...extra })
@@ -26,4 +26,14 @@ test('Stand je Führungskraft: Zählung je Team, offene Namen, Reihenfolge nach 
     ['David', 'review', '2026', 'Anna Testleiterin', null], ['Frieda', 'pdf', '2026', 'bernd@x', null],
   ])
   assert.deepEqual(docRows(members, docs, rows, '2025'), [])
+})
+
+test('Versionen: nur Beurteilungen in der Liste, zuletzt geänderte zuerst; gezählt wird über alle Unterlagen', () => {
+  const docs = [
+    { id: 'a', type: 'review', updatedAt: '2026-01-01', versionHistory: [{ gpsScore: 3 }, { gpsScore: 2 }] },
+    { id: 'b', updatedAt: '2026-03-01' }, { id: 'c', type: 'goals', updatedAt: '2026-05-01', versionHistory: [{}] }, { id: 'd', type: 'review', createdAt: '2026-02-01', versionHistory: 'kaputt' },
+  ]
+  const v = versionOverview(docs)
+  assert.deepEqual([v.reviews.map((d) => d.id), v.withVersions, v.total], [['b', 'd', 'a'], 2, 3])
+  assert.deepEqual(versionsOf(docs[3]), [])
 })

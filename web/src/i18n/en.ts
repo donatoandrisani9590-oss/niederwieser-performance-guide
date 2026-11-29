@@ -17,6 +17,15 @@ export const en: Texts = {
     heroTitle: 'Clarity on goals, performance and development.',
     heroText: 'Goal agreement, self-reflection and review in one place. The app guides you step by step.',
     linkHint: 'Did you receive a personal link for your self-reflection? Then you do not need an account: just open the link.',
+    register: {
+      tabRegister: 'Create account', toRegister: 'No account yet? Register now', toLogin: 'Already have an account? Back to sign-in', lead: 'With your company address. Afterwards you confirm the address via a link in an e-mail.',
+      name: 'Full name', confirm: 'Repeat password', submit: 'Create account',
+      errors: { name: 'Please enter first and last name.', mismatch: 'The two passwords do not match.', domain: 'You can only register with your company address (@niederwiesergroup.com). If you need an exception, contact HR.', exists: 'There is already an account for this address. Sign in or use “Forgot password?”.', weak: 'The password is too short (at least 6 characters).' },
+    },
+    verify: {
+      title: 'Confirm your e-mail address', text: (m: string) => `We sent an e-mail to ${m}. Open the link in it; then you continue here.`, hint: 'Nothing arrived? Check your spam folder too.',
+      resend: 'Send e-mail again', check: 'I have confirmed', sent: (m: string) => `Confirmation e-mail sent to ${m}.`, wait: 'An e-mail was just sent. Please wait a few minutes.', failed: 'The e-mail could not be sent. Please try again later.', notYet: 'The address is not confirmed yet. Open the link in the e-mail first.',
+    },
     errors: {
       invalid: 'Email address or password is not correct. Check both and try again.',
       domain: 'Please sign in with your company address (@niederwiesergroup.com).',
@@ -80,6 +89,8 @@ export const en: Texts = {
     levels: { title: 'The five levels', text: 'What levels 1 to 5 mean, with examples.' },
     competencies: { title: 'Competencies', text: 'Each competency with its five behavioural anchors.' },
     cycle: { title: 'The yearly cycle', text: 'Who does what, and when?' },
+    glossary: { title: 'Glossary', text: 'The technical terms in brief.' },
+    glossarySearch: 'Search a term', glossaryNone: 'No term found.',
   },
   levels: {
     title: 'The five levels', lead: 'The same scale from 1 to 5 everywhere. Level 3 means: the requirements of the position are met reliably.',
@@ -248,7 +259,7 @@ export const en: Texts = {
     selfOf: (name: string, y: string) => `Self-reflection ${y} of ${name}`, noSelf: 'There is no digital self-reflection for this year.', draftNote: 'Draft: not submitted yet.',
   },
   teamActions: {
-    add: 'Add employee', name: 'Name', position: 'Position', email: 'Email address', addOk: 'Add', added: (n: string) => `${n} added`, needName: 'Please enter name and position.',
+    twin: (n: string) => `Your team already has “${n}”. Check whether this is the same person. Otherwise add the entry anyway.`, addAnyway: 'Add anyway', add: 'Add employee', name: 'Name', position: 'Position', email: 'Email address', addOk: 'Add', added: (n: string) => `${n} added`, needName: 'Please enter name and position.',
     copyLink: 'Copy self-reflection link', linkCopied: (n: string) => `Link copied. Send it to ${n}.`, linkFailed: (link: string) => `Could not copy: ${link}`,
     shareMgr: 'Share with a manager', shareMgrTitle: (n: string) => `Share ${n} with another manager`, shareMgrText: 'The second manager sees this person in their team overview and can read the documents. They must sign in with this address.',
     shareMgrLabel: 'Manager’s email address', shareMgrOk: 'Share', shareMgrDone: (n: string, mail: string) => `${n} is now shared with ${mail}`, shareMgrAlready: 'Already shared with this address.',
@@ -332,6 +343,37 @@ export const en: Texts = {
       ok: 'Assign', done: (n: string, m: string) => `${n} now belongs to ${m}'s team`, failed: 'Reassigning failed. Please try again.',
       history: 'History', change: (from: string, to: string) => `${from} → ${to}`, changedBy: (who: string) => `changed by ${who}`, kept: 'access kept',
     },
+    users: {
+      title: 'Users', open: 'Users', lead: 'All registered accounts. Locking signs out and blocks sign-in; all data is kept.',
+      search: 'Name or e-mail', filter: 'Selection', filters: { all: (n: number) => `All (${n})`, team: (n: number) => `With team (${n})`, noteam: (n: number) => `Without team (${n})`, disabled: (n: number) => `Locked (${n})` },
+      cols: { name: 'Name', email: 'E-mail', role: 'Role', team: 'Team', registered: 'Registered', status: 'Status' }, roles: { hr: 'HR', manager: 'Manager', none: 'Account without team' },
+      active: 'Active', locked: 'Locked', empty: 'No account found.', menu: (n: string) => `Actions for ${n}`,
+      rename: 'Change name', renameLabel: 'Full name (first and last name)', renameHint: 'Please enter first and last name.', renameSave: 'Save', renamed: 'Name saved',
+      reset: 'Send password reset', resetTitle: (m: string) => `Send password reset to ${m}?`, resetText: (n: string) => `${n} receives an e-mail with a link and sets a new password. Until then the current password stays valid.`, resetOk: 'Send reset e-mail', resetSent: (m: string) => `Reset e-mail sent to ${m}`, resetFailed: 'The reset e-mail could not be sent. Please check the address.',
+      lock: 'Lock account', unlock: 'Unlock account', lockTitle: (n: string) => `Lock ${n}'s account?`, lockText: (n: string) => `${n} is signed out and can no longer sign in. All data stays unchanged. You can unlock the account at any time.`, unlockTitle: (n: string) => `Unlock ${n}'s account?`, lockedDone: 'Account locked', unlockedDone: 'Account unlocked',
+      export: 'Export data', exported: (m: number, d: number) => `Export created: ${m} employees, ${d} documents`, failed: 'Change failed. Please try again.',
+    },
+    versions: {
+      title: 'Versions', open: 'Versions', lead: 'Earlier versions of all reviews. View and export only; changes are made in the form.',
+      withVersions: 'With versions', total: 'Versions in total', listTitle: 'Reviews', count: (n: number) => (n === 1 ? '1 review' : `${n} reviews`), empty: 'There are no reviews yet.',
+      n: (n: number) => (n === 0 ? 'No versions' : n === 1 ? '1 version' : `${n} versions`), none: 'No version saved yet. Versions are created automatically when saving.', newestFirst: 'Newest first',
+      goals: (n: number) => (n === 1 ? '1 goal' : `${n} goals`), comps: (n: number) => (n === 1 ? '1 competency' : `${n} competencies`), changedByHr: (who: string) => `Then changed by HR${who ? ` (${who})` : ''}`, reason: 'Reason',
+      details: 'Details', detailsFor: (n: string, when: string) => `Details of the version of ${n} from ${when}`, detailTitle: 'Version in detail', export: 'Export as JSON',
+      sections: { goals: 'Goals', core: 'Core competencies', lead: 'Leadership competencies', meta: 'Details' }, noGoals: 'No goals in this version.', noScores: 'No competencies rated.',
+      weight: 'Weight', achievement: 'Achievement', savedAt: 'Saved', status: 'Status then', manager: 'Manager',
+    },
+    backupPage: {
+      title: 'Backup', open: 'Load backup', lead: 'Load a backup file, compare it with the current state and restore individual documents.',
+      choose: 'Choose backup file', badJson: 'The file cannot be read (not valid JSON). Nothing was loaded.', badShape: 'This is not a full backup of this app. Nothing was loaded.',
+      preview: (when: string) => `Backup from ${when}`, counts: { appraisals: 'Documents', members: 'Employees', salary: 'Salary review', access: 'Access entries' },
+      compare: 'Comparison with the current state', neu: (n: number) => `${n} new (do not exist currently)`, replaced: (n: number) => `${n} will be replaced by the backup state (backup same age or newer)`, newer: (n: number) => `${n} are currently NEWER than in the backup`,
+      tip: 'Better restore individually what is really missing.', search: 'Search the backup by name', none: 'No entry matches the search.', more: (n: number) => `… and ${n} more. Use the search to find a specific entry.`,
+      kinds: { new: 'missing now', replace: 'will be replaced', newer: 'current is newer' }, restore: 'Restore', restoreFor: (n: string, id: string) => `Restore ${n || id}`,
+      oneTitle: (n: string) => `Restore the document of ${n}?`, oneText: 'The document is replaced completely by the backup state.', oneNewer: 'Careful: the current state is NEWER than the backup. The newer changes will be lost.',
+      restored: (n: string) => `Restored: ${n}`, failed: 'Restoring failed.',
+      all: (n: number) => `Restore ${n} documents`, allTitle: (n: number) => `Restore ${n} documents from the backup?`, allText: 'Each of these documents is replaced completely by the backup state.', includeNewer: (n: number) => `Also overwrite the ${n} documents that are currently newer`,
+      allDone: (ok: number, bad: number, skipped: number) => `Restored: ${ok}, failed: ${bad}, skipped (current is newer): ${skipped}`, close: 'Close backup',
+    },
     trash: {
       title: 'Trash', lead: 'Removed employees and deleted documents. Restoring never overwrites anything that exists.', open: 'Trash', back: 'To the HR overview',
       empty: 'The trash is empty.', cols: { name: 'Entry', docs: 'Documents', deleted: 'Removed', state: 'Status' },
@@ -360,5 +402,5 @@ export const en: Texts = {
     level1: (name: string, gps: string) => `${name}: GPS ${gps}, but level 1 at least once. Development need?`,
     emptyTitle: 'No review with a result yet', emptyHint: 'As soon as a review is saved, it appears here.', toTeam: 'Go to team',
   },
-  common: { loading: 'Loading …', back: 'Back', open: 'Open', oldApp: 'To the current app' },
+  common: { offline: { title: 'No internet connection.', text: 'Keep this window open and save again once this notice has disappeared. Your entries stay in place.' }, loading: 'Loading …', back: 'Back', open: 'Open', oldApp: 'To the current app' },
 }

@@ -194,7 +194,7 @@ export function TeamScreen() {
       {!loading && !error && members.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center justify-end gap-2" data-testid="team-tools">
           <Link href="/team/kalibrierung" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{all.cal.open}</Link>
-          <AddMember />
+          <AddMember existing={members} />
         </div>
       )}
       {body}

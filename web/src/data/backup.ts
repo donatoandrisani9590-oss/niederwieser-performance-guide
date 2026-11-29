@@ -1,8 +1,10 @@
 'use client'
 // Vollständige Sicherung als Datei (nur HR, nur lesen). Dasselbe Dateiformat wie in der bisherigen App
 // (formatVersion 2), damit eine Sicherung aus der einen App in der anderen geladen und verglichen werden kann.
-import { collection, getDocs } from 'firebase/firestore'
+import { addDoc, collection, doc, getDocs, setDoc } from 'firebase/firestore'
 import { firebase } from './firebase'
+import { restoreData } from '@/domain/backupRestore'
+import type { AppraisalDoc } from '@/domain/placement'
 
 type Row = Record<string, unknown> & { id: string }
 export interface BackupFile {
@@ -39,4 +41,11 @@ export function downloadJson(name: string, content: unknown) {
   a.href = url; a.download = name
   document.body.appendChild(a); a.click(); a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+/** Eine Unterlage aus einer Sicherung zurückschreiben (nur HR): ersetzt die Unterlage vollständig, wie bisher. */
+export async function restoreAppraisal(a: AppraisalDoc, user: { uid: string; email?: string | null }) {
+  const { db } = firebase()
+  await setDoc(doc(db, 'teamAppraisals', a.id), restoreData(a, user.email || ''))
+  try { await addDoc(collection(db, 'auditLog'), { at: new Date().toISOString(), by: user.email || '', byUid: user.uid, action: 'appraisal_restored_from_backup', target: 'teamAppraisals/' + a.id, employeeId: a.employeeId || '' }) } catch (err) { console.warn('Protokoll nicht gespeichert:', err) }
 }

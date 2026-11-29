@@ -46,3 +46,12 @@ export function docRows(members: MemberDoc[], appraisals: AppraisalDoc[], manage
     }
   }).sort((a, b) => a.employee.localeCompare(b.employee, 'de') || a.kind.localeCompare(b.kind))
 }
+
+/** Eine frühere Fassung einer Beurteilung (teamAppraisals.versionHistory, die neueste zuerst). */
+export interface DocVersion { savedAt?: string; savedStatus?: string; gpsScore?: number; wasScore?: number; wieCoreScore?: number; wieLeaderScore?: number; goals?: Record<string, unknown>[]; coreScores?: Record<string, unknown>; coreComments?: Record<string, unknown>; leaderScores?: Record<string, unknown>; leaderComments?: Record<string, unknown>; formData?: Record<string, unknown>; changedBy?: string; changeReason?: string; [key: string]: unknown }
+export const versionsOf = (d: AppraisalDoc): DocVersion[] => (Array.isArray(d.versionHistory) ? (d.versionHistory as DocVersion[]) : [])
+/** Versionen-Übersicht: alle Beurteilungen (zuletzt geänderte zuerst) mit ihren früheren Fassungen; nur lesen. */
+export function versionOverview(appraisals: AppraisalDoc[]) {
+  const reviews = appraisals.filter((a) => a.type === 'review' || !a.type).sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')))
+  return { reviews, withVersions: appraisals.filter((a) => versionsOf(a).length > 0).length, total: appraisals.reduce((sum, a) => sum + versionsOf(a).length, 0) }
+}

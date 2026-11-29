@@ -4,6 +4,7 @@ import { useAuth } from '@/features/auth/auth'
 import type { TeamMember } from '@/data/team'
 import { addMember, clearSchedule, removeMember, saveMemberEmail, setMeeting, setSchedule, shareReview, shareWithManager, unshareManager } from '@/data/members'
 import { isEmail, nameConfirmed } from '@/domain/memberActions'
+import { nameKey } from '@/domain/myArea'
 import type { AppraisalDoc, MemberStatus } from '@/domain/placement'
 import { useTexts } from '@/i18n'
 import { Button } from '@/ui/components/Button'
@@ -17,7 +18,7 @@ const toast = (msg: string, kind: 'success' | 'error' | 'info' = 'success') => u
 // Wert für <input type="datetime-local"> in Ortszeit
 const localInput = (iso: string | null) => { if (!iso) return ''; const d = new Date(iso); if (isNaN(d.getTime())) return ''; const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}` }
 
-export function AddMember() {
+export function AddMember({ existing = [] }: { existing?: { id: string; name?: unknown }[] }) {
   const t = useTexts()
   const a = t.teamActions
   const { user } = useAuth()
@@ -25,8 +26,13 @@ export function AddMember() {
   const [busy, setBusy] = useState(false)
   const [form, setForm] = useState({ name: '', position: '', email: '' })
   const valid = form.name.trim() && form.position.trim() && (!form.email.trim() || isEmail(form.email.trim()))
+  // Gleicher Name schon im Team (Reihenfolge und Schreibweise egal): erst nachfragen, dann anlegen
+  const twin = form.name.trim() ? existing.find((m) => nameKey(m.name) === nameKey(form.name)) : undefined
+  const [confirmed, setConfirmed] = useState('')
+  const needsConfirm = !!twin && confirmed !== nameKey(form.name)
   const save = async () => {
     if (!user || !valid) return
+    if (needsConfirm) { setConfirmed(nameKey(form.name)); return }
     setBusy(true)
     try {
       await addMember({ name: form.name.trim(), position: form.position.trim(), email: form.email.trim().toLowerCase() }, user)
@@ -45,7 +51,8 @@ export function AddMember() {
             <div><label htmlFor="add-email" className="dlg-label">{a.email}<span className="ml-1 font-normal text-ink-60">{t.form.fields.optional}</span></label><input id="add-email" type="email" className="dlg-input w-full" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
             {form.email.trim() && !isEmail(form.email.trim()) && <p role="status" className="text-xs text-warn">{a.emailInvalid}</p>}
           </div>
-          <DialogButtons okLabel={a.addOk} okDisabled={!valid || busy} onOk={save} onCancel={() => setOpen(false)} />
+          {twin && <p role="alert" data-testid="add-twin" className="mt-3 rounded-lg border border-line bg-white px-3 py-2 text-sm text-warn">{a.twin(String(twin.name || ''))}</p>}
+          <DialogButtons okLabel={twin ? a.addAnyway : a.addOk} okDisabled={!valid || busy} onOk={save} onCancel={() => setOpen(false)} />
         </Modal>
       )}
     </>

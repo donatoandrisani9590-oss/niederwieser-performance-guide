@@ -1,0 +1,68 @@
+{
+ "de": [
+  {
+   "key": "GPS",
+   "title": "GPS: Global Performance Score",
+   "text": "Gesamtwert der Beurteilung auf der Skala 1 bis 5. Er setzt sich aus 50 % WAS (Zielerreichung) und 50 % WIE (Kompetenzen) zusammen. Ohne Ziele zählen nur die Kompetenzen."
+  },
+  {
+   "key": "WAS",
+   "title": "WAS: Ziele & Ergebnisse",
+   "text": "Was wurde erreicht? Die gewichtete Erreichung der vereinbarten Ziele. Zählt 50 % im GPS."
+  },
+  {
+   "key": "WIE",
+   "title": "WIE: Verhalten & Kompetenzen",
+   "text": "Wie wurde es erreicht? Die Bewertung der Kompetenzen auf der BARS-Skala. Zählt 50 % im GPS, bei Führungskräften je 25 % Kern-Kompetenzen und Leadership."
+  },
+  {
+   "key": "BARS",
+   "title": "BARS: Behaviorally Anchored Rating Scales",
+   "text": "Verhaltensanker: Jede Stufe von 1 bis 5 ist mit beobachtbarem Verhalten beschrieben. Bewertet wird Verhalten, nicht Persönlichkeit. Stufe 3 ist die Baseline."
+  }
+ ],
+ "it": [
+  {
+   "key": "GPS",
+   "title": "GPS: Global Performance Score",
+   "text": "Punteggio complessivo della valutazione su una scala da 1 a 5: 50 % COSA (raggiungimento obiettivi) e 50 % COME (competenze). Senza obiettivi contano solo le competenze."
+  },
+  {
+   "key": "WAS",
+   "title": "COSA: Obiettivi & Risultati",
+   "text": "Che cosa è stato raggiunto? Il raggiungimento ponderato degli obiettivi concordati. Vale il 50 % del GPS."
+  },
+  {
+   "key": "WIE",
+   "title": "COME: Comportamento & Competenze",
+   "text": "Come è stato raggiunto? La valutazione delle competenze sulla scala BARS. Vale il 50 % del GPS, per i responsabili 25 % competenze chiave e 25 % leadership."
+  },
+  {
+   "key": "BARS",
+   "title": "BARS: Behaviorally Anchored Rating Scales",
+   "text": "Ancore comportamentali: ogni livello da 1 a 5 è descritto con comportamenti osservabili. Si valuta il comportamento, non la personalità. Il livello 3 è la baseline."
+  }
+ ],
+ "en": [
+  {
+   "key": "GPS",
+   "title": "GPS: Global Performance Score",
+   "text": "Overall score of the review on a scale from 1 to 5: 50% WHAT (goal achievement) and 50% HOW (competencies). Without goals only the competencies count."
+  },
+  {
+   "key": "WAS",
+   "title": "WHAT: Goals & Results",
+   "text": "What was achieved? The weighted achievement of the agreed goals. Counts 50% of the GPS."
+  },
+  {
+   "key": "WIE",
+   "title": "HOW: Behavior & Competencies",
+   "text": "How was it achieved? The rating of the competencies on the BARS scale. Counts 50% of the GPS, for managers 25% core competencies and 25% leadership."
+  },
+  {
+   "key": "BARS",
+   "title": "BARS: Behaviorally Anchored Rating Scales",
+   "text": "Behavioral anchors: each level from 1 to 5 is described by observable behavior. We rate behavior, not personality. Level 3 is the baseline."
+  }
+ ]
+}

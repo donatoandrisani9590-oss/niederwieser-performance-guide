@@ -221,3 +221,20 @@ test('Mitarbeiter entfernen: Name eintippen, Sicherungsdatei, erst Papierkorb, d
   expect(items).toEqual(davids.slice().sort());
   void PREV_YEAR;
 });
+
+test('Mitarbeiter anlegen: Bei gleichem Namen (auch umgedreht) wird erst nachgefragt', async ({ page }) => {
+  await openTeam(page, USERS.managerA);
+  const before = (await listDocs('teamMembers')).length;
+  await page.getByRole('button', { name: 'Mitarbeiter hinzufügen' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('#add-name').fill('Beispiel  clara');
+  await dialog.locator('#add-pos').fill('Einkauf');
+  await expect(dialog.getByTestId('add-twin')).toContainText('In deinem Team gibt es schon „Clara Beispiel“');
+  await dialog.getByRole('button', { name: 'Trotzdem hinzufügen' }).click();
+  // der erste Klick bestätigt nur; angelegt wird noch nichts
+  await page.waitForTimeout(800);
+  expect((await listDocs('teamMembers')).length).toBe(before);
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Trotzdem hinzufügen' }).click();
+  await expect.poll(async () => (await listDocs('teamMembers')).length).toBe(before + 1);
+});

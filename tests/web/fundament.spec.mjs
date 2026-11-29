@@ -128,7 +128,7 @@ test('Wissen: Stufen, Kompetenzen und Ablauf sind erreichbar, benannt und erklä
   await login(page, USERS.managerA);
   await nav(page).getByRole('link', { name: 'Wissen' }).click();
   const main = page.locator('main');
-  await expect(main.locator('a[href^="/wissen/"]').filter({ visible: true })).toHaveCount(4);
+  await expect(main.locator('a[href^="/wissen/"]').filter({ visible: true })).toHaveCount(5);
 
   // Die fünf Stufen: Grenzen aus dem Rechenkern
   await main.locator('a[href="/wissen/stufen"]').filter({ visible: true }).click();
@@ -206,4 +206,26 @@ test('Sprache: Italienisch und Englisch auf allen Seiten, die Wahl bleibt gemerk
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   expect(await axe(page)).toEqual([]);
   expect(guard.errors).toEqual([]);
+});
+
+test('Ohne Internet erscheint ein Hinweis, der wieder verschwindet', async ({ page, context }) => {
+  await login(page, USERS.managerA);
+  await expect(page.getByTestId('offline-banner')).toHaveCount(0);
+  await context.setOffline(true);
+  await expect(page.getByTestId('offline-banner')).toContainText('Keine Internetverbindung.');
+  await context.setOffline(false);
+  await expect(page.getByTestId('offline-banner')).toHaveCount(0);
+});
+
+test('Wissen: Glossar erklärt die Fachbegriffe im Wortlaut der bisherigen App, mit Suche', async ({ page }) => {
+  await login(page, USERS.managerA);
+  await nav(page).getByRole('link', { name: 'Wissen', exact: true }).click();
+  await page.getByRole('link', { name: /Glossar/ }).click();
+  await expect(page).toHaveURL(/\/wissen\/glossar$/);
+  await expect(page.getByTestId('glossary').locator('dt')).toHaveCount(4);
+  await expect(page.getByTestId('glossary')).toContainText('GPS: Global Performance Score');
+  await expect(page.getByTestId('glossary')).toContainText('50 % WAS (Zielerreichung) und 50 % WIE (Kompetenzen)');
+  expect(await axe(page)).toEqual([]);
+  await page.getByLabel('Begriff suchen').fill('gibtesnicht');
+  await expect(page.getByText('Kein Begriff gefunden.')).toBeVisible();
 });

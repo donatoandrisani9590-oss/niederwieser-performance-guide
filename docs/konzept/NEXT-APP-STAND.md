@@ -1,6 +1,6 @@
 # Neue App: Stand gegenüber der bisherigen App
 
-Stand 29.11.2026. Grundlage ist die Funktionsinventur der bisherigen App (`docs/audit/FUNKTIONSINVENTUR.md`, Nummern
+Stand 29.11.2026 (abends). Grundlage ist die Funktionsinventur der bisherigen App (`docs/audit/FUNKTIONSINVENTUR.md`, Nummern
 in Spalte 1). Die neue App löst die bisherige erst ab, wenn jede Zeile hier „fertig“ oder ausdrücklich vom
 Auftraggeber gestrichen ist (Regel: nichts stillschweigend weglassen).
 
@@ -10,11 +10,11 @@ nicht gebaut.
 | # | Bereich | Funktion der bisherigen App | Neue App | Anmerkung |
 |---|---|---|---|---|
 | 1 | Rahmen | Seitenleiste, Handy-Menü, Sprache DE/IT/EN | fertig | Wegweiser statt „Zurück/Start“ |
-| 2 | Rahmen | Fehlerseite, Meldungen, einheitlicher Dialog | teilweise | Offline-Hinweis fehlt |
+| 2 | Rahmen | Fehlerseite, Meldungen, einheitlicher Dialog | fertig | mit Hinweis bei fehlender Internetverbindung |
 | 3 | Rahmen | HR-Copilot | zurückgestellt | Entscheidung des Auftraggebers vom 29.11.2026: später, nicht jetzt |
-| 4 | Anmeldung | Anmelden, Passwort vergessen, Abmelden, Sitzung bleibt | teilweise | Registrieren mit E-Mail-Bestätigung und Sperrseiten fehlen |
+| 4 | Anmeldung | Anmelden, Passwort vergessen, Abmelden, Sitzung bleibt | teilweise | Registrieren mit Firmen-Adresse und E-Mail-Bestätigung (Sperrseite bis zur Bestätigung) ja; gesperrte Konten werden abgemeldet; Ausnahmen für fremde Adressen (allowedAccounts) fehlen |
 | 5 | Start | Stand des Jahres, offene Punkte mit Direktaktion | fertig | „Jetzt dran“ führt zum Team bzw. zur Selbstreflexion |
-| 6 | Team | Mitarbeiter anlegen | teilweise | anlegen ja; die Nachfrage bei gleichem Namen fehlt |
+| 6 | Team | Mitarbeiter anlegen | fertig | mit Nachfrage bei gleichem Namen |
 | 7 | Team | Status je Jahr, Jahreswähler | fertig | gleiche Zuordnung, mit der Sicherung verglichen |
 | 8 | Team | Kartenansicht | fertig | am Handy automatisch |
 | 9 | Team | Selbstreflexion einladen (Link, Versand, Erinnern) | teilweise | Link kopieren ja; Versand-Dialog und Erinnern fehlen |
@@ -35,13 +35,13 @@ nicht gebaut.
 | 23 | Wartende Selbstreflexionen | Übernahme über die Adresse der Führungskraft | offen | Abschicken an eine Adresse ist fertig, das Übernehmen fehlt |
 | 24 | Kalibrierung | Kennzahlen, Heatmap, Warnungen | teilweise | Kennzahlen, Verteilung, Stufen je Kompetenz und Hinweise ja; Sortierung und Peer-Learning fehlen |
 | 25 | HR | Übersicht: Jahresfilter, Liste mit Suche/Filter, Ansehen, Bearbeiten | teilweise | Stand je Führungskraft und Liste ja; Kennzahlen, Löschen, CSV und Drucken fehlen |
-| 26 | HR | Auswertungen (Normalverteilung, Rater-Bias, Kompetenz-Radar) | offen | Etappe 3 |
-| 27 | HR | Versionen, Backup erstellen, Backup laden mit Vergleich, wiederherstellen | teilweise | Sicherung erstellen ja (gleiches Dateiformat); Versionen ansehen, Backup laden und wiederherstellen fehlen |
+| 26 | HR | Auswertungen (Normalverteilung, Rater-Bias, Kompetenz-Radar) | teilweise | Rechenlogik übertragen und gegen die bisherige App geprüft (`web/src/domain/analytics.ts`); die Seiten dazu fehlen noch |
+| 27 | HR | Versionen, Backup erstellen, Backup laden mit Vergleich, wiederherstellen | fertig | Versionen ansehen und exportieren (`/hr/versionen`); Sicherung laden, vergleichen, einzeln oder gesammelt wiederherstellen (`/hr/sicherung`). Strenger als bisher: Gesammelt wird nichts überschrieben, was aktuell neuer ist, außer es wird ausdrücklich gewählt |
 | 28 | HR | Papierkorb: Wiederherstellen, endgültig löschen | fertig | getestet: nach Entfernen und Wiederherstellen steht jede Unterlage Feld für Feld wie vorher |
-| 29, 30 | HR | Benutzer, Werkzeuge | offen | Etappe 3 |
+| 29, 30 | HR | Benutzer, Werkzeuge | teilweise | Benutzer: Konten, Namen ändern, sperren/entsperren, Passwort-Reset, Export (`/hr/benutzer`). „Zugänge vorbereiten“ und die Werkzeuge (Versionen anlegen, Zuordnung reparieren) fehlen |
 | 31 | Gehaltsrunde | Budget, Tabelle, Zugriffe, Verlauf, Export | fertig | gleiche Unterlage und Rechnung (Zwillings-Prüfung); Schutz vor Überschreiben wie bisher; Zugriffe vergibt HR, neu mit Auswahl der zugewiesenen Zeilen; Verlauf zum Lesen. Einen Export hat die bisherige App an dieser Stelle nicht |
 | 32 | Ziel-Dashboard | Kennzahlen, Details | fertig | `/ziele`, nur lesen; gleiche Zählweise. Jede Zielvereinbarung steht als eigener Eintrag (bisher verdeckte bei „Alle Jahre“ die spätere Vereinbarung einer Person die frühere; betrifft 1 Person in der Sicherung) |
-| 33 | Wissen | Anleitung, Kompetenzen, GPS, Stufen, Ablauf | fertig | Glossar fehlt |
+| 33 | Wissen | Anleitung, Kompetenzen, GPS, Stufen, Ablauf | fertig | mit Glossar (Wortlaut aus der bisherigen App) |
 | 34 | Daten | Zyklus Juli–Juni, alte Daten laden unverändert | fertig | Zwillings-Prüfung und Rundlauf über die Sicherung |
 | 35 | Sicherheit | Regeln, Maskierung | teilweise | Regeln sind dieselben; nichts Eigenes in der neuen App |
 

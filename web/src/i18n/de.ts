@@ -16,6 +16,15 @@ export const de = {
     heroTitle: 'Klarheit über Ziele, Leistung und Entwicklung.',
     heroText: 'Zielvereinbarung, Selbstreflexion und Beurteilung an einem Ort. Die App führt dich Schritt für Schritt.',
     linkHint: 'Du hast einen persönlichen Link für deine Selbstreflexion bekommen? Dann brauchst du kein Konto: Öffne einfach den Link.',
+    register: {
+      tabRegister: 'Konto erstellen', toRegister: 'Noch kein Konto? Jetzt registrieren', toLogin: 'Schon ein Konto? Zur Anmeldung', lead: 'Mit deiner Firmen-Adresse. Danach bestätigst du die Adresse über einen Link in einer E-Mail.',
+      name: 'Vollständiger Name', confirm: 'Passwort wiederholen', submit: 'Konto erstellen',
+      errors: { name: 'Bitte gib Vor- und Nachname ein.', mismatch: 'Die beiden Passwörter stimmen nicht überein.', domain: 'Registrieren kannst du dich nur mit deiner Firmen-Adresse (@niederwiesergroup.com). Brauchst du eine Ausnahme, wende dich an HR.', exists: 'Für diese Adresse gibt es schon ein Konto. Melde dich an oder nutze „Passwort vergessen?“.', weak: 'Das Passwort ist zu kurz (mindestens 6 Zeichen).' },
+    },
+    verify: {
+      title: 'Bestätige deine E-Mail-Adresse', text: (m: string) => `Wir haben dir eine E-Mail an ${m} geschickt. Öffne den Link darin; danach geht es hier weiter.`, hint: 'Nichts angekommen? Schau auch im Spam-Ordner nach.',
+      resend: 'E-Mail erneut senden', check: 'Ich habe bestätigt', sent: (m: string) => `Bestätigungs-Mail an ${m} gesendet.`, wait: 'Gerade wurde schon eine E-Mail gesendet. Bitte warte ein paar Minuten.', failed: 'Die E-Mail konnte nicht gesendet werden. Bitte versuch es später erneut.', notYet: 'Die Adresse ist noch nicht bestätigt. Öffne zuerst den Link in der E-Mail.',
+    },
     errors: {
       invalid: 'E-Mail-Adresse oder Passwort stimmt nicht. Prüfe beides und versuch es noch einmal.',
       domain: 'Bitte melde dich mit deiner Firmen-Adresse an (@niederwiesergroup.com).',
@@ -79,6 +88,8 @@ export const de = {
     levels: { title: 'Die fünf Stufen', text: 'Was Stufe 1 bis 5 bedeuten, mit Beispielen.' },
     competencies: { title: 'Kompetenzen', text: 'Jede Kompetenz mit ihren fünf Verhaltensankern.' },
     cycle: { title: 'Der Ablauf im Jahr', text: 'Wer macht wann was?' },
+    glossary: { title: 'Glossar', text: 'Die Fachbegriffe kurz erklärt.' },
+    glossarySearch: 'Begriff suchen', glossaryNone: 'Kein Begriff gefunden.',
   },
   levels: {
     title: 'Die fünf Stufen', lead: 'Überall dieselbe Skala von 1 bis 5. Stufe 3 heißt: Die Anforderungen der Position sind zuverlässig erfüllt.',
@@ -247,7 +258,7 @@ export const de = {
     selfOf: (name: string, y: string) => `Selbstreflexion ${y} von ${name}`, noSelf: 'Für dieses Jahr liegt keine digitale Selbstreflexion vor.', draftNote: 'Entwurf: noch nicht abgeschickt.',
   },
   teamActions: {
-    add: 'Mitarbeiter hinzufügen', name: 'Name', position: 'Position', email: 'E-Mail-Adresse', addOk: 'Hinzufügen', added: (n: string) => `${n} hinzugefügt`, needName: 'Bitte Name und Position eintragen.',
+    twin: (n: string) => `In deinem Team gibt es schon „${n}“. Prüfe, ob das dieselbe Person ist. Sonst leg den Eintrag trotzdem an.`, addAnyway: 'Trotzdem hinzufügen', add: 'Mitarbeiter hinzufügen', name: 'Name', position: 'Position', email: 'E-Mail-Adresse', addOk: 'Hinzufügen', added: (n: string) => `${n} hinzugefügt`, needName: 'Bitte Name und Position eintragen.',
     copyLink: 'Link zur Selbstreflexion kopieren', linkCopied: (n: string) => `Link kopiert. Schick ihn an ${n}.`, linkFailed: (link: string) => `Kopieren nicht möglich: ${link}`,
     shareMgr: 'Mit Führungskraft teilen', shareMgrTitle: (n: string) => `${n} mit einer weiteren Führungskraft teilen`, shareMgrText: 'Die zweite Führungskraft sieht diese Person in ihrer Team-Übersicht und kann die Unterlagen lesen. Sie muss sich mit dieser Adresse anmelden.',
     shareMgrLabel: 'E-Mail-Adresse der Führungskraft', shareMgrOk: 'Teilen', shareMgrDone: (n: string, mail: string) => `${n} ist jetzt mit ${mail} geteilt`, shareMgrAlready: 'Mit dieser Adresse ist bereits geteilt.',
@@ -331,6 +342,37 @@ export const de = {
       ok: 'Zuordnen', done: (n: string, m: string) => `${n} gehört jetzt zum Team von ${m}`, failed: 'Zuordnen fehlgeschlagen. Bitte versuch es erneut.',
       history: 'Verlauf', change: (from: string, to: string) => `${from} → ${to}`, changedBy: (who: string) => `geändert von ${who}`, kept: 'Einblick behalten',
     },
+    users: {
+      title: 'Benutzer', open: 'Benutzer', lead: 'Alle registrierten Konten. Sperren meldet ab und verhindert die Anmeldung; alle Daten bleiben erhalten.',
+      search: 'Name oder E-Mail', filter: 'Auswahl', filters: { all: (n: number) => `Alle (${n})`, team: (n: number) => `Mit Team (${n})`, noteam: (n: number) => `Ohne Team (${n})`, disabled: (n: number) => `Gesperrt (${n})` },
+      cols: { name: 'Name', email: 'E-Mail', role: 'Rolle', team: 'Team', registered: 'Registriert', status: 'Stand' }, roles: { hr: 'HR', manager: 'Führungskraft', none: 'Konto ohne Team' },
+      active: 'Aktiv', locked: 'Gesperrt', empty: 'Kein Konto gefunden.', menu: (n: string) => `Aktionen für ${n}`,
+      rename: 'Name ändern', renameLabel: 'Vollständiger Name (Vor- und Nachname)', renameHint: 'Bitte Vor- und Nachname eingeben.', renameSave: 'Speichern', renamed: 'Name gespeichert',
+      reset: 'Passwort-Reset senden', resetTitle: (m: string) => `Passwort-Reset an ${m} senden?`, resetText: (n: string) => `${n} bekommt eine E-Mail mit einem Link und legt damit selbst ein neues Passwort fest. Das bisherige Passwort gilt bis dahin weiter.`, resetOk: 'Reset-Mail senden', resetSent: (m: string) => `Reset-Mail an ${m} gesendet`, resetFailed: 'Die Reset-Mail konnte nicht gesendet werden. Bitte prüfe die E-Mail-Adresse.',
+      lock: 'Konto sperren', unlock: 'Konto entsperren', lockTitle: (n: string) => `Konto von ${n} sperren?`, lockText: (n: string) => `${n} wird abgemeldet und kann sich nicht mehr anmelden. Alle Daten bleiben unverändert erhalten. Du kannst das Konto jederzeit wieder entsperren.`, unlockTitle: (n: string) => `Konto von ${n} entsperren?`, lockedDone: 'Konto gesperrt', unlockedDone: 'Konto entsperrt',
+      export: 'Daten exportieren', exported: (m: number, d: number) => `Export erstellt: ${m} Mitarbeiter, ${d} Unterlagen`, failed: 'Änderung fehlgeschlagen. Bitte versuch es erneut.',
+    },
+    versions: {
+      title: 'Versionen', open: 'Versionen', lead: 'Frühere Fassungen aller Beurteilungen. Nur ansehen und exportieren; geändert wird im Bogen.',
+      withVersions: 'Mit Versionen', total: 'Versionen gesamt', listTitle: 'Beurteilungen', count: (n: number) => (n === 1 ? '1 Beurteilung' : `${n} Beurteilungen`), empty: 'Es gibt noch keine Beurteilungen.',
+      n: (n: number) => (n === 0 ? 'Keine Versionen' : n === 1 ? '1 Version' : `${n} Versionen`), none: 'Noch keine Version gespeichert. Versionen entstehen automatisch beim Speichern.', newestFirst: 'Neueste zuerst',
+      goals: (n: number) => (n === 1 ? '1 Ziel' : `${n} Ziele`), comps: (n: number) => (n === 1 ? '1 Kompetenz' : `${n} Kompetenzen`), changedByHr: (who: string) => `Danach von HR geändert${who ? ` (${who})` : ''}`, reason: 'Grund',
+      details: 'Details', detailsFor: (n: string, when: string) => `Details der Fassung von ${n} vom ${when}`, detailTitle: 'Fassung im Detail', export: 'Als JSON exportieren',
+      sections: { goals: 'Ziele', core: 'Kernkompetenzen', lead: 'Führungskompetenzen', meta: 'Angaben' }, noGoals: 'Keine Ziele in dieser Fassung.', noScores: 'Keine Kompetenzen bewertet.',
+      weight: 'Gewicht', achievement: 'Erreichung', savedAt: 'Gespeichert', status: 'Stand damals', manager: 'Führungskraft',
+    },
+    backupPage: {
+      title: 'Sicherung', open: 'Sicherung laden', lead: 'Eine Sicherungsdatei laden, mit dem aktuellen Stand vergleichen und einzelne Unterlagen wiederherstellen.',
+      choose: 'Sicherungsdatei wählen', badJson: 'Die Datei lässt sich nicht lesen (kein gültiges JSON). Es wurde nichts geladen.', badShape: 'Das ist keine vollständige Sicherung dieser App. Es wurde nichts geladen.',
+      preview: (when: string) => `Sicherung vom ${when}`, counts: { appraisals: 'Unterlagen', members: 'Mitarbeiter', salary: 'Gehaltsrunde', access: 'Zugriffe' },
+      compare: 'Vergleich mit dem aktuellen Stand', neu: (n: number) => `${n} neu (gibt es aktuell nicht)`, replaced: (n: number) => `${n} werden durch den Stand der Sicherung ersetzt (Sicherung gleich alt oder neuer)`, newer: (n: number) => `${n} sind aktuell NEUER als in der Sicherung`,
+      tip: 'Stell besser einzeln wieder her, was wirklich fehlt.', search: 'In der Sicherung nach Namen suchen', none: 'Kein Eintrag passt zur Suche.', more: (n: number) => `… und ${n} weitere. Nutze die Suche, um einen bestimmten Eintrag zu finden.`,
+      kinds: { new: 'fehlt aktuell', replace: 'wird ersetzt', newer: 'Bestand neuer' }, restore: 'Wiederherstellen', restoreFor: (n: string, id: string) => `${n || id} wiederherstellen`,
+      oneTitle: (n: string) => `Unterlage von ${n} wiederherstellen?`, oneText: 'Die Unterlage wird vollständig durch den Stand der Sicherung ersetzt.', oneNewer: 'Achtung: Der aktuelle Stand ist NEUER als die Sicherung. Die neueren Änderungen gehen verloren.',
+      restored: (n: string) => `Wiederhergestellt: ${n}`, failed: 'Wiederherstellen fehlgeschlagen.',
+      all: (n: number) => `${n} Unterlagen wiederherstellen`, allTitle: (n: number) => `${n} Unterlagen aus der Sicherung wiederherstellen?`, allText: 'Jede dieser Unterlagen wird vollständig durch den Stand der Sicherung ersetzt.', includeNewer: (n: number) => `Auch die ${n} Unterlagen überschreiben, die aktuell neuer sind`,
+      allDone: (ok: number, bad: number, skipped: number) => `Wiederhergestellt: ${ok}, fehlgeschlagen: ${bad}, übersprungen (Bestand neuer): ${skipped}`, close: 'Sicherung schließen',
+    },
     trash: {
       title: 'Papierkorb', lead: 'Entfernte Mitarbeiter und gelöschte Unterlagen. Wiederherstellen überschreibt nie etwas Vorhandenes.', open: 'Papierkorb', back: 'Zur HR-Übersicht',
       empty: 'Der Papierkorb ist leer.', cols: { name: 'Eintrag', docs: 'Unterlagen', deleted: 'Entfernt', state: 'Stand' },
@@ -359,7 +401,7 @@ export const de = {
     level1: (name: string, gps: string) => `${name}: GPS ${gps}, aber mindestens einmal Stufe 1. Entwicklungsbedarf?`,
     emptyTitle: 'Noch keine Beurteilung mit Ergebnis', emptyHint: 'Sobald eine Beurteilung gespeichert ist, erscheint sie hier.', toTeam: 'Zum Team',
   },
-  common: { loading: 'Lädt …', back: 'Zurück', open: 'Öffnen', oldApp: 'Zur bisherigen App' },
+  common: { offline: { title: 'Keine Internetverbindung.', text: 'Lass dieses Fenster offen und speichere erst wieder, wenn dieser Hinweis verschwunden ist. Deine Eingaben bleiben bis dahin stehen.' }, loading: 'Lädt …', back: 'Zurück', open: 'Öffnen', oldApp: 'Zur bisherigen App' },
 }
 
 export type Texts = typeof de

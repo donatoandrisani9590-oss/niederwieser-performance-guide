@@ -1,0 +1,28 @@
+'use client'
+import { useState } from 'react'
+import glossary from '@/content/glossary.json'
+import { useLang, useTexts } from '@/i18n'
+import { EmptyState, PageHeader, Pane } from '@/ui/components/Layout'
+
+// Glossar: die Fachbegriffe der App, im Wortlaut der bisherigen App (src/content/glossary.json).
+export function GlossaryScreen() {
+  const t = useTexts()
+  const k = t.knowledge
+  const terms = glossary[useLang()]
+  const [search, setSearch] = useState('')
+  const q = search.trim().toLowerCase()
+  const shown = terms.filter((g) => !q || g.title.toLowerCase().includes(q) || g.text.toLowerCase().includes(q))
+  return (
+    <>
+      <PageHeader title={k.glossary.title} meta={k.glossary.text} />
+      <Pane>
+        <div className="border-b border-line p-4"><label htmlFor="glossary-search" className="dlg-label">{k.glossarySearch}</label><input id="glossary-search" type="search" className="dlg-input w-full max-w-sm" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+        {shown.length === 0 ? <EmptyState icon="search" title={k.glossaryNone} /> : (
+          <dl className="divide-y divide-line" data-testid="glossary">
+            {shown.map((g) => <div key={g.key} className="px-4 py-3"><dt className="text-md font-semibold text-nw-blue">{g.title}</dt><dd className="mt-0.5 text-sm text-ink">{g.text}</dd></div>)}
+          </dl>
+        )}
+      </Pane>
+    </>
+  )
+}

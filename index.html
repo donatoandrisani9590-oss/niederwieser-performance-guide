@@ -303,6 +303,9 @@
           @media (pointer: coarse) {
             input, select, textarea { font-size: 16px; }
           }
+          /* Einblendungen über die ganze Fläche: space-y-* des Elterncontainers gab ihnen einen oberen Rand,
+             der Hintergrund begann dann 20 px zu tief. */
+          .fixed.inset-0 { margin: 0 !important; }
           /* Ruhe für alle, die Bewegung reduziert haben wollen */
           @media (prefers-reduced-motion: reduce) {
             *,
@@ -923,6 +926,52 @@
               if (key) btn.setAttribute('aria-label', L[key]);
             });
           };
+          // Anklickbare Flächen, die kein Knopf sind (Karten, Zeilen, Spaltenköpfe): per Tab erreichbar und mit
+          // Enter/Leertaste auslösbar, genau wie ein Klick. Nur Attribute, keine Logik.
+          const NATIVE = 'button, a[href], input, select, textarea, label, summary, [role=button], [role=tab], [role=menuitem], [role=menuitemradio], [role=radio], [role=link], [role=option], [contenteditable=true]';
+          const fixClickable = () => {
+            document.querySelectorAll('.cursor-pointer:not([data-nw-kbd])').forEach(el => {
+              if (el.closest(NATIVE)) return;
+              el.setAttribute('data-nw-kbd', '');
+              if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+              // Rolle „Knopf“ nur, wo nichts Bedienbares darin liegt und keine Tabellen-Rolle verloren ginge
+              if (!el.hasAttribute('role') && !/^(TH|TD|TR|LI)$/.test(el.tagName) && !el.querySelector(NATIVE)) el.setAttribute('role', 'button');
+            });
+          };
+          document.addEventListener('keydown', (ev) => {
+            if ((ev.key !== 'Enter' && ev.key !== ' ') || ev.defaultPrevented) return;
+            const el = ev.target;
+            if (!el || !el.hasAttribute || !el.hasAttribute('data-nw-kbd')) return; // nur die Fläche selbst, nichts darin
+            ev.preventDefault();
+            el.click();
+          });
+          // Reiter: Pfeil links/rechts, Pos1 und Ende wechseln den Reiter wie ein Klick
+          document.addEventListener('keydown', (ev) => {
+            if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(ev.key) || ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+            const tab = ev.target && ev.target.closest && ev.target.closest('[role=tab]');
+            const list = tab && tab.closest('[role=tablist]');
+            if (!list) return;
+            const tabs = [...list.querySelectorAll('[role=tab]')].filter(x => !x.disabled && x.getClientRects().length > 0);
+            const i = tabs.indexOf(tab);
+            if (i < 0 || tabs.length < 2) return;
+            const next = ev.key === 'Home' ? tabs[0] : ev.key === 'End' ? tabs[tabs.length - 1] : tabs[(i + (ev.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+            ev.preventDefault();
+            next.focus();
+            next.click();
+          });
+          // Dialoge, die als Hintergrund + Karte gebaut sind, bekommen Rolle und Namen (aus ihrer Überschrift)
+          const fixDialogs = () => {
+            document.querySelectorAll('div.fixed.inset-0:not([data-nw-dlg])').forEach(ov => {
+              ov.setAttribute('data-nw-dlg', '');
+              if (ov.querySelector('[role=dialog], [role=alertdialog]') || ov.matches('[role=dialog]')) return;
+              const panel = [...ov.children].find(c => !(c.classList.contains('absolute') && c.classList.contains('inset-0'))) || ov.firstElementChild;
+              if (!panel) return;
+              panel.setAttribute('role', 'dialog');
+              panel.setAttribute('aria-modal', 'true');
+              const head = panel.querySelector('h1, h2, h3, h4');
+              if (head && !panel.hasAttribute('aria-label')) panel.setAttribute('aria-label', (head.textContent || '').trim().slice(0, 120));
+            });
+          };
           // Dialoge: Fokus hinein beim Öffnen, Tab bleibt im Dialog, Fokus zurück zum Auslöser beim Schließen
           const topOverlay = () => { const o = [...document.querySelectorAll('div.fixed.inset-0')].filter(el => el.getClientRects().length > 0); return o[o.length - 1] || null; };
           const focusables = (el) => [...el.querySelectorAll('button:not([disabled]), [href], input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter(x => x.getClientRects().length > 0);
@@ -964,8 +1013,8 @@
           });
           let timer = null;
           const start = () => {
-            new MutationObserver(() => { clearTimeout(timer); timer = setTimeout(() => { fix(); syncTrap(); }, 120); }).observe(document.body, { childList: true, subtree: true });
-            fix();
+            new MutationObserver(() => { clearTimeout(timer); timer = setTimeout(() => { fix(); fixClickable(); fixDialogs(); syncTrap(); }, 120); }).observe(document.body, { childList: true, subtree: true });
+            fix(); fixClickable(); fixDialogs();
           };
           if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
         })();
@@ -1027,6 +1076,18 @@
             ),
             actions && React.createElement('div', { className: 'flex max-w-full flex-wrap items-center justify-start gap-2 pt-0.5 sm:justify-end' }, actions)
           );
+        // Wegweiser (Brotkrumen): übergeordnete Ebenen anklickbar, die aktuelle Ebene fett und nicht anklickbar.
+        // Erscheint nur ab der zweiten Ebene; auf Hauptseiten zeigen Seitenleiste und Seitenkopf den Ort.
+        const NwCrumbs = ({ items, label }) => !items || items.length < 2 ? null :
+          React.createElement('nav', { 'aria-label': label, 'data-testid': 'crumbs', 'data-print-hide': 'true', className: 'no-print mb-3 min-w-0' },
+            React.createElement('ol', { className: 'flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 text-sm text-ink-60' },
+              items.map((it, i) => React.createElement('li', { key: i, className: 'flex min-w-0 items-center gap-1' },
+                i > 0 && React.createElement(ChevronRight, { size: 14, 'aria-hidden': true, className: 'shrink-0 text-ink-40' }),
+                i === items.length - 1
+                  ? React.createElement('span', { 'aria-current': 'page', className: 'truncate font-semibold text-ink' }, it.label)
+                  : it.go
+                    ? React.createElement('button', { type: 'button', onClick: it.go, className: 'truncate rounded-sm underline-offset-2 transition-colors duration-fast hover:text-nw-blue hover:underline coarse:py-2' }, it.label)
+                    : React.createElement('span', { className: 'truncate' }, it.label)))));
         const NwPane = ({ className, children, ...rest }) =>
           React.createElement('section', { className: 'rounded-card border border-line bg-white shadow-card ' + (className ? ' ' + className : ''), ...rest }, children);
         const NwPaneHeader = ({ title, meta, actions, icon }) =>
@@ -1880,7 +1941,7 @@
                 React.createElement('div', { className: 'w-full max-w-md rounded-xl border border-line bg-white p-8 shadow-float animate-pop-in' },
                     // Header
                     React.createElement('div', { className: 'mb-6' },
-                        React.createElement('h2', { className: 'flex items-center gap-2 text-lg font-semibold tracking-[-.014em] text-nw-blue' },
+                        React.createElement('h1', { className: 'flex items-center gap-2 text-lg font-semibold tracking-[-.014em] text-nw-blue' },
                             React.createElement(Users, { size: 20, 'aria-hidden': true }),
                             txt.teamAccess
                         ),
@@ -6531,7 +6592,7 @@
                       e('div', { className: 'flex flex-col gap-3' },
                         e('div', { className: 'flex justify-between items-start' },
                           e('div', { className: 'text-ink' },
-                            e('h2', { className: 'text-lg font-semibold tracking-[-.014em] text-nw-blue' }, 
+                            e('h1', { className: 'text-lg font-semibold tracking-[-.014em] text-nw-blue' }, 
                               teamContext.employee?.name || teamContext.existingData?.employeeName || getText(lang, 'Mitarbeiter', 'Collaboratore', 'Employee')
                             ),
                             e('p', { className: 'text-sm text-ink-60' }, 
@@ -6717,9 +6778,18 @@
                     (() => {
                         const nwSum = nwR2(goals.reduce((sum, g) => sum + (parseFloat(g.weight) || 0), 0));
                         const nwOk = Math.abs(nwSum - 100) < 0.01;
-                        return e('div', { 'data-testid': 'goal-weight-sum', className: 'no-print mt-3 hidden items-center justify-end gap-2 text-sm md:flex ' + (nwOk ? 'text-ok' : 'text-warn') },
+                        const nwFmt = (n) => String(nwR2(n)).replace('.', lang === 'en' ? '.' : ',');
+                        // Balken mit Rest (Idee aus dem Vergleich mit GoalTrack Pro): Fehler fallen beim Eingeben auf, nicht erst beim Abschluss
+                        return e('div', { 'data-testid': 'goal-weight-sum', className: 'no-print mt-3 hidden md:block' },
+                          e('div', { className: 'flex flex-wrap items-center justify-end gap-2 text-sm ' + (nwOk ? 'text-ok' : 'text-warn') },
                             e('span', { className: 'font-semibold' }, (lang === 'de' ? 'Summe der Gewichtungen: ' : lang === 'it' ? 'Somma delle ponderazioni: ' : 'Sum of weights: ') + String(nwSum).replace('.', lang === 'en' ? '.' : ',') + ' %'),
-                            !nwOk && e('span', null, lang === 'de' ? '(soll 100 % sein)' : lang === 'it' ? '(deve essere 100 %)' : '(should be 100 %)'));
+                            !nwOk && e('span', null, lang === 'de' ? '(soll 100 % sein)' : lang === 'it' ? '(deve essere 100 %)' : '(should be 100 %)'),
+                            !nwOk && e('span', { 'data-testid': 'goal-weight-rest', className: 'font-medium' }, nwSum < 100
+                              ? (lang === 'de' ? `Rest: ${nwFmt(100 - nwSum)} %` : lang === 'it' ? `Resto: ${nwFmt(100 - nwSum)} %` : `Remaining: ${nwFmt(100 - nwSum)} %`)
+                              : (lang === 'de' ? `${nwFmt(nwSum - 100)} % zu viel` : lang === 'it' ? `${nwFmt(nwSum - 100)} % in eccesso` : `${nwFmt(nwSum - 100)} % too much`))),
+                          e('div', { role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.min(100, Math.max(0, nwSum)), 'aria-label': lang === 'de' ? 'Vergebene Gewichtung' : lang === 'it' ? 'Ponderazione assegnata' : 'Weight assigned',
+                            className: 'ml-auto mt-1.5 h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-nw-grey-40' },
+                            e('div', { className: 'h-full rounded-full transition-[width,background-color] duration-300 ' + (nwOk ? 'bg-nw-green' : nwSum > 100 ? 'bg-traffic-red' : 'bg-nw-blue'), style: { width: Math.min(100, Math.max(0, nwSum)) + '%' } })));
                     })(),
                     
                     e('button', { 
@@ -9066,7 +9136,7 @@
                       e('div', { className: 'flex flex-col gap-3' },
                         e('div', { className: 'flex justify-between items-start' },
                           e('div', { className: 'text-ink' },
-                            e('h2', { className: 'text-lg font-semibold tracking-[-.014em] text-nw-blue' }, 
+                            e('h1', { className: 'text-lg font-semibold tracking-[-.014em] text-nw-blue' }, 
                               teamContext.employee?.name || teamContext.existingData?.employeeName || formData.employee || getText(lang, 'Mitarbeiter', 'Collaboratore', 'Employee')
                             ),
                             e('p', { className: 'text-ink-60 text-sm font-medium' }, 
@@ -11556,6 +11626,48 @@ Weight more important goals higher!`
             setActiveView('dashboard');
           };
           const [detailAreaContext, setDetailAreaContext] = useState('admin'); // Für Detailansicht
+          // ===== Wegweiser: wo bin ich? (nur Anzeige, liest vorhandene Zustände) =====
+          // Übergeordnete Seite eines Bogens oder einer Einzelansicht: die Seite, von der man kam, sonst die fachlich übliche.
+          const nwParentView = () => {
+            if (activeView === 'formular' || activeView === 'zielvereinbarung' || activeView === 'viewSelfAssessment') {
+              if (activeView === 'viewSelfAssessment' && nwSelfViewFrom.current === 'myArea') return 'myArea';
+              const from = navHistory.length ? navHistory[navHistory.length - 1].view : null;
+              if (from === 'hrdashboard' || from === 'teamoverview') return from;
+              return isHRAdmin ? 'hrdashboard' : 'teamoverview';
+            }
+            if (activeView === 'mySelfForMember' || (activeView === 'mySelfReflection' && NW_FEATURES.employeeArea)) return 'myArea';
+            if (activeView === 'detail') return 'list';
+            return null;
+          };
+          const nwViewTitle = () => {
+            const T = (de, it, en) => getText(lang, de, it, en);
+            const m = { dashboard: t.dashboard, guide: T('Anleitung', 'Guida', 'Guide'), list: t.competencies, detail: t.competencies, gpsexplainer: t.gpsExplainer,
+              teamoverview: T('Team-Übersicht', 'Panoramica team', 'Team Overview'), teamcalibration: T('Kalibrierung', 'Calibrazione', 'Calibration'), hrdashboard: 'HR Dashboard',
+              salaryreview: 'Salary Review', goalsdashboard: T('Ziel-Dashboard', 'Dashboard Obiettivi', 'Goals Dashboard'), myArea: T('Mein Bereich', 'La mia area', 'My area'),
+              formular: T('Beurteilung', 'Valutazione', 'Review'), zielvereinbarung: T('Zielvereinbarung', 'Accordo obiettivi', 'Goal agreement'),
+              viewSelfAssessment: T('Selbstreflexion', 'Autovalutazione', 'Self-reflection'), mySelfReflection: T('Selbstreflexion', 'Autovalutazione', 'Self-reflection'), mySelfForMember: T('Selbstreflexion', 'Autovalutazione', 'Self-reflection') };
+            return m[activeView] || '';
+          };
+          const nwCrumbItems = () => {
+            const T = (de, it, en) => getText(lang, de, it, en);
+            const names = { teamoverview: T('Team-Übersicht', 'Panoramica team', 'Team Overview'), hrdashboard: 'HR Dashboard', myArea: T('Mein Bereich', 'La mia area', 'My area'), list: t.competencies };
+            const to = (view, before) => ({ label: names[view], go: async () => { if (!(await confirmLeaveForm())) return; before && before(); setActiveView(view); } });
+            // Bewusst ohne Zugriff auf gespeicherte Bogen-Daten: Name und Jahr stehen direkt darunter im Bogenkopf.
+            const parent = nwParentView();
+            const areaName = (a) => a === 'production' ? T('Produktion & Logistik', 'Produzione & Logistica', 'Production & Logistics') : T('Verwaltung', 'Amministrazione', 'Administration');
+            if (activeView === 'formular') return [to(parent), { label: T('Beurteilung', 'Valutazione', 'Review') }];
+            if (activeView === 'zielvereinbarung') return [to(parent), { label: T('Zielvereinbarung', 'Accordo obiettivi', 'Goal agreement') }];
+            if (activeView === 'viewSelfAssessment') return [to(parent), { label: T('Selbstreflexion', 'Autovalutazione', 'Self-reflection') }];
+            if (activeView === 'mySelfForMember' || (activeView === 'mySelfReflection' && NW_FEATURES.employeeArea)) return [to('myArea', () => { setMyAreaOpen(null); setMyAreaReload(n => n + 1); }), { label: T('Selbstreflexion', 'Autovalutazione', 'Self-reflection') }];
+            if (activeView === 'myArea' && myAreaOpen) return [{ label: names.myArea, go: () => setMyAreaOpen(null) }, { label: (myAreaOpen.kind === 'goals' ? T('Meine Ziele', 'I miei obiettivi', 'My goals') : T('Meine Beurteilung', 'La mia valutazione', 'My review')) + (myAreaOpen.year ? ' ' + myAreaOpen.year : '') }];
+            if (activeView === 'list' && competencyArea) return [{ label: names.list, go: () => setCompetencyArea(null) }, { label: areaName(competencyArea) }];
+            if (activeView === 'detail') { const cd = getActiveCompetencyData(); return [{ label: names.list, go: () => { setCompetencyArea(null); setActiveView('list'); } }, { label: areaName(detailAreaContext), go: () => { setCompetencyArea(detailAreaContext); setActiveView('list'); } }, { label: (cd && (cd.title || cd.name)) || T('Kompetenz', 'Competenza', 'Competency') }]; }
+            if (activeView === 'hrdashboard' && hrSubTab !== 'overview') {
+              const tabs = { calibration: T('Normalverteilung', 'Distribuzione', 'Distribution'), 'rater-bias': 'Rater-Bias', radar: T('Kompetenz-Radar', 'Radar Competenze', 'Competency Radar'), 'goals-dashboard': T('Ziel-Dashboard', 'Dashboard Obiettivi', 'Goals Dashboard'), versions: T('Versionen', 'Versioni', 'Versions'), backup: T('Backup & Restore', 'Backup & Ripristino', 'Backup & Restore'), trash: T('Papierkorb', 'Cestino', 'Trash'), users: T('Benutzer', 'Utenti', 'Users') };
+              return [{ label: names.hrdashboard, go: () => setHrSubTab('overview') }, { label: tabs[hrSubTab] || hrSubTab }];
+            }
+            return [];
+          };
 
           // === FIREBASE AUTH STATE ===
           const [user, setUser] = useState(null);
@@ -14703,6 +14815,8 @@ Weight more important goals higher!`
           
           // Quiz-spezifische States entfernt
           const [lang, setLang] = useState('de'); // 'de' or 'it'
+          // Fenstertitel je Seite (nur Anzeige); steht hier, weil die Sprache erst ab dieser Zeile bekannt ist
+          useEffect(() => { const v = nwViewTitle(); document.title = (v ? v + ' · ' : '') + 'Performance Manager · Niederwieser'; }, [activeView, lang]);
           React.useEffect(() => { document.documentElement.lang = lang; }, [lang]);
           
           // === TERMIN MODAL STATES (App-Level) ===
@@ -15266,11 +15380,11 @@ Weight more important goals higher!`
             showToast(getText(lang, 'Teilen fehlgeschlagen. Bitte erneut versuchen.', 'Condivisione non riuscita.', 'Sharing failed.'), 'error');
           }
         };
-        const nwMemberStatus = (member, teamYear) => {
+        const nwMemberStatus = (member, teamYear, source) => {
             // Beurteilungsjahr Y: Selbstreflexion und Beurteilung für Y, Zielvereinbarung für Y+1
             // (im Jahresgespräch wird Y beurteilt und werden die Ziele für Y+1 vereinbart).
             const nextYear = String(Number(teamYear) + 1);
-            const mine = teamAppraisals.filter(a => a.employeeId === member.id);
+            const mine = (source || teamAppraisals).filter(a => a.employeeId === member.id);
             const appraisals = mine.filter(a => nwIsGoalDoc(a) ? nwDocYear(a) === nextYear : nwCycleYear(a) === teamYear);
             // Bei mehreren Treffern: abgeschlossen vor Entwurf, dann das zuletzt bearbeitete
             const pick = (list) => list.slice().sort((x, y) =>
@@ -16583,7 +16697,7 @@ Best regards`
                     const cell = (...parts) => React.createElement('div', { className: 'flex flex-col items-start gap-1.5' }, ...parts.filter(Boolean));
                     const act = (label, onClick, icon, variant) => React.createElement(NwButton, { size: 'sm', icon, onClick, variant: variant || 'secondary' }, label);
                     const note = (text, tone) => React.createElement('span', { className: 'text-2xs ' + (tone === 'danger' ? 'text-danger' : tone === 'ok' ? 'text-ok' : 'text-ink-60') }, text);
-                    const linkBtn = (label, onClick) => React.createElement('button', { type: 'button', onClick, className: 'text-2xs font-medium text-nw-blue underline-offset-2 hover:underline focus-visible:underline coarse:py-2.5 coarse:text-xs' }, label);
+                    const linkBtn = (label, onClick) => React.createElement('button', { type: 'button', onClick, className: 'inline-flex min-h-6 items-center rounded-sm text-2xs font-medium text-nw-blue underline-offset-2 transition-colors duration-fast hover:underline focus-visible:underline active:text-nw-blue-90 coarse:py-2.5 coarse:text-xs' }, label);
                     const headers = [
                       T('Mitarbeiter', 'Collaboratore', 'Employee'),
                       T(`Selbstreflexion ${teamYear}`, `Autovalutazione ${teamYear}`, `Self-reflection ${teamYear}`),
@@ -17346,8 +17460,8 @@ Best regards`
                       disabled: !scheduleModalDate,
                       className: `flex-1 py-3 rounded-card font-semibold text-white transition-[color,background-color,border-color,opacity,box-shadow,transform] ${
                         scheduleModalDate 
-                          ? 'bg-nw-blue hover:bg-nw-blue shadow-card' 
-                          : 'bg-nw-grey cursor-not-allowed'
+                          ? 'bg-nw-blue hover:bg-nw-blue-90 active:scale-[.98] shadow-card' 
+                          : 'bg-nw-blue opacity-45 cursor-not-allowed'
                       }`
                     }, 
                       React.createElement('span', { className: 'flex items-center justify-center gap-2' },
@@ -17907,7 +18021,7 @@ Best regards`
               },
                 React.createElement('div', { className: 'flex flex-wrap items-center justify-between gap-x-4 gap-y-2 mb-3' },
                   React.createElement('div', { className: 'flex flex-wrap items-center gap-x-3 gap-y-1' },
-                    React.createElement('h2', { className: 'text-lg font-semibold text-nw-blue whitespace-nowrap' }, 'Salary Review ' + new Date().getFullYear()),
+                    React.createElement('h1', { className: 'text-lg font-semibold text-nw-blue whitespace-nowrap' }, 'Salary Review ' + new Date().getFullYear()),
                     React.createElement('span', { 
                       className: 'px-2 py-1 rounded-full text-xs font-medium ' + (userRole.role === 'hr_admin' ? 'bg-nw-blue-12 text-nw-blue' : userRole.role === 'executive' ? 'bg-nw-blue-12 text-nw-blue' : 'bg-white border border-warn/30 text-warn')
                     }, userRole.role === 'hr_admin' ? 'HR Admin' : userRole.role === 'executive' ? 'Executive' : 'Manager'),
@@ -18193,9 +18307,11 @@ Best regards`
                           React.createElement('td', { className: 'px-1 py-2 text-center' },
                             canEdit && React.createElement('button', { 
                               onClick: () => removeFromReview(emp.id), 
-                              className: 'text-nw-grey hover:text-danger transition-colors text-sm', 
+                              type: 'button',
+                              className: 'grid h-7 w-7 place-items-center rounded-md text-ink-60 transition-colors duration-fast hover:bg-danger-bg hover:text-danger coarse:h-10 coarse:w-10', 
+                              'aria-label': getText(lang, 'Aus Gehaltsrunde entfernen', 'Rimuovi dalla revisione salariale', 'Remove from salary review') + ': ' + (emp.name || ''),
                               title: getText(lang, 'Aus Gehaltsrunde entfernen', 'Rimuovi dalla revisione salariale', 'Remove from salary review') 
-                            }, '×')
+                            }, React.createElement(X, { size: 14, 'aria-hidden': true }))
                           )
                         );
                       })
@@ -18769,6 +18885,51 @@ Best regards`
             setTimeout(() => URL.revokeObjectURL(url), 1000);
             try { await hrAudit('user_exported', u, { members: members.length, appraisals: appraisals.length }); } catch (e) { console.error(e); }
             showToast(getText(lang, `Export erstellt: ${members.length} Mitarbeiter, ${appraisals.length} Dokumente`, 'Export creato', 'Export created'), 'success');
+          };
+          // ===== HR: Stand je Führungskraft (nur Anzeige aus vorhandenen Daten) =====
+          // Idee aus dem Vergleich mit GoalTrack Pro (Liste offener Schritte): HR sieht, wo der Prozess hängt und bei wem.
+          const renderHRProcess = () => {
+            const T = (de, it, en) => getText(lang, de, it, en);
+            if (!allCompanyMembers.length) return null;
+            const year = hrYearFilter && hrYearFilter !== 'all' ? String(hrYearFilter) : nwCurrentCycleYear();
+            const next = String(Number(year) + 1);
+            const done = (d) => !!d && (d.status === 'completed' || d.isPdfUpload === true || /_pdf$/.test(String(d.type || '')));
+            const groups = {};
+            allCompanyMembers.forEach(m => { const k = m.userId || ''; (groups[k] = groups[k] || []).push(m); });
+            // Name der Führungskraft: zuerst das Konto, dann der Name aus einer ihrer Unterlagen, zuletzt die Adresse am Mitarbeiter-Eintrag
+            const nameOf = (uid, ms) => { const reg = (registeredUsers || []).find(u => u.uid === uid); const a = allCompanyAppraisals.find(x => x.userId === uid && x.managerName);
+              return (reg && reg.name) || (a && a.managerName) || (ms[0] && ms[0].ownerEmail) || T('Ohne Zuordnung', 'Senza assegnazione', 'Unassigned'); };
+            const rows = Object.entries(groups).map(([uid, ms]) => {
+              const st = ms.map(m => ({ m, s: nwMemberStatus(m, year, allCompanyAppraisals) }));
+              const open = st.filter(x => !done(x.s.review)).map(x => x.m.name).filter(Boolean).sort((a, b) => a.localeCompare(b, 'de'));
+              return { uid, name: nameOf(uid, ms), n: ms.length, self: st.filter(x => done(x.s.self)).length, review: st.filter(x => done(x.s.review)).length, goals: st.filter(x => done(x.s.goals)).length, open };
+            }).sort((a, b) => (a.review / a.n) - (b.review / b.n) || a.name.localeCompare(b.name, 'de'));
+            const total = rows.reduce((acc, r) => ({ n: acc.n + r.n, review: acc.review + r.review }), { n: 0, review: 0 });
+            const cell = (x, n) => React.createElement('td', { className: 'px-4 py-2.5' },
+              React.createElement('div', { className: 'flex items-center gap-2' },
+                React.createElement('span', { className: 'tnum w-10 shrink-0 text-sm ' + (x === n ? 'font-semibold text-ok' : 'text-ink') }, x + '/' + n),
+                React.createElement('span', { 'aria-hidden': true, className: 'hidden h-1.5 w-16 overflow-hidden rounded-full bg-nw-grey-40 sm:block' },
+                  React.createElement('span', { className: 'block h-full rounded-full ' + (x === n ? 'bg-nw-green' : 'bg-nw-blue'), style: { width: (n ? Math.round(x / n * 100) : 0) + '%' } }))));
+            return React.createElement(NwPane, { 'data-testid': 'hr-process' },
+              React.createElement(NwPaneHeader, { title: T('Stand je Führungskraft', 'Stato per responsabile', 'Status by manager'), meta: T(`Beurteilungsjahr ${year}`, `Anno ${year}`, `Review year ${year}`) }),
+              React.createElement('p', { className: 'px-4 pt-3 text-sm text-ink-60' },
+                T(`${total.review} von ${total.n} Beurteilungen sind abgeschlossen. Oben steht, wo am meisten offen ist.`, `${total.review} di ${total.n} valutazioni concluse.`, `${total.review} of ${total.n} reviews are completed. Most open items first.`)),
+              React.createElement('div', { className: 'relative overflow-x-auto p-4 pt-2' },
+                React.createElement('table', { className: 'w-full text-sm', 'data-testid': 'hr-process-table' },
+                  React.createElement('thead', null, React.createElement('tr', { className: 'border-b border-line text-left text-xs text-ink-60' },
+                    [T('Führungskraft', 'Responsabile', 'Manager'), T('Selbstreflexion', 'Autovalutazione', 'Self-reflection'), T('Beurteilung', 'Valutazione', 'Review'), T(`Zielvereinbarung ${next}`, `Obiettivi ${next}`, `Goals ${next}`), T('Beurteilung noch offen bei', 'Valutazione ancora aperta per', 'Review still open for')].map((h, i) =>
+                      React.createElement('th', { key: i, scope: 'col', className: 'px-4 py-2 font-medium' }, h)))),
+                  React.createElement('tbody', null, rows.map(r => React.createElement('tr', { key: r.uid || 'none', className: 'border-b border-line last:border-0 transition-colors duration-fast hover:bg-nw-blue-06' },
+                    React.createElement('td', { className: 'px-4 py-2.5 font-medium text-ink' }, r.name,
+                      React.createElement('div', { className: 'text-xs font-normal text-ink-60' }, T(`${r.n} Mitarbeiter`, `${r.n} collaboratori`, `${r.n} employees`))),
+                    cell(r.self, r.n), cell(r.review, r.n), cell(r.goals, r.n),
+                    React.createElement('td', { className: 'px-4 py-2.5 text-ink-60' }, r.open.length === 0
+                      ? React.createElement(NwChip, { tone: 'ok' }, T('Niemand', 'Nessuno', 'No one'))
+                      : r.open.slice(0, 4).join(', ') + (r.open.length > 4 ? T(` und ${r.open.length - 4} weitere`, ` e altri ${r.open.length - 4}`, ` and ${r.open.length - 4} more`) : ''))
+                  )))
+                )
+              )
+            );
           };
           const renderHRUsers = () => {
             const T = (de, it, en) => getText(lang, de, it, en);
@@ -19357,6 +19518,7 @@ Best regards`
               
               // === CONTENT BASED ON SUB-TAB ===
               hrSubTab === 'overview' && React.createElement(React.Fragment, null,
+              renderHRProcess(),
               React.createElement('div', { className: 'bg-white rounded-card shadow-card border p-6' },
                 React.createElement('h3', { className: 'text-lg font-semibold text-nw-blue mb-4 flex items-center gap-2' },
                   React.createElement(TrendingUp, { size: 20 }),
@@ -26156,15 +26318,10 @@ const renderDashboard = () => {
             // Bereichsauswahl wenn noch kein Bereich gewählt
             if (!competencyArea) {
               return React.createElement('div', { className: "space-y-8 pb-10" },
-                // Header
-                React.createElement('div', { className: "bg-white border border-line shadow-card rounded-card p-6  mb-6 text-center" },
-                  React.createElement('h2', { className: "text-lg font-semibold text-nw-blue mb-2" },
-                    lang === 'de' ? 'Kompetenzen' : lang === 'it' ? 'Competenze' : 'Competencies'
-                  ),
-                  React.createElement('p', { className: "text-ink-60" },
-                    lang === 'de' ? 'Bitte wähle deinen Bereich:' : lang === 'it' ? 'Seleziona la tua area:' : 'Please select your area:'
-                  )
-                ),
+                // Seitenkopf wie auf den anderen Hauptseiten (Abschnitt · Titel · Hinweis)
+                React.createElement(NwPageHeader, { eyebrow: getText(lang, 'Wissen & Hilfe', 'Conoscenze e aiuto', 'Knowledge & help'), icon: Award,
+                  title: lang === 'de' ? 'Kompetenzen' : lang === 'it' ? 'Competenze' : 'Competencies',
+                  meta: lang === 'de' ? 'Bitte wähle deinen Bereich:' : lang === 'it' ? 'Seleziona la tua area:' : 'Please select your area:' }),
                 // Bereichskarten
                 React.createElement('div', { className: "grid md:grid-cols-2 gap-6 max-w-3xl mx-auto" },
                   // Verwaltung/Administration
@@ -26235,7 +26392,7 @@ const renderDashboard = () => {
                     React.createElement(isProduction ? Factory : Briefcase, { size: 24 })
                   ),
                   React.createElement('div', null,
-                    React.createElement('h2', { className: "font-semibold text-nw-blue" },
+                    React.createElement('h1', { className: "font-semibold text-nw-blue" },
                       isProduction 
                         ? (lang === 'de' ? 'Produktion & Logistik' : lang === 'it' ? 'Produzione & Logistica' : 'Production & Logistics')
                         : (lang === 'de' ? 'Verwaltung / Administration' : lang === 'it' ? 'Amministrazione' : 'Administration')
@@ -26384,7 +26541,7 @@ const renderDashboard = () => {
                   React.createElement('div', { className: "flex items-center gap-4 mb-4" },
                     React.createElement('div', { className: `p-3 rounded-card ${isProductionDetail ? 'bg-warn' : 'bg-nw-blue'} text-white` }, React.createElement(compData.icon, { size: 32 })),
                     React.createElement('div', null,
-                      React.createElement('h2', { className: "text-lg font-semibold text-nw-blue" }, compData.title),
+                      React.createElement('h1', { className: "text-lg font-semibold text-nw-blue" }, compData.title),
                       React.createElement('span', { className: `text-xs uppercase tracking-[.07em] font-semibold px-2 py-1 rounded-lg ${isProductionDetail ? 'bg-white border border-warn/30 text-warn' : 'bg-nw-blue-12 text-nw-blue'}` }, 
                         isProductionDetail 
                           ? (lang === 'de' ? 'Produktion & Logistik' : lang === 'it' ? 'Produzione & Logistica' : 'Production & Logistics')
@@ -28350,7 +28507,7 @@ const renderDashboard = () => {
                 e('div', { className: 'sticky top-0 z-10 mb-6 rounded-card border border-line bg-white p-4 shadow-card no-print' },
                   e('div', { className: 'flex flex-col gap-4' },
                     e('div', { className: 'text-ink' },
-                      e('h2', { className: 'text-lg font-semibold text-nw-blue' }, lang === 'de' ? 'Selbstreflexionsbogen' : lang === 'it' ? 'Autovalutazione' : 'Self-Reflection Form'),
+                      e('h1', { className: 'text-lg font-semibold text-nw-blue' }, lang === 'de' ? 'Selbstreflexionsbogen' : lang === 'it' ? 'Autovalutazione' : 'Self-Reflection Form'),
                       e('p', { className: 'text-ink-60 text-sm' }, t.headerSubtitle)
                     ),
                     
@@ -31339,6 +31496,10 @@ const renderDashboard = () => {
               )
             ),
             
+            // Sprunglink für Tastatur und Vorleseprogramme: überspringt die Navigation (ohne die Adresse zu ändern)
+            React.createElement('button', { type: 'button', 'data-testid': 'skip-link', onClick: () => { const m = document.getElementById('nw-main'); if (m) m.focus(); },
+              className: 'no-print sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-nw-blue focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white focus:shadow-float' },
+              getText(lang, 'Zum Inhalt springen', 'Vai al contenuto', 'Skip to content')),
             // === n.Org SHELL 2.0 (design-system.md §16.1): gleiche Zonen, drei Zustände ===
             //   ab 1280 px  Seitenleiste 256 px im Fluss, einklappbar zur schmalen Leiste (84 px)
             //   768–1279 px schmale Leiste als Standard; Aufklappen legt die volle Leiste als Overlay über den Inhalt
@@ -31357,16 +31518,16 @@ const renderDashboard = () => {
                 { eyebrow: T('Arbeitsbereich', 'Area di lavoro', 'Workspace') },
                 { label: t.dashboard, icon: LayoutGrid, active: activeView === 'dashboard', go: open('dashboard') },
                 { eyebrow: T('Mein Team', 'Il mio team', 'My team') },
-                { label: T('Team-Übersicht', 'Panoramica team', 'Team Overview'), icon: Users, active: activeView === 'teamoverview', go: open('teamoverview') },
+                { label: T('Team-Übersicht', 'Panoramica team', 'Team Overview'), icon: Users, active: activeView === 'teamoverview' || nwParentView() === 'teamoverview', go: open('teamoverview') },
                 teamMembers.length > 0 && { label: T('Kalibrierung', 'Calibrazione', 'Calibration'), icon: Scale, active: activeView === 'teamcalibration', go: open('teamcalibration') },
                 isHRAdmin && { eyebrow: 'HR Admin' },
-                isHRAdmin && { label: 'HR Dashboard', icon: Building2, active: activeView === 'hrdashboard', go: leave(() => setActiveView('hrdashboard')) },
+                isHRAdmin && { label: 'HR Dashboard', icon: Building2, active: activeView === 'hrdashboard' || nwParentView() === 'hrdashboard', go: leave(() => setActiveView('hrdashboard')) },
                 !isHRAdmin && salaryReviewUserRole && (salaryReviewUserRole.accessSalary || salaryReviewUserRole.accessGoals) && { eyebrow: salaryReviewUserRole.role === 'executive' ? 'Executive Access' : 'Manager Access' },
                 (isHRAdmin || salaryReviewUserRole?.accessSalary) && { label: 'Salary Review', icon: TrendingUp, active: activeView === 'salaryreview', go: leave(() => setActiveView('salaryreview')) },
                 (isHRAdmin || salaryReviewUserRole?.accessGoals) && { label: T('Ziel-Dashboard', 'Dashboard Obiettivi', 'Goals Dashboard'), icon: Target, active: activeView === 'goalsdashboard', go: leave(() => setActiveView('goalsdashboard')) },
                 { eyebrow: T('Für mich', 'Per me', 'For me') },
                 NW_FEATURES.employeeArea
-                  ? { label: T('Mein Bereich', 'La mia area', 'My area'), icon: User, active: activeView === 'myArea' || activeView === 'mySelfForMember' || activeView === 'mySelfReflection', go: leave(() => { setMyAreaOpen(null); setMyAreaReload(n => n + 1); setActiveView('myArea'); }) }
+                  ? { label: T('Mein Bereich', 'La mia area', 'My area'), icon: User, active: activeView === 'myArea' || nwParentView() === 'myArea', go: leave(() => { setMyAreaOpen(null); setMyAreaReload(n => n + 1); setActiveView('myArea'); }) }
                   : { label: T('Meine Selbstreflexion', 'La mia autovalutazione', 'My Self-Reflection'), icon: User, active: activeView === 'mySelfReflection', go: leave(() => setActiveView('mySelfReflection')) },
                 { eyebrow: T('Wissen & Hilfe', 'Conoscenze e aiuto', 'Knowledge & help') },
                 { label: T('Anleitung', 'Guida', 'Guide'), icon: BookOpen, active: activeView === 'guide', go: leave(() => setActiveView('guide')) },
@@ -31509,7 +31670,7 @@ const renderDashboard = () => {
                   React.createElement('div', { role: 'dialog', 'aria-modal': 'true', 'aria-label': T('Navigation', 'Navigazione', 'Navigation'), className: 'h-full w-[256px] p-3 pr-0 ' + (navClosing ? 'animate-drawer-out-left' : 'animate-drawer-in-left') }, fullCard('overlay'))));
               return React.createElement('aside', { className: 'sticky top-0 z-20 h-screen w-[256px] shrink-0 p-3 pr-0' }, fullCard('flow'));
             })(),
-            React.createElement('main', { className: "min-w-0 flex-1 overflow-y-auto md:h-screen px-3 xs:px-4 md:px-6 2xl:px-8 pt-5 pb-10 md:pb-20" },
+            React.createElement('main', { id: 'nw-main', tabIndex: -1, className: "min-w-0 flex-1 overflow-y-auto md:h-screen px-3 xs:px-4 md:px-6 2xl:px-8 pt-5 pb-10 md:pb-20 focus:outline-none" },
               // X1: bestehende Konten bestätigen ihre E-Mail-Adresse einmalig (Hinweis, sperrt nicht)
               nwVerifyHint && user && !user.isAnonymous && !guestMode && React.createElement('div', { role: 'status', 'data-testid': 'verify-hint', className: 'no-print mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3.5 py-2.5 text-sm text-ink' },
                 React.createElement('span', { className: 'min-w-0 flex-1' },
@@ -31527,6 +31688,7 @@ const renderDashboard = () => {
                   React.createElement(NwButton, { size: 'sm', variant: 'secondary', icon: ArrowLeft, onClick: goBack, disabled: navHistory.length === 0, title: getText(lang, 'Eine Seite zurück', 'Una pagina indietro', 'Back one page') }, getText(lang, 'Zurück', 'Indietro', 'Back')),
                   activeView !== 'dashboard' && React.createElement(NwButton, { size: 'sm', variant: 'ghost', icon: Home, onClick: goHome, title: getText(lang, 'Zum Dashboard', 'Alla dashboard', 'To the dashboard') }, getText(lang, 'Start', 'Inizio', 'Start'))
                 ),
+                React.createElement(NwCrumbs, { items: nwCrumbItems(), label: getText(lang, 'Du bist hier', 'Ti trovi qui', 'You are here') }),
                 activeView === 'dashboard' && renderDashboard(),
                 activeView === 'guide' && renderGuide(),
                 activeView === 'list' && renderCompetencyList(),

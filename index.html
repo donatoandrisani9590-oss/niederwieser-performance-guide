@@ -2174,6 +2174,36 @@
         // Zeigt eine abgeschlossene Zielvereinbarung oder die freigegebene Fassung einer Beurteilung (sharedSnapshot).
         // Nur lesen, ändert keine Daten. Beschriftungen kommen aus denselben Texten wie die Bögen.
         const nwNameKey = (name) => String(name || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).sort().join(' ');
+        // „Zugänge vorbereiten“ (nur HR, Schalter userAdmin): Adress-Vorschlag nach Firmenmuster,
+        // erster Buchstabe des Vornamens + Punkt + Nachname + Firmen-Domain. Nur ein Vorschlag: HR bestätigt jede
+        // Adresse einzeln. Kein Vorschlag, wenn nur ein Namensteil hinterlegt ist.
+        const nwSuggestEmail = (name) => {
+          const raw = String(name || '').trim();
+          const fold = (x) => String(x || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+            .normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z-]/g, '');
+          let first = '', last = '';
+          if (raw.includes(',')) { const parts = raw.split(','); last = parts[0]; first = parts.slice(1).join(' ').trim().split(/\s+/)[0]; }
+          else { const parts = raw.split(/\s+/).filter(Boolean); if (parts.length < 2) return ''; first = parts[0]; last = parts.slice(1).join(''); }
+          const f = fold(first), l = fold(last);
+          return f && l ? f[0] + '.' + l + '@' + NW_ALLOWED_EMAIL_DOMAINS[0] : '';
+        };
+        // Zugang für eine Person anlegen. Eigene, getrennte App-Instanz ohne gespeicherte Sitzung: die Anmeldung der
+        // HR-Person bleibt unberührt. Das Zufallspasswort wird nirgends gespeichert oder angezeigt; die Person legt ihr
+        // Passwort über den Einladungs-Link selbst fest.
+        const nwCreateAccountFor = async (email, displayName) => {
+          const nwApp2 = firebase.initializeApp(firebaseConfig, 'nw-hr-create-' + Date.now());
+          try {
+            const nwAuth2 = nwApp2.auth();
+            await nwAuth2.setPersistence(firebase.auth.Auth.Persistence.NONE);
+            const bytes = new Uint8Array(24); crypto.getRandomValues(bytes);
+            const nwCred = await nwAuth2.createUserWithEmailAndPassword(email, Array.from(bytes, b => b.toString(36).padStart(2, '0')).join('') + 'aA1!');
+            if (nwCred.user && displayName) await nwCred.user.updateProfile({ displayName });
+            await nwAuth2.signOut();
+          } finally {
+            // Aufräumen ohne darauf zu warten: Das Schließen kann hängen und darf den Lauf nicht aufhalten.
+            try { nwApp2.delete().catch(e => console.warn('Zweite App-Instanz nicht geschlossen:', e)); } catch (e) { console.warn('Zweite App-Instanz nicht geschlossen:', e); }
+          }
+        };
         const nwFmtDate = (raw, lang) => { if (!raw) return ''; const d = new Date(raw); return isNaN(d) ? '' : d.toLocaleDateString(lang === 'it' ? 'it-IT' : lang === 'en' ? 'en-GB' : 'de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }); };
         const NwDocReader = ({ lang, doc, kind, year, onBack, onPdf, extra }) => {
           const T = (de, it, en) => getText(lang, de, it, en);
@@ -12648,6 +12678,11 @@ Weight more important goals higher!`
           const [hrUsers, setHrUsers] = useState([]); // Phase 3: Konten aus registeredUsers (nur HR, Schalter userAdmin)
           const [hrUsersSearch, setHrUsersSearch] = useState('');
           const [hrUsersFilter, setHrUsersFilter] = useState('all'); // all | team | noteam | disabled
+          const [hrUsersMode, setHrUsersMode] = useState('accounts'); // accounts | access (Zugänge vorbereiten)
+          const [hrAccessFilter, setHrAccessFilter] = useState('all'); // all | ready | missing | conflict | account
+          const [hrAccessSearch, setHrAccessSearch] = useState('');
+          const [hrAccessBusy, setHrAccessBusy] = useState(null); // { label, done, total } während eines Sammel-Laufs
+          const [hrShareYear, setHrShareYear] = useState('');
           const [hrSubTab, setHrSubTab] = useState('overview'); // 'overview', 'calibration', 'rater-bias'
           
           // NEU: State für aufgeklappte Beurteilung in Versions-Tab
@@ -15194,6 +15229,25 @@ Weight more important goals higher!`
         // Nur neue, optionale Felder; bestehende Felder bleiben unberührt. Beim Teilen wird eine Lese-Fassung
         // (sharedSnapshot) gespeichert: Der Mitarbeiter sieht genau das Geteilte, auch wenn später noch
         // geändert wird. Jede Freigabe und Rücknahme landet im Protokoll (auditLog).
+        // Der eigentliche Schreibvorgang (ohne Nachfrage und Meldung): einzeln und für die Sammel-Freigabe durch HR.
+        const nwSaveMemberEmail = async (member, email) => {
+                const now = new Date().toISOString();
+                await db.collection('teamMembers').doc(member.id).update({ email, emailAddedAt: now, emailAddedBy: (user && user.email) || '' });
+                try { // Protokoll: Fehler hier darf die eigentliche Aktion nicht als fehlgeschlagen melden
+                  await db.collection('auditLog').add({ at: now, by: (user && user.email) || '', byUid: (user && user.uid) || '', action: 'member_email_added', target: 'teamMembers/' + member.id });
+                } catch (auditErr) { console.warn('Protokoll nicht gespeichert:', auditErr); }
+        };
+        const nwShareWrite = async (member, docItem, share) => {
+          const now = new Date().toISOString();
+          const { versionHistory, sharedSnapshot, id, ...rest } = docItem;
+          const update = share
+            ? { sharedWithEmployee: true, sharedWithEmployeeAt: now, sharedWithEmployeeBy: (user && user.email) || '', sharedEmployeeEmail: String(member.email).toLowerCase(), sharedSnapshot: JSON.parse(JSON.stringify(rest)) }
+            : { sharedWithEmployee: false, sharedRevokedAt: now, sharedRevokedBy: (user && user.email) || '' };
+          await db.collection('teamAppraisals').doc(docItem.id).update(update);
+          try { // Protokoll: Fehler hier darf die eigentliche Aktion nicht als fehlgeschlagen melden
+            await db.collection('auditLog').add({ at: now, by: (user && user.email) || '', byUid: (user && user.uid) || '', action: share ? 'share_with_employee' : 'unshare_with_employee', target: docItem.id, employeeId: member.id, docType: docItem.type || 'review' });
+          } catch (auditErr) { console.warn('Protokoll nicht gespeichert:', auditErr); }
+        };
         const shareWithEmployee = async (member, docItem, share) => {
           if (!docItem || !docItem.id) return;
           const label = docItem.type === 'goals' ? getText(lang, 'Zielvereinbarung', 'Accordo obiettivi', 'Goal agreement') : getText(lang, 'Beurteilung', 'Valutazione', 'Review');
@@ -15204,16 +15258,8 @@ Weight more important goals higher!`
               `Condividere ${label} con ${member.name}?\n\n${member.name} vedrà una versione di sola lettura. Puoi annullare in qualsiasi momento.`,
               `Share ${label} with ${member.name}?\n\n${member.name} will see a read-only version. You can revoke this at any time.`), { okLabel: getText(lang, 'Teilen', 'Condividi', 'Share') })))) return;
           } else if (!(await nwConfirm(nwFromText(getText(lang, `Teilen zurücknehmen? ${member.name} sieht die ${label} danach nicht mehr.`, `Annullare la condivisione? ${member.name} non la vedrà più.`, `Revoke sharing? ${member.name} will no longer see it.`), { okLabel: getText(lang, 'Teilen zurücknehmen', 'Annulla condivisione', 'Revoke sharing') })))) return;
-          const now = new Date().toISOString();
-          const { versionHistory, sharedSnapshot, id, ...rest } = docItem;
-          const update = share
-            ? { sharedWithEmployee: true, sharedWithEmployeeAt: now, sharedWithEmployeeBy: (user && user.email) || '', sharedEmployeeEmail: String(member.email).toLowerCase(), sharedSnapshot: JSON.parse(JSON.stringify(rest)) }
-            : { sharedWithEmployee: false, sharedRevokedAt: now, sharedRevokedBy: (user && user.email) || '' };
           try {
-            await db.collection('teamAppraisals').doc(docItem.id).update(update);
-            try { // Protokoll: Fehler hier darf die eigentliche Aktion nicht als fehlgeschlagen melden
-              await db.collection('auditLog').add({ at: now, by: (user && user.email) || '', byUid: (user && user.uid) || '', action: share ? 'share_with_employee' : 'unshare_with_employee', target: docItem.id, employeeId: member.id, docType: docItem.type || 'review' });
-            } catch (auditErr) { console.warn('Protokoll nicht gespeichert:', auditErr); }
+            await nwShareWrite(member, docItem, share);
             showToast(share ? getText(lang, `${label} mit ${member.name} geteilt`, 'Condiviso', 'Shared') : getText(lang, 'Teilen zurückgenommen', 'Condivisione annullata', 'Sharing revoked'), 'success');
           } catch (err) {
             console.error('Teilen fehlgeschlagen:', err);
@@ -16287,11 +16333,7 @@ Best regards`
                 return;
               }
               try {
-                const now = new Date().toISOString();
-                await db.collection('teamMembers').doc(member.id).update({ email, emailAddedAt: now, emailAddedBy: (user && user.email) || '' });
-                try { // Protokoll: Fehler hier darf die eigentliche Aktion nicht als fehlgeschlagen melden
-                  await db.collection('auditLog').add({ at: now, by: (user && user.email) || '', byUid: (user && user.uid) || '', action: 'member_email_added', target: 'teamMembers/' + member.id });
-                } catch (auditErr) { console.warn('Protokoll nicht gespeichert:', auditErr); }
+                await nwSaveMemberEmail(member, email);
                 showToast(getText(lang, `E-Mail für ${member.name} gespeichert`, 'E-mail salvata', 'Email saved'), 'success');
               } catch (e) {
                 console.error('E-Mail speichern fehlgeschlagen:', e);
@@ -18453,6 +18495,231 @@ Best regards`
               showToast(getText(lang, 'Reset-Mail konnte nicht gesendet werden. Bitte prüfe die E-Mail-Adresse.', 'Invio non riuscito.', 'Could not send reset email.'), 'error');
             }
           };
+          // ===== „Zugänge vorbereiten“ (nur HR, Schalter userAdmin) =====
+          // Liest die Mitarbeiter-Einträge und die Konten, schlägt fehlende Adressen vor, legt Konten an und lädt ein.
+          // Geschrieben werden nur neue, optionale Felder (accountExists, accountCreatedAt/By, accountInvitedAt/By) und
+          // eine fehlende E-Mail-Adresse; eine vorhandene Adresse wird nie überschrieben.
+          const hrAccessRows = () => {
+            const accounts = new Set(hrUsers.map(u => String(u.email || '').toLowerCase()).filter(Boolean));
+            const byEmail = {};
+            allCompanyMembers.forEach(m => { const em = String(m.email || '').trim().toLowerCase(); if (em) (byEmail[em] = byEmail[em] || []).push(m); });
+            return allCompanyMembers.map(m => {
+              const email = String(m.email || '').trim().toLowerCase();
+              const suggestion = nwSuggestEmail(m.name);
+              const same = email ? byEmail[email] : [];
+              let status;
+              if (!email) status = 'missing';
+              else if (new Set(same.map(x => nwNameKey(x.name))).size > 1) status = 'conflict';
+              else if (!nwEmailDomainOk(email)) status = 'foreign';
+              else if (accounts.has(email) || same.some(x => x.accountExists === true)) status = 'account';
+              else status = 'ready';
+              const invitedAt = same.map(x => x.accountInvitedAt).filter(Boolean).sort().pop() || '';
+              return { m, email, suggestion, status, invitedAt, same, differs: !!email && !!suggestion && email !== suggestion && nwEmailDomainOk(email) };
+            });
+          };
+          const hrAccessConfirmEmail = async (r) => {
+            if (r.email) return;
+            const input = await nwPrompt({ title: getText(lang, `E-Mail-Adresse von ${r.m.name}`, `Indirizzo e-mail di ${r.m.name}`, `Email address of ${r.m.name}`),
+              text: r.suggestion
+                ? getText(lang, 'Vorschlag nach dem Firmenmuster. Bitte prüfen und bei Bedarf ändern, erst dann speichern.', 'Proposta secondo lo schema aziendale. Controlla prima di salvare.', 'Suggested from the company pattern. Please check before saving.')
+                : getText(lang, 'Für diesen Eintrag ist nur ein Namensteil hinterlegt, deshalb gibt es keinen Vorschlag.', 'Nessuna proposta: nome incompleto.', 'No suggestion: the name is incomplete.'),
+              label: getText(lang, 'E-Mail-Adresse', 'Indirizzo e-mail', 'Email address'), type: 'email', value: r.suggestion, okLabel: getText(lang, 'Speichern', 'Salva', 'Save') });
+            if (input === null) return;
+            const email = input.trim().toLowerCase();
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showToast(getText(lang, 'Das ist keine gültige E-Mail-Adresse – nichts gespeichert.', 'Indirizzo e-mail non valido – nulla salvato.', 'Not a valid email address – nothing saved.'), 'warning'); return; }
+            const taken = allCompanyMembers.find(x => x.id !== r.m.id && String(x.email || '').trim().toLowerCase() === email && nwNameKey(x.name) !== nwNameKey(r.m.name));
+            if (taken) { showToast(getText(lang, `Diese Adresse gehört schon zu ${taken.name} – nichts gespeichert.`, `Indirizzo già usato da ${taken.name} – nulla salvato.`, `This address already belongs to ${taken.name} – nothing saved.`), 'warning'); return; }
+            try {
+              await nwSaveMemberEmail(r.m, email);
+              showToast(getText(lang, `E-Mail für ${r.m.name} gespeichert`, 'E-mail salvata', 'Email saved'), 'success');
+            } catch (err) {
+              console.error('E-Mail speichern fehlgeschlagen:', err);
+              showToast(getText(lang, 'Speichern fehlgeschlagen. Bitte erneut versuchen.', 'Salvataggio non riuscito.', 'Saving failed.'), 'error');
+            }
+          };
+          // Ein Konto je Adresse: gehört die Adresse zu mehreren Einträgen derselben Person, werden alle markiert.
+          const hrAccessMark = async (r, fields, action) => {
+            for (const x of r.same) await db.collection('teamMembers').doc(x.id).update(fields);
+            try { await db.collection('auditLog').add({ at: new Date().toISOString(), by: (user && user.email) || '', byUid: (user && user.uid) || '', action, target: 'teamMembers/' + r.m.id, targetEmail: r.email }); }
+            catch (auditErr) { console.warn('Protokoll nicht gespeichert:', auditErr); }
+          };
+          const hrAccessCreateOne = async (r) => {
+            const now = new Date().toISOString();
+            try {
+              await nwCreateAccountFor(r.email, r.m.name);
+              await hrAccessMark(r, { accountExists: true, accountCreatedAt: now, accountCreatedBy: (user && user.email) || '' }, 'account_created');
+              return 'created';
+            } catch (err) {
+              if (err && err.code === 'auth/email-already-in-use') { await hrAccessMark(r, { accountExists: true }, 'account_found'); return 'exists'; }
+              throw err;
+            }
+          };
+          const hrAccessInviteOne = async (r) => {
+            await auth.sendPasswordResetEmail(r.email);
+            await hrAccessMark(r, { accountInvitedAt: new Date().toISOString(), accountInvitedBy: (user && user.email) || '' }, 'account_invited');
+          };
+          // Sammel-Lauf: nacheinander, je Adresse nur einmal, bricht bei einer Sperre des Anbieters sauber ab.
+          const hrAccessRun = async (rows, kind) => {
+            const seen = new Set();
+            const list = rows.filter(r => !seen.has(r.email) && seen.add(r.email));
+            if (list.length === 0) return;
+            const create = kind === 'create';
+            const one = list.length === 1 ? list[0] : null;
+            const ok = await nwConfirm(nwFromText(create
+              ? getText(lang,
+                  (one ? `Konto für ${one.m.name} (${one.email}) anlegen?` : `${list.length} Konten anlegen?`) + `\n\nEs wird noch keine E-Mail verschickt. Die Konten haben ein Zufallspasswort, das niemand kennt. Erst mit der Einladung legt jede Person ihr Passwort selbst fest.`,
+                  one ? `Creare l'account per ${one.m.name}?` : `Creare ${list.length} account?`, one ? `Create the account for ${one.m.name}?` : `Create ${list.length} accounts?`)
+              : getText(lang,
+                  (one ? `Einladung an ${one.email} senden?` : `${list.length} Einladungen senden?`) + `\n\n${one ? one.m.name + ' bekommt' : 'Jede Person bekommt'} jetzt eine E-Mail mit einem Link, über den das eigene Passwort festgelegt wird. Danach ist die Anmeldung mit der Firmen-Adresse möglich.`,
+                  one ? `Inviare l'invito a ${one.email}?` : `Inviare ${list.length} inviti?`, one ? `Send the invitation to ${one.email}?` : `Send ${list.length} invitations?`),
+              { okLabel: create ? getText(lang, one ? 'Konto anlegen' : 'Konten anlegen', 'Crea', 'Create') : getText(lang, one ? 'Einladung senden' : 'Einladungen senden', 'Invia', 'Send') }));
+            if (!ok) return;
+            let done = 0, existed = 0, failed = 0, stopped = false;
+            setHrAccessBusy({ label: create ? getText(lang, 'Konten werden angelegt', 'Creazione account', 'Creating accounts') : getText(lang, 'Einladungen werden gesendet', 'Invio inviti', 'Sending invitations'), done: 0, total: list.length });
+            try {
+              for (const r of list) {
+                try {
+                  if (create) { if ((await hrAccessCreateOne(r)) === 'exists') existed++; else done++; }
+                  else { await hrAccessInviteOne(r); done++; }
+                } catch (err) {
+                  console.error(create ? 'Konto anlegen fehlgeschlagen:' : 'Einladung fehlgeschlagen:', err);
+                  failed++;
+                  if (err && /too-many-requests|quota-exceeded|operation-not-allowed|network-request-failed/.test(String(err.code || ''))) { stopped = true; break; }
+                }
+                setHrAccessBusy(b => b && { ...b, done: done + existed + failed });
+              }
+            } finally { setHrAccessBusy(null); }
+            const rest = list.length - done - existed - failed;
+            const parts = [create ? getText(lang, `${done} angelegt`, `${done} creati`, `${done} created`) : getText(lang, `${done} gesendet`, `${done} inviati`, `${done} sent`)];
+            if (existed) parts.push(getText(lang, `${existed} gab es schon`, `${existed} già esistenti`, `${existed} already existed`));
+            if (failed) parts.push(getText(lang, `${failed} fehlgeschlagen`, `${failed} non riusciti`, `${failed} failed`));
+            if (stopped) parts.push(getText(lang, `abgebrochen, ${rest} offen. Der Anbieter begrenzt die Anzahl je Stunde, bitte später fortsetzen`, `interrotto, ${rest} in sospeso`, `stopped, ${rest} open`));
+            showToast(parts.join(', ') + '.', failed || stopped ? 'warning' : 'success');
+          };
+          // Sammel-Freigabe: abgeschlossene Beurteilungen eines Jahres auf einmal freigeben. Entwürfe, bereits geteilte
+          // und ausdrücklich zurückgenommene Freigaben bleiben unberührt; ohne E-Mail-Adresse ist keine Freigabe möglich.
+          const hrShareCandidates = (year) => {
+            const out = { ready: [], noEmail: [], revoked: 0, shared: 0 };
+            allCompanyAppraisals.forEach(a => {
+              if (a.type !== 'review' || a.status !== 'completed' || nwCycleYear(a) !== year) return;
+              if (a.sharedWithEmployee === true) { out.shared++; return; }
+              if (a.sharedRevokedAt) { out.revoked++; return; }
+              const m = allCompanyMembers.find(x => x.id === a.employeeId);
+              if (m && String(m.email || '').trim()) out.ready.push({ a, m }); else out.noEmail.push({ a, m });
+            });
+            return out;
+          };
+          const hrShareYearRun = async (year) => {
+            const c = hrShareCandidates(year);
+            if (c.ready.length === 0) return;
+            if (!(await nwConfirm(nwFromText(getText(lang,
+              `${c.ready.length} abgeschlossene Beurteilungen ${year} freigeben?\n\nJede Person sieht danach ihre eigene Beurteilung schreibgeschützt in „Mein Bereich“. Entwürfe werden nie freigegeben. Jede Freigabe lässt sich einzeln zurücknehmen.` +
+                (c.noEmail.length ? `\n\n${c.noEmail.length} Beurteilungen bleiben offen, weil beim Mitarbeiter keine E-Mail-Adresse steht.` : '') +
+                (c.revoked ? `\n\n${c.revoked} zurückgenommene Freigaben bleiben zurückgenommen.` : ''),
+              `Condividere ${c.ready.length} valutazioni ${year}?`, `Share ${c.ready.length} completed reviews ${year}?`),
+              { okLabel: getText(lang, `${c.ready.length} freigeben`, 'Condividi', 'Share') })))) return;
+            let done = 0, failed = 0;
+            setHrAccessBusy({ label: getText(lang, 'Beurteilungen werden freigegeben', 'Condivisione', 'Sharing reviews'), done: 0, total: c.ready.length });
+            try {
+              for (const { a, m } of c.ready) {
+                try { await nwShareWrite(m, a, true); done++; } catch (err) { console.error('Freigeben fehlgeschlagen:', err); failed++; }
+                setHrAccessBusy(b => b && { ...b, done: done + failed });
+              }
+            } finally { setHrAccessBusy(null); }
+            showToast(getText(lang, `${done} Beurteilungen ${year} freigegeben` + (failed ? `, ${failed} fehlgeschlagen` : '') + '.', `${done} condivise.`, `${done} shared.`), failed ? 'warning' : 'success');
+          };
+          const renderHRAccess = () => {
+            const T = (de, it, en) => getText(lang, de, it, en);
+            const fmt = (d) => { if (!d) return ''; const x = new Date(d); return isNaN(x) ? '' : x.toLocaleDateString(lang === 'it' ? 'it-IT' : lang === 'en' ? 'en-GB' : 'de-DE'); };
+            const rows = hrAccessRows();
+            const is = (r, f) => f === 'all' || (f === 'ready' && r.status === 'ready') || (f === 'missing' && r.status === 'missing') || (f === 'conflict' && (r.status === 'conflict' || r.status === 'foreign')) || (f === 'account' && r.status === 'account');
+            const count = (f) => rows.filter(r => is(r, f)).length;
+            const q = hrAccessSearch.trim().toLowerCase();
+            const shown = rows.filter(r => is(r, hrAccessFilter)).filter(r => !q || String(r.m.name || '').toLowerCase().includes(q) || r.email.includes(q))
+              .sort((a, b) => String(a.m.name || '').localeCompare(String(b.m.name || ''), 'de'));
+            const ready = rows.filter(r => r.status === 'ready');
+            const toInvite = rows.filter(r => r.status === 'account' && !r.invitedAt && r.same.some(x => x.accountCreatedAt));
+            const uniq = (list) => new Set(list.map(r => r.email)).size;
+            const busy = !!hrAccessBusy;
+            const chip = (r) => r.status === 'missing' ? React.createElement(NwChip, { tone: 'warn' }, T('E-Mail fehlt', 'E-mail mancante', 'Email missing'))
+              : r.status === 'conflict' ? React.createElement(NwChip, { tone: 'danger' }, T('Adresse mehrfach vergeben', 'Indirizzo duplicato', 'Address used twice'))
+              : r.status === 'foreign' ? React.createElement(NwChip, { tone: 'neutral' }, T('Keine Firmen-Adresse', 'Non aziendale', 'Not a company address'))
+              : r.status === 'account' ? React.createElement(NwChip, { tone: 'ok' }, r.invitedAt ? T('Eingeladen am ', 'Invitato il ', 'Invited on ') + fmt(r.invitedAt) : T('Konto vorhanden', 'Account presente', 'Account exists'))
+              : React.createElement(NwChip, { tone: 'brand' }, T('Bereit', 'Pronto', 'Ready'));
+            const years = Array.from(new Set(allCompanyAppraisals.filter(a => a.type === 'review' && a.status === 'completed').map(a => nwCycleYear(a)).filter(Boolean))).sort().reverse();
+            const shareYear = hrShareYear && years.includes(hrShareYear) ? hrShareYear : (years.find(y => y < nwCurrentCycleYear()) || years[0] || '');
+            const sc = shareYear ? hrShareCandidates(shareYear) : null;
+            const inputCls = 'rounded-lg border border-line bg-white text-ink placeholder:text-ink-60 h-9 coarse:h-11 text-sm px-3 transition-[border-color,box-shadow] duration-fast focus:border-nw-blue focus:shadow-[0_0_0_3px_#F2F3F8] focus:outline-none';
+            return React.createElement('div', { className: 'space-y-4', 'data-testid': 'hr-access' },
+              hrAccessBusy && React.createElement('div', { role: 'status', 'aria-live': 'polite', 'data-testid': 'hr-access-busy', className: 'rounded-card border border-nw-blue-12 bg-nw-blue-06 px-4 py-3 text-sm text-nw-blue' },
+                hrAccessBusy.label + ': ' + hrAccessBusy.done + ' / ' + hrAccessBusy.total),
+              React.createElement(NwPane, null,
+                React.createElement(NwPaneHeader, { title: T('Zugänge vorbereiten', 'Preparare gli accessi', 'Prepare access') }),
+                React.createElement('div', { className: 'p-4 space-y-3' },
+                  React.createElement('p', { className: 'text-sm text-ink-60' },
+                    T('In drei Schritten: 1. Adresse je Mitarbeiter prüfen, 2. Konto anlegen (noch ohne E-Mail), 3. Einladung senden. Mit der Einladung legt jede Person ihr Passwort selbst fest und findet danach ihre Unterlagen in „Mein Bereich“.',
+                      'In tre passi: 1. verificare l’indirizzo, 2. creare l’account, 3. inviare l’invito.',
+                      'Three steps: 1. check the address, 2. create the account (no email yet), 3. send the invitation.')),
+                  React.createElement('div', { className: 'flex flex-wrap items-end gap-3' },
+                    React.createElement('div', { className: 'min-w-[220px] flex-1' },
+                      React.createElement('label', { htmlFor: 'hr-access-search', className: 'block text-xs font-medium text-ink-60 mb-1' }, T('Suche', 'Cerca', 'Search')),
+                      React.createElement('input', { id: 'hr-access-search', type: 'search', value: hrAccessSearch, onChange: (ev) => setHrAccessSearch(ev.target.value), placeholder: T('Name oder E-Mail', 'Nome o e-mail', 'Name or email'), className: inputCls + ' w-full' })),
+                    React.createElement(NwSegmented, { ariaLabel: T('Einträge filtern', 'Filtra', 'Filter entries'), className: 'max-w-full overflow-x-auto', value: hrAccessFilter, onChange: setHrAccessFilter, options: [
+                      { value: 'all', label: T('Alle', 'Tutti', 'All') + ' (' + count('all') + ')' },
+                      { value: 'missing', label: T('E-Mail fehlt', 'E-mail mancante', 'Email missing') + ' (' + count('missing') + ')' },
+                      { value: 'conflict', label: T('Zu klären', 'Da chiarire', 'To clarify') + ' (' + count('conflict') + ')' },
+                      { value: 'ready', label: T('Bereit', 'Pronti', 'Ready') + ' (' + count('ready') + ')' },
+                      { value: 'account', label: T('Konto vorhanden', 'Con account', 'Has account') + ' (' + count('account') + ')' },
+                    ] })),
+                  React.createElement('div', { className: 'flex flex-wrap gap-2' },
+                    React.createElement(NwButton, { variant: 'primary', size: 'sm', disabled: busy || ready.length === 0, onClick: () => hrAccessRun(ready, 'create') }, T(`Alle bereiten Konten anlegen (${uniq(ready)})`, `Crea tutti (${uniq(ready)})`, `Create all ready accounts (${uniq(ready)})`)),
+                    React.createElement(NwButton, { variant: 'secondary', size: 'sm', disabled: busy || toInvite.length === 0, onClick: () => hrAccessRun(toInvite, 'invite') }, T(`Einladungen senden (${uniq(toInvite)})`, `Invia inviti (${uniq(toInvite)})`, `Send invitations (${uniq(toInvite)})`)))
+                ),
+                React.createElement('div', { className: 'relative overflow-x-auto' },
+                  React.createElement('table', { className: 'w-full text-sm', 'data-testid': 'hr-access-table' },
+                    React.createElement('thead', null, React.createElement('tr', { className: 'border-b border-line text-left text-xs text-ink-60' },
+                      [T('Mitarbeiter', 'Collaboratore', 'Employee'), T('E-Mail', 'E-mail', 'Email'), T('Status', 'Stato', 'Status'), ''].map((h, i) =>
+                        React.createElement('th', { key: i, scope: 'col', className: 'px-4 py-2 font-medium' }, h || React.createElement('span', { className: 'sr-only' }, T('Aktionen', 'Azioni', 'Actions')))))),
+                    React.createElement('tbody', null,
+                      shown.length === 0 && React.createElement('tr', null, React.createElement('td', { colSpan: 4, className: 'px-4 py-6 text-center text-ink-60' }, T('Keine Einträge in dieser Auswahl.', 'Nessuna voce.', 'No entries in this selection.'))),
+                      shown.map(r => React.createElement('tr', { key: r.m.id, 'data-member': r.m.id, className: 'border-b border-line last:border-0 hover:bg-nw-blue-06 transition-colors duration-fast' },
+                        React.createElement('td', { className: 'px-4 py-2 font-medium text-ink' }, r.m.name || '–',
+                          r.m.position && React.createElement('div', { className: 'text-xs font-normal text-ink-60' }, r.m.position)),
+                        React.createElement('td', { className: 'px-4 py-2 break-all' },
+                          r.email ? React.createElement('span', { className: 'text-ink' }, r.email)
+                            : React.createElement('span', { className: 'text-ink-60' }, r.suggestion ? T('Vorschlag: ', 'Proposta: ', 'Suggestion: ') + r.suggestion : T('Kein Vorschlag (Name unvollständig)', 'Nessuna proposta', 'No suggestion (name incomplete)')),
+                          r.differs && React.createElement('div', { className: 'text-xs text-ink-60' }, T('Weicht vom Muster ab (', 'Diverso dallo schema (', 'Differs from the pattern (') + r.suggestion + ')'),
+                          r.status === 'conflict' && React.createElement('div', { className: 'text-xs text-danger' }, T('Auch bei: ', 'Anche: ', 'Also on: ') + r.same.filter(x => x.id !== r.m.id).map(x => x.name).join(', '))),
+                        React.createElement('td', { className: 'px-4 py-2' }, chip(r)),
+                        React.createElement('td', { className: 'px-4 py-2 text-right whitespace-nowrap' },
+                          r.status === 'missing' && React.createElement(NwButton, { size: 'sm', variant: 'secondary', disabled: busy, onClick: () => hrAccessConfirmEmail(r) }, r.suggestion ? T('Vorschlag prüfen', 'Verifica proposta', 'Check suggestion') : T('Adresse eintragen', 'Inserisci indirizzo', 'Enter address')),
+                          r.status === 'ready' && React.createElement(NwButton, { size: 'sm', variant: 'secondary', disabled: busy, onClick: () => hrAccessRun([r], 'create') }, T('Konto anlegen', 'Crea account', 'Create account')),
+                          r.status === 'account' && React.createElement(NwButton, { size: 'sm', variant: r.invitedAt ? 'ghost' : 'secondary', disabled: busy, onClick: () => hrAccessRun([r], 'invite') }, r.invitedAt ? T('Erneut einladen', 'Invita di nuovo', 'Invite again') : T('Einladung senden', 'Invia invito', 'Send invitation')),
+                          (r.status === 'conflict' || r.status === 'foreign') && React.createElement('span', { className: 'text-xs text-ink-60' }, r.status === 'conflict' ? T('Bitte beim Mitarbeiter klären', 'Da chiarire', 'Please clarify') : T('Nur Firmen-Adressen', 'Solo indirizzi aziendali', 'Company addresses only')))
+                      ))
+                    )
+                  )
+                )
+              ),
+              React.createElement(NwPane, null,
+                React.createElement(NwPaneHeader, { title: T('Beurteilungen freigeben', 'Condividere le valutazioni', 'Share reviews') }),
+                React.createElement('div', { className: 'p-4 space-y-3', 'data-testid': 'hr-share-year' },
+                  React.createElement('p', { className: 'text-sm text-ink-60' },
+                    T('Gibt alle abgeschlossenen Beurteilungen eines Jahres auf einmal frei. Jede Person sieht nur ihre eigene, schreibgeschützt. Entwürfe werden nie freigegeben.',
+                      'Condivide tutte le valutazioni concluse di un anno.', 'Shares all completed reviews of a year at once. Drafts are never shared.')),
+                  !sc ? React.createElement('p', { className: 'text-sm text-ink-60' }, T('Es gibt noch keine abgeschlossenen Beurteilungen.', 'Nessuna valutazione conclusa.', 'There are no completed reviews yet.'))
+                    : React.createElement('div', { className: 'flex flex-wrap items-end gap-3' },
+                        React.createElement('div', null,
+                          React.createElement('label', { htmlFor: 'hr-share-year-select', className: 'block text-xs font-medium text-ink-60 mb-1' }, T('Beurteilungsjahr', 'Anno', 'Review year')),
+                          React.createElement('select', { id: 'hr-share-year-select', value: shareYear, onChange: (ev) => setHrShareYear(ev.target.value), className: inputCls }, years.map(y => React.createElement('option', { key: y, value: y }, y)))),
+                        React.createElement('p', { className: 'text-sm text-ink flex-1 min-w-[220px]' },
+                          T(`${sc.ready.length} bereit zur Freigabe, ${sc.shared} schon freigegeben` + (sc.noEmail.length ? `, ${sc.noEmail.length} ohne E-Mail-Adresse` : '') + (sc.revoked ? `, ${sc.revoked} zurückgenommen` : '') + '.',
+                            `${sc.ready.length} pronte, ${sc.shared} già condivise.`, `${sc.ready.length} ready, ${sc.shared} already shared.`)),
+                        React.createElement(NwButton, { variant: 'primary', size: 'sm', disabled: busy || sc.ready.length === 0, onClick: () => hrShareYearRun(shareYear) }, T(`${sc.ready.length} Beurteilungen ${shareYear} freigeben`, 'Condividi', `Share ${sc.ready.length} reviews ${shareYear}`)))
+                )
+              )
+            );
+          };
           const hrToggleDisabled = async (u) => {
             const lock = u.disabled !== true;
             if (lock && (hrUserIsAdmin(u) || hrUserUid(u) === (user && user.uid))) {
@@ -18518,7 +18785,13 @@ Best regards`
               .sort((a, b) => hrUserName(a.u).localeCompare(hrUserName(b.u), 'de'));
             const roleLabel = (r) => r.role === 'hr' ? T('HR-Admin', 'Admin HR', 'HR admin') : r.role === 'manager' ? T('Führungskraft', 'Responsabile', 'Manager') : T('Konto ohne Team', 'Account senza team', 'Account without team');
             const fmt = (d) => { if (!d) return '–'; const x = new Date(d && d.toDate ? d.toDate() : d); return isNaN(x) ? '–' : x.toLocaleDateString(lang === 'it' ? 'it-IT' : lang === 'en' ? 'en-GB' : 'de-DE'); };
+            const modeSwitch = React.createElement(NwSegmented, { ariaLabel: T('Bereich wählen', 'Scegli area', 'Choose section'), value: hrUsersMode, onChange: setHrUsersMode, options: [
+              { value: 'accounts', label: T('Konten', 'Account', 'Accounts') },
+              { value: 'access', label: T('Zugänge vorbereiten', 'Preparare gli accessi', 'Prepare access') },
+            ] });
+            if (hrUsersMode === 'access') return React.createElement('div', { className: 'space-y-4' }, modeSwitch, renderHRAccess());
             return React.createElement('div', { className: 'space-y-4' },
+              modeSwitch,
               React.createElement(NwPane, null,
                 React.createElement(NwPaneHeader, { title: T('Benutzer', 'Utenti', 'Users') }),
                 React.createElement('div', { className: 'p-4 space-y-3' },

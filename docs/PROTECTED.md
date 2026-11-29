@@ -136,6 +136,9 @@ Collections, Feldnamen und Typen (abgeleitet aus dem Datenbestand, **nur Struktu
   In Selbstreflexionen können Ziele zusätzlich `fromAgreement: true` und `target` tragen (aus der Zielvereinbarung
   übernommen; neu, optional). Selbst gestartete Selbstreflexionen hängen wie die über den Link am Mitarbeiter-Eintrag
   (`type: 'self_assessment'`, `employeeId`, `userId` der Führungskraft).
+- „Zugänge vorbereiten“ (Schalter `userAdmin`, 29.11.2026): `teamMembers.accountExists`, `accountCreatedAt`,
+  `accountCreatedBy`, `accountInvitedAt`, `accountInvitedBy` (neu, optional). Konto anlegen über eine zweite,
+  getrennte Auth-Instanz (`nwCreateAccountFor`); die Anmeldung der HR-Person bleibt unberührt.
 - Konten: Registrierung nur mit Firmen-Adresse (`NW_ALLOWED_EMAIL_DOMAINS`), „Passwort vergessen“, Abmelden entfernt
   `nw_current_employee`, `nw_view_self_assessment`, `nw_team_appraisals_cache`, `nw_return_to_appraisal`,
   `nw_hr_edit_appraisal_id` aus dem Browser.

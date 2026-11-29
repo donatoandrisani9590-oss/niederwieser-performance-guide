@@ -309,7 +309,45 @@ Bewusst so umgesetzt, bitte prüfen:
   (Stufe 1c) darf der Link das nicht; der Knopf bleibt dann ohne Fehlermeldung weg, bis der Ziel-Auszug aus
   Abschnitt 7 gebaut ist. Für angemeldete Personen funktioniert er unter allen Regel-Stufen.
 
-Noch offen (Reihenfolge wie in Abschnitt 12): Regeln Stufe 2 mit der Rolle „Mitarbeiter“; HR-Ansicht „Zugänge
-vorbereiten“ mit Importdatei und Einladungen; Sammel-Freigabe der Beurteilungen 2025; HR-Liste „E-Mail fehlt /
-mehrfach vergeben“. Eingeschaltet wird erst danach.
+Noch offen (Reihenfolge wie in Abschnitt 12): Regeln Stufe 2 mit der Rolle „Mitarbeiter“. Eingeschaltet wird erst
+danach.
+
+## 14. HR: „Zugänge vorbereiten“ und Sammel-Freigabe (29.11.2026)
+
+Gebaut hinter dem Schalter `userAdmin` (standardmäßig aus), im HR Dashboard unter „Benutzer“ → „Zugänge
+vorbereiten“, mit 3 Tests in `tests/e2e/zugaenge.spec.mjs`.
+
+**Ablauf für HR, drei Schritte:**
+
+1. **Adresse prüfen.** Je Mitarbeiter-Eintrag steht die hinterlegte Adresse oder, wenn sie fehlt, ein Vorschlag nach
+   dem Firmenmuster (erster Buchstabe des Vornamens, Punkt, Nachname). Umlaute werden zu ae/oe/ue/ss. HR bestätigt
+   jeden Vorschlag einzeln und kann ihn vorher ändern. Eine vorhandene Adresse wird nie überschrieben. Ist nur ein
+   Namensteil hinterlegt, gibt es keinen Vorschlag.
+2. **Konto anlegen.** Einzeln oder für alle bereiten Einträge auf einmal. Dabei wird noch keine E-Mail verschickt.
+   Das Konto bekommt ein Zufallspasswort, das niemand kennt und das nirgends gespeichert wird.
+3. **Einladung senden.** Die Person bekommt eine E-Mail mit einem Link und legt darüber ihr Passwort selbst fest.
+   Gesendet wird nur an Konten, die HR hier angelegt hat; ein Konto, das es schon gab, bekommt keine ungefragte
+   E-Mail (einzeln ist das möglich).
+
+**Status je Eintrag:** E-Mail fehlt · Adresse mehrfach vergeben (dieselbe Adresse bei verschiedenen Personen, wird
+mit Namen genannt, kein Konto möglich) · Keine Firmen-Adresse · Bereit · Konto vorhanden · Eingeladen am.
+
+**Technik:** Kein Server und keine Importdatei nötig. Das Konto entsteht über eine zweite, getrennte
+Anmelde-Instanz im Browser der HR-Person; deren eigene Anmeldung bleibt unberührt (im Test geprüft, auch nach
+Neuladen). Die Einladung ist die Passwort-Mail des Anmeldedienstes. Ihr Wortlaut („Passwort zurücksetzen“) lässt
+sich in der Firebase-Konsole unter Authentication → Templates anpassen, das sollte vor dem Versand geschehen.
+Der Anbieter begrenzt neue Konten und Mails je Stunde; der Lauf bricht dann sauber ab und kann später fortgesetzt
+werden.
+
+**Sammel-Freigabe:** „Beurteilungen freigeben“ gibt alle abgeschlossenen Beurteilungen eines gewählten Jahres auf
+einmal frei (vorbelegt ist das letzte Jahr vor dem laufenden). Entwürfe, schon Freigegebenes und ausdrücklich
+Zurückgenommenes bleiben unberührt; ohne E-Mail-Adresse beim Mitarbeiter ist keine Freigabe möglich, die Zahl wird
+vorher genannt. Jede Freigabe steht im Protokoll und lässt sich einzeln zurücknehmen.
+
+**Neue, optionale Felder** (bestehende Felder unverändert): `teamMembers.accountExists`, `accountCreatedAt`,
+`accountCreatedBy`, `accountInvitedAt`, `accountInvitedBy`. Protokoll-Aktionen `account_created`, `account_found`,
+`account_invited`.
+
+**Vor dem Einsatz mit echten Daten:** Regeln Stufe 2 (sonst könnten neue Konten mehr lesen als ihre eigenen
+Unterlagen), Wortlaut der Einladungs-Mail anpassen, Betriebsrat und Datenschutz.
 

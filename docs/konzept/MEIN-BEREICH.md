@@ -202,14 +202,83 @@ vergebene Adresse zeigt nichts“, „Vorjahr ist nur lesbar“, „Jahr stimmt 
 anderen Jahres werden nicht angeboten“, „Entwurf der Zielvereinbarung wird nicht angeboten“, „Übernehmen überschreibt
 nichts ohne Rückfrage“, „Bonus erscheint nicht in der Selbstreflexion“.
 
-## 9. Entscheidungen, die ich von dir brauche
+## 9. Entscheidungen
 
-1. **Ein Menüpunkt „Mein Bereich“** (Empfehlung) oder zwei getrennte Punkte „Meine Selbstreflexion“ und
-   „Meine Beurteilungen“?
-2. **Wann wird etwas sichtbar?** Empfehlung: Die **Zielvereinbarung** ist sichtbar, sobald sie abgeschlossen ist
-   (gemeinsam vereinbart). Die **Beurteilung** erst nach aktiver Freigabe durch die Führungskraft, für das Vorjahr mit
-   Sammel-Freigabe durch HR. Oder soll beides automatisch bzw. beides nur nach Freigabe sichtbar sein?
-3. **Was sieht die Person:** die ganze Beurteilung einschließlich Bonus, oder ohne bestimmte Teile? Und bei den
-   Zielen: mit dem vereinbarten Bonus-Betrag (in „Mein Bereich“, nie in der Selbstreflexion) oder ohne?
-4. **Mitarbeiter ohne Firmen-Adresse** (43 ohne E-Mail): PDF von der Führungskraft (Empfehlung), oder Konto mit
-   privater Adresse als von HR freigegebene Ausnahme?
+Getroffen am 29.11.2026:
+
+- **Beurteilung:** sichtbar erst, wenn die Führungskraft sie **abgeschlossen und geteilt** hat. Die beurteilte Person
+  sieht nie einen Entwurf und auch keinen Entwurfs-Status.
+- **2025 gilt als geteilt:** Alle abgeschlossenen Beurteilungen 2025 werden einmalig freigegeben (Sammel-Freigabe durch
+  HR mit Vorschau-Liste). Entwürfe (Stand der Sicherung: 16) bleiben unsichtbar, bis sie abgeschlossen sind.
+- **E-Mail-Adressen:** erster Buchstabe des Vornamens, Punkt, Nachname, `@niederwiesergroup.com`.
+- **Konten werden vorbereitet,** die Personen bekommen ihren Zugang zugeschickt (Abschnitt 10).
+- **Selbstreflexion:** kann die Person aus eigenem Antrieb starten; die Führungskraft kann weiterhin einladen.
+  Beides führt zu derselben Selbstreflexion (Abschnitt 11).
+
+Noch offen:
+
+1. **Ein Menüpunkt „Mein Bereich“** (Empfehlung) oder zwei getrennte Punkte?
+2. **Bonus:** Sieht die Person in der freigegebenen Beurteilung und bei „Meine Ziele“ den Bonus-Betrag?
+3. **Zielvereinbarung:** sichtbar, sobald abgeschlossen (Empfehlung), oder ebenfalls erst nach Teilen?
+
+## 10. Zugänge für alle einrichten
+
+### Was die Zahlen zur Adress-Regel sagen (Sicherung vom 08.11.2026)
+
+| Befund | Zahl |
+|---|---|
+| Einträge mit Firmen-Adresse, die genau zur Regel und zum gespeicherten Namen passen | 37 von 63 |
+| passen mit kleiner Abweichung (Umlaut, Doppelname, „Nachname Vorname“ gespeichert) | 8 |
+| haben die Form `x.nachname`, passen aber **nicht** zum gespeicherten Namen (Rufname, Schreibweise) | 18 |
+| Einträge ohne E-Mail, Adresse eindeutig ableitbar | 25 von 43 |
+| Einträge ohne E-Mail, abgeleitete Adresse steht schon an einem anderen Eintrag (vermutlich dieselbe Person doppelt) | 14 |
+| Einträge ohne E-Mail, nicht ableitbar (Name hat nur ein Wort) | 4 |
+| Verschiedene Personen insgesamt (Adressen), davon schon mit Konto | rund 81, davon 19 |
+
+Die Regel stimmt als Form. Aus dem **gespeicherten Namen** lässt sich die Adresse aber bei rund jedem vierten Eintrag
+nicht sicher ableiten. Eine falsch abgeleitete Adresse würde die Unterlagen einer anderen Person zuordnen. Deshalb
+macht die App Vorschläge und HR bestätigt sie; nichts wird blind eingetragen.
+
+### Ablauf
+
+1. **HR-Ansicht „Zugänge vorbereiten“:** Liste aller Mitarbeiter mit vorhandener oder vorgeschlagener Adresse.
+   Markiert sind: „Vorschlag“, „Adresse steht schon an einem anderen Eintrag“, „nicht ableitbar“, „weicht von der
+   Regel ab“. HR bestätigt oder korrigiert je Zeile; erst dann wird die Adresse im Mitarbeiter-Eintrag gespeichert.
+2. **Konten anlegen:** Die App kann fremde Konten nicht selbst anlegen (das geht nur mit Administrator-Zugang zu
+   Firebase). Die HR-Ansicht erzeugt deshalb eine Importdatei mit allen bestätigten Adressen ohne Konto. Du spielst
+   sie einmal mit einem Befehl ein (`firebase auth:import`), die Konten gelten damit als bestätigt. Ich habe keinen
+   Zugang zur echten Datenbank und lege dort nichts an.
+3. **Zugang verschicken, ohne Passwörter zu verschicken:** HR klickt „Einladungen senden“. Jede Person bekommt von
+   Firebase eine E-Mail mit einem Link, über den sie ihr eigenes Passwort festlegt. So kennt niemand außer der Person
+   ihr Passwort, und nur wer das Postfach hat, kommt hinein.
+4. **Sammel-Freigabe 2025** (siehe Entscheidungen).
+
+### Zwingend vorher: Regeln Stufe 2
+
+Heute zählt jedes Konto als Führungskraft und darf über direkte Anfragen alle Unterlagen lesen. Mit rund 80 Konten
+für alle Mitarbeiter hätte jeder Mitarbeiter diesen Zugriff. Bevor die Konten angelegt werden, müssen die Regeln
+Stufe 2 stehen: Jede Person liest nur ihre eigenen Unterlagen (Selbstreflexion, abgeschlossene Zielvereinbarung,
+geteilte Beurteilung), Führungskräfte nur ihr Team. Ein Konto ohne eigenes Team sieht in der App nur „Mein Bereich“
+und die Wissens-Seiten, keine Team-Übersicht und keine Kalibrierung.
+
+## 11. Selbstreflexion: selbst starten oder eingeladen werden
+
+- **Selbst starten:** in „Mein Bereich“ → „Selbstreflexion 2026 starten“. Gehört die bestätigte Adresse des Kontos
+  zu genau einem Mitarbeiter-Eintrag, wird die Selbstreflexion direkt an diesen Eintrag gehängt. Die Führungskraft
+  sieht sie sofort in ihrer Team-Übersicht („Entwurf“, später „Abgeschickt“), ohne dass die Person eine
+  Führungskraft-Adresse eintippen muss.
+- **Einladung der Führungskraft:** bleibt wie heute (Link kopieren, E-Mail, erinnern). Der Link führt auf dieselbe
+  Selbstreflexion desselben Jahres. Es entsteht kein zweites Dokument, egal über welchen Weg die Person kommt.
+- **Kein passender Mitarbeiter-Eintrag** (zum Beispiel jemand, der in keinem Team geführt wird): Es gilt der heutige
+  Weg mit der Adresse der Führungskraft und Übernahme durch die Führungskraft.
+- **Die Führungskraft sieht** in der Team-Übersicht, ob die Selbstreflexion eingeladen oder selbst gestartet wurde.
+
+## 12. Reihenfolge der Umsetzung (ersetzt die Tabelle in Abschnitt 8, wo sie abweicht)
+
+1. Audit-Stand zusammenführen (PR 7).
+2. Regeln Stufe 2 mit Umbau der Abfragen und der Rolle „Mitarbeiter“ in der App.
+3. „Mein Bereich“: eigene Selbstreflexionen aller Jahre, selbst starten mit direkter Zuordnung.
+4. HR-Ansicht „Zugänge vorbereiten“, Importdatei, Einladungen.
+5. „Meine Ziele“ und der Knopf „Ziele übernehmen“.
+6. Beurteilung in „Mein Bereich“, Sammel-Freigabe 2025, „Gelesen und besprochen“.
+7. Konten anlegen und einladen (du), danach einschalten.

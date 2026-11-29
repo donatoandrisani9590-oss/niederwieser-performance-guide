@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import type { AppraisalDoc } from './placement.ts'
 import { CORE_IDS, LEAD_IDS } from './gps.ts'
 import {
-  buildGoalsDoc, buildReviewDoc, completionCheck, displayNameOf, goalsStateFrom, nextVersionHistory, reviewStateFrom,
+  agreementGoalsAsRows, buildGoalsDoc, buildReviewDoc, completionCheck, displayNameOf, goalsStateFrom, nextVersionHistory, reviewStateFrom,
   scheduleFromForm, withSaveMeta, type FormContext,
 } from './documents.ts'
 
@@ -100,6 +100,13 @@ test('Speichern: Eigentümer bleibt, Termin nur im laufenden Jahr und nicht übe
     assert.equal(scheduleFromForm({ ...cur, period: '2025' }, null, { id: 'm1' }, NOW), null) // anderes Jahr
     assert.equal(scheduleFromForm({ ...cur, formData: { date: '' } }, null, { id: 'm1' }, NOW), null)
   } finally { globalThis.Date = real }
+})
+
+test('Ziele übernehmen: Zeilen aus der Vereinbarung, bewertete gleichnamige Ziele behalten ihre Erreichung', () => {
+  const agreement: AppraisalDoc = { id: 'g', goals: [{ id: 1, name: 'Ausschuss senken', weight: '70', target: 'x' }, { id: 2, name: ' ', weight: 10 }, { id: 3, name: 'Schulung', weight: 30 }] }
+  const rows = agreementGoalsAsRows(agreement, [{ id: 9, name: 'ausschuss senken ', weight: 50, achievement: 120, comment: 'gut' }], 1000)
+  assert.deepEqual(rows, [{ id: 1000, name: 'Ausschuss senken', weight: 70, achievement: 120, comment: 'gut' }, { id: 1001, name: 'Schulung', weight: 30, achievement: 0, comment: '' }])
+  assert.deepEqual(agreementGoalsAsRows(null, []), [])
 })
 
 const backup = process.env.NW_SICHERUNG

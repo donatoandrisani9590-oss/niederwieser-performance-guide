@@ -208,6 +208,16 @@ export function buildReviewDoc(ctx: FormContext, s: ReviewState, status: DocStat
   }
 }
 
+/** Ziele einer Zielvereinbarung als Zeilen der Beurteilung. Gleichnamige, schon bewertete Ziele behalten Erreichung und Anmerkung. */
+export function agreementGoalsAsRows(agreement: AppraisalDoc | null | undefined, current: Goal[], now = Date.now()): Goal[] {
+  const byName = new Map(current.filter((g) => str(g.name).trim()).map((g) => [str(g.name).trim().toLowerCase(), g]))
+  const list = (Array.isArray(agreement?.goals) ? agreement.goals : []) as Goal[]
+  return list.filter((g) => g && str(g.name).trim()).map((g, idx) => {
+    const prev = byName.get(str(g.name).trim().toLowerCase())
+    return { id: now + idx, name: g.name, weight: Number(g.weight) || 0, achievement: prev ? prev.achievement || 0 : 0, comment: prev ? prev.comment || '' : '' }
+  })
+}
+
 // ---------- Abschluss-Prüfung ----------
 
 export interface CompletionCheck {

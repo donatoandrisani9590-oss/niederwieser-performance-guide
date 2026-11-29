@@ -5109,14 +5109,8 @@
           
           const safeText = (str) => str || '–';
           
-          const getBarsScore = (achievement) => {
-            const pct = parseFloat(achievement) || 0;
-            if (pct >= 130) return 5;
-            if (pct >= 111) return 4;
-            if (pct >= 90) return 3;
-            if (pct >= 70) return 2;
-            return 1;
-          };
+          // Fehlerbehebung 29.11.2026: Die Druckansicht hatte eine eigene Umrechnung, die bei genau 130 % Stufe 5 ergab,
+          // der Bogen aber Stufe 4 (Grenze 131 %). Sie nutzt jetzt dieselbe Umrechnung wie der Bogen (getBarsScore oben).
           
           const getRatingColor = (rating) => {
             const r = parseInt(rating) || 3;

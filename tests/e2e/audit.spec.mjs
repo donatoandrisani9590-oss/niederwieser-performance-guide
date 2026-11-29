@@ -670,3 +670,11 @@ test('Angemeldete Führungskraft öffnet einen Mitarbeiter-Link: ihre Anmeldung 
   await expect(page.getByTestId('user-card')).toBeVisible({ timeout: 15000 });
   await expect(page.getByTestId('user-card')).toContainText('Anna Testleiterin');
 });
+
+// Fehlerbehebung 29.11.2026: Die Druckansicht hatte eine zweite Umrechnung (Stufe 5 schon bei 130 %, der Bogen erst ab 131 %).
+test('Es gibt genau eine Umrechnung Zielerreichung → Stufe (Bogen und Druckansicht rechnen gleich)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+  expect(src.match(/const getBarsScore = /g)).toHaveLength(1);
+  expect(src).not.toMatch(/pct >= 130/);
+});

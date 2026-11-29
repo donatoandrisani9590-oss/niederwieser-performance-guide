@@ -234,7 +234,7 @@ export function SalaryScreen() {
           <DialogButtons danger okLabel={s.removeOk} okDisabled={false} onOk={() => { change({ budget: data.budget, rows: data.rows.filter((e) => e.id !== removeRow.id) }); setRemoveRow(null) }} onCancel={() => setRemoveRow(null)} />
         </Modal>
       )}
-      {invite && list && <InviteDialog list={list} rows={data.rows} accounts={hr.users.filter((u) => u.disabled !== true && u.email).map((u) => ({ email: String(u.email), name: String(u.name || u.fullName || u.email) }))} by={user?.email || ''} onClose={() => setInvite(false)} />}
+      {invite && list && <InviteDialog list={list} rows={data.rows} members={hr.members.map((m) => ({ id: m.id, name: String(m.name || '') }))} accounts={hr.users.filter((u) => u.disabled !== true && u.email).map((u) => ({ email: String(u.email), name: String(u.name || u.fullName || u.email) }))} by={user?.email || ''} onClose={() => setInvite(false)} />}
       {revoke && (
         <Modal title={s.access.removeTitle} onClose={() => setRevoke(null)}>
           <p className="text-sm text-ink">{s.access.removeText(String(revoke.email))}</p>
@@ -245,14 +245,19 @@ export function SalaryScreen() {
   )
 }
 
-function InviteDialog({ list, rows, accounts, by, onClose }: { list: SalaryAccessDoc[]; rows: SalaryRow[]; accounts: { email: string; name: string }[]; by: string; onClose: () => void }) {
+function InviteDialog({ list, rows, members, accounts, by, onClose }: { list: SalaryAccessDoc[]; rows: SalaryRow[]; members: { id: string; name: string }[]; accounts: { email: string; name: string }[]; by: string; onClose: () => void }) {
   const t = useTexts()
   const a = t.salary.access
   const [picked, setPicked] = useState('')
   const [manual, setManual] = useState('')
   const [role, setRole] = useState<'manager' | 'executive'>('manager')
   const [scope, setScope] = useState({ accessSalary: true, accessGoals: true })
-  const [ids, setIds] = useState<SalaryRow['id'][]>([])
+  // Zugewiesen wird je Person: die Zeile der Gehaltsrunde und der Mitarbeiter-Eintrag (für das Ziel-Dashboard) mit
+  // demselben Namen. Beide Kennungen stehen wie bisher in teamMemberIds.
+  const norm = (v: unknown) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ')
+  const people = [...new Map([...rows.map((r) => [norm(r.name), String(r.name || '')] as const), ...members.map((m) => [norm(m.name), m.name] as const)].filter(([k]) => k)).entries()].sort((x, y) => x[1].localeCompare(y[1], 'de'))
+  const [names, setNames] = useState<string[]>([])
+  const ids: unknown[] = [...rows.filter((r) => names.includes(norm(r.name))).map((r) => r.id), ...members.filter((m) => names.includes(norm(m.name))).map((m) => m.id)]
   const [busy, setBusy] = useState(false)
   const email = (picked || manual.trim()).toLowerCase()
   const free = accounts.filter((u) => !list.some((x) => String(x.email || '').toLowerCase() === u.email.toLowerCase())).sort((x, y) => x.name.localeCompare(y.name, 'de'))
@@ -282,11 +287,11 @@ function InviteDialog({ list, rows, accounts, by, onClose }: { list: SalaryAcces
         </div>
         {!scopeOk && <p role="status" className="mt-1 text-xs text-warn">{a.needScope}</p>}
       </fieldset>
-      {role === 'manager' && rows.length > 0 && (
+      {role === 'manager' && people.length > 0 && (
         <fieldset className="mt-3"><legend className="dlg-label">{a.rows}</legend>
           <div className="max-h-40 overflow-y-auto rounded-lg border border-line p-2">
-            {rows.slice().sort((x, y) => String(x.name || '').localeCompare(String(y.name || ''), 'de')).map((r) => (
-              <label key={String(r.id)} className="flex items-center gap-2 px-1 py-1 text-sm text-ink"><input type="checkbox" className="h-4 w-4 accent-nw-blue" checked={ids.includes(r.id)} onChange={(e) => setIds(e.target.checked ? [...ids, r.id] : ids.filter((x) => x !== r.id))} />{r.name || '–'}</label>
+            {people.map(([key, name]) => (
+              <label key={key} className="flex items-center gap-2 px-1 py-1 text-sm text-ink"><input type="checkbox" className="h-4 w-4 accent-nw-blue" checked={names.includes(key)} onChange={(e) => setNames(e.target.checked ? [...names, key] : names.filter((x) => x !== key))} />{name}</label>
             ))}
           </div>
           <p className="mt-1 text-xs text-ink-60">{a.rowsHint}</p>

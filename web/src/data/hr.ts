@@ -28,3 +28,15 @@ export function useHrData(uid: string | undefined, enabled: boolean): HrData {
   const error = !!cur.error
   return { members: cur.members || [], appraisals: cur.appraisals || [], users: cur.users || [], loading: !!key && !error && (!cur.members || !cur.appraisals || !cur.users), error }
 }
+
+/** Alle Unterlagen (für das Ziel-Dashboard; lesen dürfen nach den Regeln alle Konten). NUR LESEN. */
+export function useAllAppraisals(uid: string | undefined, enabled: boolean): { appraisals: AppraisalDoc[]; loading: boolean; error: boolean } {
+  const key = enabled && uid ? uid : ''
+  const [state, setState] = useState<{ key: string; appraisals?: AppraisalDoc[]; error?: boolean }>({ key: '' })
+  useEffect(() => {
+    if (!key) return
+    return onSnapshot(collection(firebase().db, 'teamAppraisals'), (s) => setState({ key, appraisals: rows<AppraisalDoc>(s) }), () => setState({ key, error: true }))
+  }, [key])
+  const cur = state.key === key ? state : { key }
+  return { appraisals: cur.appraisals || [], loading: !!key && !cur.error && !cur.appraisals, error: !!cur.error }
+}

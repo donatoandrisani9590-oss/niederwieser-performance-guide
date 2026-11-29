@@ -34,7 +34,7 @@ test('Führungskraft: Startseite mit Begrüßung, Jahreskreis und nur den eigene
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hallo Anna');
   await expect(page).toHaveTitle('Start · Performance Manager · Niederwieser');
-  await expect(nav(page).getByRole('link')).toHaveText(['Start', 'Mein Bereich', 'Mein Team', 'Wissen']);
+  await expect(nav(page).getByRole('link')).toHaveText(['Start', 'Mein Bereich', 'Mein Team', 'Ziel-Dashboard', 'Wissen']); // Anna ist zum Ziel-Dashboard eingeladen
   await expect(nav(page).locator('[aria-current="page"]')).toHaveText('Start');
   await expect(page.getByTestId('user-card')).toContainText('Anna Testleiterin');
   await expect(page.getByTestId('user-card')).toContainText('Führungskraft');
@@ -62,7 +62,7 @@ test('Führungskraft: Startseite mit Begrüßung, Jahreskreis und nur den eigene
 // geändert am 29.11.2026: Die Gehaltsrunde ist umgezogen, es gibt keinen Platzhalter „zieht gerade um“ mehr
 test('HR sieht zusätzlich HR und Gehaltsrunde', async ({ page }) => {
   await login(page, USERS.hr);
-  await expect(nav(page).getByRole('link')).toHaveText(['Start', 'Mein Bereich', 'Mein Team', 'HR', 'Gehaltsrunde', 'Wissen']);
+  await expect(nav(page).getByRole('link')).toHaveText(['Start', 'Mein Bereich', 'Mein Team', 'HR', 'Gehaltsrunde', 'Ziel-Dashboard', 'Wissen']);
   await expect(page.getByTestId('user-card')).toContainText('HR');
   await expect(page.getByTestId('now-list').getByRole('listitem')).toHaveCount(1); // ohne eigenes Team nur das Eigene
   await expect(page.getByTestId('now-list')).toContainText('Deine Selbstreflexion');
@@ -179,7 +179,7 @@ test('Sprache: Italienisch und Englisch auf allen Seiten, die Wahl bleibt gemerk
   const h1 = page.getByRole('heading', { level: 1 }).filter({ visible: true });
   await expect(h1).toHaveText('Ciao Anna', { timeout: 15000 });
   const navIt = page.getByRole('navigation', { name: 'Navigazione principale' });
-  await expect(navIt.getByRole('link')).toHaveText(['Inizio', 'La mia area', 'Il mio team', 'Guida']);
+  await expect(navIt.getByRole('link')).toHaveText(['Inizio', 'La mia area', 'Il mio team', 'Dashboard obiettivi', 'Guida']);
   await expect(page.getByTestId('now-list').getByRole('listitem').first()).toContainText('La tua autovalutazione');
   await expect(page.getByTestId('now-list').getByRole('listitem').nth(1)).toContainText('Manca ancora 1 autovalutazione');
 
@@ -199,7 +199,7 @@ test('Sprache: Italienisch und Englisch auf allen Seiten, die Wahl bleibt gemerk
 
   // Englisch: Dezimalpunkt statt Komma
   await page.getByRole('group', { name: 'Lingua' }).getByRole('button', { name: 'EN' }).click();
-  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link')).toHaveText(['Home', 'My area', 'My team', 'Guide']);
+  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link')).toHaveText(['Home', 'My area', 'My team', 'Goal dashboard', 'Guide']);
   await expect(page.getByTestId('comp-detail').getByRole('heading', { level: 2 })).toHaveText('Technical Expertise & Application');
   await page.goto('/wissen/gps');
   await expect(page.getByTestId('gps-formula')).toContainText('0.5 × 3.60 + 0.5 × 3.60 = 3.60');

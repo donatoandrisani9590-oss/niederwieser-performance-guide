@@ -6,7 +6,7 @@ export const en: Texts = {
   lang: { label: 'Language', names: { de: 'Deutsch', it: 'Italiano', en: 'English' } },
   app: { name: 'Performance Manager', company: 'Niederwieser', testData: 'Test data', skip: 'Skip to content' },
   nav: {
-    label: 'Main navigation', start: 'Home', me: 'My area', team: 'My team', hr: 'HR', salary: 'Salary review', knowledge: 'Guide',
+    label: 'Main navigation', start: 'Home', me: 'My area', team: 'My team', hr: 'HR', salary: 'Salary review', goals: 'Goal dashboard', knowledge: 'Guide',
     here: 'You are here', open: 'Open menu', close: 'Close menu', signOut: 'Sign out', signedIn: 'Signed in',
     roles: { hr: 'HR', manager: 'Manager', employee: 'Employee' },
   },
@@ -71,6 +71,7 @@ export const en: Texts = {
     team: { title: 'My team', text: 'Who is how far along? The next step for each person.' },
     hr: { title: 'HR', text: 'Status per manager, accounts, versions and backup.' },
     salary: { title: 'Salary review', text: 'Salaries and raises based on the reviews.' },
+    goals: { title: 'Goal dashboard', text: 'All goal agreements of the company at a glance.' },
     knowledge: { title: 'Guide', text: 'How your GPS is calculated, the five levels and the yearly cycle.' },
   },
   knowledge: {
@@ -304,6 +305,13 @@ export const en: Texts = {
     },
     history: { title: (n: number) => `History of earlier changes (${n})`, cols: { when: 'When', who: 'Who', employee: 'Employee', field: 'Field', from: 'Before', to: 'After' },
       fields: { baseSalary: 'Annual salary', currentBonus: 'Current bonus', increasePercent: 'Increase %', newBonus: 'New bonus', currentSalary: 'Current salary', gpsScore: 'GPS', discretionaryPercent: 'Discretionary %', discretionaryFixed: 'Discretionary €', jobGrade: 'Job grade', name: 'Name', position: 'Position' } as Record<string, string> },
+  },
+  board: {
+    title: 'Goal dashboard', lead: 'All goal agreements of the company. Read only.', denied: 'You do not have access to the goal dashboard.', allYears: 'All years',
+    kpi: { docs: 'Goal agreements', completed: 'Completed', drafts: 'Drafts', goals: 'Individual goals', avgWeight: 'Ø Weight', avgAchievement: 'Ø Achievement' },
+    search: 'Search employee', status: 'Status', all: 'All', completed: 'Completed', draft: 'Open or draft', count: (n: number) => (n === 1 ? '1 entry' : `${n} entries`),
+    listTitle: 'All goal agreements', empty: 'No goal agreement found.', goals: (n: number) => (n === 1 ? '1 goal' : `${n} goals`), more: (n: number) => `+ ${n} more`, open: (n: string, y: string) => `View goals of ${n} for ${y}`,
+    detail: (n: string, y: string) => `Goals of ${n} for ${y}`, noGoals: 'No goals entered.', target: 'Measure', weight: 'Weight', achievement: 'Achievement', updated: (d: string) => `As of ${d}`, close: 'Close',
   },
   hr: {
     backup: 'Create backup', backupDone: (n: number) => `Backup with ${n} documents downloaded. PDF files and passwords are not included.`, backupPartial: (list: string) => `Backup downloaded, but these areas could not be read: ${list}.`, backupFailed: 'The backup could not be created.',

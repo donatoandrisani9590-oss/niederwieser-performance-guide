@@ -6,7 +6,7 @@ export const it: Texts = {
   lang: { label: 'Lingua', names: { de: 'Deutsch', it: 'Italiano', en: 'English' } },
   app: { name: 'Performance Manager', company: 'Niederwieser', testData: 'Dati di test', skip: 'Vai al contenuto' },
   nav: {
-    label: 'Navigazione principale', start: 'Inizio', me: 'La mia area', team: 'Il mio team', hr: 'HR', salary: 'Revisione salariale', knowledge: 'Guida',
+    label: 'Navigazione principale', start: 'Inizio', me: 'La mia area', team: 'Il mio team', hr: 'HR', salary: 'Revisione salariale', goals: 'Dashboard obiettivi', knowledge: 'Guida',
     here: 'Ti trovi qui', open: 'Apri il menu', close: 'Chiudi il menu', signOut: 'Esci', signedIn: 'Accesso effettuato',
     roles: { hr: 'HR', manager: 'Responsabile', employee: 'Collaboratore' },
   },
@@ -71,6 +71,7 @@ export const it: Texts = {
     team: { title: 'Il mio team', text: 'Chi è a che punto? Il prossimo passo per ogni persona.' },
     hr: { title: 'HR', text: 'Stato per responsabile, account, versioni e backup.' },
     salary: { title: 'Revisione salariale', text: 'Stipendi e aumenti sulla base delle valutazioni.' },
+    goals: { title: 'Dashboard obiettivi', text: 'Tutti gli accordi sugli obiettivi dell’azienda a colpo d’occhio.' },
     knowledge: { title: 'Guida', text: 'Come nasce il tuo GPS, i cinque livelli e il ciclo dell’anno.' },
   },
   knowledge: {
@@ -304,6 +305,13 @@ export const it: Texts = {
     },
     history: { title: (n: number) => `Storico delle modifiche precedenti (${n})`, cols: { when: 'Quando', who: 'Chi', employee: 'Collaboratore', field: 'Campo', from: 'Prima', to: 'Dopo' },
       fields: { baseSalary: 'Stipendio annuo', currentBonus: 'Bonus attuale', increasePercent: 'Aumento %', newBonus: 'Nuovo bonus', currentSalary: 'Stipendio attuale', gpsScore: 'GPS', discretionaryPercent: 'Discrezionale %', discretionaryFixed: 'Discrezionale €', jobGrade: 'Job Grade', name: 'Nome', position: 'Posizione' } as Record<string, string> },
+  },
+  board: {
+    title: 'Dashboard obiettivi', lead: 'Tutti gli accordi sugli obiettivi dell’azienda. Sola lettura.', denied: 'Non hai accesso alla dashboard obiettivi.', allYears: 'Tutti gli anni',
+    kpi: { docs: 'Accordi sugli obiettivi', completed: 'Completati', drafts: 'Bozze', goals: 'Obiettivi singoli', avgWeight: 'Ø Peso', avgAchievement: 'Ø Raggiungimento' },
+    search: 'Cerca collaboratore', status: 'Stato', all: 'Tutti', completed: 'Completati', draft: 'Aperti o in bozza', count: (n: number) => (n === 1 ? '1 voce' : `${n} voci`),
+    listTitle: 'Tutti gli accordi sugli obiettivi', empty: 'Nessun accordo trovato.', goals: (n: number) => (n === 1 ? '1 obiettivo' : `${n} obiettivi`), more: (n: number) => `+ altri ${n}`, open: (n: string, y: string) => `Vedi gli obiettivi di ${n} per il ${y}`,
+    detail: (n: string, y: string) => `Obiettivi di ${n} per il ${y}`, noGoals: 'Nessun obiettivo inserito.', target: 'Criterio di misura', weight: 'Peso', achievement: 'Raggiungimento', updated: (d: string) => `Aggiornato al ${d}`, close: 'Chiudi',
   },
   hr: {
     backup: 'Crea backup', backupDone: (n: number) => `Backup con ${n} documenti scaricato. File PDF e password non sono inclusi.`, backupPartial: (list: string) => `Backup scaricato, ma queste aree non erano leggibili: ${list}.`, backupFailed: 'Impossibile creare il backup.',

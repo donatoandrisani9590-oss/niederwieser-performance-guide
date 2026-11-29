@@ -5,7 +5,7 @@ export const de = {
   lang: { label: 'Sprache', names: { de: 'Deutsch', it: 'Italiano', en: 'English' } },
   app: { name: 'Performance Manager', company: 'Niederwieser', testData: 'Testdaten', skip: 'Zum Inhalt springen' },
   nav: {
-    label: 'Hauptnavigation', start: 'Start', me: 'Mein Bereich', team: 'Mein Team', hr: 'HR', salary: 'Gehaltsrunde', knowledge: 'Wissen',
+    label: 'Hauptnavigation', start: 'Start', me: 'Mein Bereich', team: 'Mein Team', hr: 'HR', salary: 'Gehaltsrunde', goals: 'Ziel-Dashboard', knowledge: 'Wissen',
     here: 'Du bist hier', open: 'Menü öffnen', close: 'Menü schließen', signOut: 'Abmelden', signedIn: 'Angemeldet',
     roles: { hr: 'HR', manager: 'Führungskraft', employee: 'Mitarbeiter' },
   },
@@ -70,6 +70,7 @@ export const de = {
     team: { title: 'Mein Team', text: 'Wer ist wie weit? Der nächste Schritt je Person.' },
     hr: { title: 'HR', text: 'Stand je Führungskraft, Konten, Versionen und Sicherung.' },
     salary: { title: 'Gehaltsrunde', text: 'Gehälter und Erhöhungen auf Basis der Beurteilungen.' },
+    goals: { title: 'Ziel-Dashboard', text: 'Alle Zielvereinbarungen des Unternehmens auf einen Blick.' },
     knowledge: { title: 'Wissen', text: 'So entsteht dein GPS, die fünf Stufen und der Ablauf im Jahr.' },
   },
   knowledge: {
@@ -303,6 +304,13 @@ export const de = {
     },
     history: { title: (n: number) => `Verlauf früherer Änderungen (${n})`, cols: { when: 'Wann', who: 'Wer', employee: 'Mitarbeiter', field: 'Feld', from: 'Vorher', to: 'Nachher' },
       fields: { baseSalary: 'Jahresgehalt', currentBonus: 'Aktueller Bonus', increasePercent: 'Erhöhung %', newBonus: 'Neuer Bonus', currentSalary: 'Aktuelles Gehalt', gpsScore: 'GPS', discretionaryPercent: 'Diskretionär %', discretionaryFixed: 'Diskretionär €', jobGrade: 'Job Grade', name: 'Name', position: 'Position' } as Record<string, string> },
+  },
+  board: {
+    title: 'Ziel-Dashboard', lead: 'Alle Zielvereinbarungen des Unternehmens. Nur lesen.', denied: 'Du hast keinen Zugriff auf das Ziel-Dashboard.', allYears: 'Alle Jahre',
+    kpi: { docs: 'Zielvereinbarungen', completed: 'Abgeschlossen', drafts: 'Entwürfe', goals: 'Einzelziele', avgWeight: 'Ø Gewichtung', avgAchievement: 'Ø Zielerreichung' },
+    search: 'Mitarbeiter suchen', status: 'Stand', all: 'Alle', completed: 'Abgeschlossen', draft: 'Offen oder Entwurf', count: (n: number) => (n === 1 ? '1 Eintrag' : `${n} Einträge`),
+    listTitle: 'Alle Zielvereinbarungen', empty: 'Keine Zielvereinbarung gefunden.', goals: (n: number) => (n === 1 ? '1 Ziel' : `${n} Ziele`), more: (n: number) => `+ ${n} weitere`, open: (n: string, y: string) => `Ziele von ${n} für ${y} ansehen`,
+    detail: (n: string, y: string) => `Ziele von ${n} für ${y}`, noGoals: 'Keine Ziele eingetragen.', target: 'Messgröße', weight: 'Gewichtung', achievement: 'Erreichung', updated: (d: string) => `Stand ${d}`, close: 'Schließen',
   },
   hr: {
     backup: 'Sicherung erstellen', backupDone: (n: number) => `Sicherung mit ${n} Unterlagen heruntergeladen. PDF-Dateien und Passwörter sind nicht enthalten.`, backupPartial: (list: string) => `Sicherung heruntergeladen, aber diese Bereiche ließen sich nicht lesen: ${list}.`, backupFailed: 'Die Sicherung konnte nicht erstellt werden.',

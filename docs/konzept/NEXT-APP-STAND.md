@@ -40,7 +40,7 @@ nicht gebaut.
 | 28 | HR | Papierkorb: Wiederherstellen, endgültig löschen | fertig | getestet: nach Entfernen und Wiederherstellen steht jede Unterlage Feld für Feld wie vorher |
 | 29, 30 | HR | Benutzer, Werkzeuge | offen | Etappe 3 |
 | 31 | Gehaltsrunde | Budget, Tabelle, Zugriffe, Verlauf, Export | fertig | gleiche Unterlage und Rechnung (Zwillings-Prüfung); Schutz vor Überschreiben wie bisher; Zugriffe vergibt HR, neu mit Auswahl der zugewiesenen Zeilen; Verlauf zum Lesen. Einen Export hat die bisherige App an dieser Stelle nicht |
-| 32 | Ziel-Dashboard | Kennzahlen, Details | offen | Etappe 3 |
+| 32 | Ziel-Dashboard | Kennzahlen, Details | fertig | `/ziele`, nur lesen; gleiche Zählweise. Jede Zielvereinbarung steht als eigener Eintrag (bisher verdeckte bei „Alle Jahre“ die spätere Vereinbarung einer Person die frühere; betrifft 1 Person in der Sicherung) |
 | 33 | Wissen | Anleitung, Kompetenzen, GPS, Stufen, Ablauf | fertig | Glossar fehlt |
 | 34 | Daten | Zyklus Juli–Juni, alte Daten laden unverändert | fertig | Zwillings-Prüfung und Rundlauf über die Sicherung |
 | 35 | Sicherheit | Regeln, Maskierung | teilweise | Regeln sind dieselben; nichts Eigenes in der neuen App |

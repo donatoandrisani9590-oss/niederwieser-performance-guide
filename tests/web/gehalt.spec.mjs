@@ -118,7 +118,7 @@ test('Zugriffe: HR lädt ein und entfernt; die Führungskraft sieht nur zugewies
   await expect(page.getByTestId('salary-access').locator('li')).toHaveCount(2);
   await expect.poll(async () => await readDoc(ACCESS_BERND)).not.toBeNull();
   const { grantedAt, ...entry } = await readDoc(ACCESS_BERND);
-  expect(entry).toEqual({ email: USERS.managerB.email, role: 'manager', teamMemberIds: [1], accessSalary: true, accessGoals: false, grantedBy: USERS.hr.email });
+  expect(entry).toEqual({ email: USERS.managerB.email, role: 'manager', teamMemberIds: [1, 'tm-clara'], accessSalary: true, accessGoals: false, grantedBy: USERS.hr.email });
   expect(new Date(grantedAt).getTime()).toBeGreaterThan(Date.now() - 60000);
   await logout(page);
 

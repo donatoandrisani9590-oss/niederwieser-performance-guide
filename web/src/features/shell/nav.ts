@@ -13,6 +13,7 @@ export function navEntries(t: Texts): NavEntry[] {
     { href: '/team', label: t.nav.team, icon: 'users', roles: ['hr', 'manager'], stage: 0, text: t.areas.team.text },
     { href: '/hr', label: t.nav.hr, icon: 'building', roles: ['hr'], stage: 0, text: t.areas.hr.text },
     { href: '/gehalt', label: t.nav.salary, icon: 'table', roles: ['hr'], stage: 0, text: t.areas.salary.text },
+    { href: '/ziele', label: t.nav.goals, icon: 'compare', roles: ['hr'], stage: 0, text: t.areas.goals.text },
     { href: '/wissen', label: t.nav.knowledge, icon: 'info', roles: all, stage: 0, text: t.areas.knowledge.text },
   ]
 }
@@ -34,5 +35,6 @@ export function crumbs(entries: NavEntry[], titles: Record<string, string>, path
   return [{ href: top.href, label: top.label }, { label: titles[pathname] || pathname.split('/').pop() || '' }]
 }
 
-/** Menüpunkte für ein Konto: nach Rolle; die Gehaltsrunde auch für Eingeladene. */
-export const entriesFor = (t: Texts, roles: Role[], salary: boolean): NavEntry[] => navEntries(t).filter((e) => e.roles.some((r) => roles.includes(r)) || (e.href === '/gehalt' && salary))
+/** Menüpunkte für ein Konto: nach Rolle; Gehaltsrunde und Ziel-Dashboard auch für Eingeladene. */
+export const entriesFor = (t: Texts, roles: Role[], invited: { salary: boolean; goals: boolean }): NavEntry[] =>
+  navEntries(t).filter((e) => e.roles.some((r) => roles.includes(r)) || (e.href === '/gehalt' && invited.salary) || (e.href === '/ziele' && invited.goals))

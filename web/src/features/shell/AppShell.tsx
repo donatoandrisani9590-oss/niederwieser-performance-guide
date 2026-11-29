@@ -17,7 +17,7 @@ import { activeEntry, crumbs, entriesFor, pageTitles } from './nav'
 // Am Handy eine schmale Kopfzeile, das Menü öffnet als Schublade.
 export function AppShell({ children }: { children: ReactNode }) {
   const t = useTexts()
-  const { user, roles, salary, displayName, signOut } = useAuth()
+  const { user, roles, salary, goalsBoard, displayName, signOut } = useAuth()
   const pathname = usePathname()
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -34,7 +34,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('keydown', onKey)
   }, [open])
 
-  const entries = entriesFor(t, roles, salary)
+  const entries = entriesFor(t, roles, { salary, goals: goalsBoard })
   const active = activeEntry(entries, pathname)
   const trail = crumbs(entries, pageTitles(t), pathname)
   const role = roles[0] ? t.nav.roles[roles[0]] : ''

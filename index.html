@@ -2170,6 +2170,98 @@
             'Il documento memorizzato non corrisponde a questo modulo. Per non sovrascrivere nulla, non è stato aperto né modificato niente. Avvia valutazione o accordo sugli obiettivi dalla panoramica del team.',
             'The remembered document does not match this form. To avoid overwriting anything, nothing was opened or changed. Please start reviews and goal agreements from the team overview.')),
           React.createElement(NwButton, { variant: 'primary', onClick: onCancel }, getText(lang, 'Zur Übersicht', 'Alla panoramica', 'To the overview')));
+        // ===== „Mein Bereich“ (Schalter employeeArea, standardmäßig aus): Lese-Ansicht für die beurteilte Person =====
+        // Zeigt eine abgeschlossene Zielvereinbarung oder die freigegebene Fassung einer Beurteilung (sharedSnapshot).
+        // Nur lesen, ändert keine Daten. Beschriftungen kommen aus denselben Texten wie die Bögen.
+        const nwNameKey = (name) => String(name || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).sort().join(' ');
+        const nwFmtDate = (raw, lang) => { if (!raw) return ''; const d = new Date(raw); return isNaN(d) ? '' : d.toLocaleDateString(lang === 'it' ? 'it-IT' : lang === 'en' ? 'en-GB' : 'de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }); };
+        const NwDocReader = ({ lang, doc, kind, year, onBack, onPdf, extra }) => {
+          const T = (de, it, en) => getText(lang, de, it, en);
+          const ft = FORM_TEXT[lang] || FORM_TEXT.de;
+          const fd = (doc && doc.formData) || {};
+          const isReview = kind === 'review';
+          const goals = (Array.isArray(doc.goals) ? doc.goals : []).filter(g => g && String(g.name || '').trim());
+          const bonus = parseFloat(fd.plannedBonus) || 0;
+          const money = (n) => Math.round(n).toLocaleString(lang === 'en' ? 'en-GB' : 'de-DE') + ' €';
+          const comp = (list, scores, comments) => list.map(c => ({ name: lang === 'it' ? (c.nameIt || c.name) : lang === 'en' ? (c.nameEn || c.name) : c.name, rating: Number((scores || {})[c.id]) || 0, comment: String((comments || {})[c.id] || '').trim() })).filter(c => c.rating > 0);
+          const core = isReview ? comp(CORE_COMPETENCIES_CALC, doc.coreScores, doc.coreComments) : [];
+          const lead = isReview && (doc.includeLeadership || doc.isManager) ? comp(LEADERSHIP_COMPETENCIES_CALC, doc.leaderScores, doc.leaderComments) : [];
+          const devPlan = (Array.isArray(doc.devPlan) ? doc.devPlan : []).filter(d => d && String(d.measure || '').trim());
+          const devGoals = (Array.isArray(doc.devGoals) ? doc.devGoals : []).filter(d => d && String(d.name || '').trim());
+          const career = (Array.isArray(doc.careerChecks) ? doc.careerChecks : []).map((on, i) => on ? (ft.careerOptions || [])[i] : null).filter(Boolean);
+          const texts = isReview ? [
+            [ft.strengthsProfessional || T('Fachliche Stärken', 'Punti di forza tecnici', 'Professional strengths'), fd.strengths1],
+            [ft.strengthsPersonal || T('Persönliche Stärken', 'Punti di forza personali', 'Personal strengths'), fd.strengths2],
+            [T('Karriere: Erläuterung', 'Carriera: commento', 'Career: comment'), fd.careerComment],
+            [T('Wünsche für das kommende Jahr', 'Desideri per il prossimo anno', 'Wishes for the coming year'), fd.wishesNextYear],
+            [ft.feedbackQ1, fd.feedbackQ1], [ft.feedbackQ2, fd.feedbackQ2], [ft.feedbackQ3, fd.feedbackQ3], [ft.feedbackQ4, fd.feedbackQ4], [ft.feedbackQ5, fd.feedbackQ5], [ft.feedbackQ6, fd.feedbackQ6],
+            [ft.feedbackQ7, Number(fd.feedbackQ7) > 0 ? fd.feedbackQ7 + ' / 5' : '']
+          ].filter(([, v]) => String(v == null ? '' : v).trim()) : [];
+          const num = (n) => (Number(n) || 0).toFixed(2).replace('.', lang === 'en' ? '.' : ',');
+          const card = 'rounded-card border border-line-2 bg-white p-4 shadow-card md:p-6';
+          const h3 = 'mb-3 text-lg font-semibold text-nw-blue';
+          const tile = (label, value, sub) => React.createElement('div', { className: 'rounded-card bg-nw-blue-06 p-4 text-center' },
+            React.createElement('p', { className: 'mb-1 text-xs text-ink-60' }, label),
+            React.createElement('p', { className: 't-kpi text-nw-blue' }, value),
+            sub && React.createElement('p', { className: 'text-xs text-ink-60' }, sub));
+          return React.createElement('div', { 'data-testid': 'my-area-reader', className: 'mx-auto max-w-4xl space-y-4' },
+            React.createElement('div', { className: 'no-print flex flex-wrap items-center justify-between gap-2' },
+              React.createElement(NwButton, { variant: 'secondary', icon: ArrowLeft, onClick: onBack }, T('Zurück zu „Mein Bereich“', 'Torna a «La mia area»', 'Back to “My area”')),
+              onPdf && React.createElement(NwButton, { variant: 'secondary', icon: Download, onClick: onPdf }, 'PDF')),
+            React.createElement('div', { className: card },
+              React.createElement('p', { className: 'text-2xs font-semibold uppercase tracking-[.04em] text-ink-60' }, T('Nur zum Lesen', 'Solo lettura', 'Read only')),
+              React.createElement('h2', { className: 'text-xl font-semibold text-nw-blue' }, (isReview ? T('Meine Beurteilung', 'La mia valutazione', 'My review') : T('Meine Ziele', 'I miei obiettivi', 'My goals')) + ' ' + year),
+              React.createElement('p', { className: 'mt-1 text-sm text-ink-60' }, [doc.employeeName || fd.employee, fd.position || doc.position, (doc.managerName || fd.manager) ? T('Führungskraft: ', 'Responsabile: ', 'Manager: ') + (doc.managerName || fd.manager) : '', fd.date ? T('Gespräch am ', 'Colloquio il ', 'Meeting on ') + nwFmtDate(fd.date, lang) : ''].filter(Boolean).join(' · ')),
+              extra),
+            isReview && React.createElement('div', { className: card },
+              React.createElement('h3', { className: h3 }, T('Ergebnis', 'Risultato', 'Result')),
+              React.createElement('div', { className: 'grid grid-cols-2 gap-3 md:grid-cols-4' },
+                tile('GPS', num(doc.gpsScore), (getRating(Number(doc.gpsScore) || 0) || {}).label),
+                goals.length > 0 && tile(T('WAS (Ziele)', 'COSA (obiettivi)', 'WHAT (goals)'), Number(doc.wasScore) > 5 ? nwR2(doc.wasScore) + ' %' : num(doc.wasScore)),
+                Number(doc.wieCoreScore) > 0 && tile(T('WIE (Kompetenzen)', 'COME (competenze)', 'HOW (competencies)'), num(doc.wieCoreScore)),
+                lead.length > 0 && Number(doc.wieLeaderScore) > 0 && tile(T('WIE (Führung)', 'COME (leadership)', 'HOW (leadership)'), num(doc.wieLeaderScore)))),
+            goals.length > 0 && React.createElement('div', { className: card },
+              React.createElement('h3', { className: h3 }, T('Ziele', 'Obiettivi', 'Goals')),
+              React.createElement('div', { className: 'overflow-x-auto' },
+                React.createElement('table', { className: 'w-full text-sm', 'data-testid': 'my-area-goals' },
+                  React.createElement('thead', null, React.createElement('tr', { className: 'border-b border-line text-left text-xs text-ink-60' },
+                    React.createElement('th', { scope: 'col', className: 'px-2 py-2 font-medium' }, ft.goalName || T('Ziel', 'Obiettivo', 'Goal')),
+                    React.createElement('th', { scope: 'col', className: 'px-2 py-2 font-medium' }, T('Messgröße', 'Indicatore', 'Measure')),
+                    React.createElement('th', { scope: 'col', className: 'px-2 py-2 text-right font-medium' }, T('Gewicht', 'Peso', 'Weight')),
+                    isReview && React.createElement('th', { scope: 'col', className: 'px-2 py-2 text-right font-medium' }, T('Erreichung', 'Raggiungimento', 'Achievement')),
+                    isReview && React.createElement('th', { scope: 'col', className: 'px-2 py-2 text-right font-medium' }, T('Stufe', 'Livello', 'Level')),
+                    bonus > 0 && React.createElement('th', { scope: 'col', className: 'px-2 py-2 text-right font-medium' }, T('Bonus bei 100 %', 'Bonus al 100 %', 'Bonus at 100 %')))),
+                  React.createElement('tbody', null, goals.map((g, i) => React.createElement('tr', { key: i, className: 'border-b border-line align-top last:border-0' },
+                    React.createElement('td', { className: 'px-2 py-2 font-medium text-ink whitespace-pre-wrap' }, g.name),
+                    React.createElement('td', { className: 'px-2 py-2 text-ink-60 whitespace-pre-wrap' }, g.target || '–'),
+                    React.createElement('td', { className: 'px-2 py-2 text-right' }, nwR2(g.weight) + ' %'),
+                    isReview && React.createElement('td', { className: 'px-2 py-2 text-right' }, nwR2(g.achievement) + ' %'),
+                    isReview && React.createElement('td', { className: 'px-2 py-2 text-right' }, getBarsScore(g.achievement)),
+                    bonus > 0 && React.createElement('td', { className: 'px-2 py-2 text-right' }, money(bonus * (parseFloat(g.weight) || 0) / 100))))))),
+              bonus > 0 && React.createElement('p', { className: 'mt-3 text-sm text-ink' }, React.createElement('strong', { className: 'font-semibold' }, T('Geplanter Bonus bei 100 %: ', 'Bonus previsto al 100 %: ', 'Planned bonus at 100 %: ')), money(bonus))),
+            core.length > 0 && React.createElement('div', { className: card },
+              React.createElement('h3', { className: h3 }, T('Kompetenzen', 'Competenze', 'Competencies')),
+              React.createElement('ul', { className: 'space-y-3' }, core.concat(lead).map((c, i) => React.createElement('li', { key: i, className: 'rounded-lg border border-line p-3' },
+                React.createElement('div', { className: 'flex items-start justify-between gap-3' },
+                  React.createElement('span', { className: 'font-medium text-ink' }, c.name),
+                  React.createElement(NwChip, { tone: 'neutral' }, T('Stufe ', 'Livello ', 'Level ') + c.rating + ' / 5')),
+                c.comment && React.createElement('p', { className: 'mt-1 text-sm text-ink-60 whitespace-pre-wrap' }, c.comment))))),
+            (texts.length > 0 || career.length > 0) && React.createElement('div', { className: card },
+              React.createElement('h3', { className: h3 }, T('Stärken, Perspektive und Feedback', 'Punti di forza, prospettive e feedback', 'Strengths, outlook and feedback')),
+              career.length > 0 && React.createElement('p', { className: 'mb-3 text-sm text-ink' }, React.createElement('strong', { className: 'font-semibold' }, T('Zielvorstellungen: ', 'Obiettivi di carriera: ', 'Career goals: ')), career.join(' · ')),
+              React.createElement('dl', { className: 'space-y-3' }, texts.map(([label, value], i) => React.createElement('div', { key: i },
+                React.createElement('dt', { className: 'text-xs font-semibold text-ink-60' }, label),
+                React.createElement('dd', { className: 'text-sm text-ink whitespace-pre-wrap' }, String(value)))))),
+            (devPlan.length > 0 || devGoals.length > 0) && React.createElement('div', { className: card },
+              React.createElement('h3', { className: h3 }, T('Entwicklung', 'Sviluppo', 'Development')),
+              React.createElement('ul', { className: 'space-y-2 text-sm' },
+                devGoals.map((d, i) => React.createElement('li', { key: 'g' + i, className: 'rounded-lg border border-line p-3' },
+                  React.createElement('span', { className: 'font-medium text-ink' }, d.name),
+                  (d.target || d.deadline) && React.createElement('span', { className: 'text-ink-60' }, ' · ' + [d.target, d.deadline ? T('bis ', 'entro ', 'by ') + nwFmtDate(d.deadline, lang) : ''].filter(Boolean).join(' · ')))),
+                devPlan.map((d, i) => React.createElement('li', { key: 'p' + i, className: 'rounded-lg border border-line p-3' },
+                  React.createElement('span', { className: 'font-medium text-ink' }, d.measure),
+                  (d.responsible || d.deadline) && React.createElement('span', { className: 'text-ink-60' }, ' · ' + [d.responsible, d.deadline ? T('bis ', 'entro ', 'by ') + nwFmtDate(d.deadline, lang) : ''].filter(Boolean).join(' · ')))))));
+        };
         // Audit 28.11.2026 (C16): Kopieren meldet Erfolg nur, wenn es geklappt hat.
         const nwCopyText = (text, lang, okMsg) => {
           const ok = () => showToast(okMsg || getText(lang, 'Link kopiert!', 'Link copiato!', 'Link copied!'), 'success');
@@ -11402,7 +11494,7 @@ Weight more important goals higher!`
             if (prev.view === activeView && prev.area === competencyArea) return;
             // Bögen und die Einzelansicht einer Selbstreflexion sind kein Ziel für „Zurück“: Ihr Kontext ist nach dem
             // Schließen weg, „Zurück“ würde sonst in einen leeren Bogen ohne Speichern-Knöpfe führen.
-            if (!prev.skip && !['formular', 'zielvereinbarung', 'viewSelfAssessment'].includes(prev.view)) setNavHistory(h => [...h, { view: prev.view, area: prev.area }].slice(-30));
+            if (!prev.skip && !['formular', 'zielvereinbarung', 'viewSelfAssessment', 'mySelfForMember'].includes(prev.view)) setNavHistory(h => [...h, { view: prev.view, area: prev.area }].slice(-30));
             navRef.current = { view: activeView, area: competencyArea, skip: false };
           }, [activeView, competencyArea]);
           // Seitenwechsel beginnt immer oben: Der Inhaltsbereich (<main>) scrollt selbst und behielt sonst die Position
@@ -11414,7 +11506,7 @@ Weight more important goals higher!`
             nwGlossHide();
           }, [activeView, competencyArea]);
           // Formulare: vor dem Verlassen nachfragen (nicht gespeicherte Eingaben)
-          const confirmLeaveForm = async () => !(activeView === 'formular' || activeView === 'zielvereinbarung' || activeView === 'mySelfReflection') ||
+          const confirmLeaveForm = async () => !(activeView === 'formular' || activeView === 'zielvereinbarung' || activeView === 'mySelfReflection' || activeView === 'mySelfForMember') ||
             (typeof window.__nwFormDirty === 'function' && !window.__nwFormDirty()) ||
             await nwConfirm({ danger: true,
               title: getText(lang, 'Formular verlassen?', 'Lasciare il modulo?', 'Leave the form?'),
@@ -11441,6 +11533,12 @@ Weight more important goals higher!`
           const [nwGate, setNwGate] = useState(null);            // null | { kind: 'verify' | 'domain', email }
           const [nwVerifyHint, setNwVerifyHint] = useState(false); // bestehendes Konto: freundlicher Hinweis, sperrt nicht
           const [nwVerifyBusy, setNwVerifyBusy] = useState(false);
+          // „Mein Bereich“ (Schalter employeeArea, standardmäßig aus): eigene Unterlagen der angemeldeten Person
+          const [myArea, setMyArea] = useState({ status: 'idle', members: [], docs: [], conflict: false, unverified: false });
+          const [myAreaOpen, setMyAreaOpen] = useState(null);      // { kind: 'goals' | 'review', doc, year }
+          const [myAreaReload, setMyAreaReload] = useState(0);
+          const [mySelfMember, setMySelfMember] = useState(null);  // Mitarbeiter-Eintrag, an dem die eigene Selbstreflexion hängt
+          const nwSelfViewFrom = React.useRef(null);               // 'myArea': „Selbstreflexion ansehen“ führt dorthin zurück
           const [authLoading, setAuthLoading] = useState(true);
           const [accessCodeChecking, setAccessCodeChecking] = useState(false); // NEU: Prüft ob AccessCode-Check läuft
           
@@ -16217,6 +16315,7 @@ Best regards`
             // Status berechnen
             // Digitale Selbstreflexion ansehen (Karten und Matrix; Schlüssel und Inhalt wie bisher)
             const openSelfAssessment = (selfDoc) => {
+              nwSelfViewFrom.current = null;
               setActiveView('viewSelfAssessment');
               localStorage.setItem('nw_view_self_assessment', JSON.stringify(selfDoc));
             };
@@ -26732,6 +26831,56 @@ const renderDashboard = () => {
               
               loadFromFirestore();
             }, [user?.uid, nwReload]);
+
+            // „Mein Bereich“ (Schalter employeeArea, standardmäßig aus): Ziele aus der eigenen Zielvereinbarung übernehmen.
+            // Angeboten wird nur eine ABGESCHLOSSENE Zielvereinbarung desselben Jahres wie die Selbstreflexion. Übernommen
+            // werden Bezeichnung, Gewichtung und Messgröße, nie der Bonus. Lässt sich die Vereinbarung nicht lesen (z. B. über
+            // den Link unter strengeren Regeln), gibt es einfach keinen Knopf.
+            const [nwAgreed, setNwAgreed] = React.useState(null); // { year, docId, goals: [{ name, weight, target }] }
+            React.useEffect(() => {
+              if (!NW_FEATURES.employeeArea || !db || !isGuestMode || !guestEmployee || !guestEmployee.id) return;
+              let cancelled = false;
+              (async () => {
+                try {
+                  const y = nwCurrentCycleYear();
+                  const snap = await db.collection('teamAppraisals').where('employeeId', '==', guestEmployee.id).where('type', '==', 'goals').where('status', '==', 'completed').get();
+                  const hit = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(d => nwDocYear(d) === y)
+                    .sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')))[0];
+                  const list = hit ? (Array.isArray(hit.goals) ? hit.goals : []).filter(g => g && String(g.name || '').trim())
+                    .map(g => ({ name: String(g.name).trim(), weight: nwR2(g.weight), target: String(g.target || '').trim() })) : [];
+                  if (!cancelled) setNwAgreed(list.length > 0 ? { year: y, docId: hit.id, goals: list } : null);
+                } catch (err) { console.warn('Zielvereinbarung für die Selbstreflexion nicht lesbar:', err); }
+              })();
+              return () => { cancelled = true; };
+            }, [db, isGuestMode, guestEmployee && guestEmployee.id]);
+            const nwGoalKey = (name) => String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+            const nwImportAgreedGoals = async () => {
+              if (!nwAgreed) return;
+              const own = noGoalsMode ? [] : goals.filter(g => String(g.name || '').trim());
+              const missing = nwAgreed.goals.filter(a => !own.some(g => nwGoalKey(g.name) === nwGoalKey(a.name)));
+              let keepOwn = false;
+              // Nichts still überschreiben: Stehen schon andere Einträge in der Tabelle, entscheidet die Person
+              const foreign = own.filter(g => !nwAgreed.goals.some(a => nwGoalKey(a.name) === nwGoalKey(g.name)));
+              if (foreign.length > 0) {
+                const choice = await nwDialog({
+                  title: getText(lang, 'Ziele aus der Zielvereinbarung übernehmen?', 'Applicare gli obiettivi dall’accordo?', 'Take over the goals from your goal agreement?'),
+                  text: getText(lang, `In der Tabelle stehen schon ${foreign.length} eigene Einträge. Sollen sie ersetzt werden oder zusätzlich stehen bleiben?`, `Nella tabella ci sono già ${foreign.length} voci tue. Vuoi sostituirle o mantenerle in aggiunta?`, `The table already contains ${foreign.length} entries of your own. Replace them or keep them in addition?`),
+                  okLabel: getText(lang, 'Ersetzen', 'Sostituisci', 'Replace'),
+                  cancelLabel: getText(lang, 'Abbrechen', 'Annulla', 'Cancel'),
+                  alt: [{ value: 'add', label: getText(lang, 'Dazunehmen', 'Aggiungi', 'Add') }] });
+                if (!choice) return;
+                keepOwn = choice === 'add';
+              }
+              // Bereits eingetragene Zielerreichungen bleiben bei Zielen mit gleicher Bezeichnung erhalten
+              const agreed = nwAgreed.goals.map((a, i) => {
+                const old = own.find(g => nwGoalKey(g.name) === nwGoalKey(a.name));
+                return { id: Date.now() + i, name: a.name, weight: a.weight, achievement: old ? (Number(old.achievement) || 0) : 0, target: a.target, fromAgreement: true };
+              });
+              if (noGoalsMode) setNoGoalsMode(false);
+              setGoals(keepOwn ? [...agreed, ...foreign] : agreed);
+              nwDirty.current = true;
+              showToast(getText(lang, `${agreed.length} Ziele übernommen. Trage jetzt bei jedem Ziel ein, wie weit du es erreicht hast.`, `${agreed.length} obiettivi applicati. Indica ora per ciascuno il grado di raggiungimento.`, `${agreed.length} goals taken over. Now enter for each goal how far you have reached it.`), 'success');
+            };
             
             // === BERECHNUNGEN (VOLLSTÄNDIG wie AppraisalForm) ===
             const totalGoalWeight = goals.reduce((sum, g) => sum + (parseFloat(g.weight) || 0), 0);
@@ -27824,8 +27973,10 @@ const renderDashboard = () => {
             
             // Ziel-Zeile
             const renderGoalRow = (goal) => e('tr', { key: goal.id },
-              e('td', { className: 'p-2 border' }, e('input', { type: 'text', value: goal.name, onChange: (ev) => updateItem(goals, setGoals, goal.id, 'name', ev.target.value), className: 'w-full outline-none rounded-ctl transition-colors duration-fast focus:bg-nw-blue-06', placeholder: t.goalName })),
-              e('td', { className: 'p-2 border w-20' }, e('input', { type: 'number', value: goal.weight, onChange: (ev) => updateItem(goals, setGoals, goal.id, 'weight', Math.round(nwClampNum(ev.target.value, NW_MAX_WEIGHT, lang, getText(lang, 'Gewichtung', 'Ponderazione', 'Weight')))), className: 'w-full outline-none text-center rounded-ctl transition-colors duration-fast focus:bg-nw-blue-06', min: 0, max: NW_MAX_WEIGHT })),
+              e('td', { className: 'p-2 border' },
+                e('input', { type: 'text', value: goal.name, readOnly: !!goal.fromAgreement, 'aria-readonly': goal.fromAgreement ? 'true' : undefined, title: goal.fromAgreement ? getText(lang, 'Aus deiner Zielvereinbarung, nicht änderbar', 'Dal tuo accordo sugli obiettivi, non modificabile', 'From your goal agreement, not editable') : undefined, onChange: (ev) => { if (!goal.fromAgreement) updateItem(goals, setGoals, goal.id, 'name', ev.target.value); }, className: 'w-full outline-none rounded-ctl transition-colors duration-fast focus:bg-nw-blue-06' + (goal.fromAgreement ? ' font-medium' : ''), placeholder: t.goalName }),
+                goal.fromAgreement && e('p', { className: 'mt-0.5 text-xs text-ink-60' }, getText(lang, 'Aus der Zielvereinbarung', 'Dall’accordo sugli obiettivi', 'From the goal agreement') + (goal.target ? ' · ' + getText(lang, 'Messgröße: ', 'Indicatore: ', 'Measure: ') + goal.target : ''))),
+              e('td', { className: 'p-2 border w-20' }, e('input', { type: 'number', value: goal.weight, readOnly: !!goal.fromAgreement, onChange: (ev) => { if (!goal.fromAgreement) updateItem(goals, setGoals, goal.id, 'weight', Math.round(nwClampNum(ev.target.value, NW_MAX_WEIGHT, lang, getText(lang, 'Gewichtung', 'Ponderazione', 'Weight')))); }, className: 'w-full outline-none text-center rounded-ctl transition-colors duration-fast focus:bg-nw-blue-06', min: 0, max: NW_MAX_WEIGHT })),
               e('td', { className: 'p-2 border w-24' }, e('input', { type: 'number', value: goal.achievement, onChange: (ev) => updateItem(goals, setGoals, goal.id, 'achievement', Math.round(nwClampNum(ev.target.value, NW_MAX_ACHIEVEMENT, lang, getText(lang, 'Zielerreichung', 'Raggiungimento', 'Achievement')))), className: 'w-full outline-none text-center rounded-ctl transition-colors duration-fast focus:bg-nw-blue-06', min: 0, max: NW_MAX_ACHIEVEMENT })),
               e('td', { className: 'p-2 border w-20 text-center' }, e('span', { className: 'text-sm font-medium' }, getBarsScore(goal.achievement || 0))),
               e('td', { className: 'p-2 border w-10 no-print' }, e('button', { onClick: () => removeItem(goals, setGoals, goal.id), className: 'text-danger hover:text-danger' }, e(Trash2, { size: 16, role: 'img', 'aria-label': getText(lang, 'Löschen', 'Elimina', 'Delete') })))
@@ -28248,6 +28399,18 @@ const renderDashboard = () => {
                   e('span', { className: 'bg-nw-blue-12 text-nw-blue px-2 py-1 rounded-lg text-xs font-semibold' }, goals.length > 0 ? 'Score: ' + wasScore.toFixed(2) : (lang === 'de' ? 'Keine Ziele' : lang === 'it' ? 'Nessun obiettivo' : 'No goals'))
                 ),
                 
+                // „Mein Bereich“: Ziele aus der eigenen Zielvereinbarung übernehmen
+                nwAgreed && (() => {
+                  const have = noGoalsMode ? [] : goals.filter(g => String(g.name || '').trim());
+                  const open = nwAgreed.goals.filter(a => !have.some(g => g.fromAgreement && nwGoalKey(g.name) === nwGoalKey(a.name)));
+                  const n = nwAgreed.goals.length;
+                  return e('div', { 'data-testid': 'self-agreed-goals', className: 'no-print mb-4 flex flex-wrap items-center justify-between gap-3 rounded-card border border-nw-blue-25 bg-nw-blue-06 p-4' },
+                    e('p', { className: 'min-w-0 flex-1 text-sm text-ink' }, open.length === 0
+                      ? getText(lang, `Deine ${n} Ziele aus der Zielvereinbarung ${nwAgreed.year} stehen in der Tabelle. Trage bei jedem Ziel ein, wie weit du es erreicht hast.`, `I tuoi ${n} obiettivi dell’accordo ${nwAgreed.year} sono nella tabella. Indica per ciascuno il grado di raggiungimento.`, `Your ${n} goals from the ${nwAgreed.year} goal agreement are in the table. Enter for each goal how far you have reached it.`)
+                      : getText(lang, `Für ${nwAgreed.year} hast du mit deiner Führungskraft ${n} ${n === 1 ? 'Ziel' : 'Ziele'} vereinbart. Übernimm sie und schätze selbst ein, wo du stehst.`, `Per il ${nwAgreed.year} hai concordato ${n} obiettivi con il tuo responsabile. Applicali e valuta tu stesso a che punto sei.`, `For ${nwAgreed.year} you agreed ${n} ${n === 1 ? 'goal' : 'goals'} with your manager. Take them over and assess yourself where you stand.`)),
+                    open.length > 0 && e(NwButton, { variant: 'primary', icon: Target, onClick: nwImportAgreedGoals }, getText(lang, 'Ziele übernehmen', 'Applica obiettivi', 'Take over goals')));
+                })(),
+
                 // "Keine Ziele" Checkbox
                 e('div', { className: 'mb-4 p-4 bg-warn-bg border border-warn/30 rounded-card no-print' },
                   e('label', { className: 'flex items-center gap-3 cursor-pointer' },
@@ -29375,7 +29538,219 @@ const renderDashboard = () => {
             );
           };
 
+          // ===== „Mein Bereich“: Unterlagen der angemeldeten Person laden (nur lesen) =====
+          // Zuordnung (Konzept docs/konzept/MEIN-BEREICH.md, Abschnitt 5), lieber nichts zeigen als das Falsche:
+          //  - Selbstreflexionen, die dieses Konto selbst angelegt hat (createdByUid).
+          //  - Unterlagen des Mitarbeiter-Eintrags mit derselben, BESTÄTIGTEN E-Mail-Adresse. Steht die Adresse bei
+          //    Einträgen mit verschiedenen Namen, wird nichts davon gezeigt (Hinweis an HR).
+          //  - Zielvereinbarungen nur abgeschlossen; Beurteilungen nur abgeschlossen UND geteilt, und zwar die geteilte
+          //    Fassung. Entwürfe und Ungeteiltes werden gar nicht erst abgefragt.
+          useEffect(() => {
+            if (!NW_FEATURES.employeeArea || activeView !== 'myArea' || !db || !user || user.isAnonymous) return;
+            let cancelled = false;
+            setMyArea(prev => ({ ...prev, status: prev.status === 'ready' ? 'ready' : 'loading' }));
+            (async () => {
+              try {
+                const email = String(user.email || '').trim().toLowerCase();
+                const found = new Map();
+                const own = await db.collection('teamAppraisals').where('createdByUid', '==', user.uid).get();
+                if (own.metadata && own.metadata.fromCache) throw new Error('nw-offline');
+                own.docs.forEach(d => { const x = { id: d.id, ...d.data() }; if (/^self/.test(String(x.type || ''))) found.set(d.id, x); });
+                let members = [], conflict = false;
+                const unverified = !user.emailVerified;
+                if (email && !unverified) {
+                  const ms = await db.collection('teamMembers').where('email', '==', email).get();
+                  members = ms.docs.map(d => ({ id: d.id, ...d.data() }));
+                  conflict = new Set(members.map(m => nwNameKey(m.name))).size > 1;
+                  if (conflict) members = [];
+                  for (const m of members) {
+                    const base = () => db.collection('teamAppraisals').where('employeeId', '==', m.id);
+                    const [selfS, goalsS, goalsPdfS, reviewS] = await Promise.all([
+                      base().where('type', 'in', ['self', 'self_assessment', 'self-reflection', 'self_assessment_standalone', 'self_pdf']).get(),
+                      base().where('type', '==', 'goals').where('status', '==', 'completed').get(),
+                      base().where('type', '==', 'goals_pdf').get(),
+                      base().where('type', '==', 'review').where('sharedWithEmployee', '==', true).get()
+                    ]);
+                    selfS.docs.forEach(d => found.set(d.id, { id: d.id, ...d.data() }));
+                    goalsS.docs.forEach(d => found.set(d.id, { id: d.id, ...d.data() }));
+                    goalsPdfS.docs.forEach(d => found.set(d.id, { id: d.id, ...d.data() }));
+                    reviewS.docs.forEach(d => {
+                      const x = d.data();
+                      const snap = x.sharedSnapshot && typeof x.sharedSnapshot === 'object' ? x.sharedSnapshot : null;
+                      // gezeigt wird ausschließlich die geteilte, abgeschlossene Fassung
+                      if (!snap || snap.status !== 'completed') return;
+                      found.set(d.id, { ...snap, id: d.id, type: 'review', _shared: true, sharedWithEmployeeAt: x.sharedWithEmployeeAt || '', employeeAcknowledgedAt: x.employeeAcknowledgedAt || '' });
+                    });
+                  }
+                }
+                if (!cancelled) setMyArea({ status: 'ready', members, docs: Array.from(found.values()), conflict, unverified });
+              } catch (err) {
+                console.error('Mein Bereich laden fehlgeschlagen:', err);
+                if (!cancelled) setMyArea(prev => ({ ...prev, status: 'error' }));
+              }
+            })();
+            return () => { cancelled = true; };
+          }, [db, user && user.uid, activeView, myAreaReload]);
+
+          const renderMyArea = () => {
+            const T = (de, it, en) => getText(lang, de, it, en);
+            const card = 'rounded-card border border-line-2 bg-white p-4 shadow-card md:p-6';
+            const title = React.createElement('div', { className: 'mb-4' },
+              React.createElement('h1', { className: 'text-xl font-semibold text-nw-blue' }, T('Mein Bereich', 'La mia area', 'My area')),
+              React.createElement('p', { className: 'text-sm text-ink-60' }, T('Deine Ziele, deine Selbstreflexion und deine Beurteilung, Jahr für Jahr.', 'I tuoi obiettivi, la tua autovalutazione e la tua valutazione, anno per anno.', 'Your goals, your self-reflection and your review, year by year.')));
+            if (!user || user.isAnonymous) {
+              return React.createElement('div', { className: 'mx-auto max-w-2xl', 'data-testid': 'my-area' }, title,
+                React.createElement('div', { className: card },
+                  React.createElement('h2', { className: 'text-lg font-semibold text-nw-blue' }, T('Bitte melde dich an', 'Accedi', 'Please sign in')),
+                  React.createElement('p', { className: 'mt-1 text-sm text-ink-60' }, T('Mit deinem Konto siehst du hier deine Unterlagen aller Jahre. Du hast von deiner Führungskraft einen Link zur Selbstreflexion bekommen? Dann öffne bitte diesen Link.', 'Con il tuo account vedi qui i tuoi documenti di tutti gli anni. Hai ricevuto dal tuo responsabile un link per l’autovalutazione? Allora apri quel link.', 'With your account you see your documents of all years here. Did your manager send you a self-reflection link? Then please open that link.')),
+                  React.createElement('div', { className: 'mt-4' }, React.createElement(NwButton, { variant: 'primary', onClick: () => setActiveView('teamoverview') }, T('Anmelden', 'Accedi', 'Sign in')))));
+            }
+            if (myAreaOpen) {
+              const d = myAreaOpen.doc;
+              const ack = d.employeeAcknowledgedAt;
+              return React.createElement('div', { 'data-testid': 'my-area' },
+                React.createElement(NwDocReader, { lang, doc: d, kind: myAreaOpen.kind, year: myAreaOpen.year,
+                  onBack: () => setMyAreaOpen(null),
+                  onPdf: () => exportHRAppraisalAsPDF(d),
+                  extra: myAreaOpen.kind === 'review' && React.createElement('div', { className: 'no-print mt-3 flex flex-wrap items-center gap-2' },
+                    React.createElement(NwChip, { tone: 'ok' }, T('Freigegeben am ', 'Condivisa il ', 'Shared on ') + nwFmtDate(d.sharedWithEmployeeAt, lang)),
+                    ack
+                      ? React.createElement(NwChip, { tone: 'neutral' }, T('Gelesen und besprochen am ', 'Letta e discussa il ', 'Read and discussed on ') + nwFmtDate(ack, lang))
+                      : React.createElement(NwButton, { size: 'sm', variant: 'primary', onClick: async () => {
+                          try {
+                            const now = new Date().toISOString();
+                            await db.collection('teamAppraisals').doc(d.id).update({ employeeAcknowledgedAt: now, employeeAcknowledgedBy: (user && user.email) || '' });
+                            setMyAreaOpen({ ...myAreaOpen, doc: { ...d, employeeAcknowledgedAt: now } });
+                            setMyAreaReload(n => n + 1);
+                            showToast(T('Danke. Deine Führungskraft sieht, dass du die Beurteilung gelesen hast.', 'Grazie. Il tuo responsabile vede che hai letto la valutazione.', 'Thank you. Your manager can see that you have read the review.'), 'success');
+                          } catch (err) {
+                            console.error('Kenntnisnahme fehlgeschlagen:', err);
+                            showToast(T('Das hat nicht geklappt. Bitte versuche es erneut.', 'Non riuscito. Riprova.', 'That did not work. Please try again.'), 'error');
+                          }
+                        } }, T('Gelesen und besprochen', 'Letta e discussa', 'Read and discussed'))) }));
+            }
+            if (myArea.status === 'error') {
+              return React.createElement('div', { className: 'mx-auto max-w-2xl', 'data-testid': 'my-area' }, title,
+                React.createElement('div', { role: 'alert', className: card },
+                  React.createElement('h2', { className: 'text-lg font-semibold text-nw-blue' }, T('Deine Unterlagen konnten nicht geladen werden', 'Impossibile caricare i tuoi documenti', 'Your documents could not be loaded')),
+                  React.createElement('p', { className: 'mt-1 text-sm text-ink-60' }, T('Meist liegt das an der Internetverbindung. Es ist nichts verloren gegangen.', 'Di solito dipende dalla connessione. Non è andato perso nulla.', 'This is usually the internet connection. Nothing has been lost.')),
+                  React.createElement('div', { className: 'mt-4' }, React.createElement(NwButton, { variant: 'primary', onClick: () => setMyAreaReload(n => n + 1) }, T('Erneut laden', 'Ricarica', 'Load again')))));
+            }
+            if (myArea.status !== 'ready') {
+              return React.createElement('div', { className: 'mx-auto max-w-2xl', 'data-testid': 'my-area' }, title,
+                React.createElement('div', { className: 'flex items-center gap-3 py-10 text-ink-60' }, React.createElement(Loader2, { size: 20, className: 'animate-spin', 'aria-hidden': true }), T('Lade deine Unterlagen …', 'Carico i tuoi documenti …', 'Loading your documents …')));
+            }
+
+            // ---- Unterlagen je Jahr ordnen (Jahr wie in der Team-Übersicht) ----
+            const cur = nwCurrentCycleYear();
+            const isSelf = (x) => /^self/.test(String(x.type || '')) && x.type !== 'self_pdf';
+            const submitted = (x) => x.status === 'completed' || x.status === 'submitted_self';
+            const newest = (a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || ''));
+            const years = {};
+            const yr = (y) => (years[y] = years[y] || { goals: [], self: [], review: [] });
+            yr(cur);
+            myArea.docs.forEach(x => {
+              const y = nwIsGoalDoc(x) ? nwDocYear(x) : nwCycleYear(x);
+              if (!y) return;
+              if (nwIsGoalDoc(x)) yr(y).goals.push(x);
+              else if (x.type === 'review') yr(y).review.push(x);
+              else if (isSelf(x) || x.type === 'self_pdf') yr(y).self.push(x);
+            });
+            const pickSelf = (list) => list.filter(isSelf).slice().sort((a, b) => (submitted(b) - submitted(a)) || newest(a, b))[0] || null;
+            const pickGoals = (list) => list.slice().sort((a, b) => ((b.type === 'goals') - (a.type === 'goals')) || newest(a, b))[0] || null;
+            const memberOf = (x) => myArea.members.find(m => m.id === x.employeeId) || null;
+
+            // ---- Aktionen ----
+            const openSelfForm = (existing) => {
+              // Bestehende Selbstreflexion: über denselben Weg weiterführen, über den sie entstanden ist (kein zweites Dokument)
+              if (existing && existing.employeeId && memberOf(existing)) { setMySelfMember(memberOf(existing)); setActiveView('mySelfForMember'); return; }
+              if (existing) { setActiveView('mySelfReflection'); return; }
+              // Neu: gehört die bestätigte Adresse zu genau einem Mitarbeiter-Eintrag, hängt die Selbstreflexion direkt daran
+              // und erscheint sofort bei der Führungskraft. Sonst der bisherige Weg (Adresse der Führungskraft angeben).
+              if (myArea.members.length === 1) { setMySelfMember(myArea.members[0]); setActiveView('mySelfForMember'); return; }
+              setActiveView('mySelfReflection');
+            };
+            const viewSelf = (x) => { nwSelfViewFrom.current = 'myArea'; localStorage.setItem('nw_view_self_assessment', JSON.stringify(x)); setActiveView('viewSelfAssessment'); };
+            const openPdf = async (x) => {
+              try {
+                const url = x.storagePath && storage ? await storage.ref(x.storagePath).getDownloadURL() : x.pdfUrl;
+                if (url) window.open(url, '_blank', 'noopener'); else showToast(T('Dieses PDF lässt sich hier nicht öffnen. Bitte wende dich an deine Führungskraft.', 'Impossibile aprire questo PDF. Rivolgiti al tuo responsabile.', 'This PDF cannot be opened here. Please ask your manager.'), 'warning');
+              } catch (err) { console.error('PDF öffnen fehlgeschlagen:', err); showToast(T('Das PDF konnte nicht geöffnet werden.', 'Impossibile aprire il PDF.', 'The PDF could not be opened.'), 'error'); }
+            };
+            const link = (label, onClick, primary) => React.createElement(NwButton, { size: 'sm', variant: primary ? 'primary' : 'secondary', onClick }, label);
+            const dash = React.createElement('span', { className: 'hidden text-ink-60 sm:inline', 'aria-hidden': true }, '–');
+
+            // ---- Zeilen ----
+            const goalsRow = (y, list) => {
+              const g = pickGoals(list);
+              if (!g) return { status: T('Noch keine Zielvereinbarung', 'Nessun accordo sugli obiettivi', 'No goal agreement yet'), actions: dash };
+              if (g.type !== 'goals') return { status: T('Zielvereinbarung liegt als PDF vor', 'Accordo disponibile come PDF', 'Goal agreement available as PDF'), actions: link('PDF', () => openPdf(g)) };
+              const n = (g.goals || []).filter(z => z && String(z.name || '').trim()).length;
+              const when = nwFmtDate((g.formData && g.formData.date) || g.updatedAt || g.createdAt, lang);
+              return { status: n + ' ' + (n === 1 ? T('Ziel', 'obiettivo', 'goal') : T('Ziele', 'obiettivi', 'goals')) + (when ? T(', vereinbart am ', ', concordati il ', ', agreed on ') + when : ''),
+                actions: link(T('Ansehen', 'Apri', 'View'), () => setMyAreaOpen({ kind: 'goals', doc: g, year: y })) };
+            };
+            const selfRow = (y, list) => {
+              const sf = pickSelf(list);
+              const pdf = list.find(x => x.type === 'self_pdf');
+              const others = list.filter(x => isSelf(x) && sf && x.id !== sf.id);
+              const more = others.length > 0 ? React.createElement('span', { className: 'text-xs text-ink-60' }, ' · ' + T(`${others.length} weitere Fassung(en)`, `${others.length} altra/e versione/i`, `${others.length} more version(s)`)) : null;
+              if (!sf && pdf) return { status: T('Liegt als PDF vor', 'Disponibile come PDF', 'Available as PDF'), actions: link('PDF', () => openPdf(pdf)) };
+              if (!sf) return y === cur
+                ? { status: T('Noch nicht begonnen', 'Non ancora iniziata', 'Not started yet'), actions: link(T('Starten', 'Inizia', 'Start'), () => openSelfForm(null), true) }
+                : { status: T('Keine Selbstreflexion', 'Nessuna autovalutazione', 'No self-reflection'), actions: dash };
+              if (submitted(sf)) return { status: React.createElement(React.Fragment, null, T('Abgeschickt am ', 'Inviata il ', 'Submitted on ') + nwFmtDate(sf.submittedAt || sf.updatedAt || sf.createdAt, lang), more),
+                actions: React.createElement(React.Fragment, null, link(T('Ansehen', 'Apri', 'View'), () => viewSelf(sf)), y === cur && link(T('Ändern', 'Modifica', 'Change'), () => openSelfForm(sf))) };
+              return y === cur
+                ? { status: React.createElement(React.Fragment, null, T('Entwurf, zuletzt gespeichert am ', 'Bozza, ultimo salvataggio il ', 'Draft, last saved on ') + nwFmtDate(sf.updatedAt || sf.createdAt, lang), more), actions: link(T('Weiter ausfüllen', 'Continua', 'Continue'), () => openSelfForm(sf), true) }
+                : { status: React.createElement(React.Fragment, null, T('Nicht abgeschickt (Entwurf vom ', 'Non inviata (bozza del ', 'Not submitted (draft of ') + nwFmtDate(sf.updatedAt || sf.createdAt, lang) + ')', more), actions: link(T('Ansehen', 'Apri', 'View'), () => viewSelf(sf)) };
+            };
+            const reviewRow = (y, list) => {
+              const r = list.slice().sort(newest)[0];
+              // Entwürfe und Ungeteiltes sind hier gar nicht geladen: Es gibt nur „noch nicht freigegeben“ oder „freigegeben“.
+              if (!r) return { status: T('Noch nicht freigegeben', 'Non ancora condivisa', 'Not shared yet'), actions: dash };
+              return { status: T('Freigegeben am ', 'Condivisa il ', 'Shared on ') + nwFmtDate(r.sharedWithEmployeeAt, lang) + (r.employeeAcknowledgedAt ? T(' · gelesen am ', ' · letta il ', ' · read on ') + nwFmtDate(r.employeeAcknowledgedAt, lang) : ''),
+                actions: link(T('Ansehen', 'Apri', 'View'), () => setMyAreaOpen({ kind: 'review', doc: r, year: y })) };
+            };
+
+            const curSelf = pickSelf(years[cur].self);
+            const next = !curSelf
+              ? { text: T('Noch nicht begonnen. Du kannst jederzeit unterbrechen, deine Eingaben werden gespeichert.', 'Non ancora iniziata. Puoi interrompere in qualsiasi momento, i dati vengono salvati.', 'Not started yet. You can pause at any time, your entries are saved.'), label: T(`Selbstreflexion ${cur} starten`, `Inizia l’autovalutazione ${cur}`, `Start self-reflection ${cur}`), go: () => openSelfForm(null) }
+              : submitted(curSelf)
+                ? { text: T('Abgeschickt am ', 'Inviata il ', 'Submitted on ') + nwFmtDate(curSelf.submittedAt || curSelf.updatedAt, lang) + T('. Deine Führungskraft sieht sie.', '. Il tuo responsabile la vede.', '. Your manager can see it.'), label: T('Ansehen', 'Apri', 'View'), go: () => viewSelf(curSelf), done: true }
+                : { text: T('Entwurf, zuletzt gespeichert am ', 'Bozza, ultimo salvataggio il ', 'Draft, last saved on ') + nwFmtDate(curSelf.updatedAt || curSelf.createdAt, lang) + T('. Erst mit dem Abschicken sieht deine Führungskraft sie als eingegangen.', '. Solo inviandola il tuo responsabile la vedrà come ricevuta.', '. Only after submitting will your manager see it as received.'), label: T('Weiter ausfüllen', 'Continua', 'Continue'), go: () => openSelfForm(curSelf) };
+
+            const yearKeys = Object.keys(years).filter(y => y === cur || years[y].goals.length || years[y].self.length || years[y].review.length).sort((a, b) => Number(b) - Number(a));
+            // Am Handy stehen Bezeichnung, Stand und Knopf untereinander, ab 640 px nebeneinander
+            const rowEl = (label, r, testid) => React.createElement('div', { role: 'listitem', 'data-testid': testid, className: 'grid grid-cols-1 gap-x-4 gap-y-1.5 border-b border-line py-3 last:border-0 sm:grid-cols-[11rem_minmax(0,1fr)_auto] sm:items-center' },
+              React.createElement('div', { className: 'font-medium text-ink' }, label),
+              React.createElement('div', { className: 'min-w-0 text-ink-60' }, r.status),
+              React.createElement('div', { className: 'flex flex-wrap items-center gap-2 sm:justify-end' }, r.actions));
+
+            return React.createElement('div', { className: 'mx-auto max-w-4xl space-y-4', 'data-testid': 'my-area' },
+              title,
+              myArea.unverified && React.createElement('div', { role: 'status', className: 'rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3.5 py-2.5 text-sm text-ink' },
+                T('Bestätige deine E-Mail-Adresse, damit du hier auch deine Ziele, deine Beurteilung und Selbstreflexionen siehst, die du über einen Link ausgefüllt hast.', 'Conferma il tuo indirizzo e-mail per vedere qui anche i tuoi obiettivi, la tua valutazione e le autovalutazioni compilate tramite link.', 'Confirm your email address to also see your goals, your review and self-reflections you filled in via a link.')),
+              myArea.conflict && React.createElement('div', { role: 'alert', 'data-testid': 'my-area-conflict', className: 'rounded-lg border border-warn/30 bg-warn-bg px-3.5 py-2.5 text-sm text-ink' },
+                T('Deine E-Mail-Adresse ist bei mehreren Personen hinterlegt. Damit du nicht die Unterlagen einer anderen Person siehst, zeigen wir hier nur, was du selbst angelegt hast. Bitte wende dich an HR.', 'Il tuo indirizzo e-mail è associato a più persone. Per non mostrarti i documenti di un’altra persona, qui vedi solo ciò che hai creato tu. Rivolgiti a HR.', 'Your email address is stored for more than one person. So that you do not see another person’s documents, we only show what you created yourself. Please contact HR.')),
+              React.createElement('div', { className: card + ' border-nw-blue-25', 'data-testid': 'my-area-next' },
+                React.createElement('p', { className: 'text-2xs font-semibold uppercase tracking-[.04em] text-ink-60' }, next.done ? T('Erledigt', 'Fatto', 'Done') : T('Jetzt dran', 'Da fare ora', 'Up next')),
+                React.createElement('div', { className: 'mt-1 flex flex-wrap items-center justify-between gap-3' },
+                  React.createElement('div', { className: 'min-w-0' },
+                    React.createElement('h2', { className: 'text-lg font-semibold text-nw-blue' }, T('Selbstreflexion ', 'Autovalutazione ', 'Self-reflection ') + cur),
+                    React.createElement('p', { className: 'text-sm text-ink-60' }, next.text)),
+                  React.createElement(NwButton, { variant: next.done ? 'secondary' : 'primary', size: 'lg', onClick: next.go }, next.label))),
+              yearKeys.map(y => React.createElement('section', { key: y, className: card, 'data-testid': 'my-area-year-' + y, 'aria-label': String(y) },
+                React.createElement('h2', { className: 'mb-2 text-lg font-semibold text-nw-blue' }, y, y === cur && React.createElement('span', { className: 'ml-2 text-sm font-normal text-ink-60' }, T('laufendes Jahr', 'anno in corso', 'current year'))),
+                React.createElement('div', { role: 'list', className: 'text-sm' },
+                  rowEl(T('Meine Ziele', 'I miei obiettivi', 'My goals'), goalsRow(y, years[y].goals), 'row-goals'),
+                  rowEl(T('Selbstreflexion', 'Autovalutazione', 'Self-reflection'), selfRow(y, years[y].self), 'row-self'),
+                  rowEl(T('Beurteilung', 'Valutazione', 'Review'), reviewRow(y, years[y].review), 'row-review')))));
+          };
+
           // === VIEW SELF ASSESSMENT (Manager sieht eingereichte Selbstreflexion) ===
+          // Rückweg aus „Selbstreflexion ansehen“: wer aus „Mein Bereich“ kam, landet wieder dort
+          const nwSelfBackView = () => { const v = NW_FEATURES.employeeArea && nwSelfViewFrom.current === 'myArea' ? 'myArea' : 'teamoverview'; nwSelfViewFrom.current = null; return v; };
           const renderViewSelfAssessment = () => {
             // Lade Daten aus localStorage (mit sicherem Zugriff)
             const selfData = safeLocalStorage.getItem('nw_view_self_assessment', null);
@@ -29385,7 +29760,7 @@ const renderDashboard = () => {
                   lang === 'de' ? 'Keine Selbstreflexion ausgewählt.' : lang === 'it' ? 'Nessuna autovalutazione selezionata.' : 'No self-reflection selected.'
                 ),
                 React.createElement('button', {
-                  onClick: () => setActiveView('teamoverview'),
+                  onClick: () => setActiveView(nwSelfBackView()),
                   className: 'inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap border font-medium leading-none transition-[color,background-color,border-color,opacity,transform] duration-fast hover:scale-[1.02] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100 disabled:active:scale-100 bg-white text-ink border-line hover:border-nw-blue-25 hover:bg-nw-blue-06 h-8 px-3 text-sm gap-2 rounded-lg coarse:h-10 mt-4'
                 }, lang === 'de' ? 'Zurück' : lang === 'it' ? 'Indietro' : 'Back')
               );
@@ -29978,7 +30353,7 @@ const renderDashboard = () => {
                           onClick: () => {
                             localStorage.removeItem('nw_view_self_assessment');
                             localStorage.removeItem('nw_return_to_appraisal');
-                            setActiveView('teamoverview');
+                            setActiveView(nwSelfBackView());
                           },
                           className: 'inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap border font-medium leading-none transition-[color,background-color,border-color,opacity,transform] duration-fast hover:scale-[1.02] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100 disabled:active:scale-100 bg-white text-ink border-line hover:border-nw-blue-25 hover:bg-nw-blue-06 h-8 px-3 text-sm gap-2 rounded-lg coarse:h-10'
                         }, 
@@ -29990,7 +30365,7 @@ const renderDashboard = () => {
                         onClick: () => {
                           localStorage.removeItem('nw_view_self_assessment');
                           localStorage.removeItem('nw_return_to_appraisal');
-                          setActiveView('teamoverview');
+                          setActiveView(nwSelfBackView());
                         },
                         className: 'inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap border font-medium leading-none transition-[color,background-color,border-color,opacity,transform] duration-fast hover:scale-[1.02] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100 disabled:active:scale-100 bg-white text-ink border-line hover:border-nw-blue-25 hover:bg-nw-blue-06 h-8 px-3 text-sm gap-2 rounded-lg coarse:h-10'
                       }, 
@@ -30267,7 +30642,7 @@ const renderDashboard = () => {
                         onClick: () => {
                           localStorage.removeItem('nw_view_self_assessment');
                           localStorage.removeItem('nw_return_to_appraisal');
-                          setActiveView('teamoverview');
+                          setActiveView(nwSelfBackView());
                         },
                         className: 'inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap border font-medium leading-none transition-[color,background-color,border-color,opacity,transform] duration-fast hover:scale-[1.02] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100 disabled:active:scale-100 bg-white text-ink border-line hover:border-nw-blue-25 hover:bg-nw-blue-06 h-9 px-3.5 text-base gap-2 rounded-lg coarse:h-11'
                       }, 
@@ -30279,7 +30654,7 @@ const renderDashboard = () => {
                       onClick: () => {
                         localStorage.removeItem('nw_view_self_assessment');
                         localStorage.removeItem('nw_return_to_appraisal');
-                        setActiveView('teamoverview');
+                        setActiveView(nwSelfBackView());
                       },
                       className: nwBtnClass('secondary', 'lg')
                     }, 
@@ -30712,7 +31087,9 @@ const renderDashboard = () => {
                 (isHRAdmin || salaryReviewUserRole?.accessSalary) && { label: 'Salary Review', icon: TrendingUp, active: activeView === 'salaryreview', go: leave(() => setActiveView('salaryreview')) },
                 (isHRAdmin || salaryReviewUserRole?.accessGoals) && { label: T('Ziel-Dashboard', 'Dashboard Obiettivi', 'Goals Dashboard'), icon: Target, active: activeView === 'goalsdashboard', go: leave(() => setActiveView('goalsdashboard')) },
                 { eyebrow: T('Für mich', 'Per me', 'For me') },
-                { label: T('Meine Selbstreflexion', 'La mia autovalutazione', 'My Self-Reflection'), icon: User, active: activeView === 'mySelfReflection', go: leave(() => setActiveView('mySelfReflection')) },
+                NW_FEATURES.employeeArea
+                  ? { label: T('Mein Bereich', 'La mia area', 'My area'), icon: User, active: activeView === 'myArea' || activeView === 'mySelfForMember' || activeView === 'mySelfReflection', go: leave(() => { setMyAreaOpen(null); setMyAreaReload(n => n + 1); setActiveView('myArea'); }) }
+                  : { label: T('Meine Selbstreflexion', 'La mia autovalutazione', 'My Self-Reflection'), icon: User, active: activeView === 'mySelfReflection', go: leave(() => setActiveView('mySelfReflection')) },
                 { eyebrow: T('Wissen & Hilfe', 'Conoscenze e aiuto', 'Knowledge & help') },
                 { label: T('Anleitung', 'Guida', 'Guide'), icon: BookOpen, active: activeView === 'guide', go: leave(() => setActiveView('guide')) },
                 { label: t.competencies, icon: Award, active: activeView === 'list' || activeView === 'detail', go: open('list') },
@@ -30881,6 +31258,8 @@ const renderDashboard = () => {
                 activeView === 'zielvereinbarung' && React.createElement(Zielvereinbarung, { key: nwCtxKey(safeLocalStorage.getItem('nw_current_employee', 'default')), lang: lang, onSaveTeam: saveTeamAppraisal, currentUid: user && user.uid, onCancel: () => setActiveView(isHRAdmin ? 'hrdashboard' : 'teamoverview') }),
                 activeView === 'teamoverview' && renderTeamOverview(),
                 activeView === 'viewSelfAssessment' && renderViewSelfAssessment(),
+                NW_FEATURES.employeeArea && activeView === 'myArea' && renderMyArea(),
+                NW_FEATURES.employeeArea && activeView === 'mySelfForMember' && mySelfMember && React.createElement(MySelfReflectionComponent, { key: 'member-' + mySelfMember.id, lang: lang, user: user, guestEmployee: mySelfMember, isGuestMode: true, onComplete: () => { setMyAreaReload(n => n + 1); setActiveView('myArea'); } }),
                 activeView === 'formular' && React.createElement(AppraisalForm, { key: nwCtxKey(safeLocalStorage.getItem('nw_current_employee', 'default')), lang: lang, onSaveTeam: saveTeamAppraisal, onCancel: () => { safeLocalStorage.removeItem('nw_hr_edit_appraisal_id'); setActiveView(isHRAdmin ? 'hrdashboard' : 'teamoverview'); }, db: db, setActiveView: setActiveView, currentUid: user && user.uid }),
                 activeView === 'teamcalibration' && renderTeamCalibration(),
                 activeView === 'hrdashboard' && isHRAdmin && renderHRDashboard(),

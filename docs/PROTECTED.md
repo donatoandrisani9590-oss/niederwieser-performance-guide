@@ -129,6 +129,13 @@ Collections, Feldnamen und Typen (abgeleitet aus dem Datenbestand, **nur Struktu
 - Vollständiges Backup: zusätzlich `data.registeredUsers`, `data.salaryReviewHistory`, `data.auditLog`, `data.trash`
   (mit `items`), dazu `formatVersion: 2`, `incomplete[]`, `notIncluded[]`. Die bisherigen vier Bereiche unverändert.
 - Umrechnung Zielerreichung → Stufe: lückenlos, untere Grenze entscheidet (ganze Zahlen wie bisher).
+- „Mein Bereich“ (Schalter `employeeArea`, standardmäßig aus; Freigabe 29.11.2026): fünf neue Lese-Abfragen
+  (eigene Selbstreflexionen über `createdByUid`, eigener Mitarbeiter-Eintrag über `email`, dessen Unterlagen über
+  `employeeId` mit Typ- und Status-Filter, abgeschlossene Zielvereinbarung, PDF-Link) und ein Schreibzugriff:
+  `teamAppraisals.employeeAcknowledgedAt` / `employeeAcknowledgedBy` (neu, optional, „Gelesen und besprochen“).
+  In Selbstreflexionen können Ziele zusätzlich `fromAgreement: true` und `target` tragen (aus der Zielvereinbarung
+  übernommen; neu, optional). Selbst gestartete Selbstreflexionen hängen wie die über den Link am Mitarbeiter-Eintrag
+  (`type: 'self_assessment'`, `employeeId`, `userId` der Führungskraft).
 - Konten: Registrierung nur mit Firmen-Adresse (`NW_ALLOWED_EMAIL_DOMAINS`), „Passwort vergessen“, Abmelden entfernt
   `nw_current_employee`, `nw_view_self_assessment`, `nw_team_appraisals_cache`, `nw_return_to_appraisal`,
   `nw_hr_edit_appraisal_id` aus dem Browser.

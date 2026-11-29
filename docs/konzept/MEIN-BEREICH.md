@@ -282,3 +282,34 @@ und die Wissens-Seiten, keine Team-Übersicht und keine Kalibrierung.
 5. „Meine Ziele“ und der Knopf „Ziele übernehmen“.
 6. Beurteilung in „Mein Bereich“, Sammel-Freigabe 2025, „Gelesen und besprochen“.
 7. Konten anlegen und einladen (du), danach einschalten.
+
+## 13. Stand der Umsetzung (29.11.2026)
+
+Entscheidungen vom 29.11.2026, zweite Runde: ein Menüpunkt „Mein Bereich“; der Bonus ist sichtbar; Zielvereinbarungen
+2026 gelten als geteilt, sobald sie bestehen.
+
+Gebaut auf dem Branch `claude/mein-bereich`, hinter dem Schalter `employeeArea` (standardmäßig aus), mit 16 Tests in
+`tests/e2e/mein-bereich.spec.mjs`:
+
+- **Übersicht je Jahr** mit „Jetzt dran“, Meine Ziele, Selbstreflexion, Beurteilung; am Handy untereinander.
+- **Lese-Ansicht** für Ziele (mit Bonus) und für die freigegebene Fassung der Beurteilung, mit PDF und
+  „Gelesen und besprochen“.
+- **Zuordnung** wie in Abschnitt 5: bestätigte Adresse, eindeutiger Mitarbeiter-Eintrag, sonst Hinweis statt Daten.
+  Entwürfe von Beurteilungen und Ungeteiltes werden gar nicht abgefragt.
+- **Selbst starten:** Die Selbstreflexion hängt direkt am Mitarbeiter-Eintrag; der Einladungs-Link führt auf
+  dasselbe Dokument.
+- **Ziele übernehmen** in der Selbstreflexion (angemeldet und über den Link): nur abgeschlossene Vereinbarung
+  desselben Jahres, ohne Bonus, Bezeichnung und Gewichtung gesperrt, nie stilles Überschreiben.
+
+Bewusst so umgesetzt, bitte prüfen:
+
+- **Zielvereinbarungen im Entwurf werden nicht gezeigt** (Stand der Sicherung: 14 Entwürfe für 2026). Sichtbar sind
+  abgeschlossene Vereinbarungen und PDFs. Sollen auch Entwürfe sichtbar sein, ist das eine Zeile.
+- **Über den Link** liest der Knopf „Ziele übernehmen“ die Zielvereinbarung direkt. Unter den strengeren Regeln
+  (Stufe 1c) darf der Link das nicht; der Knopf bleibt dann ohne Fehlermeldung weg, bis der Ziel-Auszug aus
+  Abschnitt 7 gebaut ist. Für angemeldete Personen funktioniert er unter allen Regel-Stufen.
+
+Noch offen (Reihenfolge wie in Abschnitt 12): Regeln Stufe 2 mit der Rolle „Mitarbeiter“; HR-Ansicht „Zugänge
+vorbereiten“ mit Importdatei und Einladungen; Sammel-Freigabe der Beurteilungen 2025; HR-Liste „E-Mail fehlt /
+mehrfach vergeben“. Eingeschaltet wird erst danach.
+

@@ -11,6 +11,15 @@ export const LEVEL_RANGES = [
   { min: 0, level: 1 },
 ] as const
 
+/** Einordnung des Ergebnisses (GPS) in fünf Bänder; Grenzen wie in der bisherigen App. */
+export const RESULT_BANDS = [
+  { min: 4.51, max: 5.0, level: 5 },
+  { min: 3.51, max: 4.5, level: 4 },
+  { min: 2.51, max: 3.5, level: 3 },
+  { min: 1.51, max: 2.5, level: 2 },
+  { min: 0, max: 1.5, level: 1 },
+] as const
+
 export function achievementToLevel(percent: unknown): number {
   const p = Number(percent)
   if (!Number.isFinite(p)) return 1

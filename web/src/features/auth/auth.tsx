@@ -26,9 +26,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let alive = true
     if (!user) return
     const uid = user.uid
-    getCountFromServer(query(collection(firebase().db, 'teamMembers'), where('userId', '==', uid)))
-      .then((snap) => { if (alive) setTeam({ uid, count: snap.data().count }) })
-      .catch(() => { if (alive) setTeam({ uid, count: 0 }) })
+    const members = collection(firebase().db, 'teamMembers')
+    const count = (q: Parameters<typeof getCountFromServer>[0]) => getCountFromServer(q).then((snap) => snap.data().count).catch(() => 0)
+    const mail = (user.email || '').toLowerCase()
+    // eigene Mitarbeiter und solche, die eine andere Führungskraft mit mir geteilt hat
+    Promise.all([count(query(members, where('userId', '==', uid))), mail ? count(query(members, where('sharedWith', 'array-contains', mail))) : 0])
+      .then(([own, shared]) => { if (alive) setTeam({ uid, count: own + shared }) })
     return () => { alive = false }
   }, [user])
   // Das Ergebnis gilt nur für das Konto, für das es geladen wurde

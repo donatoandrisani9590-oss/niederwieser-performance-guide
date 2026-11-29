@@ -1,0 +1,75 @@
+// Neue App, Etappe 1: Mein Team (nur lesen). Jede Unterlage steht am selben Platz wie in der bisherigen App.
+import { test, expect, seed, USERS, nav, login, axe } from './helpers.mjs';
+import { YEAR, PREV_YEAR, NEXT_YEAR, listDocs } from '../e2e/seed.mjs';
+
+test.beforeEach(async () => { await seed(); });
+
+const row = (page, id) => page.getByTestId('team-table').locator(`tr[data-member="${id}"]`);
+const cells = async (page, id) => (await row(page, id).locator('td').allInnerTexts()).map((s) => s.replace(/\s+/g, ' ').trim());
+const snapshot = async () => JSON.stringify([await listDocs('teamMembers'), await listDocs('teamAppraisals')]);
+async function openTeam(page, user) {
+  await login(page, user);
+  await nav(page).getByRole('link', { name: 'Mein Team' }).click();
+  await expect(page).toHaveURL(/\/team$/);
+}
+
+test('Führungskraft: Stand je Mitarbeiter im laufenden Jahr, Vorjahr am richtigen Platz, nichts wird geschrieben', async ({ page, guard }) => {
+  const before = await snapshot();
+  await openTeam(page, USERS.managerA);
+  await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toHaveText('Mein Team');
+  await expect(page).toHaveTitle('Mein Team · Performance Manager · Niederwieser');
+  await expect(page.getByTestId('team-table').locator('tbody tr')).toHaveCount(4);
+  await expect(page.getByTestId('team-table').locator('thead th')).toHaveText(['Mitarbeiter', 'Selbstreflexion', 'Beurteilung', 'Gespräch', `Zielvereinbarung ${NEXT_YEAR}`, 'Nächster Schritt']);
+
+  // Laufendes Jahr
+  await expect(row(page, 'tm-clara').locator('[data-col="review"]')).toContainText('3,9');
+  expect(await cells(page, 'tm-clara')).toEqual(['Eingereicht', 'Abgeschlossen GPS 3,9', 'Geführt', 'Offen', `Ziele für ${NEXT_YEAR} vereinbaren`]);
+  expect(await cells(page, 'tm-david')).toEqual(['Entwurf', 'Entwurf', 'Offen', 'Offen', 'Beurteilung abschließen']);
+  expect(await cells(page, 'tm-emil')).toEqual(['Offen', 'Offen', 'Offen', 'Vereinbart', 'Selbstreflexion anfordern']);
+  // geteilte Mitarbeiterin: sichtbar und gekennzeichnet, mit der Beurteilung der anderen Führungskraft
+  await expect(row(page, 'tm-frieda').locator('th')).toContainText('Geteilt');
+  expect(await cells(page, 'tm-frieda')).toEqual(['Offen', 'Abgeschlossen GPS 3,8', 'Offen', 'Offen', 'Gespräch führen']);
+  await expect(page.getByTestId('team-stats')).toContainText(/Selbstreflexionen da\s*1\s*von 4/i);
+  await expect(page.getByTestId('team-stats')).toContainText(/Beurteilungen abgeschlossen\s*2\s*von 4/i);
+  await expect(page.getByTestId('team-stats')).toContainText(/GPS im Schnitt\s*3,8/i); // (3,9 + 3,8) / 2, Entwürfe zählen nicht
+  expect(await axe(page)).toEqual([]);
+
+  // Vorjahr: Davids Beurteilung wurde im Januar geführt und mit dem Kalenderjahr gespeichert; sie gehört zum Vorjahr
+  await page.getByRole('group', { name: 'Jahr' }).getByRole('button', { name: PREV_YEAR }).click();
+  await expect(page.getByTestId('team-table').locator('thead th').nth(4)).toHaveText(`Zielvereinbarung ${YEAR}`);
+  expect(await cells(page, 'tm-david')).toEqual(['Offen', 'Abgeschlossen GPS 3,4', 'Offen', 'Vereinbart', 'Gespräch führen']);
+  expect(await cells(page, 'tm-clara')).toEqual(['Offen', 'Abgeschlossen GPS 3,2', 'Offen', 'Offen', 'Gespräch führen']);
+  expect(await cells(page, 'tm-emil')).toEqual(['Offen', 'Offen', 'Offen', 'Vereinbart', 'Selbstreflexion anfordern']);
+  await expect(page.getByTestId('team-progress')).toHaveText('33 %');
+
+  // Nur lesen: Die neue App hat an keiner Unterlage etwas verändert
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});
+
+test('Andere Führungskraft sieht nur ihr Team; ohne Team gibt es eine klare leere Seite', async ({ page }) => {
+  await openTeam(page, USERS.managerB);
+  await expect(page.getByTestId('team-table').locator('tbody tr')).toHaveCount(1);
+  await expect(row(page, 'tm-frieda').locator('th')).toContainText('Frieda Geteilt');
+  await expect(row(page, 'tm-frieda').locator('th')).not.toContainText('Geteilt Geteilt'); // eigene Mitarbeiterin: kein Kennzeichen
+  await expect(page.getByText('Clara Beispiel')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Abmelden' }).click();
+  await expect(page).toHaveURL(/\/anmelden$/);
+  await openTeam(page, USERS.hr);
+  await expect(page.getByText('Du hast noch kein Team').filter({ visible: true })).toHaveCount(1);
+  await expect(page.getByTestId('team-table')).toHaveCount(0);
+});
+
+test('Handy: eine Karte je Mitarbeiter, nichts ragt über den Rand', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, USERS.managerA);
+  await page.goto('/team');
+  const cards = page.getByTestId('team-cards').getByRole('listitem');
+  await expect(cards).toHaveCount(4);
+  await expect(page.getByTestId('team-table')).toBeHidden();
+  await expect(cards.first()).toContainText('Clara Beispiel');
+  await expect(cards.first()).toContainText('Abgeschlossen');
+  await expect(cards.first()).toContainText(`Ziele für ${NEXT_YEAR} vereinbaren`);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  expect(await axe(page)).toEqual([]);
+});

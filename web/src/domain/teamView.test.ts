@@ -1,0 +1,46 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { memberStatus, type AppraisalDoc } from './placement.ts'
+import { cellState, nextStep, openSteps, storedGps, teamStats } from './teamView.ts'
+
+const d = (id: string, type: string, status: string, period: string, extra: Record<string, unknown> = {}): AppraisalDoc =>
+  ({ id, employeeId: 'm', type, status, period, createdAt: '2026-11-10T09:00:00.000Z', ...extra })
+
+test('Zustand je Spalte und nächster Schritt folgen der Reihenfolge im Jahr', () => {
+  const m = { id: 'm' }
+  const step = (docs: AppraisalDoc[], member = m) => nextStep(memberStatus(member, '2026', docs))
+  assert.equal(step([]), 'self')
+  const self = d('s', 'self_assessment', 'completed', '2026')
+  assert.equal(step([self]), 'reviewStart')
+  assert.equal(step([self, d('r', 'review', 'draft', '2026')]), 'reviewFinish')
+  const review = d('r', 'review', 'completed', '2026', { gpsScore: 3.9 })
+  assert.equal(step([self, review]), 'meeting')
+  const met = { id: 'm', meetingsByYear: { '2026': { reviewDone: true } } }
+  assert.equal(step([self, review], met), 'goalsStart')
+  assert.equal(step([self, review, d('g', 'goals', 'draft', '2027')], met), 'goalsFinish')
+  assert.equal(step([self, review, d('g', 'goals_pdf', 'pdf_uploaded', '2027', { isPdfUpload: true })], met), 'done')
+  assert.equal(step([review]), 'meeting') // Beurteilung liegt vor: keine Selbstreflexion mehr nachfordern
+  assert.equal(cellState(undefined), 'open')
+  assert.equal(cellState(d('p', 'review_pdf', 'pdf_uploaded', '2026', { isPdfUpload: true })), 'pdf')
+})
+
+test('Kennzahlen: GPS nur aus abgeschlossenen Beurteilungen, so wie gespeichert', () => {
+  assert.equal(storedGps(d('r', 'review', 'draft', '2026', { gpsScore: 4.2 })), null)
+  assert.equal(storedGps(d('r', 'review', 'completed', '2026', { gpsScore: 0 })), null)
+  const a = memberStatus({ id: 'm' }, '2026', [d('r', 'review', 'completed', '2026', { gpsScore: 3.9 }), d('s', 'self', 'draft', '2026')])
+  const b = memberStatus({ id: 'x' }, '2026', [])
+  const st = teamStats([a, b])
+  assert.deepEqual([st.total, st.progress, st.reviewsDone, st.selfsDone, st.goalsDone, st.avgGps], [2, 33, 1, 0, 0, 3.9])
+  assert.equal(teamStats([]).progress, 0)
+})
+
+test('Jetzt dran: offene Schritte in der Reihenfolge des Jahres, Erledigte fehlen', () => {
+  const st = (id: string, docs: AppraisalDoc[]) => ({ who: id, status: memberStatus({ id }, '2026', docs.map((x) => ({ ...x, employeeId: id }))) })
+  const rows = [
+    st('a', [d('r', 'review', 'draft', '2026'), d('s', 'self', 'completed', '2026')]),
+    st('b', []),
+    st('c', [d('r2', 'review', 'draft', '2026'), d('s2', 'self', 'completed', '2026')]),
+  ]
+  assert.deepEqual(openSteps(rows), [{ step: 'self', who: ['b'] }, { step: 'reviewFinish', who: ['a', 'c'] }])
+  assert.deepEqual(openSteps([]), [])
+})

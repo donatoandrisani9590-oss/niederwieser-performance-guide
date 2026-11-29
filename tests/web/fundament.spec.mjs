@@ -1,37 +1,6 @@
 // Neue App, Etappe 0 (Fundament): Anmeldung, Hülle, Startseite, Erklärseite. Plan: docs/konzept/NEXT-APP-PLAN.md.
 // Nur Emulator und Testdaten; Anfragen an echte Firebase-Server werden abgebrochen und gezählt.
-import { test as base, expect } from '@playwright/test';
-import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
-import { seed, USERS } from '../e2e/seed.mjs';
-
-const require = createRequire(import.meta.url);
-const axeSrc = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
-
-const test = base.extend({
-  // Schutz: Die neue App darf im Test nie mit echten Servern sprechen
-  guard: [async ({ page }, use) => {
-    const real = [], errors = [];
-    // nach Rechnername, nicht nach Adresse: Der Emulator führt „googleapis.com“ im Pfad
-    await page.route((url) => /(^|\.)(googleapis\.com|firebaseio\.com|firebaseapp\.com|firebasestorage\.app)$/.test(url.hostname), (r) => { real.push(r.request().url()); return r.abort(); });
-    page.on('pageerror', (e) => errors.push(String(e)));
-    page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|auth\/|400 \(Bad Request\)/.test(m.text())) errors.push(m.text()); });
-    await use({ real, errors });
-    expect(real, 'Anfragen an echte Firebase-Server').toEqual([]);
-  }, { auto: true }],
-});
-
-const nav = (page) => page.getByRole('navigation', { name: 'Hauptnavigation' });
-const crumbs = (page) => page.getByTestId('crumbs');
-async function login(page, user) {
-  await page.goto('/anmelden');
-  await page.getByLabel('E-Mail-Adresse').fill(user.email);
-  await page.getByLabel('Passwort').fill(user.password);
-  await page.getByRole('button', { name: 'Anmelden' }).click();
-  // Startseite steht (die Konto-Karte ist am Handy im Menü eingeklappt, deshalb die Begrüßung)
-  await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toContainText('Hallo', { timeout: 15000 });
-}
-const axe = async (page) => { await page.addScriptTag({ content: axeSrc }); return page.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map((v) => v.id + ': ' + v.nodes.length)); };
+import { test, expect, seed, USERS, nav, crumbs, login, axe } from './helpers.mjs';
 
 test.beforeEach(async () => { await seed(); });
 
@@ -69,11 +38,24 @@ test('Führungskraft: Startseite mit Begrüßung, Jahreskreis und nur den eigene
   await expect(nav(page).locator('[aria-current="page"]')).toHaveText('Start');
   await expect(page.getByTestId('user-card')).toContainText('Anna Testleiterin');
   await expect(page.getByTestId('user-card')).toContainText('Führungskraft');
+  // „Jetzt dran“: offene Schritte des Teams in der Reihenfolge des Jahres, jeder führt zum Team
+  const now = page.getByTestId('now-list').getByRole('listitem');
+  await expect(now).toHaveCount(5);
+  await expect(now.nth(0)).toContainText(/Deine Selbstreflexion \d{4}\s*Noch nicht begonnen/); // zuerst das Eigene
+  await expect(now.nth(1)).toContainText('1 Selbstreflexion fehlt noch');
+  await expect(now.nth(1)).toContainText('Emil Probe');
+  await expect(now.nth(2)).toContainText('1 Beurteilung abschließen');
+  await expect(now.nth(2)).toContainText('David Muster');
+  await expect(now.nth(3)).toContainText('1 Gespräch führen');
+  await expect(now.nth(4)).toContainText(/1 Zielvereinbarung für \d{4} beginnen/);
+  await expect(now.nth(4)).toContainText('Clara Beispiel');
   const cycle = page.getByTestId('year-cycle').getByRole('listitem');
   await expect(cycle).toHaveCount(5);
   await expect(page.getByTestId('year-cycle').locator('[aria-current="step"]')).toHaveCount(1);
   await expect(page.locator('h1:visible')).toHaveCount(1);
   expect(await axe(page)).toEqual([]);
+  await now.nth(2).getByRole('link').click();
+  await expect(page).toHaveURL(/\/team$/);
   expect(guard.errors).toEqual([]);
 });
 
@@ -81,6 +63,8 @@ test('HR sieht zusätzlich HR und Gehaltsrunde; Bereiche im Umzug sagen ehrlich,
   await login(page, USERS.hr);
   await expect(nav(page).getByRole('link')).toHaveText(['Start', 'Mein Bereich', 'Mein Team', 'HR', 'Gehaltsrunde', 'Wissen']);
   await expect(page.getByTestId('user-card')).toContainText('HR');
+  await expect(page.getByTestId('now-list').getByRole('listitem')).toHaveCount(1); // ohne eigenes Team nur das Eigene
+  await expect(page.getByTestId('now-list')).toContainText('Deine Selbstreflexion');
   await nav(page).getByRole('link', { name: 'HR', exact: true }).click();
   await expect(page).toHaveURL(/\/hr$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('HR');
@@ -138,4 +122,88 @@ test('Handy: Menü als Schublade, Esc schließt; Abmelden führt zur Anmeldung',
   await page.getByRole('button', { name: 'Menü öffnen' }).click();
   await drawer.getByRole('button', { name: 'Abmelden' }).click();
   await expect(page).toHaveURL(/\/anmelden$/);
+});
+
+test('Wissen: Stufen, Kompetenzen und Ablauf sind erreichbar, benannt und erklären sich selbst', async ({ page, guard }) => {
+  await login(page, USERS.managerA);
+  await nav(page).getByRole('link', { name: 'Wissen' }).click();
+  const main = page.locator('main');
+  await expect(main.locator('a[href^="/wissen/"]').filter({ visible: true })).toHaveCount(4);
+
+  // Die fünf Stufen: Grenzen aus dem Rechenkern
+  await main.locator('a[href="/wissen/stufen"]').filter({ visible: true }).click();
+  await expect(page).toHaveTitle('Die fünf Stufen · Performance Manager · Niederwieser');
+  await expect(crumbs(page)).toHaveText(/Wissen\s*Die fünf Stufen/);
+  await expect(page.getByTestId('levels-comp').getByRole('listitem')).toHaveCount(5);
+  await expect(page.getByTestId('levels-goals').locator('tbody tr').first()).toHaveText(/unter 70 %\s*1\s*Nicht erreicht/);
+  await expect(page.getByTestId('levels-goals').locator('tbody tr').last()).toHaveText(/ab 131 %\s*5\s*Herausragend/);
+  await expect(page.getByTestId('levels-result').locator('tbody tr').nth(2)).toHaveText(/2,51 bis 3,50\s*3\s*Erfüllt die Erwartungen/);
+  expect(await axe(page)).toEqual([]);
+
+  // Kompetenzen: Auswahl, fünf Verhaltensanker, Stufe 3 als Standard, Beispiele aufklappbar
+  await main.getByRole('link', { name: 'Kompetenzen mit Verhaltensankern ansehen' }).filter({ visible: true }).click();
+  await expect(page).toHaveURL(/\/wissen\/kompetenzen$/);
+  const detail = page.getByTestId('comp-detail');
+  await expect(detail.getByRole('heading', { level: 2 })).toHaveText('Fachkompetenz & Anwendung');
+  await expect(detail.locator('li[data-level]')).toHaveCount(5);
+  await expect(detail.locator('li[data-level="3"]')).toContainText('Standard');
+  await expect(page.getByTestId('comp-nav').getByRole('button')).toHaveCount(10);
+  await page.getByTestId('comp-nav').getByRole('button', { name: 'Strategisches Denken' }).click();
+  await expect(detail.getByRole('heading', { level: 2 })).toHaveText('Strategisches Denken');
+  await expect(detail).toContainText('Nur für Mitarbeiter mit Führungsverantwortung.');
+  await detail.locator('li[data-level="3"] summary').click();
+  await expect(detail.locator('li[data-level="3"] details ul li').first()).toBeVisible();
+  await page.getByRole('group', { name: 'Leitfaden' }).getByRole('button', { name: 'Produktion und Logistik' }).click();
+  await expect(page.getByTestId('comp-nav').getByRole('button')).toHaveCount(5);
+  await expect(detail.getByRole('heading', { level: 2 })).toHaveText('Fachkompetenz & Qualität');
+  expect(await axe(page)).toEqual([]);
+
+  // Ablauf im Jahr
+  await page.goto('/wissen/ablauf');
+  await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toHaveText('Der Ablauf im Jahr');
+  await expect(page.getByTestId('cycle-table').locator('tbody tr')).toHaveCount(5);
+  await expect(page.getByTestId('cycle-table')).toContainText('Du als Mitarbeiter');
+  await expect(main).toContainText('gehört deshalb zum Jahr davor');
+  expect(await axe(page)).toEqual([]);
+  expect(guard.errors).toEqual([]);
+});
+
+test('Sprache: Italienisch und Englisch auf allen Seiten, die Wahl bleibt gemerkt, Zahlen im Format der Sprache', async ({ page, guard }) => {
+  await page.goto('/anmelden');
+  await page.getByRole('group', { name: 'Sprache' }).getByRole('button', { name: 'IT' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Accedi');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'it');
+  await page.getByLabel('Indirizzo e-mail').fill(USERS.managerA.email);
+  await page.getByLabel('Password').fill(USERS.managerA.password);
+  await page.getByRole('button', { name: 'Accedi' }).click();
+  const h1 = page.getByRole('heading', { level: 1 }).filter({ visible: true });
+  await expect(h1).toHaveText('Ciao Anna', { timeout: 15000 });
+  const navIt = page.getByRole('navigation', { name: 'Navigazione principale' });
+  await expect(navIt.getByRole('link')).toHaveText(['Inizio', 'La mia area', 'Il mio team', 'Guida']);
+  await expect(page.getByTestId('now-list').getByRole('listitem').first()).toContainText('La tua autovalutazione');
+  await expect(page.getByTestId('now-list').getByRole('listitem').nth(1)).toContainText('Manca ancora 1 autovalutazione');
+
+  // nach dem Neuladen noch Italienisch
+  await page.reload();
+  await expect(h1).toHaveText('Ciao Anna', { timeout: 15000 });
+  await navIt.getByRole('link', { name: 'Il mio team' }).click();
+  await expect(page.getByTestId('team-table').locator('thead th').first()).toHaveText('Collaboratore');
+  await expect(page.getByTestId('team-table').locator('tr[data-member="tm-clara"] [data-col="review"]')).toHaveText(/Conclusa\s*GPS 3,9/);
+  await expect(page).toHaveTitle('Il mio team · Performance Manager · Niederwieser');
+  expect(await axe(page)).toEqual([]);
+
+  // Kompetenz-Inhalte in der gewählten Sprache
+  await page.goto('/wissen/kompetenzen');
+  await expect(page.getByTestId('comp-detail').getByRole('heading', { level: 2 })).toHaveText('Competenza tecnica & Applicazione');
+  await expect(page.getByTestId('comp-detail').locator('li[data-level="3"]')).toContainText('Livello 3');
+
+  // Englisch: Dezimalpunkt statt Komma
+  await page.getByRole('group', { name: 'Lingua' }).getByRole('button', { name: 'EN' }).click();
+  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link')).toHaveText(['Home', 'My area', 'My team', 'Guide']);
+  await expect(page.getByTestId('comp-detail').getByRole('heading', { level: 2 })).toHaveText('Technical Expertise & Application');
+  await page.goto('/wissen/gps');
+  await expect(page.getByTestId('gps-formula')).toContainText('0.5 × 3.60 + 0.5 × 3.60 = 3.60');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  expect(await axe(page)).toEqual([]);
+  expect(guard.errors).toEqual([]);
 });

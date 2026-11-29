@@ -1,0 +1,171 @@
+'use client'
+import { useState } from 'react'
+import { useAuth } from '@/features/auth/auth'
+import { useTeam, type TeamMember } from '@/data/team'
+import { currentCycleYear, memberStatus, reviewYears, type AppraisalDoc, type MemberStatus } from '@/domain/placement'
+import { cellState, nextStep, storedGps, teamStats } from '@/domain/teamView'
+import { locale, useTexts } from '@/i18n'
+import type { Texts } from '@/i18n/de'
+import { Chip, Tag, type Tone } from '@/ui/components/Badge'
+import type { IconName } from '@/ui/components/Icon'
+import { EmptyState, PageHeader, Pane, Skeleton, StatCard } from '@/ui/components/Layout'
+import { Segmented } from '@/ui/components/Tabs'
+
+// Mein Team: Wer ist wie weit? Je Mitarbeiter und Jahr dieselben Plätze wie in der bisherigen App
+// (src/domain/placement.ts). In dieser Etappe nur lesen.
+const fmt = (n: number, digits = 1) => n.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })
+const day = (iso: string) => { const d = new Date(iso); return isNaN(d.getTime()) ? '' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
+
+function DocChip({ doc, done, t }: { doc: AppraisalDoc | undefined; done: string; t: Texts['team'] }) {
+  const state = cellState(doc)
+  const look: Record<typeof state, { tone: Tone; icon?: IconName; label: string }> = {
+    open: { tone: 'neutral', label: t.state.open },
+    draft: { tone: 'warn', icon: 'pencil', label: t.state.draft },
+    done: { tone: 'ok', icon: 'check', label: done },
+    pdf: { tone: 'ok', icon: 'file-text', label: t.state.pdf },
+  }
+  const l = look[state]
+  return <Chip tone={l.tone} icon={l.icon}>{l.label}</Chip>
+}
+
+function MeetingChip({ s, t }: { s: MemberStatus; t: Texts['team'] }) {
+  if (s.meetingDone) return <Chip tone="ok" icon="check">{t.state.meetingDone}</Chip>
+  const planned = s.scheduledAt ? day(s.scheduledAt) : ''
+  return planned ? <Chip tone="brand" icon="calendar">{t.state.planned(planned)}</Chip> : <Chip tone="neutral">{t.state.open}</Chip>
+}
+
+function rowCells({ m, s, year, t }: { m: TeamMember; s: MemberStatus; year: string; t: Texts['team'] }) {
+  const gps = storedGps(s.review)
+  const step = nextStep(s)
+  const next = step === 'goalsStart' ? t.next.goalsStart(String(Number(year) + 1)) : t.next[step]
+  const name = (
+    <>
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+        <span className="font-semibold text-ink">{m.name || '–'}</span>
+        {m.shared && <Tag tone="brand" title={t.sharedHint}>{t.shared}</Tag>}
+      </span>
+      {m.position && <span className="block text-xs font-normal text-ink-60">{m.position}</span>}
+    </>
+  )
+  const review = (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <DocChip doc={s.review} done={t.state.reviewDone} t={t} />
+      {gps !== null && <span className="text-sm tnum text-ink-60">{t.gps} <span className="font-semibold text-nw-blue">{fmt(gps)}</span></span>}
+    </span>
+  )
+  const nextEl = <span className={step === 'done' ? 'text-ok' : 'text-ink'}>{next}</span>
+  return { name, self: <DocChip doc={s.self} done={t.state.selfDone} t={t} />, review, meeting: <MeetingChip s={s} t={t} />, goals: <DocChip doc={s.goals} done={t.state.goalsDone} t={t} />, next: nextEl }
+}
+
+export function TeamScreen() {
+  const t = useTexts().team
+  const { user } = useAuth()
+  const { members, appraisals, loading, error } = useTeam(user?.uid, user?.email)
+  const [picked, setPicked] = useState<string | null>(null)
+  const years = reviewYears(appraisals)
+  const year = picked && years.includes(picked) ? picked : currentCycleYear()
+  const nextYear = String(Number(year) + 1)
+  const rows = members.map((m) => ({ m, s: memberStatus(m, year, appraisals) }))
+  const stats = teamStats(rows.map((r) => r.s))
+
+  const yearPicker = years.length <= 5
+    ? <Segmented ariaLabel={t.year} value={year} onChange={setPicked} options={years.map((y) => ({ value: y, label: y }))} />
+    : (
+      <select aria-label={t.year} value={year} onChange={(e) => setPicked(e.target.value)}
+        className="h-9 rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-[border-color,box-shadow] duration-150 focus:border-nw-blue focus:shadow-[0_0_0_3px_#f2f3f8] focus:outline-none">
+        {years.map((y) => <option key={y} value={y}>{y}</option>)}
+      </select>
+    )
+
+  const meta = loading ? undefined : (
+    <>
+      <span>{t.count(members.length)}</span>
+      <span aria-hidden>·</span>
+      <span>{t.yearOf(year)}</span>
+      {members.length > 0 && (
+        <>
+          <span aria-hidden>·</span>
+          <span className="inline-flex items-center gap-2">
+            <span role="progressbar" aria-label={t.progress} aria-valuenow={stats.progress} aria-valuemin={0} aria-valuemax={100} className="inline-block h-1.5 w-24 overflow-hidden rounded-full bg-nw-blue-12">
+              <span className="block h-full rounded-full bg-nw-green transition-[width] duration-300" style={{ width: `${stats.progress}%` }} />
+            </span>
+            <span className="font-medium tnum text-ink" data-testid="team-progress">{stats.progress} %</span>
+          </span>
+        </>
+      )}
+    </>
+  )
+
+  let body
+  if (error) body = <Pane><EmptyState icon="alert-triangle" title={<span className="font-semibold text-ink">{t.errorTitle}</span>} hint={t.errorHint} /></Pane>
+  else if (loading) body = <div aria-busy="true" className="space-y-3"><Skeleton className="h-20 w-full" /><Skeleton className="h-56 w-full" /></div>
+  else if (members.length === 0) body = <Pane><EmptyState icon="users" title={<span className="font-semibold text-ink">{t.emptyTitle}</span>} hint={t.emptyHint} /></Pane>
+  else {
+    const cells = rows.map((r) => ({ id: r.m.id, ...rowCells({ ...r, year, t }) }))
+    body = (
+      <>
+        <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="team-stats">
+          <StatCard label={t.stats.selfs} value={stats.selfsDone} unit={t.stats.of(stats.total)} />
+          <StatCard label={t.stats.reviews} value={stats.reviewsDone} unit={t.stats.of(stats.total)} />
+          <StatCard label={t.stats.goals(nextYear)} value={stats.goalsDone} unit={t.stats.of(stats.total)} />
+          <StatCard label={t.stats.avg} value={stats.avgGps === null ? '–' : fmt(stats.avgGps)} />
+        </div>
+
+        {/* Ab Tablet: Tabelle */}
+        <Pane className="hidden md:block">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm" data-testid="team-table">
+              <caption className="sr-only">{t.caption(year)}</caption>
+              <thead>
+                <tr className="border-b border-line text-left text-xs text-ink-60">
+                  <th scope="col" className="px-4 py-2.5 font-medium">{t.cols.name}</th>
+                  <th scope="col" className="px-3 py-2.5 font-medium">{t.cols.self}</th>
+                  <th scope="col" className="px-3 py-2.5 font-medium">{t.cols.review}</th>
+                  <th scope="col" className="px-3 py-2.5 font-medium">{t.cols.meeting}</th>
+                  <th scope="col" className="px-3 py-2.5 font-medium">{t.cols.goals(nextYear)}</th>
+                  <th scope="col" className="px-4 py-2.5 font-medium">{t.cols.next}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {cells.map((c) => (
+                  <tr key={c.id} data-member={c.id} className="border-b border-line transition-colors duration-150 last:border-0 hover:bg-nw-blue-06/60">
+                    <th scope="row" className="px-4 py-3 text-left align-top font-normal">{c.name}</th>
+                    <td className="px-3 py-3 align-top" data-col="self">{c.self}</td>
+                    <td className="px-3 py-3 align-top" data-col="review">{c.review}</td>
+                    <td className="px-3 py-3 align-top" data-col="meeting">{c.meeting}</td>
+                    <td className="px-3 py-3 align-top" data-col="goals">{c.goals}</td>
+                    <td className="px-4 py-3 align-top" data-col="next">{c.next}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Pane>
+
+        {/* Handy: eine Karte je Mitarbeiter */}
+        <ul className="space-y-3 md:hidden" data-testid="team-cards">
+          {cells.map((c) => (
+            <li key={c.id} data-member={c.id} className="rounded-card border border-line bg-white px-4 py-3.5 shadow-card">
+              <div className="text-sm">{c.name}</div>
+              <dl className="mt-3 space-y-2 text-sm">
+                {([[t.cols.self, c.self], [t.cols.review, c.review], [t.cols.meeting, c.meeting], [t.cols.goals(nextYear), c.goals]] as const).map(([label, value]) => (
+                  <div key={label} className="flex items-center justify-between gap-3"><dt className="text-ink-60">{label}</dt><dd>{value}</dd></div>
+                ))}
+                <div className="flex items-baseline justify-between gap-3 border-t border-line pt-2"><dt className="text-ink-60">{t.cols.next}</dt><dd className="text-right font-medium">{c.next}</dd></div>
+              </dl>
+            </li>
+          ))}
+        </ul>
+
+        <p className="mt-4 text-xs text-ink-60">{t.readOnly}</p>
+      </>
+    )
+  }
+
+  return (
+    <>
+      <PageHeader title={t.title} meta={meta} actions={!loading && !error && members.length > 0 ? yearPicker : undefined} />
+      {body}
+    </>
+  )
+}

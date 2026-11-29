@@ -1,0 +1,126 @@
+'use client'
+import type { ReactNode } from 'react'
+import { useAuth } from '@/features/auth/auth'
+import { useMyArea } from '@/data/myArea'
+import { isSubmitted, myAreaYears, namedGoals, type MyAreaYear } from '@/domain/myArea'
+import { currentCycleYear } from '@/domain/placement'
+import { storedGps } from '@/domain/teamView'
+import { locale, useTexts } from '@/i18n'
+import type { Texts } from '@/i18n/de'
+import { Chip, Tag, type Tone } from '@/ui/components/Badge'
+import type { IconName } from '@/ui/components/Icon'
+import { Icon } from '@/ui/components/Icon'
+import { PageHeader, Pane, Skeleton } from '@/ui/components/Layout'
+
+// Mein Bereich: die eigenen Unterlagen je Jahr. In dieser Etappe nur lesen; welche Unterlagen überhaupt
+// geladen werden, regelt src/data/myArea.ts (nur Eigenes, Beurteilungen nur in der freigegebenen Fassung).
+const day = (raw: unknown) => { if (!raw) return ''; const d = new Date(String(raw)); return isNaN(d.getTime()) ? '' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
+const fmt = (n: number) => n.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+
+function Notice({ tone, icon, title, text }: { tone: 'warn' | 'danger'; icon: IconName; title: string; text: string }) {
+  return (
+    <div role={tone === 'danger' ? 'alert' : 'status'} className={`mb-5 flex gap-3 rounded-card border bg-white px-4 py-3.5 ${tone === 'danger' ? 'border-danger/30' : 'border-warn/30'}`}>
+      <Icon name={icon} size={18} className={`mt-0.5 shrink-0 ${tone === 'danger' ? 'text-danger' : 'text-warn'}`} />
+      <div className="min-w-0"><div className="text-sm font-semibold text-ink">{title}</div><p className="mt-0.5 text-sm text-ink-60">{text}</p></div>
+    </div>
+  )
+}
+
+function Line({ label, testid, chip, children }: { label: string; testid: string; chip: { tone: Tone; icon?: IconName }; children: ReactNode }) {
+  return (
+    <div role="listitem" data-testid={testid} className="grid grid-cols-1 gap-x-4 gap-y-1 border-b border-line px-4 py-3 last:border-0 sm:grid-cols-[11rem_minmax(0,1fr)]">
+      <div className="flex items-center gap-2 self-start text-sm font-medium text-ink">
+        <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${chip.tone === 'ok' ? 'bg-ok-bg text-ok' : chip.tone === 'warn' ? 'border border-warn/30 bg-white text-warn' : 'bg-nw-grey-40 text-ink-60'}`}>
+          <Icon name={chip.icon || 'minus'} size={13} />
+        </span>
+        {label}
+      </div>
+      <div className="min-w-0 text-sm text-ink-60">{children}</div>
+    </div>
+  )
+}
+
+function YearPane({ y, current, t }: { y: MyAreaYear; current: boolean; t: Texts['me'] }) {
+  const goals = namedGoals(y.goals)
+  const gps = storedGps(y.review || undefined)
+  const selfWhen = y.self ? day(isSubmitted(y.self) ? y.self.submittedAt || y.self.updatedAt || y.self.createdAt : y.self.updatedAt || y.self.createdAt) : ''
+  const selfDone = !!y.self && isSubmitted(y.self)
+  const selfState: { tone: Tone; icon?: IconName } = selfDone || (!y.self && y.selfPdf) ? { tone: 'ok', icon: 'check' } : y.self ? { tone: 'warn', icon: 'pencil' } : { tone: 'neutral' }
+  return (
+    <Pane as="section" className="mb-4">
+      <div data-testid={`my-year-${y.year}`}>
+        <div className="flex items-center gap-2 border-b border-line px-4 py-3">
+          <h2 className="text-base font-semibold text-nw-blue">{t.yearLabel(y.year)}</h2>
+          {current && <Tag tone="brand">{t.current}</Tag>}
+        </div>
+        <div role="list">
+          <Line label={t.rows.goals} testid="row-goals" chip={y.goals ? { tone: 'ok', icon: 'check' } : { tone: 'neutral' }}>
+            {!y.goals ? t.goals.none : y.goals.type !== 'goals' ? t.goals.pdf : (
+              <>
+                <span className="text-ink">{t.goals.some(goals.length, day((y.goals.formData as { date?: string } | undefined)?.date || y.goals.updatedAt || y.goals.createdAt))}</span>
+                {goals.length > 0 && (
+                  <details className="group mt-1">
+                    <summary className="inline-flex min-h-6 cursor-pointer list-none items-center gap-1 rounded-sm font-medium text-nw-blue underline-offset-2 hover:underline [&::-webkit-details-marker]:hidden">
+                      <span aria-hidden className="inline-block transition-transform duration-150 group-open:rotate-90">›</span>{t.goals.show}
+                    </summary>
+                    <ul className="mt-2 divide-y divide-line rounded-lg border border-line">
+                      {goals.map((g, i) => (
+                        <li key={i} className="flex items-baseline justify-between gap-3 px-3 py-2">
+                          <span className="min-w-0 text-ink">{g.name}</span>
+                          {g.weight > 0 && <span className="shrink-0 tnum text-ink-60"><span className="sr-only">{t.goals.weight}: </span>{g.weight} %</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </>
+            )}
+          </Line>
+          <Line label={t.rows.self} testid="row-self" chip={selfState}>
+            {!y.self
+              ? (y.selfPdf ? t.self.pdf : current ? t.self.notStarted : t.self.none)
+              : <><span className="text-ink">{selfDone ? t.self.submitted(selfWhen) : current ? t.self.draft(selfWhen) : t.self.oldDraft(selfWhen)}</span>{y.selfOthers > 0 && <span className="text-xs"> · {t.self.others(y.selfOthers)}</span>}</>}
+          </Line>
+          <Line label={t.rows.review} testid="row-review" chip={y.review ? { tone: 'ok', icon: 'check' } : { tone: 'neutral' }}>
+            {!y.review ? t.review.none : (
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="text-ink">{t.review.shared(day(y.review.sharedWithEmployeeAt))}{y.review.employeeAcknowledgedAt ? ` · ${t.review.read(day(y.review.employeeAcknowledgedAt))}` : ''}</span>
+                {gps !== null && <Chip tone="brand">{t.review.gps} {fmt(gps)}</Chip>}
+              </span>
+            )}
+          </Line>
+        </div>
+      </div>
+    </Pane>
+  )
+}
+
+export function MyAreaScreen() {
+  const t = useTexts().me
+  const { user } = useAuth()
+  const area = useMyArea(user)
+  const cur = currentCycleYear()
+  const years = myAreaYears(area.docs, cur)
+  const curSelf = years.find((y) => y.year === cur)?.self || null
+  const next = !curSelf ? t.next.notStarted : isSubmitted(curSelf) ? t.next.submitted(day(curSelf.submittedAt || curSelf.updatedAt)) : t.next.draft(day(curSelf.updatedAt || curSelf.createdAt))
+
+  return (
+    <>
+      <PageHeader title={t.title} meta={t.lead} />
+      {area.status === 'error' ? <Notice tone="danger" icon="alert-triangle" title={t.errorTitle} text={t.errorText} />
+        : area.status === 'loading' ? <div aria-busy="true" className="space-y-3"><Skeleton className="h-20 w-full" /><Skeleton className="h-44 w-full" /></div>
+        : (
+          <div data-testid="my-area">
+            {area.unverified && <Notice tone="warn" icon="info" title={t.unverifiedTitle} text={t.unverifiedText} />}
+            {area.conflict && <Notice tone="warn" icon="alert-triangle" title={t.conflictTitle} text={t.conflictText} />}
+            <div data-testid="my-next" className="mb-5 flex gap-3 rounded-card border border-nw-blue-25 bg-nw-blue-06 px-4 py-3.5">
+              <Icon name={curSelf && isSubmitted(curSelf) ? 'check-circle' : 'pencil'} size={18} className="mt-0.5 shrink-0 text-nw-blue" />
+              <div className="min-w-0"><h2 className="text-sm font-semibold text-nw-blue">{t.nextTitle(cur)}</h2><p className="mt-0.5 text-sm text-ink">{next}</p></div>
+            </div>
+            {years.map((y) => <YearPane key={y.year} y={y} current={y.year === cur} t={t} />)}
+            <p className="mt-4 text-xs text-ink-60">{t.readOnly}</p>
+          </div>
+        )}
+    </>
+  )
+}

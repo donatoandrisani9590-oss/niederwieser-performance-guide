@@ -1,17 +1,33 @@
 'use client'
 import Link from 'next/link'
 import { useAuth } from '@/features/auth/auth'
+import { useMyArea } from '@/data/myArea'
+import { useTeam } from '@/data/team'
+import { isSubmitted, myAreaYears } from '@/domain/myArea'
+import { currentCycleYear, memberStatus } from '@/domain/placement'
+import { openSteps } from '@/domain/teamView'
 import { YearCycle } from '@/features/common/YearCycle'
 import { navEntries } from '@/features/shell/nav'
 import { useTexts } from '@/i18n'
-import { EmptyState, PageHeader, Pane, PaneHeader } from '@/ui/components/Layout'
+import { EmptyState, PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
+import type { IconName } from '@/ui/components/Icon'
 import { Icon } from '@/ui/components/Icon'
 import { Tag } from '@/ui/components/Badge'
 
 // Startseite: Begrüßung, „Jetzt dran“, der Ablauf im Jahr, die Bereiche der eigenen Rolle.
 export function StartScreen() {
   const t = useTexts()
-  const { displayName, roles } = useAuth()
+  const { user, displayName, roles } = useAuth()
+  const team = useTeam(user?.uid, user?.email)
+  const area = useMyArea(user)
+  const year = currentCycleYear(), nextYear = String(Number(year) + 1)
+  const steps = openSteps(team.members.map((m) => ({ who: m.name || '–', status: memberStatus(m, year, team.appraisals) })))
+  const stepIcon: Record<(typeof steps)[number]['step'], IconName> = { self: 'send', reviewStart: 'pencil', reviewFinish: 'check-circle', meeting: 'calendar', goalsStart: 'file-text', goalsFinish: 'check-circle' }
+  // Die eigene Selbstreflexion steht an, solange sie nicht abgeschickt ist
+  const mySelf = myAreaYears(area.docs, year).find((y) => y.year === year)?.self || null
+  const selfDue = area.status === 'ready' && !(mySelf && isSubmitted(mySelf))
+  const loading = team.loading || area.status === 'loading'
+  const names = (who: string[]) => who.slice(0, 3).join(', ') + (who.length > 3 ? ' ' + t.start.more(who.length - 3) : '')
   const first = displayName.split(/[\s.]+/)[0] || displayName
   const areas = navEntries(t).filter((e) => e.href !== '/' && e.roles.some((r) => roles.includes(r)))
 
@@ -20,8 +36,43 @@ export function StartScreen() {
       <PageHeader title={t.start.hello(first.charAt(0).toUpperCase() + first.slice(1))} meta={t.start.lead} />
 
       <Pane className="mb-5">
-        <PaneHeader title={t.start.nowTitle} />
-        <EmptyState icon="check-circle" title={<span className="font-semibold text-ink">{t.start.nowEmpty}</span>} hint={t.start.nowEmptyHint} />
+        <PaneHeader title={t.start.nowTitle} hint={team.members.length > 0 ? t.start.nowTeam(year) : undefined} />
+        {loading ? (
+          <div aria-busy="true" className="space-y-2 p-4"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
+        ) : !selfDue && team.members.length === 0 ? (
+          <EmptyState icon="check-circle" title={<span className="font-semibold text-ink">{t.start.nowEmpty}</span>} hint={t.start.nowEmptyHint} />
+        ) : !selfDue && steps.length === 0 ? (
+          <EmptyState icon="check-circle" title={<span className="font-semibold text-ink">{t.start.nowDone(year)}</span>} hint={t.start.nowDoneHint} />
+        ) : (
+          <ul data-testid="now-list">
+            {selfDue && (
+              <li className="border-b border-line last:border-0">
+                <Link href="/ich" className="group flex items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-nw-blue-06/60">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-nw-blue-06 text-nw-blue"><Icon name="user" size={18} /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold text-ink">{t.start.mySelf.title(year)}</span>
+                    <span className="block truncate text-sm text-ink-60">{mySelf ? t.start.mySelf.draft : t.start.mySelf.notStarted}</span>
+                  </span>
+                  <span className="hidden shrink-0 text-sm font-medium text-nw-blue sm:inline">{t.start.toMe}</span>
+                  <Icon name="chevron-right" size={16} className="shrink-0 text-ink-60 transition-transform duration-150 group-hover:translate-x-0.5" />
+                </Link>
+              </li>
+            )}
+            {steps.map((g) => (
+              <li key={g.step} className="border-b border-line last:border-0">
+                <Link href="/team" className="group flex items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-nw-blue-06/60">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-nw-blue-06 text-nw-blue"><Icon name={stepIcon[g.step]} size={18} /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold text-ink">{t.start.tasks[g.step](g.who.length, nextYear)}</span>
+                    <span className="block truncate text-sm text-ink-60">{names(g.who)}</span>
+                  </span>
+                  <span className="hidden shrink-0 text-sm font-medium text-nw-blue sm:inline">{t.start.toTeam}</span>
+                  <Icon name="chevron-right" size={16} className="shrink-0 text-ink-60 transition-transform duration-150 group-hover:translate-x-0.5" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </Pane>
 
       <section aria-labelledby="cycle-title" className="mb-6">

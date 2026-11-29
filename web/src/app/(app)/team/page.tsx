@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
-import { ComingSoon } from '@/features/common/ComingSoon'
+import { TeamScreen } from '@/features/team/TeamScreen'
 
 export const metadata: Metadata = { title: 'Mein Team' }
 
 export default function Page() {
-  return <ComingSoon area="team" stage={1} icon="users" />
+  return <TeamScreen />
 }

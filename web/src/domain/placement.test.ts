@@ -1,0 +1,103 @@
+// Zwillings-Prüfung der Platz-Logik: gleiche Unterlagen, gleicher Platz wie in der bisherigen App.
+// Die Originalfunktionen werden direkt aus index.html gelesen. Mit NW_SICHERUNG=<pfad/firestore_readable.json>
+// läuft derselbe Vergleich zusätzlich über die echte Sicherung (nur lokal, Ausgabe sind nur Zahlen).
+process.env.TZ = process.env.NW_TZ || 'Europe/Rome'
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync, existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import vm from 'node:vm'
+import { cycleYear, docYear, memberStatus, reviewYears, type AppraisalDoc, type MemberDoc } from './placement.ts'
+
+const src = readFileSync(fileURLToPath(new URL('../../../index.html', import.meta.url)), 'utf8')
+function cut(name: string): string {
+  const m = new RegExp('\\n[ \\t]*const ' + name + ' = ').exec(src)
+  if (!m) throw new Error('nicht gefunden: ' + name)
+  let i = m.index + 1, depth = 0
+  const start = i
+  while (i < src.length) {
+    const c = src[i], n = src[i + 1]
+    if (c === '/' && n === '/') { i = src.indexOf('\n', i); continue }
+    if (c === '/' && n === '*') { i = src.indexOf('*/', i + 2) + 2; continue }
+    if (c === '"' || c === "'" || c === '`') { i++; while (i < src.length && src[i] !== c) { if (src[i] === '\\') i++; i++ } i++; continue }
+    if (c === '(' || c === '{' || c === '[') depth++
+    else if (c === ')' || c === '}' || c === ']') depth--
+    else if (c === ';' && depth === 0) return src.slice(start, i + 1)
+    i++
+  }
+  throw new Error('kein Ende: ' + name)
+}
+const NAMES = ['nwDocYear', 'nwDateCycleYear', 'nwIsGoalDoc', 'nwCycleYear', 'nwCurrentCycleYear', 'nwDocCycle', 'nwBeurteilungsjahre', 'nwMemberStatus']
+const old = vm.runInNewContext(`(function () { let teamAppraisals = [];\n${NAMES.map(cut).join('\n')}\nreturn { ${NAMES.join(', ')} }; })()`,
+  { Date, String, Number, Math, Object, Array, JSON, RegExp, Set, isNaN }) as {
+    nwDocYear: (a: unknown) => string; nwCycleYear: (a: unknown) => string
+    nwMemberStatus: (m: unknown, y: string, s: unknown[]) => Record<string, unknown>
+    nwBeurteilungsjahre: (s: unknown[]) => string[]
+  }
+
+const SLOTS = ['self', 'selfDigital', 'selfPdf', 'review', 'reviewDigital', 'reviewPdf', 'goals', 'goalsDigital', 'goalsPdf', 'goalsForReview'] as const
+const FLAGS = ['goalsForReviewCount', 'meetingDone', 'meetingDoneAt', 'goalMeetingDone', 'goalMeetingDoneAt', 'scheduledAt'] as const
+function compare(members: MemberDoc[], docs: AppraisalDoc[]): { checked: number; diffs: string[] } {
+  const diffs: string[] = []
+  const years = new Set<string>()
+  for (const a of docs) {
+    if (docYear(a) !== old.nwDocYear(a)) diffs.push(`Jahr ${a.id}`)
+    if (cycleYear(a) !== old.nwCycleYear(a)) diffs.push(`Zyklus ${a.id}`)
+    const y = Number(cycleYear(a))
+    if (y) { years.add(String(y - 1)); years.add(String(y)); years.add(String(y + 1)) }
+  }
+  if (JSON.stringify(reviewYears(docs)) !== JSON.stringify(old.nwBeurteilungsjahre(docs))) diffs.push('Jahresliste')
+  let checked = 0
+  for (const m of members) for (const y of years) {
+    const a = memberStatus(m, y, docs) as unknown as Record<string, unknown>, b = old.nwMemberStatus(m, y, docs)
+    for (const s of SLOTS) { checked++; if (((a[s] as AppraisalDoc | undefined)?.id || null) !== ((b[s] as AppraisalDoc | undefined)?.id || null)) diffs.push(`${m.id}|${y}|${s}`) }
+    for (const f of FLAGS) { checked++; if (JSON.stringify(a[f] ?? null) !== JSON.stringify(b[f] ?? null)) diffs.push(`${m.id}|${y}|${f}`) }
+  }
+  return { checked, diffs }
+}
+
+test('Erfundene Unterlagen: Jahr, Zyklus und jedes Feld der Team-Übersicht wie in der bisherigen App', () => {
+  const members: MemberDoc[] = [
+    { id: 'm1', scheduledAt: '2026-11-20T10:00:00.000Z', meetingDone: true, meetingDoneAt: '2026-01-20T10:00:00.000Z' },
+    { id: 'm2', meetingsByYear: { '2026': { reviewDone: true, reviewDoneAt: '2026-11-25', goalDone: false } }, goalMeetingDone: true },
+    { id: 'm3' },
+  ]
+  const d = (id: string, employeeId: string, type: string | undefined, status: string, period: string, createdAt: string, extra: Record<string, unknown> = {}): AppraisalDoc =>
+    ({ id, employeeId, type, status, period, createdAt, updatedAt: createdAt, ...extra })
+  const docs: AppraisalDoc[] = [
+    d('r1', 'm1', 'review', 'completed', '2026', '2026-01-20T09:00:00.000Z'), // im Januar geführt: gehört zu 2025
+    d('r2', 'm1', 'review', 'draft', '2026', '2026-11-10T09:00:00.000Z'),
+    d('r3', 'm1', 'review', 'draft', '2026', '2026-11-12T09:00:00.000Z'), // zwei Entwürfe: der neuere zählt
+    d('g1', 'm1', 'goals', 'completed', '2026', '2026-01-20T09:00:00.000Z', { goals: [{ name: 'A' }, { name: ' ' }, { name: 'B' }] }),
+    d('g2', 'm1', 'goals', 'draft', '2027', '2026-11-15T09:00:00.000Z'),
+    d('s1', 'm1', 'self_assessment', 'completed', '2026', '2026-11-01T09:00:00.000Z'),
+    d('s2', 'm1', 'self_assessment', 'draft', '2026', '2026-11-05T09:00:00.000Z'), // abgeschlossen schlägt Entwurf
+    d('p1', 'm2', 'review_pdf', 'pdf_uploaded', '2025', '2025-12-01T09:00:00.000Z', { isPdfUpload: true }),
+    d('p2', 'm2', 'self_pdf', 'pdf_uploaded', '2025', '2025-12-02T09:00:00.000Z', { isPdfUpload: true }),
+    d('p3', 'm2', 'goals_pdf', 'pdf_uploaded', '2026', '2025-12-03T09:00:00.000Z', { isPdfUpload: true }),
+    d('x1', 'm2', undefined, 'completed', '2025', '2025-11-30T09:00:00.000Z'), // alt, ohne Typ: Beurteilung
+    d('j1', 'm3', 'review', 'completed', '2026', '2026-06-30T21:30:00.000Z'), // Jahresgrenze: 30.6. 23:30 Ortszeit
+    d('j2', 'm3', 'review', 'completed', '2026', '2026-06-30T22:30:00.000Z'), // Jahresgrenze: 1.7. 00:30 Ortszeit
+    d('n1', 'm3', 'self', 'draft', '', ''), // ohne Datum und Jahr
+    d('o1', 'weg', 'review', 'completed', '2024', '2024-12-01T09:00:00.000Z'), // Mitarbeiter fehlt
+  ]
+  const r = compare(members, docs)
+  assert.deepEqual(r.diffs, [])
+  assert.ok(r.checked > 100)
+  assert.equal(cycleYear(docs[0]), '2025')
+  assert.equal(cycleYear(docs[3]), '2026')
+  assert.equal(memberStatus(members[0], '2026', docs).reviewDigital?.id, 'r3')
+  assert.equal(memberStatus(members[0], '2026', docs).selfDigital?.id, 's1')
+  assert.equal(memberStatus(members[0], '2026', docs).goalsForReviewCount, 2)
+  assert.deepEqual([cycleYear(docs[11]), cycleYear(docs[12])], ['2025', '2026'])
+})
+
+const backup = process.env.NW_SICHERUNG
+test('Sicherung: jede Unterlage und jedes Feld der Team-Übersicht wie in der bisherigen App', { skip: !backup || !existsSync(backup) ? 'NW_SICHERUNG nicht gesetzt' : false }, () => {
+  const data = JSON.parse(readFileSync(backup as string, 'utf8')) as { teamMembers: Record<string, unknown>[]; teamAppraisals: Record<string, unknown>[] }
+  const members = data.teamMembers.map((m) => ({ ...m, id: String(m.id || m._id) })) as MemberDoc[]
+  const docs = data.teamAppraisals.map((a) => ({ ...a, id: String(a.id || a._id) })) as AppraisalDoc[]
+  const r = compare(members, docs)
+  console.log(`Sicherung: ${docs.length} Unterlagen, ${members.length} Mitarbeiter-Einträge, ${r.checked} Felder verglichen, ${r.diffs.length} Abweichungen`)
+  assert.equal(r.diffs.length, 0)
+})

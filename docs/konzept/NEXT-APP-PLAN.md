@@ -227,6 +227,18 @@ Fachbegriffe wie GPS, WAS und WIE bleiben, weil sie im Haus eingeführt sind; si
 Neue Fachfunktionen aus Abschnitt 5 (Zwischenstand, messbare Ziele, Status der Maßnahmen, Jahr abschließen, interne
 Notiz) entstehen nur in der neuen App, jeweils nach Freigabe der neuen Felder.
 
+### Stand (29.11.2026)
+
+- **Etappe 0** fertig (PR 12): Projekt, Bausteine, Anmeldung, Hülle, Startseite, „So entsteht dein GPS“.
+- **Etappe 1** fertig (PR 14), alles nur lesend:
+  - Platz-Logik als Modul mit Zwillings-Prüfung gegen die bisherige App (auch gegen die lokale Sicherung: 0 Abweichungen).
+  - Mein Team: Stand je Mitarbeiter und Jahr, Kennzahlen, nächster Schritt.
+  - Mein Bereich: eigene Ziele, Selbstreflexion und freigegebene Beurteilung je Jahr, mit denselben Grenzen wie die bisherige App.
+  - Startseite „Jetzt dran“: die eigene Selbstreflexion und die offenen Schritte des Teams.
+  - Wissen: Stufen, Kompetenzen (Inhalte per Skript aus der bisherigen App, mit Abgleich), Ablauf im Jahr.
+  - Deutsch, Italienisch, Englisch mit gemerkter Sprachwahl (Browser-Schlüssel `nw_web_lang`, nur in der neuen App).
+- Noch offen aus Etappe 1: Der Titel im Browser-Reiter der Anmeldeseite ist nur deutsch. Ausfüllen und Einzelansicht der Bögen folgen mit Etappe 2.
+
 ## 11. Regeln während des Umbaus
 
 - Alte App: nur Fehlerbehebungen. Keine neuen Funktionen.

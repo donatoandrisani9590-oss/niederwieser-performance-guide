@@ -3,7 +3,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useAuth } from '@/features/auth/auth'
-import { useTexts } from '@/i18n'
+import { LangSwitch } from '@/features/common/LangSwitch'
+import { useLang, useTexts } from '@/i18n'
 import { IS_LIVE } from '@/data/firebase'
 import { Icon } from '@/ui/components/Icon'
 import { Tag } from '@/ui/components/Badge'
@@ -31,6 +32,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const active = activeEntry(entries, pathname)
   const trail = crumbs(entries, pageTitles(t), pathname)
   const role = roles[0] ? t.nav.roles[roles[0]] : ''
+  // Seitentitel in der gewählten Sprache (Deutsch liefert bereits der Server aus)
+  const lang = useLang()
+  const pageLabel = trail.length ? trail[trail.length - 1].label : active?.label
+  useEffect(() => { if (lang !== 'de' && pageLabel) document.title = `${pageLabel} · ${t.app.name} · ${t.app.company}` }, [lang, pageLabel, pathname, t])
   const initials = displayName.split(/[\s.]+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '?'
 
   if (!user) {
@@ -76,6 +81,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="truncate text-xs text-ink-60">{role}</div>
         </div>
       </div>
+      <div className="mt-2 px-1"><LangSwitch /></div>
       <button type="button" onClick={() => signOut()}
         className="mt-2 flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-ink-60 transition-colors duration-150 hover:bg-nw-grey-40/60 hover:text-ink">
         <Icon name="log-out" size={16} className="shrink-0" />{t.nav.signOut}

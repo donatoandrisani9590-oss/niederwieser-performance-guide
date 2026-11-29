@@ -28,3 +28,15 @@ cd ../tests && npm run test:web    # Browser-Tests gegen den Emulator
 - `src/app/` Seiten nach Adresse · `src/features/` je Bereich · `src/ui/` Bausteine aus `docs/design-transfer/kit`
 - `src/domain/` Fachlogik ohne Oberfläche (Rechenkern), geprüft gegen die Funktionen der bisherigen App
 - `src/data/` Verbindung zur Datenbank · `src/i18n/` Texte
+
+## Stand
+
+Etappe 1 (nur lesen): Mein Team, Mein Bereich, Startseite „Jetzt dran“, Wissen (GPS, Stufen, Kompetenzen, Ablauf),
+Deutsch/Italienisch/Englisch.
+
+- `src/domain/placement.ts`: Jahr, Art und Team-Status einer Unterlage. `placement.test.ts` vergleicht jedes Ergebnis mit
+  den Originalfunktionen aus `../index.html`; mit `NW_SICHERUNG=<pfad>/firestore_readable.json` zusätzlich über die
+  lokale Sicherung (Ausgabe nur Zahlen).
+- `src/content/competencies.<sprache>.json`: per `npm run content` aus der bisherigen App erzeugt. `npm run check`
+  schlägt fehl, wenn die Dateien nicht mehr zur bisherigen App passen.
+- `src/i18n/{de,it,en}.ts`: alle Texte. `it` und `en` haben den Typ von `de`; fehlt ein Text, bricht die Typprüfung.

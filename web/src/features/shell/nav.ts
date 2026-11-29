@@ -19,7 +19,7 @@ export function navEntries(t: Texts): NavEntry[] {
 
 /** Namen der Unterseiten für den Wegweiser (Hauptseiten kommen aus navEntries). */
 export function pageTitles(t: Texts): Record<string, string> {
-  return { '/wissen/gps': t.knowledge.gps.title, '/wissen/stufen': t.knowledge.levels.title, '/wissen/kompetenzen': t.knowledge.competencies.title, '/wissen/ablauf': t.knowledge.cycle.title, '/team/ziele': t.form.goalsName, '/team/beurteilung': t.form.reviewName }
+  return { '/wissen/gps': t.knowledge.gps.title, '/wissen/stufen': t.knowledge.levels.title, '/wissen/kompetenzen': t.knowledge.competencies.title, '/wissen/ablauf': t.knowledge.cycle.title, '/ich/selbstreflexion': t.selfForm.name, '/team/ziele': t.form.goalsName, '/team/beurteilung': t.form.reviewName }
 }
 
 /** Der Menüpunkt, zu dem eine Adresse gehört (auch für Unterseiten). */

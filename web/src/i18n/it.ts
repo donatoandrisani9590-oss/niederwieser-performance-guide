@@ -172,7 +172,7 @@ export const it: Texts = {
     conflictTitle: 'Il tuo indirizzo è associato a più persone',
     conflictText: 'Per sicurezza non mostriamo quindi alcun documento. Rivolgiti a HR.',
     errorTitle: 'Impossibile caricare i tuoi documenti', errorText: 'Di solito dipende dalla connessione. Non è andato perso nulla. Ricarica la pagina.',
-    readOnly: 'Qui vedi lo stato. Per ora puoi compilare e aprire i documenti nell’app attuale; entrambe mostrano gli stessi dati.',
+    readOnly: 'Qui vedi lo stato. L’autovalutazione la compili qui. I documenti precedenti puoi per ora aprirli nell’app attuale; entrambe mostrano gli stessi dati.',
   },
   form: {
     goalsName: 'Accordo sugli obiettivi', reviewName: 'Valutazione', goalsTitle: (y: string) => `Accordo sugli obiettivi ${y}`, reviewTitle: (y: string) => `Valutazione ${y}`,
@@ -214,6 +214,29 @@ export const it: Texts = {
       wlb: (n: number) => `Equilibrio vita-lavoro: ${n}`, versions: (n: number) => (n === 1 ? '1 versione precedente nella cronologia' : `${n} versioni precedenti nella cronologia`),
     },
     wrong: { title: 'Questa scheda non è stata aperta', text: 'Il documento non corrisponde a questa scheda o appartiene a un’altra persona. Non è stato modificato nulla.', missing: 'Il collaboratore o il documento non è stato trovato.', error: 'Impossibile caricare la scheda. Controlla la connessione e riprova.', back: 'Torna al team' },
+  },
+  selfForm: {
+    name: 'Autovalutazione', title: (y: string) => `Autovalutazione ${y}`, lead: 'La tua valutazione dell’anno. Il tuo responsabile la vede come ricevuta non appena la invii.',
+    submit: 'Invia', resubmit: 'Invia di nuovo', start: 'Inizia l’autovalutazione', resume: 'Continua a compilare', edit: 'Modifica',
+    autosaved: (time: string) => `Salvata automaticamente alle ${time}`, savedDraft: (time: string) => `Bozza salvata · ${time}`,
+    submittedAt: (when: string) => `Inviata il ${when}. Puoi modificarla e inviarla di nuovo.`,
+    sent: 'Autovalutazione inviata. Ora il tuo responsabile la vede.', sentTo: (mail: string) => `Autovalutazione inviata per ${mail}.`,
+    sections: { about: 'Dati', goals: 'Obiettivi', comps: 'Competenze', strengths: 'Punti di forza e aree di sviluppo', career: 'Carriera e desideri', feedback: 'Feedback' },
+    hints: { goals: 'In che misura hai raggiunto i tuoi obiettivi?', comps: 'Quale descrizione corrisponde meglio al tuo anno? Il livello 3 è lo standard.' },
+    noGoals: 'Per quest’anno non sono stati concordati obiettivi', managerEmail: 'Indirizzo e-mail del tuo responsabile', managerEmailHint: 'Così la tua autovalutazione arriva alla persona giusta.',
+    take: {
+      has: (n: number) => (n === 1 ? 'Il tuo accordo contiene 1 obiettivo.' : `Il tuo accordo contiene ${n} obiettivi.`), button: 'Riprendi gli obiettivi',
+      toast: (n: number) => `${n} obiettivi ripresi. Indica ora per ciascuno quanto lo hai raggiunto.`,
+      askTitle: 'Riprendere gli obiettivi dall’accordo?', askText: (n: number) => `Nella tabella ci sono già ${n} voci tue. Vuoi sostituirle o mantenerle in aggiunta?`, replace: 'Sostituisci', add: 'Aggiungi',
+    },
+    fields: { comment: 'Commento', development1: 'Area di sviluppo 1', development2: 'Area di sviluppo 2', wishes: 'Desideri per il prossimo anno', feedbackManager: 'Feedback al tuo responsabile', rating: (name: string) => `La mia valutazione per ${name}` },
+    check: {
+      title: 'Inviare l’autovalutazione?', empty: 'Ancora vuoto (tutto facoltativo):', visible: 'Dopo l’invio il tuo responsabile la vedrà.', goals: 'Obiettivi', noComment: (n: number, of: number) => `${n} di ${of} competenze senza commento`,
+      strengths: 'Punti di forza', development: 'Aree di sviluppo', measures: 'Misure di sviluppo', wishes: 'Desideri per il prossimo anno', feedback: 'Feedback al responsabile', ok: 'Invia ora', keep: 'Continua a compilare',
+    },
+    nameMissing: 'Inserisci il tuo nome.', managerMissing: 'Inserisci l’indirizzo e-mail aziendale del tuo responsabile.',
+    loadError: 'Impossibile caricare la bozza salvata. Ricarica la pagina prima di inserire qualcosa.',
+    autoFailed: 'Salvataggio automatico non riuscito. Controlla la connessione e salva la bozza a mano.',
   },
   common: { loading: 'Caricamento …', back: 'Indietro', open: 'Apri', oldApp: 'All’app attuale' },
 }

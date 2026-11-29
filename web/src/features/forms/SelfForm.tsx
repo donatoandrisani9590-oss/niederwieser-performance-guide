@@ -1,0 +1,292 @@
+'use client'
+import { useEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import type { User } from 'firebase/auth'
+import { useAuth } from '@/features/auth/auth'
+import { formTexts } from '@/content/formTexts'
+import { loadSelfContext, saveSelf, type SelfContext } from '@/data/selfDoc'
+import type { DevMeasure } from '@/domain/documents'
+import { isCompanyEmail } from '@/domain/roles'
+import { currentCycleYear } from '@/domain/placement'
+import {
+  buildSelfDoc, foreignGoals, isSelfSubmitted, selfOpenPoints, selfScores, selfStateFrom, takeAgreedGoals,
+  type CompetencyNames, type SelfRated, type SelfState,
+} from '@/domain/selfDoc'
+import { locale, useLang, useTexts } from '@/i18n'
+import { de } from '@/i18n/de'
+import { en } from '@/i18n/en'
+import { it } from '@/i18n/it'
+import { Button } from '@/ui/components/Button'
+import { Toggle } from '@/ui/components/Field'
+import { Icon } from '@/ui/components/Icon'
+import { PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
+import { DialogButtons, Modal } from '@/ui/components/Modal'
+import { useUiStore } from '@/state/uiStore'
+import { Confirm, Field, FormNotice, GoalsEditor, LevelPicker, Section, StatusChip, useDirtyGuard } from './parts'
+
+// Selbstreflexion in „Mein Bereich“. Speichert in derselben Form wie die bisherige App (src/domain/selfDoc.ts).
+// Entwürfe werden zusätzlich automatisch gespeichert; abgeschickt wird nur ausdrücklich.
+const AUTOSAVE_MS = 30_000
+const fmt = (n: number) => n.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const clock = () => new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
+const day = (raw: unknown) => { const d = new Date(String(raw || '')); return isNaN(d.getTime()) ? '' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
+
+function Form({ ctx, user }: { ctx: SelfContext; user: User }) {
+  const t = useTexts()
+  const f = t.form, sf = t.selfForm
+  const lang = useLang()
+  const labels = formTexts(lang)
+  const router = useRouter()
+  const texts = { de, it, en }[lang]
+  const names: CompetencyNames = {
+    core: texts.gps.coreNames.map((name, i) => ({ name, nameIt: it.gps.coreNames[i], nameEn: en.gps.coreNames[i] })),
+    lead: texts.gps.leadNames.map((name, i) => ({ name, nameIt: it.gps.leadNames[i], nameEn: en.gps.leadNames[i] })),
+  }
+  const [s, setS] = useState<SelfState>(() => selfStateFrom(ctx.existing, ctx.member, names))
+  const [docId, setDocId] = useState<string | null>(ctx.existing?.id || null)
+  const [status, setStatus] = useState<string | undefined>(ctx.existing?.status as string | undefined)
+  const [submittedAt, setSubmittedAt] = useState<string | null>(isSelfSubmitted(ctx.existing) ? String(ctx.existing?.submittedAt || ctx.existing?.updatedAt || '') : null)
+  const [dirty, setDirty] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [autoAt, setAutoAt] = useState<string | null>(null)
+  const [ask, setAsk] = useState<null | 'submit' | 'leave' | 'take'>(null)
+  useDirtyGuard(dirty)
+
+  const year = currentCycleYear()
+  const owner = { mode: ctx.mode, member: ctx.member, user }
+  const submitted = submittedAt !== null
+  const scores = selfScores(s)
+  const change = (patch: Partial<SelfState>) => { setS((old) => ({ ...old, ...patch })); setDirty(true) }
+  const fd = (patch: Partial<SelfState['formData']>) => change({ formData: { ...s.formData, ...patch } })
+  const rate = (key: 'core' | 'lead', i: number, patch: Partial<SelfRated>) => change({ [key]: s[key].map((c, k) => (k === i ? { ...c, ...patch } : c)) } as Partial<SelfState>)
+  const measure = (i: number, patch: Partial<DevMeasure>) => change({ devPlan: s.devPlan.map((d, k) => (k === i ? { ...d, ...patch } : d)) })
+  const toast = (msg: string, kind: 'success' | 'error' = 'success') => useUiStore.getState().showToast(msg, kind)
+
+  // Immer den neuesten Stand speichern, auch aus dem Zeitgeber heraus
+  const latest = useRef({ s, docId, dirty, saving, submitted })
+  useEffect(() => { latest.current = { s, docId, dirty, saving, submitted } })
+
+  async function write(next: 'draft' | 'completed', auto = false): Promise<boolean> {
+    const cur = latest.current
+    if (cur.saving) return false
+    setSaving(true); latest.current.saving = true
+    try {
+      const data = buildSelfDoc(owner, cur.s, next, ctx.existing?.period)
+      if (auto) data.isAutoSave = true
+      const id = await saveSelf(cur.docId, data)
+      setDocId(id); setStatus(next); setDirty(false)
+      if (next === 'completed') setSubmittedAt(String(data.submittedAt))
+      return true
+    } catch (err) {
+      const code = (err as { code?: string }).code
+      toast(auto ? sf.autoFailed : code === 'permission-denied' ? f.denied : code === 'unavailable' || (typeof navigator !== 'undefined' && navigator.onLine === false) ? f.offline : f.notSaved, 'error')
+      return false
+    } finally { setSaving(false); latest.current.saving = false }
+  }
+
+  // Automatisch speichern: nur Entwürfe, nie eine abgeschickte Selbstreflexion
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const cur = latest.current
+      if (cur.dirty && !cur.saving && !cur.submitted) write('draft', true).then((ok) => { if (ok) setAutoAt(clock()) })
+    }, AUTOSAVE_MS)
+    return () => clearInterval(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- der Zeitgeber liest den Stand über latest
+  }, [])
+
+  const saveDraft = async () => { if (await write('draft')) toast(sf.savedDraft(clock())) }
+  const trySubmit = () => {
+    if (!String(s.formData.employee || '').trim()) return toast(sf.nameMissing, 'error')
+    if (ctx.mode === 'standalone' && !isCompanyEmail(String(s.formData.managerEmail || '').trim())) return toast(sf.managerMissing, 'error')
+    setAsk('submit')
+  }
+  const submit = async () => {
+    setAsk(null)
+    if (!(await write('completed'))) return
+    const mail = String(s.formData.managerEmail || '').trim().toLowerCase()
+    toast(ctx.mode === 'standalone' && mail ? sf.sentTo(mail) : sf.sent)
+    router.push('/ich')
+  }
+  const take = (keepOwn: boolean) => {
+    setAsk(null)
+    change({ noGoals: false, goals: takeAgreedGoals(s.noGoals ? [] : s.goals, ctx.agreed, keepOwn) })
+    toast(sf.take.toast(ctx.agreed.length))
+  }
+  const foreign = foreignGoals(s.noGoals ? [] : s.goals, ctx.agreed)
+  const open = selfOpenPoints(s)
+  const openList = [open.goals && sf.check.goals, open.noComment > 0 && sf.check.noComment(open.noComment, s.core.length), open.strengths && sf.check.strengths, open.development && sf.check.development,
+    open.measures && sf.check.measures, open.wishes && sf.check.wishes, open.feedback && sf.check.feedback].filter((x): x is string => !!x)
+
+  const competencies = (key: 'core' | 'lead', display: string[]) => (
+    <ol className="divide-y divide-line" data-testid={`self-${key}`}>
+      {s[key].map((c, i) => (
+        <li key={c.id} data-comp={c.id} className="py-4 first:pt-0 last:pb-0">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <div className="min-w-0">
+              <div className="text-sm font-semibold text-ink">{display[i] || c.name}</div>
+              <p className="mt-0.5 text-sm text-ink-60" data-testid="anchor">{labels.anchors[c.id as keyof typeof labels.anchors]?.[(c.rating || 3) - 1] || ''}</p>
+            </div>
+            <LevelPicker label={sf.fields.rating(display[i] || c.name)} value={c.rating} onChange={(n) => rate(key, i, { rating: n })} />
+          </div>
+          <Field className="mt-2" label={sf.fields.comment} optional={f.fields.optional} rows={2} value={c.comment || ''} onChange={(v) => rate(key, i, { comment: v })} />
+        </li>
+      ))}
+    </ol>
+  )
+
+  return (
+    <>
+      <PageHeader title={sf.title(year)} meta={sf.lead} actions={<StatusChip status={status} />} />
+      {submitted && (
+        <div role="status" data-testid="self-submitted" className="mb-5 flex gap-3 rounded-card border border-nw-blue-25 bg-nw-blue-06 px-4 py-3.5 text-sm text-ink">
+          <Icon name="check-circle" size={18} className="mt-0.5 shrink-0 text-nw-blue" />{sf.submittedAt(day(submittedAt))}
+        </div>
+      )}
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
+        <div className="min-w-0">
+          <Section n={1} title={sf.sections.about} testid="sec-about">
+            <div className="grid gap-3 md:grid-cols-2">
+              <Field label={f.fields.employee} value={s.formData.employee} onChange={(v) => fd({ employee: v })} />
+              <Field label={f.fields.position} value={s.formData.position} onChange={(v) => fd({ position: v })} />
+              <Field label={f.fields.manager} value={s.formData.manager} onChange={(v) => fd({ manager: v })} />
+              <Field label={f.fields.date} type="date" value={s.formData.date} onChange={(v) => fd({ date: v })} />
+              {ctx.mode === 'standalone' && (
+                <div className="md:col-span-2">
+                  <Field label={sf.managerEmail} value={s.formData.managerEmail || ''} onChange={(v) => fd({ managerEmail: v })} />
+                  <p className="mt-1 text-xs text-ink-60">{sf.managerEmailHint}</p>
+                </div>
+              )}
+            </div>
+          </Section>
+
+          <Section n={2} title={sf.sections.goals} hint={sf.hints.goals} testid="sec-goals">
+            {ctx.agreed.length > 0 && (
+              <div data-testid="take-goals" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2.5">
+                <span className="text-sm text-ink">{sf.take.has(ctx.agreed.length)}</span>
+                <Button size="sm" onClick={() => (foreign.length > 0 ? setAsk('take') : take(false))}>{sf.take.button}</Button>
+              </div>
+            )}
+            <Toggle checked={s.noGoals} onChange={(v) => change(v ? { noGoals: true, goals: [] } : { noGoals: false, goals: [{ id: Date.now(), name: '', weight: 60, achievement: 0 }, { id: Date.now() + 1, name: '', weight: 40, achievement: 0 }] })} label={sf.noGoals} />
+            {!s.noGoals && <div className="mt-4"><GoalsEditor goals={s.goals} onChange={(goals) => change({ goals })} withAchievement /></div>}
+          </Section>
+
+          <Section n={3} title={sf.sections.comps} hint={sf.hints.comps} testid="sec-comps">
+            <h3 className="mb-2 text-sm font-semibold text-nw-blue">{t.gps.core}</h3>
+            {competencies('core', t.gps.coreNames)}
+            <div className="mt-4 border-t border-line pt-4">
+              <Toggle checked={s.isLeader} onChange={(v) => change({ isLeader: v })} label={t.gps.leader} />
+              {s.isLeader && <div className="mt-4"><h3 className="mb-2 text-sm font-semibold text-nw-blue">{t.gps.lead2}</h3>{competencies('lead', t.gps.leadNames)}</div>}
+            </div>
+          </Section>
+
+          <Section n={4} title={sf.sections.strengths} testid="sec-strengths">
+            <div className="grid gap-3">
+              <Field label={labels.strengthsProfessional} rows={3} value={s.formData.strengths1} onChange={(v) => fd({ strengths1: v })} />
+              <Field label={labels.strengthsPersonal} rows={3} value={s.formData.strengths2} onChange={(v) => fd({ strengths2: v })} />
+              <Field label={sf.fields.development1} rows={2} value={s.formData.development1} onChange={(v) => fd({ development1: v })} />
+              <Field label={sf.fields.development2} rows={2} value={s.formData.development2} onChange={(v) => fd({ development2: v })} />
+            </div>
+            <h3 className="mb-3 mt-5 text-sm font-semibold text-nw-blue">{f.review.measure.title}</h3>
+            <ol className="space-y-3" data-testid="measures">
+              {s.devPlan.map((d, i) => (
+                <li key={d.id} className="rounded-lg border border-line p-3">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="eyebrow">{f.review.measure.n(i + 1)}</span>
+                    <Button variant="ghost" size="sm" icon="trash" iconOnly aria-label={f.review.measure.remove(i + 1)} title={f.review.measure.remove(i + 1)} onClick={() => change({ devPlan: s.devPlan.filter((_, k) => k !== i) })} />
+                  </div>
+                  <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_200px_170px]">
+                    <Field label={f.review.measure.measure} value={d.measure || ''} onChange={(v) => measure(i, { measure: v })} />
+                    <Field label={f.review.measure.responsible} value={d.responsible || ''} onChange={(v) => measure(i, { responsible: v })} />
+                    <Field label={f.review.measure.deadline} type="date" value={d.deadline || ''} onChange={(v) => measure(i, { deadline: v })} />
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <div className="mt-3"><Button icon="plus" onClick={() => change({ devPlan: [...s.devPlan, { id: Date.now(), measure: '', responsible: '', deadline: '' }] })}>{f.review.measure.add}</Button></div>
+          </Section>
+
+          <Section n={5} title={sf.sections.career} hint={labels.careerIntro} testid="sec-career">
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {labels.careerOptions.map((label, i) => (
+                <li key={label}>
+                  <label className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-lg border border-line px-3 py-2 text-sm text-ink transition-colors duration-150 hover:border-nw-blue-25">
+                    <input type="checkbox" className="h-4 w-4 accent-[#232f89]" checked={!!s.careerChecks[i]} onChange={(e) => change({ careerChecks: Array.from({ length: Math.max(s.careerChecks.length, i + 1) }, (_, k) => (k === i ? e.target.checked : !!s.careerChecks[k])) })} />
+                    {label}
+                  </label>
+                </li>
+              ))}
+            </ul>
+            <Field className="mt-3" label={labels.comments} rows={2} value={s.formData.careerComment} onChange={(v) => fd({ careerComment: v })} />
+            <Field className="mt-3" label={sf.fields.wishes} rows={3} value={s.formData.wishesNextYear} onChange={(v) => fd({ wishesNextYear: v })} />
+          </Section>
+
+          <Section n={6} title={sf.sections.feedback} hint={labels.feedbackIntro} testid="sec-feedback">
+            <div className="grid gap-3">
+              {(['feedbackQ1', 'feedbackQ2', 'feedbackQ3', 'feedbackQ4', 'feedbackQ5', 'feedbackQ6'] as const).map((q) => (
+                <Field key={q} label={labels[q]} rows={2} value={String(s.formData[q] ?? '')} onChange={(v) => fd({ [q]: v })} />
+              ))}
+              <div>
+                <div className="dlg-label">{labels.feedbackQ7}</div>
+                <LevelPicker label={labels.feedbackQ7} value={Number(s.formData.feedbackQ7) || 0} onChange={(n) => fd({ feedbackQ7: n })} />
+              </div>
+              <Field label={sf.fields.feedbackManager} rows={3} value={s.formData.feedbackManager} onChange={(v) => fd({ feedbackManager: v })} />
+            </div>
+          </Section>
+        </div>
+
+        <aside className="lg:sticky lg:top-6 lg:self-start">
+          <Pane>
+            <PaneHeader title={f.review.sections.result} />
+            <div className="p-4" aria-live="polite">
+              <div className="text-center">
+                <div className="eyebrow">GPS</div>
+                <div className="mt-1 text-[44px] font-semibold leading-none tracking-[-.02em] tnum text-nw-blue" data-testid="self-gps">{fmt(scores.gps)}</div>
+              </div>
+              <dl className="mt-4 space-y-2 border-t border-line pt-3 text-sm">
+                <div className="flex items-baseline justify-between gap-3"><dt className="text-ink-60">{t.gps.was}</dt><dd className="font-semibold tnum text-ink">{fmt(scores.was)}</dd></div>
+                <div className="flex items-baseline justify-between gap-3"><dt className="text-ink-60">{t.gps.wie}</dt><dd className="font-semibold tnum text-ink">{fmt(scores.wieCore)}</dd></div>
+              </dl>
+            </div>
+          </Pane>
+        </aside>
+      </div>
+
+      <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t border-line bg-white/95 px-4 py-3 backdrop-blur md:-mx-8 md:px-8" data-testid="form-bar">
+        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-end gap-2">
+          <span className="mr-auto text-sm text-ink-60" data-testid="self-state">{dirty ? f.unsaved : autoAt ? sf.autosaved(autoAt) : ''}</span>
+          <Button variant="ghost" disabled={saving} onClick={() => (dirty ? setAsk('leave') : router.push('/ich'))}>{f.close}</Button>
+          {!submitted && <Button onClick={saveDraft} loading={saving} disabled={saving}>{f.saveDraft}</Button>}
+          <Button variant="primary" onClick={trySubmit} disabled={saving}>{submitted ? sf.resubmit : sf.submit}</Button>
+        </div>
+      </div>
+
+      {ask === 'submit' && <Confirm title={sf.check.title} text={openList.length ? sf.check.empty : sf.check.visible} items={openList} okLabel={sf.check.ok} cancelLabel={sf.check.keep} onOk={submit} onCancel={() => setAsk(null)} />}
+      {ask === 'leave' && <Confirm danger title={f.leave.title} text={f.leave.text} okLabel={f.leave.ok} cancelLabel={f.leave.keep} onOk={() => { setDirty(false); router.push('/ich') }} onCancel={() => setAsk(null)} />}
+      {ask === 'take' && (
+        <Modal title={sf.take.askTitle} onClose={() => setAsk(null)}>
+          <p className="text-sm text-ink">{sf.take.askText(foreign.length)}</p>
+          <DialogButtons okLabel={sf.take.replace} okDisabled={false} onOk={() => take(false)} onCancel={() => setAsk(null)} extra={<Button onClick={() => take(true)}>{sf.take.add}</Button>} />
+        </Modal>
+      )}
+    </>
+  )
+}
+
+export function SelfFormScreen() {
+  const { user } = useAuth()
+  const [state, setState] = useState<{ uid: string; ctx: SelfContext | null; error: boolean; stamp: number }>({ uid: '', ctx: null, error: false, stamp: 0 })
+  useEffect(() => {
+    if (!user) return
+    let alive = true
+    loadSelfContext(user).then((ctx) => { if (alive) setState({ uid: user.uid, ctx, error: false, stamp: Date.now() }) }).catch(() => { if (alive) setState({ uid: user.uid, ctx: null, error: true, stamp: 0 }) })
+    // Beim Verlassen den geladenen Stand verwerfen: Die Seite bleibt im Hintergrund erhalten und würde beim
+    // Zurückkommen kurz den alten Bogen zeigen, in den man schon tippen könnte.
+    return () => { alive = false; setState({ uid: '', ctx: null, error: false, stamp: 0 }) }
+  }, [user])
+  const mine = user && state.uid === user.uid ? state : null
+  // Ohne geladenen Stand wird nichts angeboten: Ein Speichern würde sonst eine zweite Unterlage anlegen
+  if (mine?.error) return <FormNotice kind="error" />
+  if (!user || !mine?.ctx) return <div aria-busy="true" className="space-y-3"><Skeleton className="h-10 w-1/2" /><Skeleton className="h-40 w-full" /><Skeleton className="h-64 w-full" /></div>
+  return <Form key={mine.stamp} ctx={mine.ctx} user={user} />
+}

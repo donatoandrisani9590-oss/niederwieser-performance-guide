@@ -172,7 +172,7 @@ export const en: Texts = {
     conflictTitle: 'Your address is assigned to several people',
     conflictText: 'To be safe we therefore show no documents. Please contact HR.',
     errorTitle: 'Your documents could not be loaded', errorText: 'This is usually the internet connection. Nothing has been lost. Reload the page.',
-    readOnly: 'This shows the status. For now you fill in and open the documents in the current app; both show the same data.',
+    readOnly: 'This shows the status. You fill in the self-reflection here. For now you open older documents in the current app; both show the same data.',
   },
   form: {
     goalsName: 'Goal agreement', reviewName: 'Review', goalsTitle: (y: string) => `Goal agreement ${y}`, reviewTitle: (y: string) => `Review ${y}`,
@@ -214,6 +214,29 @@ export const en: Texts = {
       wlb: (n: number) => `Work-life balance: ${n}`, versions: (n: number) => (n === 1 ? '1 earlier version in the history' : `${n} earlier versions in the history`),
     },
     wrong: { title: 'This form was not opened', text: 'The document does not match this form or belongs to another person. Nothing was changed.', missing: 'The employee or the document was not found.', error: 'The form could not be loaded. Check your connection and try again.', back: 'Back to team' },
+  },
+  selfForm: {
+    name: 'Self-reflection', title: (y: string) => `Self-reflection ${y}`, lead: 'Your own assessment of the year. Your manager sees it as received as soon as you submit it.',
+    submit: 'Submit', resubmit: 'Submit again', start: 'Start self-reflection', resume: 'Continue', edit: 'Change',
+    autosaved: (time: string) => `Saved automatically at ${time}`, savedDraft: (time: string) => `Draft saved · ${time}`,
+    submittedAt: (when: string) => `Submitted on ${when}. You can change it and submit again.`,
+    sent: 'Self-reflection submitted. Your manager can see it now.', sentTo: (mail: string) => `Self-reflection submitted for ${mail}.`,
+    sections: { about: 'Details', goals: 'Goals', comps: 'Competencies', strengths: 'Strengths and development areas', career: 'Career and wishes', feedback: 'Feedback' },
+    hints: { goals: 'How far did you achieve your goals?', comps: 'Which description fits your year best? Level 3 is the standard.' },
+    noGoals: 'No goals were agreed for this year', managerEmail: 'Your manager’s email address', managerEmailHint: 'This makes sure your self-reflection reaches the right person.',
+    take: {
+      has: (n: number) => (n === 1 ? 'Your goal agreement contains 1 goal.' : `Your goal agreement contains ${n} goals.`), button: 'Take over goals',
+      toast: (n: number) => `${n} goals taken over. Now enter for each goal how far you achieved it.`,
+      askTitle: 'Take over the goals from your goal agreement?', askText: (n: number) => `The table already contains ${n} entries of your own. Replace them or keep them in addition?`, replace: 'Replace', add: 'Add',
+    },
+    fields: { comment: 'Comment', development1: 'Development area 1', development2: 'Development area 2', wishes: 'Wishes for the coming year', feedbackManager: 'Feedback to your manager', rating: (name: string) => `My rating for ${name}` },
+    check: {
+      title: 'Submit self-reflection?', empty: 'Still empty (all optional):', visible: 'Your manager will see it afterwards.', goals: 'Goals', noComment: (n: number, of: number) => `${n} of ${of} competencies without comment`,
+      strengths: 'Strengths', development: 'Development areas', measures: 'Development measures', wishes: 'Wishes for next year', feedback: 'Feedback to manager', ok: 'Submit now', keep: 'Keep filling in',
+    },
+    nameMissing: 'Please enter your name.', managerMissing: 'Please enter your manager’s company email address.',
+    loadError: 'Your saved draft could not be loaded. Reload the page before you enter anything.',
+    autoFailed: 'Automatic saving failed. Check your connection and save the draft manually.',
   },
   common: { loading: 'Loading …', back: 'Back', open: 'Open', oldApp: 'To the current app' },
 }

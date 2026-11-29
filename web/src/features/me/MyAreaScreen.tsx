@@ -1,5 +1,6 @@
 'use client'
 import type { ReactNode } from 'react'
+import Link from 'next/link'
 import { useAuth } from '@/features/auth/auth'
 import { useMyArea } from '@/data/myArea'
 import { isSubmitted, myAreaYears, namedGoals, type MyAreaYear } from '@/domain/myArea'
@@ -96,7 +97,8 @@ function YearPane({ y, current, t }: { y: MyAreaYear; current: boolean; t: Texts
 }
 
 export function MyAreaScreen() {
-  const t = useTexts().me
+  const all = useTexts()
+  const t = all.me
   const { user } = useAuth()
   const area = useMyArea(user)
   const cur = currentCycleYear()
@@ -113,9 +115,10 @@ export function MyAreaScreen() {
           <div data-testid="my-area">
             {area.unverified && <Notice tone="warn" icon="info" title={t.unverifiedTitle} text={t.unverifiedText} />}
             {area.conflict && <Notice tone="warn" icon="alert-triangle" title={t.conflictTitle} text={t.conflictText} />}
-            <div data-testid="my-next" className="mb-5 flex gap-3 rounded-card border border-nw-blue-25 bg-nw-blue-06 px-4 py-3.5">
+            <div data-testid="my-next" className="mb-5 flex flex-wrap gap-3 rounded-card border border-nw-blue-25 bg-nw-blue-06 px-4 py-3.5">
               <Icon name={curSelf && isSubmitted(curSelf) ? 'check-circle' : 'pencil'} size={18} className="mt-0.5 shrink-0 text-nw-blue" />
-              <div className="min-w-0"><h2 className="text-sm font-semibold text-nw-blue">{t.nextTitle(cur)}</h2><p className="mt-0.5 text-sm text-ink">{next}</p></div>
+              <div className="min-w-0 flex-1"><h2 className="text-sm font-semibold text-nw-blue">{t.nextTitle(cur)}</h2><p className="mt-0.5 text-sm text-ink">{next}</p></div>
+              <Link href="/ich/selbstreflexion" className="inline-flex h-9 shrink-0 items-center self-center rounded-lg bg-nw-blue px-3.5 text-sm font-medium text-white transition-colors duration-150 hover:bg-nw-blue-90">{!curSelf ? all.selfForm.start : isSubmitted(curSelf) ? all.selfForm.edit : all.selfForm.resume}</Link>
             </div>
             {years.map((y) => <YearPane key={y.year} y={y} current={y.year === cur} t={t} />)}
             <p className="mt-4 text-xs text-ink-60">{t.readOnly}</p>

@@ -171,7 +171,7 @@ export const de = {
     conflictTitle: 'Deine Adresse ist mehreren Personen zugeordnet',
     conflictText: 'Zur Sicherheit zeigen wir deshalb keine Unterlagen an. Bitte wende dich an HR.',
     errorTitle: 'Deine Unterlagen konnten nicht geladen werden', errorText: 'Meist liegt das an der Internetverbindung. Es ist nichts verloren gegangen. Lade die Seite neu.',
-    readOnly: 'Hier siehst du den Stand. Ausfüllen und im Einzelnen ansehen kannst du die Unterlagen vorerst weiter in der bisherigen App; beide zeigen dieselben Daten.',
+    readOnly: 'Hier siehst du den Stand. Die Selbstreflexion füllst du hier aus. Im Einzelnen ansehen kannst du ältere Unterlagen vorerst in der bisherigen App; beide zeigen dieselben Daten.',
   },
   form: {
     goalsName: 'Zielvereinbarung', reviewName: 'Beurteilung', goalsTitle: (y: string) => `Zielvereinbarung ${y}`, reviewTitle: (y: string) => `Beurteilung ${y}`,
@@ -213,6 +213,29 @@ export const de = {
       wlb: (n: number) => `Work-Life-Balance: ${n}`, versions: (n: number) => (n === 1 ? '1 frühere Fassung im Verlauf' : `${n} frühere Fassungen im Verlauf`),
     },
     wrong: { title: 'Dieser Bogen wurde nicht geöffnet', text: 'Die Unterlage passt nicht zu diesem Bogen oder gehört zu einer anderen Person. Es wurde nichts verändert.', missing: 'Der Mitarbeiter oder die Unterlage wurde nicht gefunden.', error: 'Der Bogen konnte nicht geladen werden. Prüfe deine Verbindung und versuch es noch einmal.', back: 'Zurück zum Team' },
+  },
+  selfForm: {
+    name: 'Selbstreflexion', title: (y: string) => `Selbstreflexion ${y}`, lead: 'Deine eigene Einschätzung des Jahres. Deine Führungskraft sieht sie als eingegangen, sobald du sie abschickst.',
+    submit: 'Abschicken', resubmit: 'Erneut abschicken', start: 'Selbstreflexion starten', resume: 'Weiter ausfüllen', edit: 'Ändern',
+    autosaved: (time: string) => `Automatisch gespeichert um ${time}`, savedDraft: (time: string) => `Entwurf gespeichert · ${time}`,
+    submittedAt: (when: string) => `Abgeschickt am ${when}. Du kannst sie ändern und erneut abschicken.`,
+    sent: 'Selbstreflexion abgeschickt. Deine Führungskraft sieht sie jetzt.', sentTo: (mail: string) => `Selbstreflexion abgeschickt für ${mail}.`,
+    sections: { about: 'Angaben', goals: 'Ziele', comps: 'Kompetenzen', strengths: 'Stärken und Entwicklungsfelder', career: 'Karriere und Wünsche', feedback: 'Feedback' },
+    hints: { goals: 'Wie weit hast du deine Ziele erreicht?', comps: 'Welche Beschreibung passt am besten zu deinem Jahr? Stufe 3 ist der Standard.' },
+    noGoals: 'Für dieses Jahr wurden keine Ziele vereinbart', managerEmail: 'E-Mail-Adresse deiner Führungskraft', managerEmailHint: 'Damit landet deine Selbstreflexion bei der richtigen Person.',
+    take: {
+      has: (n: number) => (n === 1 ? 'Deine Zielvereinbarung enthält 1 Ziel.' : `Deine Zielvereinbarung enthält ${n} Ziele.`), button: 'Ziele übernehmen',
+      toast: (n: number) => `${n} Ziele übernommen. Trag jetzt bei jedem Ziel ein, wie weit du es erreicht hast.`,
+      askTitle: 'Ziele aus der Zielvereinbarung übernehmen?', askText: (n: number) => `In der Tabelle stehen schon ${n} eigene Einträge. Sollen sie ersetzt werden oder zusätzlich stehen bleiben?`, replace: 'Ersetzen', add: 'Dazunehmen',
+    },
+    fields: { comment: 'Kommentar', development1: 'Entwicklungsfeld 1', development2: 'Entwicklungsfeld 2', wishes: 'Wünsche für das kommende Jahr', feedbackManager: 'Feedback an deine Führungskraft', rating: (name: string) => `Meine Einschätzung für ${name}` },
+    check: {
+      title: 'Selbstreflexion abschicken?', empty: 'Noch leer (alles freiwillig):', visible: 'Deine Führungskraft sieht sie danach.', goals: 'Ziele', noComment: (n: number, of: number) => `${n} von ${of} Kompetenzen ohne Kommentar`,
+      strengths: 'Stärken', development: 'Entwicklungsfelder', measures: 'Entwicklungsmaßnahmen', wishes: 'Wünsche für das nächste Jahr', feedback: 'Feedback an die Führungskraft', ok: 'Jetzt abschicken', keep: 'Weiter ausfüllen',
+    },
+    nameMissing: 'Bitte trag deinen Namen ein.', managerMissing: 'Bitte trag die E-Mail-Adresse deiner Führungskraft ein (Firmen-Adresse).',
+    loadError: 'Dein gespeicherter Entwurf konnte nicht geladen werden. Lade die Seite neu, bevor du etwas eingibst.',
+    autoFailed: 'Automatisches Speichern fehlgeschlagen. Prüfe deine Verbindung und speichere den Entwurf von Hand.',
   },
   common: { loading: 'Lädt …', back: 'Zurück', open: 'Öffnen', oldApp: 'Zur bisherigen App' },
 }

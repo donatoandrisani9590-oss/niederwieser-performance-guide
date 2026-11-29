@@ -41,7 +41,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Seitentitel in der gewählten Sprache (Deutsch liefert bereits der Server aus)
   const lang = useLang()
   const pageLabel = trail.length ? trail[trail.length - 1].label : active?.label
-  useEffect(() => { if (lang !== 'de' && pageLabel) document.title = `${pageLabel} · ${t.app.name} · ${t.app.company}` }, [lang, pageLabel, pathname, t])
+  useEffect(() => {
+    if (lang === 'de' || !pageLabel) return
+    const wanted = `${pageLabel} · ${t.app.name} · ${t.app.company}`
+    const apply = () => { if (document.title !== wanted) document.title = wanted }
+    apply()
+    // Das Framework setzt den (deutschen) Titel der Seite nach dem Wechsel selbst; danach wieder den übersetzten
+    const watch = new MutationObserver(apply)
+    watch.observe(document.head, { childList: true, subtree: true, characterData: true })
+    return () => watch.disconnect()
+  }, [lang, pageLabel, pathname, t])
   const initials = displayName.split(/[\s.]+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '?'
 
   if (!user) {

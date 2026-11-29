@@ -31,7 +31,8 @@ export async function login(page, user) {
   // Startseite steht (die Konto-Karte ist am Handy im Menü eingeklappt, deshalb die Begrüßung)
   await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toContainText('Hallo', { timeout: 15000 });
 }
-export const axe = async (page) => { await page.addScriptTag({ content: axeSrc }); return page.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map((v) => v.id + ': ' + v.nodes.length)); };
+// Erst prüfen, wenn Einblendungen fertig sind: Mitten im Einblenden ist der Kontrast noch nicht der endgültige
+export const axe = async (page) => { await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {})))); await page.addScriptTag({ content: axeSrc }); return page.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map((v) => v.id + ': ' + v.nodes.length)); };
 
 /** Öffnet die BISHERIGE App in einem eigenen Fenster und meldet an. Gibt die Seite zurück (am Ende page.context().close()). */
 export async function openOldApp(browser, user) {

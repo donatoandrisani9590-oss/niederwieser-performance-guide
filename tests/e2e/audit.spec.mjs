@@ -15,6 +15,8 @@ async function loginTeam(page, user, count = '4 Mitarbeiter') {
   if (count) await expect(page.getByText(count)).toBeVisible();
   else await expect(page.getByTestId('user-card')).toBeVisible();
 }
+const plain = (v) => { const [k, x] = Object.entries(v)[0]; return k === 'mapValue' ? Object.fromEntries(Object.entries(x.fields || {}).map(([a, b]) => [a, plain(b)])) : k === 'arrayValue' ? (x.values || []).map(plain) : k === 'nullValue' ? null : k === 'integerValue' || k === 'doubleValue' ? Number(x) : x; };
+const docPlain = (d) => Object.fromEntries(Object.entries(d.fields).map(([k, v]) => [k, plain(v)]));
 const kind = async (id) => { const d = await getDoc('teamAppraisals/' + id); return [field(d, 'type'), field(d, 'status')].join('/'); };
 const acceptDialogs = (page, log) => { page.removeAllListeners('dialog'); page.on('dialog', (d) => { if (log) log.push(d.message()); d.accept().catch(() => {}); }); };
 const dismissDialogs = (page, log) => { page.removeAllListeners('dialog'); page.on('dialog', (d) => { if (log) log.push(d.message()); d.dismiss().catch(() => {}); }); };
@@ -445,8 +447,7 @@ test('Selbstreflexion: unberührte Platzhalter-Ziele zählen nicht (GPS = Kompet
 
 test('„Selbstreflexion ansehen“: 0 % und 100 % ergeben WAS 2,00 (vorher 40,00), Stufe 5 erst ab 131 %', async ({ page }) => {
   const d = await getDoc('teamAppraisals/ap-clara-self');
-  const plain = (v) => { const [k, x] = Object.entries(v)[0]; return k === 'mapValue' ? Object.fromEntries(Object.entries(x.fields || {}).map(([a, b]) => [a, plain(b)])) : k === 'arrayValue' ? (x.values || []).map(plain) : k === 'nullValue' ? null : k === 'integerValue' || k === 'doubleValue' ? Number(x) : x; };
-  const base = Object.fromEntries(Object.entries(d.fields).map(([k, v]) => [k, plain(v)]));
+  const base = docPlain(d);
   await setDoc('teamAppraisals/ap-clara-self', { ...base, noGoalsMode: false, goals: [{ id: 1, name: 'Erstes Ziel', weight: 50, achievement: 0 }, { id: 2, name: 'Zweites Ziel', weight: 50, achievement: 100 }, { id: 3, name: '', weight: 0, achievement: 0 }] });
   await loginTeam(page, USERS.managerA);
   await page.getByRole('radio', { name: 'Karten' }).click();
@@ -469,4 +470,109 @@ test('Zielbogen am Desktop zeigt die Summe der Gewichtungen', async ({ page }) =
   await page.getByText('→ Erstellen').first().click();
   await expect(page.getByTestId('goal-weight-sum')).toBeVisible();
   await expect(page.getByTestId('goal-weight-sum')).toContainText(/Summe der Gewichtungen: \d/);
+});
+
+// ---- Paket 3 (Freigabe 28.11.2026): HR-Daten absichern ----
+const readDownload = async (download) => { const fs = await import('node:fs/promises'); return fs.readFile(await download.path(), 'utf8'); };
+
+test('HR löscht eine Unterlage: sie kommt in den Papierkorb und lässt sich unverändert wiederherstellen', async ({ page }) => {
+  const before = JSON.stringify((await getDoc('teamAppraisals/ap-clara-review')).fields);
+  await loginTeam(page, USERS.hr, null);
+  await nav(page).getByText('HR Dashboard', { exact: true }).click();
+  const row = page.getByRole('row').filter({ hasText: 'Clara Beispiel' }).filter({ hasText: /Review|Beurteilung/ }).first();
+  await row.getByRole('button', { name: /Weitere Aktionen/ }).click();
+  await page.getByRole('menuitem', { name: 'Löschen' }).click();
+  await expect(page.getByText('Die Unterlage kommt in den Papierkorb. Dort kannst du sie wiederherstellen.')).toBeVisible();
+  await page.getByRole('button', { name: 'In den Papierkorb' }).click();
+  await expect(page.getByText('Die Unterlage ist im Papierkorb.')).toBeVisible();
+  await expect.poll(async () => (await getDoc('teamAppraisals/ap-clara-review')) === null, { timeout: 10000 }).toBe(true);
+  const trash = (await listDocs('trash')).filter((d) => field(d, 'kind') === 'appraisal');
+  expect(trash).toHaveLength(1);
+  expect(field(trash[0], 'status')).toBe('complete');
+  await page.getByRole('tab', { name: 'Papierkorb' }).click();
+  const trow = page.getByTestId('hr-trash-table').getByRole('row').filter({ hasText: 'Clara Beispiel' });
+  await expect(trow).toContainText('Einzelne Unterlage: Beurteilung');
+  acceptDialogs(page);
+  await trow.getByRole('button', { name: 'Wiederherstellen' }).click();
+  await expect(page.getByText('Unterlage wiederhergestellt.')).toBeVisible();
+  await expect.poll(async () => { const d = await getDoc('teamAppraisals/ap-clara-review'); return d ? JSON.stringify(d.fields) : null; }, { timeout: 10000 }).toBe(before);
+  await expect(trow).toContainText('Wiederhergestellt');
+});
+
+test('Salary Review: hat inzwischen jemand anderes gespeichert, wird nachgefragt; „Aktuellen Stand laden“ überschreibt nichts', async ({ page }) => {
+  await loginTeam(page, USERS.hr, null);
+  await nav(page).getByText('Salary Review', { exact: true }).click();
+  await expect(page.getByText('Clara Beispiel').first()).toBeVisible();
+  // jemand anderes speichert in der Zwischenzeit
+  const other = { ...docPlain(await getDoc('salaryReviewData/current')), budget: 77777, lastModifiedBy: 'kollegin@test.local', lastModifiedAt: '2030-01-01T10:00:00.000Z' };
+  await setDoc('salaryReviewData/current', other);
+  const log = []; dismissDialogs(page, log);
+  await page.getByRole('button', { name: /Import aus Reviews/ }).click();
+  await expect.poll(() => log.join(' '), { timeout: 10000 }).toContain('Die Gehaltsdaten wurden inzwischen geändert');
+  await expect(page.getByText('Aktueller Stand neu geladen.')).toBeVisible();
+  const after = docPlain(await getDoc('salaryReviewData/current'));
+  expect(after.budget).toBe(77777);
+  expect(after.lastModifiedBy).toBe('kollegin@test.local');
+  expect(JSON.stringify(after.employees)).toBe(JSON.stringify(other.employees));
+});
+
+test('Termin löschen lässt „Gespräch geführt“ stehen (Altdaten ohne Jahresangabe)', async ({ page }) => {
+  const m = docPlain(await getDoc('teamMembers/tm-david'));
+  await setDoc('teamMembers/tm-david', { ...m, meetingDone: true, meetingDoneAt: `${PREV_YEAR}-11-20T10:00:00.000Z`, scheduledAt: `${YEAR}-12-10T09:00:00.000Z`, scheduledSource: 'manual', scheduledByName: 'Anna Testleiterin' });
+  await loginTeam(page, USERS.managerA);
+  await memberRow(page, 'David Muster').getByRole('button', { name: 'Ändern', exact: true }).click();
+  acceptDialogs(page);
+  await page.locator('div.fixed.inset-0').getByRole('button', { name: 'Löschen', exact: true }).click();
+  await expect.poll(async () => docPlain(await getDoc('teamMembers/tm-david')).scheduledAt, { timeout: 10000 }).toBe(null);
+  const after = docPlain(await getDoc('teamMembers/tm-david'));
+  expect(after.meetingDone).toBe(true);
+  expect(after.meetingDoneAt).toBe(`${PREV_YEAR}-11-20T10:00:00.000Z`);
+});
+
+test('„GPS für alle neu berechnen“: nur Beurteilungen, WAS auf der Skala 1–5; Selbstreflexionen bleiben unberührt', async ({ page }) => {
+  await setDoc('teamAppraisals/ap-emil-review-alt', { id: 'ap-emil-review-alt', type: 'review', status: 'completed', period: YEAR, employeeId: 'tm-emil', employeeName: 'Emil Probe', userId: ids.uidA, managerId: ids.uidA,
+    createdAt: `${YEAR}-11-02T09:00:00.000Z`, updatedAt: `${YEAR}-11-02T09:00:00.000Z`, gpsScore: 0, wasScore: 3, coreScores: { fach: 4, komm: 4, prob: 4, adapt: 4, orga: 4 }, leaderScores: {}, goals: [], formData: { employee: 'Emil Probe', strengths1: '=1+1' } });
+  const selfBefore = JSON.stringify((await getDoc('teamAppraisals/ap-david-self-draft')).fields);
+  const goalsBefore = JSON.stringify((await getDoc('teamAppraisals/ap-david-goals')).fields);
+  await loginTeam(page, USERS.hr, null);
+  await nav(page).getByText('HR Dashboard', { exact: true }).click();
+  await page.getByRole('button', { name: 'GPS für alle neu berechnen' }).click();
+  await expect(page.getByText(/GPS-Neuberechnung: \d+ aktualisiert/)).toBeVisible();
+  const d = docPlain(await getDoc('teamAppraisals/ap-emil-review-alt'));
+  expect(d.gpsScore).toBe(3.5); // 3 × 0,5 + 4 × 0,5 (vorher 2,5: WAS 3 wurde als 3 % gelesen)
+  expect(JSON.stringify((await getDoc('teamAppraisals/ap-david-self-draft')).fields)).toBe(selfBefore);
+  expect(JSON.stringify((await getDoc('teamAppraisals/ap-david-goals')).fields)).toBe(goalsBefore);
+});
+
+test('Excel-Export: Dezimalkomma, Formeln entschärft, Werte der Selbstreflexion gefüllt', async ({ page }) => {
+  await setDoc('teamAppraisals/ap-emil-review-alt', { id: 'ap-emil-review-alt', type: 'review', status: 'completed', period: YEAR, employeeId: 'tm-emil', employeeName: 'Emil Probe', userId: ids.uidA, managerId: ids.uidA,
+    createdAt: `${YEAR}-11-02T09:00:00.000Z`, updatedAt: `${YEAR}-11-02T09:00:00.000Z`, gpsScore: 3.456, wasScore: 3, wieCoreScore: 4, coreScores: { fach: 4, komm: 4, prob: 4, adapt: 4, orga: 4 }, leaderScores: {}, goals: [],
+    formData: { employee: 'Emil Probe', strengths1: '=1+1', strengths2: '@SUM(A1)' } });
+  await loginTeam(page, USERS.hr, null);
+  await nav(page).getByText('HR Dashboard', { exact: true }).click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Excel Export/ }).click()]);
+  const csv = await readDownload(download);
+  const line = csv.split('\n').find((l) => l.startsWith('Emil Probe') && l.includes("'=1+1"));
+  expect(line, 'Zeile der neuen Beurteilung').toBeTruthy();
+  expect(line).toContain(";3,46;"); // Dezimalkomma, zwei Stellen
+  expect(line).toContain("'@SUM(A1)");
+  expect(csv).not.toMatch(/;=1\+1/);
+  const self = csv.split('\n').find((l) => l.startsWith('Clara Beispiel') && /Selbstreflexion/.test(l));
+  expect(self.split(';').slice(9, 14).filter((x) => x !== '').length, 'Kompetenzwerte der Selbstreflexion').toBeGreaterThan(0);
+});
+
+test('Vollständiges Backup enthält auch Konten, Gehalts-Verlauf, Protokoll und Papierkorb und lässt sich wieder laden', async ({ page }) => {
+  await loginTeam(page, USERS.hr, null);
+  await nav(page).getByText('HR Dashboard', { exact: true }).click();
+  await page.getByRole('tab', { name: 'Backup & Restore' }).click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Vollständiges Backup erstellen' }).click()]);
+  const backup = JSON.parse(await readDownload(download));
+  expect(backup.formatVersion).toBe(2);
+  expect(backup.incomplete).toEqual([]);
+  for (const key of ['teamAppraisals', 'teamMembers', 'salaryReviewData', 'salaryReviewAccess', 'registeredUsers', 'salaryReviewHistory', 'auditLog', 'trash']) expect(Array.isArray(backup.data[key]), key).toBe(true);
+  expect(backup.data.registeredUsers.length).toBe(3);
+  expect(backup.data.teamAppraisals.length).toBe((await listDocs('teamAppraisals')).length);
+  // weiterhin als Sicherung ladbar
+  await page.locator('input[type="file"][accept=".json"]').setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) });
+  await expect(page.getByTestId('restore-compare')).toContainText('0 neu');
 });

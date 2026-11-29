@@ -12434,21 +12434,26 @@ Weight more important goals higher!`
             const wieLeadScore = leaderValues.length > 0 ? leaderValues.reduce((s, v) => s + v, 0) / leaderValues.length : 0;
             const hasLeadership = appraisal.isManager || appraisal.includeLeadership || leaderValues.length > 0;
             
-            // WAS Score aus Zielen
-            let wasScore = appraisal.wasScore || 0;
-            if (!wasScore && appraisal.goals && appraisal.goals.length > 0) {
-              const goals = appraisal.goals;
-              const totalWeight = goals.reduce((s, g) => s + (g.weight || 0), 0);
+            // Paket 3 (Freigabe 28.11.2026, Befund C6): Selbstreflexionen zeigen ihren gespeicherten eigenen Wert
+            if (/^self/.test(String(appraisal.type || '')) && Number(appraisal.finalGPS) > 0) {
+              return { gpsScore: Number(appraisal.finalGPS), wieCoreScore: wieCoreScore, wieLeadScore: hasLeadership ? wieLeadScore : null, wasScore: Number(appraisal.wasScore) || 0 };
+            }
+            // WAS wie im Bogen: gespeichert auf der Skala 1–5; fehlt er, je Ziel in die Stufe umrechnen und gewichten.
+            // (Vorher wurde der gespeicherte Wert als Prozent gedeutet: aus WAS 3 wurde 0,15 und daraus Stufe 1.)
+            let wasScore = Number(appraisal.wasScore) || 0;
+            if (!wasScore && Array.isArray(appraisal.goals) && appraisal.goals.length > 0) {
+              const counted = appraisal.goals.filter(g => g && (parseFloat(g.weight) || 0) > 0);
+              const totalWeight = counted.reduce((s, g) => s + (parseFloat(g.weight) || 0), 0);
               if (totalWeight > 0) {
-                wasScore = goals.reduce((s, g) => s + ((g.achievement || 0) * (g.weight || 0) / totalWeight), 0);
+                wasScore = counted.reduce((s, g) => s + (getBarsScore(g.achievement) * (parseFloat(g.weight) || 0)), 0) / totalWeight;
               }
             }
             
             // GPS berechnen
             let finalGPS = 0;
             if (wasScore > 0) {
-              // WAS ist in Prozent (0-200), konvertiere zu 1-5 Skala
-              const wasConverted = Math.min(5, Math.max(1, wasScore / 100 * 5));
+              // WAS auf der Skala 1–5 (ein Altwert über 5 wäre ein Prozentwert und wird umgerechnet)
+              const wasConverted = wasScore > 5 ? getBarsScore(wasScore) : Math.min(5, Math.max(1, wasScore));
               if (hasLeadership && wieLeadScore > 0) {
                 finalGPS = (wasConverted * 0.5) + (wieCoreScore * 0.25) + (wieLeadScore * 0.25);
               } else if (wieCoreScore > 0) {
@@ -12482,6 +12487,9 @@ Weight more important goals higher!`
             
             try {
               for (const appraisal of allCompanyAppraisals) {
+                // Paket 3 (Freigabe 28.11.2026, Befund C6): nur Beurteilungen. Selbstreflexionen tragen ihren eigenen Wert
+                // (finalGPS), Zielvereinbarungen und PDFs haben keinen GPS.
+                if (nwDocKind(appraisal) !== 'review') continue;
                 // Prüfe ob GPS fehlt aber Kompetenz-Daten vorhanden sind
                 const hasCoreData = appraisal.selfCoreScores || appraisal.coreScores;
                 const needsRecalc = (!appraisal.gpsScore || appraisal.gpsScore === 0) && hasCoreData;
@@ -12520,9 +12528,40 @@ Weight more important goals higher!`
             if (!db || !appraisalId) return;
             
             try {
+              // Paket 3 (Freigabe 28.11.2026, Befund D5): erst vollständig in den Papierkorb, dann löschen. HR kann die
+              // Unterlage dort unverändert wiederherstellen. Klappt das Ablegen nicht, wird nur nach ausdrücklicher
+              // Bestätigung endgültig gelöscht.
+              let nwTrashed = false;
+              try {
+                const nwSnap = await db.collection('teamAppraisals').doc(appraisalId).get();
+                if (nwSnap.exists) {
+                  const nwData = nwSnap.data();
+                  const nwRef = db.collection('trash').doc();
+                  const nwNow = new Date().toISOString();
+                  await nwRef.set({ kind: 'appraisal', status: 'pending', appraisalId, memberId: nwData.employeeId || '',
+                    memberName: nwData.employeeName || (nwData.formData && nwData.formData.employee) || 'Unterlage', docType: nwData.type || 'review', docYear: nwCycleYear(nwData) || '',
+                    appraisalCount: 1, deletedAt: nwNow, deletedBy: (user && user.email) || '', deletedByUid: (user && user.uid) || '', restoredAt: null });
+                  await nwRef.collection('items').doc(appraisalId).set({ data: nwData });
+                  await nwRef.update({ status: 'complete' });
+                  nwTrashed = true;
+                  try {
+                    await db.collection('auditLog').add({ at: nwNow, by: (user && user.email) || '', byUid: (user && user.uid) || '', action: 'appraisal_trashed', target: 'trash/' + nwRef.id, employeeId: nwData.employeeId || '', appraisalId });
+                  } catch (auditErr) { console.warn('Protokoll nicht gespeichert:', auditErr); }
+                }
+              } catch (trashErr) { console.error('Papierkorb nicht erreichbar:', trashErr); }
+              if (!nwTrashed && !(await nwConfirm({ danger: true,
+                title: getText(lang, 'Der Papierkorb ist gerade nicht erreichbar', 'Il cestino non è raggiungibile', 'The trash is not reachable'),
+                text: getText(lang, 'Ohne Papierkorb lässt sich das Löschen in der App nicht zurücknehmen.', 'Senza cestino l’eliminazione non può essere annullata nell’app.', 'Without the trash, deleting cannot be undone in the app.'),
+                okLabel: getText(lang, 'Trotzdem endgültig löschen', 'Elimina comunque', 'Delete permanently anyway'),
+                cancelLabel: getText(lang, 'Nichts löschen', 'Non eliminare nulla', 'Delete nothing') }))) {
+                setHrDeleteConfirm(null);
+                showToast(getText(lang, 'Nichts gelöscht.', 'Nulla eliminato.', 'Nothing deleted.'), 'info');
+                return;
+              }
               await db.collection('teamAppraisals').doc(appraisalId).delete();
               devLog('🗑️ Beurteilung gelöscht:', appraisalId);
               setHrDeleteConfirm(null);
+              if (nwTrashed) showToast(getText(lang, 'Die Unterlage ist im Papierkorb. Du kannst sie dort wiederherstellen.', 'Il documento è nel cestino. Puoi ripristinarlo da lì.', 'The document is in the trash. You can restore it there.'), 'success');
             } catch (err) {
               console.error('Delete Error:', err);
               showToast(getText(lang, 'Fehler beim Löschen', 'Errore durante eliminazione', 'Error deleting'), 'error');
@@ -12546,6 +12585,24 @@ Weight more important goals higher!`
               const membersSnap = await db.collection('teamMembers').get();
               const salaryDataSnap = await db.collection('salaryReviewData').get();
               const salaryAccessSnap = await db.collection('salaryReviewAccess').get();
+              // Paket 3 (D8): Konten, Gehalts-Verlauf, Protokoll und Papierkorb (mit Inhalt) gehören zu einer vollständigen
+              // Sicherung. Lässt sich ein Bereich nicht lesen, wird das Backup trotzdem erstellt und der Bereich genannt.
+              const nwExtra = {};
+              const nwMissing = [];
+              for (const nwName of ['registeredUsers', 'salaryReviewHistory', 'auditLog', 'trash']) {
+                try {
+                  const nwSnap = await db.collection(nwName).get();
+                  nwExtra[nwName] = nwSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+                } catch (nwErr) { console.warn('Backup: Bereich nicht lesbar:', nwName, nwErr); nwExtra[nwName] = null; nwMissing.push(nwName); }
+              }
+              if (Array.isArray(nwExtra.trash)) {
+                for (const nwEntry of nwExtra.trash) {
+                  try {
+                    const nwItems = await db.collection('trash').doc(nwEntry.id).collection('items').get();
+                    nwEntry.items = nwItems.docs.map(d => ({ id: d.id, ...d.data() }));
+                  } catch (nwErr) { nwEntry.items = null; if (!nwMissing.includes('trash/items')) nwMissing.push('trash/items'); }
+                }
+              }
               
               const backup = {
                 exportedAt: new Date().toISOString(),
@@ -12555,8 +12612,14 @@ Weight more important goals higher!`
                   teamAppraisals: appraisalsSnap.docs.map(d => ({ id: d.id, ...d.data() })),
                   teamMembers: membersSnap.docs.map(d => ({ id: d.id, ...d.data() })),
                   salaryReviewData: salaryDataSnap.docs.map(d => ({ id: d.id, ...d.data() })),
-                  salaryReviewAccess: salaryAccessSnap.docs.map(d => ({ id: d.id, ...d.data() }))
-                }
+                  salaryReviewAccess: salaryAccessSnap.docs.map(d => ({ id: d.id, ...d.data() })),
+                  ...nwExtra
+                },
+                // Paket 3 (Freigabe 28.11.2026, Befund D8): zusätzliche Bereiche. Die bisherigen vier bleiben unverändert,
+                // ältere Sicherungen lassen sich weiter laden. „incomplete“ nennt Bereiche, die sich nicht lesen ließen.
+                formatVersion: 2,
+                incomplete: nwMissing,
+                notIncluded: ['PDF-Dateien (Firebase Storage)', 'Passwörter und Anmeldedaten (Firebase Authentication)']
               };
               
               // Als JSON-Datei herunterladen
@@ -12571,7 +12634,10 @@ Weight more important goals higher!`
               URL.revokeObjectURL(url);
               
               devLog('✅ Backup erstellt:', backup.data.teamAppraisals.length, 'Appraisals,', backup.data.teamMembers.length, 'Members');
-              showToast(`Backup erstellt: ${backup.data.teamAppraisals.length} Beurteilungen, ${backup.data.teamMembers.length} Mitarbeiter`, "success");
+              showToast(`Backup erstellt: ${backup.data.teamAppraisals.length} Unterlagen, ${backup.data.teamMembers.length} Mitarbeiter`
+                + (Array.isArray(nwExtra.registeredUsers) ? `, ${nwExtra.registeredUsers.length} Konten` : '')
+                + (Array.isArray(nwExtra.trash) ? `, Papierkorb (${nwExtra.trash.length})` : '')
+                + (nwMissing.length ? `. Nicht lesbar und deshalb nicht enthalten: ${nwMissing.join(', ')}` : '. PDF-Dateien sind nicht enthalten.'), nwMissing.length ? "warning" : "success");
               
             } catch (err) {
               console.error('Backup Error:', err);
@@ -13784,6 +13850,9 @@ Weight more important goals higher!`
           // WICHTIG: Kein onSnapshot verwenden! Das überschreibt lokale Änderungen.
           // Stattdessen: Einmaliges Laden beim Start + manuelles Speichern
           const salaryReviewDataLoaded = React.useRef(false);
+          // Paket 3 (Freigabe 28.11.2026, Befund C2): Ladezustand und Stand des geladenen Dokuments. Gespeichert wird nur,
+          // wenn die Daten wirklich geladen wurden; hat inzwischen jemand anderes gespeichert, wird nachgefragt.
+          const nwSalaryLoad = React.useRef({ state: 'none', stamp: '' });
           
           React.useEffect(() => {
             if (!db || !user || guestMode) return;
@@ -13799,9 +13868,11 @@ Weight more important goals higher!`
             
             devLog('💾 Lade Salary Review Daten (einmalig)...');
             salaryReviewDataLoaded.current = true;
+            nwSalaryLoad.current = { state: 'loading', stamp: '' };
             
             db.collection('salaryReviewData').doc('current').get()
               .then(doc => {
+                nwSalaryLoad.current = { state: 'ok', stamp: doc.exists ? ((doc.data() || {}).lastModifiedAt || '') : '' };
                 if (doc.exists) {
                   const data = doc.data();
                   devLog('💾 Salary Review Daten geladen:', data.employees?.length || 0, 'Mitarbeiter');
@@ -13815,6 +13886,9 @@ Weight more important goals higher!`
               })
               .catch(err => {
                 console.error('Salary Review Data Error:', err);
+                nwSalaryLoad.current = { state: 'failed', stamp: '' };
+                salaryReviewDataLoaded.current = false; // beim nächsten Anlauf erneut versuchen
+                showToast(getText(lang, 'Die Gehaltsdaten konnten nicht geladen werden. Es wird nichts gespeichert, bis sie geladen sind. Bitte lade die Seite neu.', 'Impossibile caricare i dati retributivi. Non viene salvato nulla finché non sono caricati. Ricarica la pagina.', 'The salary data could not be loaded. Nothing is saved until it has loaded. Please reload the page.'), 'error');
               });
             
           }, [user, guestMode, salaryReviewUserRole]);
@@ -13829,6 +13903,10 @@ Weight more important goals higher!`
               return;
             }
             
+            if (nwSalaryLoad.current.state !== 'ok') {
+              showToast(getText(lang, 'Nicht gespeichert: Die Gehaltsdaten sind noch nicht geladen. Bitte lade die Seite neu.', 'Non salvato: i dati retributivi non sono ancora caricati. Ricarica la pagina.', 'Not saved: the salary data has not loaded yet. Please reload the page.'), 'error');
+              return;
+            }
             setSalaryReviewPendingSave(true);
             devLog('💾 Speichere Salary Review...', employeesToSave?.length || 0, 'Mitarbeiter');
             
@@ -13852,12 +13930,44 @@ Weight more important goals higher!`
             const sanitizedEmployees = (employeesToSave || []).map(sanitizeEmployee);
             
             try {
+              // Paket 3 (C2): vor dem Schreiben den Stand in der Datenbank prüfen
+              const nwCur = await db.collection('salaryReviewData').doc('current').get();
+              const nwCurData = nwCur.exists ? (nwCur.data() || {}) : {};
+              const nwCurStamp = nwCurData.lastModifiedAt || '';
+              const nwReload = () => {
+                if (nwCurData.budget !== undefined) setCompBudget(nwCurData.budget);
+                setCompEmployees(Array.isArray(nwCurData.employees) ? nwCurData.employees : []);
+                nwSalaryLoad.current = { state: 'ok', stamp: nwCurStamp };
+                showToast(getText(lang, 'Aktueller Stand neu geladen. Deine letzte Änderung wurde nicht gespeichert.', 'Stato attuale ricaricato. La tua ultima modifica non è stata salvata.', 'Current state reloaded. Your last change was not saved.'), 'info');
+              };
+              if (nwCurStamp !== nwSalaryLoad.current.stamp) {
+                const nwWhen = nwCurStamp ? new Date(nwCurStamp).toLocaleString(lang === 'de' ? 'de-DE' : lang === 'it' ? 'it-IT' : 'en-GB') : '';
+                const nwOverwrite = await nwConfirm({ danger: true,
+                  title: getText(lang, 'Die Gehaltsdaten wurden inzwischen geändert', 'I dati retributivi sono stati modificati nel frattempo', 'The salary data has been changed in the meantime'),
+                  text: getText(lang,
+                    `${nwCurData.lastModifiedBy || 'Jemand'} hat ${nwWhen ? 'am ' + nwWhen : 'inzwischen'} gespeichert. Speicherst du jetzt, gehen diese Änderungen verloren.`,
+                    `${nwCurData.lastModifiedBy || 'Qualcuno'} ha salvato ${nwWhen ? 'il ' + nwWhen : 'nel frattempo'}. Se salvi ora, quelle modifiche andranno perse.`,
+                    `${nwCurData.lastModifiedBy || 'Someone'} saved ${nwWhen ? 'on ' + nwWhen : 'in the meantime'}. If you save now, those changes are lost.`),
+                  okLabel: getText(lang, 'Meine Fassung speichern', 'Salva la mia versione', 'Save my version'),
+                  cancelLabel: getText(lang, 'Aktuellen Stand laden', 'Carica lo stato attuale', 'Load current state') });
+                if (!nwOverwrite) { nwReload(); return; }
+              }
+              if (sanitizedEmployees.length === 0 && Array.isArray(nwCurData.employees) && nwCurData.employees.length > 0) {
+                const nwEmpty = await nwConfirm({ danger: true,
+                  title: getText(lang, `Alle ${nwCurData.employees.length} Einträge der Salary Review entfernen?`, `Rimuovere tutte le ${nwCurData.employees.length} voci?`, `Remove all ${nwCurData.employees.length} entries?`),
+                  text: getText(lang, 'Gespeichert würde eine leere Liste. Gehälter, Boni und Erhöhungen wären weg.', 'Verrebbe salvata una lista vuota.', 'An empty list would be saved. Salaries, bonuses and increases would be gone.'),
+                  okLabel: getText(lang, 'Leere Liste speichern', 'Salva lista vuota', 'Save empty list'),
+                  cancelLabel: getText(lang, 'Aktuellen Stand laden', 'Carica lo stato attuale', 'Load current state') });
+                if (!nwEmpty) { nwReload(); return; }
+              }
+              const nwSavedAt = new Date().toISOString();
               await db.collection('salaryReviewData').doc('current').set({
                 budget: budgetToSave || 0,
                 employees: sanitizedEmployees,
                 lastModifiedBy: user.email,
-                lastModifiedAt: new Date().toISOString()
+                lastModifiedAt: nwSavedAt
               });
+              nwSalaryLoad.current = { state: 'ok', stamp: nwSavedAt };
               
               devLog('Salary Review Daten gespeichert:', sanitizedEmployees?.length || 0, 'Mitarbeiter');
               showToast('Änderungen gespeichert', 'success'); // Kit-Toast (Live-Region) statt Ad-hoc-Element
@@ -15299,11 +15409,8 @@ Best regards`
                     return;
                   }
                   
-                  // Lösche alte PDFs
-                  for (const doc of existingSnapshot.docs) {
-                    devLog('🗑️ Lösche alte PDF:', doc.id);
-                    await db.collection('teamAppraisals').doc(doc.id).delete();
-                  }
+                  // Paket 3 (Freigabe 28.11.2026, Befund C4): Die alten Einträge werden erst NACH dem erfolgreichen
+                  // Hochladen entfernt (siehe unten). Scheitert der Upload, bleibt das bisherige PDF erhalten.
                 }
                 
                 // Erstelle eindeutige ID
@@ -15387,6 +15494,14 @@ Best regards`
                 
                 devLog('💾 Speichere Metadaten in Firestore...');
                 await db.collection('teamAppraisals').doc(pdfDocId).set(pdfUploadData);
+                // Erst jetzt das Ersetzte aufräumen: alte Einträge mit anderer ID und die alten Dateien im Speicher
+                for (const nwOld of existingSnapshot.docs) {
+                  const nwOldData = nwOld.data() || {};
+                  try {
+                    if (nwOld.id !== pdfDocId) await db.collection('teamAppraisals').doc(nwOld.id).delete();
+                    if (storage && nwOldData.storagePath && nwOldData.storagePath !== pdfUploadData.storagePath) await storage.ref(nwOldData.storagePath).delete();
+                  } catch (cleanErr) { console.warn('Altes PDF konnte nicht vollständig entfernt werden:', cleanErr); }
+                }
                 
                 devLog('✅ PDF erfolgreich hochgeladen:', pdfDocId);
                 
@@ -15855,11 +15970,12 @@ Best regards`
               if (!(await nwConfirm({ danger: true, title: getText(lang, 'Termin löschen?', 'Eliminare l\'appuntamento?', 'Delete appointment?'), text: scheduleModalMember.name || undefined, okLabel: getText(lang, 'Termin löschen', 'Elimina appuntamento', 'Delete appointment') }))) return;
               
               try {
+                // Paket 3 (Freigabe 28.11.2026, Befund C13): Der Termin wird gelöscht, „Gespräch geführt“ bleibt stehen
+                // (vorher nahm das Löschen des Termins den Haken still mit zurück).
                 await db.collection('teamMembers').doc(scheduleModalMember.id).update({ 
                   scheduledAt: null,
                   scheduledSource: null,
-                  scheduledByName: null,
-                  meetingDone: null // Auch meetingDone zurücksetzen
+                  scheduledByName: null
                 });
                 setScheduleModalOpen(false);
                 setScheduleModalMember(null);
@@ -17974,8 +18090,29 @@ Best regards`
             return () => unsub();
           }, [db, isHRAdmin, activeView, hrSubTab]);
           const hrRestoreTrash = async (t) => {
-            if (!(await nwConfirm(nwFromText(getText(lang, `${t.memberName || 'Mitarbeiter'} mit ${t.appraisalCount || 0} Unterlagen wiederherstellen?\n\nDer Mitarbeiter erscheint wieder im Team der bisherigen Führungskraft.`, `Ripristinare ${t.memberName}?`, `Restore ${t.memberName}?`), { okLabel: getText(lang, 'Wiederherstellen', 'Ripristina', 'Restore') })))) return;
+            if (!(await nwConfirm(nwFromText(t.kind === 'appraisal'
+              ? getText(lang, `Unterlage von ${t.memberName || 'Mitarbeiter'} wiederherstellen?\n\nSie erscheint wieder unverändert bei der bisherigen Führungskraft. Vorhandenes wird nie überschrieben.`, `Ripristinare il documento di ${t.memberName}?`, `Restore the document of ${t.memberName}?`)
+              : getText(lang, `${t.memberName || 'Mitarbeiter'} mit ${t.appraisalCount || 0} Unterlagen wiederherstellen?\n\nDer Mitarbeiter erscheint wieder im Team der bisherigen Führungskraft.`, `Ripristinare ${t.memberName}?`, `Restore ${t.memberName}?`), { okLabel: getText(lang, 'Wiederherstellen', 'Ripristina', 'Restore') })))) return;
             try {
+              // Paket 3 (D5): einzeln gelöschte Unterlage zurückholen (ohne Mitarbeiter-Teil)
+              if (t.kind === 'appraisal') {
+                const nwItems = await db.collection('trash').doc(t.docId).collection('items').get();
+                let nwRestored = 0, nwSkipped = 0;
+                for (const it of nwItems.docs) {
+                  const ref = db.collection('teamAppraisals').doc(it.id);
+                  if ((await ref.get()).exists) { nwSkipped++; continue; } // nie etwas Vorhandenes überschreiben
+                  await ref.set(it.data().data); nwRestored++;
+                }
+                const nwNow = new Date().toISOString();
+                await db.collection('trash').doc(t.docId).update({ restoredAt: nwNow, restoredBy: (user && user.email) || '' });
+                try {
+                  await db.collection('auditLog').add({ at: nwNow, by: (user && user.email) || '', byUid: (user && user.uid) || '', action: 'appraisal_restored', target: 'trash/' + t.docId, employeeId: t.memberId || '', count: nwRestored, skipped: nwSkipped });
+                } catch (auditErr) { console.warn('Protokoll nicht gespeichert:', auditErr); }
+                showToast(nwRestored > 0
+                  ? getText(lang, 'Unterlage wiederhergestellt.', 'Documento ripristinato.', 'Document restored.')
+                  : getText(lang, 'Die Unterlage gibt es bereits – nichts überschrieben.', 'Il documento esiste già – nulla sovrascritto.', 'The document already exists – nothing overwritten.'), nwRestored > 0 ? 'success' : 'info');
+                return;
+              }
               const memRef = db.collection('teamMembers').doc(t.memberId);
               if ((await memRef.get()).exists) { showToast(getText(lang, 'Diesen Mitarbeiter gibt es bereits – nichts wiederhergestellt.', 'Il collaboratore esiste già – nulla ripristinato.', 'Employee already exists – nothing restored.'), 'warning'); return; }
               const items = await db.collection('trash').doc(t.docId).collection('items').get();
@@ -18022,10 +18159,10 @@ Best regards`
           const renderHRTrash = () => {
             const T = (de, it, en) => getText(lang, de, it, en);
             const fmt = (d) => { if (!d) return '–'; const x = new Date(d); return isNaN(x) ? '–' : x.toLocaleDateString(lang === 'it' ? 'it-IT' : lang === 'en' ? 'en-GB' : 'de-DE'); };
-            const rows = hrTrash.filter(t => t.kind === 'teamMember' && t.status === 'complete').sort((a, b) => String(b.deletedAt || '').localeCompare(String(a.deletedAt || '')));
+            const rows = hrTrash.filter(t => (t.kind === 'teamMember' || t.kind === 'appraisal') && t.status === 'complete').sort((a, b) => String(b.deletedAt || '').localeCompare(String(a.deletedAt || '')));
             return React.createElement(NwPane, null,
               React.createElement(NwPaneHeader, { title: T('Papierkorb', 'Cestino', 'Trash') }),
-              React.createElement('p', { className: 'px-4 pt-3 text-sm text-ink-60' }, T('Entfernte Mitarbeiter mit allen Unterlagen. „Wiederherstellen“ legt sie unverändert wieder an und überschreibt nie etwas Vorhandenes.', 'Collaboratori rimossi con tutti i documenti.', 'Removed employees with all documents.')),
+              React.createElement('p', { className: 'px-4 pt-3 text-sm text-ink-60' }, T('Entfernte Mitarbeiter mit allen Unterlagen und einzeln gelöschte Unterlagen. „Wiederherstellen“ legt sie unverändert wieder an und überschreibt nie etwas Vorhandenes.', 'Collaboratori rimossi con tutti i documenti.', 'Removed employees with all documents.')),
               React.createElement('div', { className: 'relative overflow-x-auto p-4' },
                 React.createElement('table', { className: 'w-full text-sm', 'data-testid': 'hr-trash-table' },
                   React.createElement('thead', null, React.createElement('tr', { className: 'border-b border-line text-left text-xs text-ink-60' },
@@ -18034,7 +18171,9 @@ Best regards`
                   React.createElement('tbody', null,
                     rows.length === 0 && React.createElement('tr', null, React.createElement('td', { colSpan: 6, className: 'px-3 py-6 text-center text-ink-60' }, T('Der Papierkorb ist leer.', 'Il cestino è vuoto.', 'Trash is empty.'))),
                     rows.map(t => React.createElement('tr', { key: t.docId, className: 'border-b border-line last:border-0' },
-                      React.createElement('td', { className: 'px-3 py-2 font-medium text-ink' }, t.memberName || '–'),
+                      React.createElement('td', { className: 'px-3 py-2 font-medium text-ink' }, t.memberName || '–',
+                        t.kind === 'appraisal' && React.createElement('div', { className: 'text-xs font-normal text-ink-60' },
+                          T('Einzelne Unterlage: ', 'Documento singolo: ', 'Single document: ') + (/^self/.test(String(t.docType || '')) ? T('Selbstreflexion', 'Autovalutazione', 'Self-reflection') : /^goal/.test(String(t.docType || '')) ? T('Zielvereinbarung', 'Accordo obiettivi', 'Goal agreement') : /_pdf$/.test(String(t.docType || '')) ? 'PDF' : T('Beurteilung', 'Valutazione', 'Review')) + (t.docYear ? ' ' + t.docYear : ''))),
                       React.createElement('td', { className: 'px-3 py-2' }, t.appraisalCount || 0),
                       React.createElement('td', { className: 'px-3 py-2 text-ink-60' }, fmt(t.deletedAt)),
                       React.createElement('td', { className: 'px-3 py-2 text-ink-60 break-all' }, t.deletedBy || '–'),
@@ -22032,8 +22171,12 @@ Best regards`
                       ];
                       
                       const rows = filtered.map(a => {
-                        const coreScores = a.coreScores || {};
-                        const leaderScores = a.leaderScores || {};
+                        // Paket 3 (Freigabe 28.11.2026, Befund D7): Selbstreflexionen tragen ihre Werte in eigenen Feldern
+                        // (selfCoreScores, selfLeaderScores, finalGPS); vorher blieben diese Spalten leer.
+                        const nwFilled = (o) => o && typeof o === 'object' && Object.keys(o).length > 0;
+                        const nwSelfRow = /^self/.test(String(a.type || ''));
+                        const coreScores = (nwFilled(a.coreScores) ? a.coreScores : (nwSelfRow && nwFilled(a.selfCoreScores) ? a.selfCoreScores : a.coreScores)) || {};
+                        const leaderScores = (nwFilled(a.leaderScores) ? a.leaderScores : (nwSelfRow && nwFilled(a.selfLeaderScores) ? a.selfLeaderScores : a.leaderScores)) || {};
                         const formData = a.formData || {};
                         
                         return [
@@ -22042,10 +22185,10 @@ Best regards`
                           formData.manager || '',
                           (a.type === 'self' || a.type === 'self_assessment' || a.type === 'self-reflection' || a.type === 'self_assessment_standalone') ? getText(lang, 'Selbstreflexion', 'Autovalutazione', 'Self-Reflection') : a.type === 'self_pdf' ? getText(lang, 'PDF-Selbstreflexion', 'Autovalutazione PDF', 'PDF Self-Reflection') : a.type === 'goals' ? getText(lang, 'Zielvereinbarung', 'Accordo obiettivi', 'Goals Agreement') : 'Review',
                           a.status === 'completed' ? getText(lang, 'Fertig', 'Completato', 'Completed') : a.status === 'pdf_uploaded' ? getText(lang, 'PDF hochgeladen', 'PDF caricato', 'PDF Uploaded') : getText(lang, 'Entwurf', 'Bozza', 'Draft'),
-                          a.gpsScore || '',
+                          a.gpsScore || (nwSelfRow ? a.finalGPS : '') || '',
                           a.wasScore || '',
                           a.wieCoreScore || '',
-                          a.wieLeaderScore || '',
+                          a.wieLeaderScore || a.wieLeadScore || '',
                           coreScores.fach || coreScores.c1 || '',
                           coreScores.komm || coreScores.c2 || '',
                           coreScores.prob || coreScores.c3 || '',
@@ -22066,9 +22209,14 @@ Best regards`
                         ];
                       });
                       
+                      // Paket 3 (D7): sicher für Excel. Zahlen mit Dezimalkomma (in einer „;“-Datei liest Excel „3.5“ sonst als
+                      // Datum), auf zwei Stellen gerundet. Texte, die mit = + - @ beginnen, bekommen ein Hochkomma davor,
+                      // damit Excel sie nicht als Formel ausführt.
                       const escapeCSV = (val) => {
                         if (val === null || val === undefined) return '';
-                        const str = String(val);
+                        if (typeof val === 'number') return Number.isFinite(val) ? String(nwR2(val)).replace('.', lang === 'en' ? '.' : ',') : '';
+                        let str = String(val);
+                        if (/^[=+\-@\t\r]/.test(str)) str = "'" + str;
                         if (str.includes(';') || str.includes('"') || str.includes('\n')) {
                           return '"' + str.replace(/"/g, '""') + '"';
                         }
@@ -22474,7 +22622,7 @@ Best regards`
                       getText(lang, 'Beurteilung löschen?', 'Eliminare valutazione?', 'Delete appraisal?')
                     ),
                     React.createElement('p', { className: 'text-ink-60 mb-2' },
-                      getText(lang, 'Diese Aktion kann nicht rückgängig gemacht werden.', 'Questa azione non può essere annullata.', 'This action cannot be undone.')
+                      getText(lang, 'Die Unterlage kommt in den Papierkorb. Dort kannst du sie wiederherstellen.', 'Il documento finisce nel cestino. Da lì puoi ripristinarlo.', 'The document goes to the trash. You can restore it there.')
                     ),
                     React.createElement('div', { className: 'bg-nw-grey-40 rounded-card p-3 mb-6' },
                       React.createElement('p', { className: 'font-semibold text-ink' }, 
@@ -22493,7 +22641,7 @@ Best regards`
                       React.createElement('button', {
                         onClick: () => deleteHRAppraisal(hrDeleteConfirm.id),
                         className: 'inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap border font-medium leading-none transition-[color,background-color,border-color,opacity,transform] duration-fast hover:scale-[1.02] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100 disabled:active:scale-100 bg-danger text-white border-transparent hover:bg-[#82241C] h-9 px-3.5 text-base gap-2 rounded-lg coarse:h-11 flex-1'
-                      }, getText(lang, 'Endgültig löschen', 'Elimina definitivamente', 'Delete permanently'))
+                      }, getText(lang, 'In den Papierkorb', 'Sposta nel cestino', 'Move to trash'))
                     )
                   )
                 )

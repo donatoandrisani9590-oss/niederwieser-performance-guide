@@ -374,6 +374,38 @@ export const en: Texts = {
       all: (n: number) => `Restore ${n} documents`, allTitle: (n: number) => `Restore ${n} documents from the backup?`, allText: 'Each of these documents is replaced completely by the backup state.', includeNewer: (n: number) => `Also overwrite the ${n} documents that are currently newer`,
       allDone: (ok: number, bad: number, skipped: number) => `Restored: ${ok}, failed: ${bad}, skipped (current is newer): ${skipped}`, close: 'Close backup',
     },
+    stats: {
+      title: 'Analyses', open: 'Analyses', lead: 'Distribution of results, rating behaviour of managers and competency profiles. Read only.', allYears: 'All years',
+      tabs: { dist: 'Distribution', bias: 'Rater bias', radar: 'Competency radar' }, tabLabel: 'Analysis', noData: 'No documents with a result.',
+      dist: {
+        type: 'Basis', types: { review: 'Reviews', self: 'Self-reflections', all: 'All' }, chart: 'Distribution: actual vs. expected', row: (ist: string, n: number, soll: string) => `Actual ${ist} % (${n}) · Expected ${soll} %`,
+        grades: { 5: 'Grade 5 · Outstanding', 4: 'Grade 4 · Exceeds expectations', 3: 'Grade 3 · Meets expectations', 2: 'Grade 2 · Below expectations', 1: 'Grade 1 · Insufficient' } as Record<number, string>,
+        findingsTitle: 'Findings', need: { 1: 'Low need for action', 2: 'Medium need for action', 3: 'High need for action' } as Record<number, string>, over: (d: string) => `+${d} points above expected`, under: (d: string) => `${d} points below expected (middle)`,
+        findings: {
+          insufficient_data: { title: 'Too few ratings', text: () => 'A meaningful distribution needs at least 3 ratings.' },
+          leniency: { title: 'Leniency tendency', text: (a: string, e: string) => `Too many results are at the very top (grade 5): ${a} % instead of the expected ${e} %. Check: were the goals ambitious enough, or is critical feedback being avoided?` },
+          strictness: { title: 'Strictness tendency', text: (a: string, e: string) => `The share of low results (grades 1 and 2) is very high: ${a} % instead of the expected ${e} %. Check: were the goals achievable? Were there external factors?` },
+          central: { title: 'Central tendency', text: (a: string, e: string) => `Results cluster at grade 3: ${a} % instead of the expected ${e} %. Differentiate more, so strengths and development needs become visible.` },
+          polarization: { title: 'Polarisation', text: (a: string, e: string) => `There are very good and weak results, the middle is missing (${a} % instead of ${e} %). Check whether some employees are favoured or disadvantaged.` },
+          balanced: { title: 'Balanced distribution', text: () => 'The distribution largely matches the expectation. The ratings appear well differentiated and calibrated.' },
+        },
+        summary: { count: 'Ratings', top: 'Grades 4 and 5', middle: 'Grade 3', bottom: 'Grades 1 and 2', avg: 'Ø GPS' }, note: 'There is no forced distribution. The expected values are a guide for discussion, not a target.',
+      },
+      bias: {
+        manager: 'Manager', all: 'All', company: 'Company', selection: 'Selection', count: (n: number) => (n === 1 ? '1 review' : `${n} reviews`), sigma: 'Spread', delta: 'Deviation',
+        listTitle: 'Rating behaviour by manager', types: { leniency: 'Leniency tendency', slight_leniency: 'Slightly lenient', neutral: 'Neutral', slight_strictness: 'Slightly strict', strictness: 'Strictness tendency' },
+        flat: 'hardly any difference between the ratings', summary: { lenient: 'Lenient', neutral: 'Neutral', strict: 'Strict' }, legend: 'Lenient: from +0.5 · Neutral: within ±0.25 · Strict: from −0.5 against the company average',
+        unknown: 'Not stated', note: 'A single review is enough for a classification. Always read the values together with the count.',
+      },
+      radar: {
+        pick: 'Select documents (2 to 5)', lead: 'Show leadership competencies', clear: 'Clear selection', need: (n: number) => `Please select at least 2 documents (${n} of 5 selected).`, avg: 'Ø', chart: 'Competency profiles compared', noName: 'No name',
+        comp: { title: 'Composition', complementary: 'The profiles complement each other: each person has a different strength.', clone: 'Similar profiles: all have the same strength.', mixed: 'Mixed profiles.' },
+        halo: { title: 'Uniformity of levels', halo_positive: 'Possible positive halo effect (consistently high, nearly equal levels)', halo_negative: 'Possible negative halo effect (consistently low, nearly equal levels)', uniform: 'Very uniform profile', differentiated: 'Differentiated profile' },
+        quality: { title: 'Justifications', green: 'OK', amber: 'Check', red: 'Act', chars: (n: number) => `${n} characters of justification`,
+          issues: { extremes_unjustified: (n: number) => `${n} levels other than 3, but the justification is missing.`, extremes_brief: (n: number, len: number, min: number) => `${n} levels other than 3, justification too short (${len} of ${min} characters).`, extremes_justified: (n: number) => `${n} levels other than 3, sufficiently justified.`, top_performer_docs: (g: string) => `Very good result (GPS ${g}): more text recommended.`, low_performer_docs: (g: string) => `Weak result (GPS ${g}): detailed justification required.`, tone_negative_high: 'Inconsistent: high rating but critical tone in the text.', tone_positive_low: 'Inconsistent: low rating but positive tone in the text.', no_extremes: 'No levels other than 3.' } },
+        table: 'Levels in detail', person: 'Person',
+      },
+    },
     trash: {
       title: 'Trash', lead: 'Removed employees and deleted documents. Restoring never overwrites anything that exists.', open: 'Trash', back: 'To the HR overview',
       empty: 'The trash is empty.', cols: { name: 'Entry', docs: 'Documents', deleted: 'Removed', state: 'Status' },

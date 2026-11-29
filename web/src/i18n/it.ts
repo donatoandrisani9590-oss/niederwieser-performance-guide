@@ -374,6 +374,38 @@ export const it: Texts = {
       all: (n: number) => `Ripristina ${n} documenti`, allTitle: (n: number) => `Ripristinare ${n} documenti dal backup?`, allText: 'Ognuno di questi documenti viene sostituito interamente dallo stato del backup.', includeNewer: (n: number) => `Sovrascrivi anche i ${n} documenti attualmente più recenti`,
       allDone: (ok: number, bad: number, skipped: number) => `Ripristinati: ${ok}, non riusciti: ${bad}, saltati (attuale più recente): ${skipped}`, close: 'Chiudi backup',
     },
+    stats: {
+      title: 'Analisi', open: 'Analisi', lead: 'Distribuzione dei risultati, comportamento di valutazione dei responsabili e profili di competenza. Sola lettura.', allYears: 'Tutti gli anni',
+      tabs: { dist: 'Distribuzione', bias: 'Bias del valutatore', radar: 'Radar competenze' }, tabLabel: 'Analisi', noData: 'Nessun documento con risultato.',
+      dist: {
+        type: 'Base', types: { review: 'Valutazioni', self: 'Autoriflessioni', all: 'Tutti' }, chart: 'Distribuzione: effettivo e atteso', row: (ist: string, n: number, soll: string) => `Effettivo ${ist} % (${n}) · Atteso ${soll} %`,
+        grades: { 5: 'Voto 5 · Eccezionale', 4: 'Voto 4 · Supera le aspettative', 3: 'Voto 3 · Soddisfa le aspettative', 2: 'Voto 2 · Sotto le aspettative', 1: 'Voto 1 · Insufficiente' } as Record<number, string>,
+        findingsTitle: 'Indicazioni', need: { 1: 'Necessità di intervento bassa', 2: 'Necessità di intervento media', 3: 'Necessità di intervento alta' } as Record<number, string>, over: (d: string) => `+${d} punti sopra l’atteso`, under: (d: string) => `${d} punti sotto l’atteso (centro)`,
+        findings: {
+          insufficient_data: { title: 'Troppe poche valutazioni', text: () => 'Per una distribuzione significativa servono almeno 3 valutazioni.' },
+          leniency: { title: 'Tendenza all’indulgenza', text: (a: string, e: string) => `Troppi risultati al massimo (voto 5): ${a} % invece del ${e} % atteso. Verifica: gli obiettivi erano abbastanza ambiziosi, o si evita il feedback critico?` },
+          strictness: { title: 'Tendenza alla severità', text: (a: string, e: string) => `La quota di risultati bassi (voti 1 e 2) è molto alta: ${a} % invece del ${e} % atteso. Verifica: gli obiettivi erano raggiungibili? Ci sono stati fattori esterni?` },
+          central: { title: 'Tendenza al centro', text: (a: string, e: string) => `I risultati si concentrano sul voto 3: ${a} % invece del ${e} % atteso. Differenzia di più, per rendere visibili punti di forza e bisogni di sviluppo.` },
+          polarization: { title: 'Polarizzazione', text: (a: string, e: string) => `Ci sono risultati molto buoni e deboli, manca il centro (${a} % invece del ${e} %). Verifica se alcuni collaboratori vengono favoriti o penalizzati.` },
+          balanced: { title: 'Distribuzione equilibrata', text: () => 'La distribuzione corrisponde in gran parte alle attese. Le valutazioni appaiono ben differenziate e calibrate.' },
+        },
+        summary: { count: 'Valutazioni', top: 'Voti 4 e 5', middle: 'Voto 3', bottom: 'Voti 1 e 2', avg: 'Ø GPS' }, note: 'Non esiste una distribuzione forzata. I valori attesi sono un orientamento per il confronto, non un obiettivo.',
+      },
+      bias: {
+        manager: 'Responsabile', all: 'Tutti', company: 'Azienda', selection: 'Selezione', count: (n: number) => (n === 1 ? '1 valutazione' : `${n} valutazioni`), sigma: 'Dispersione', delta: 'Scostamento',
+        listTitle: 'Comportamento di valutazione per responsabile', types: { leniency: 'Tendenza all’indulgenza', slight_leniency: 'Leggermente indulgente', neutral: 'Neutro', slight_strictness: 'Leggermente severo', strictness: 'Tendenza alla severità' },
+        flat: 'quasi nessuna differenza tra le valutazioni', summary: { lenient: 'Indulgente', neutral: 'Neutro', strict: 'Severo' }, legend: 'Indulgente: da +0,5 · Neutro: entro ±0,25 · Severo: da −0,5 rispetto alla media aziendale',
+        unknown: 'Senza indicazione', note: 'Basta una sola valutazione per una classificazione. Leggi quindi i valori sempre insieme al numero.',
+      },
+      radar: {
+        pick: 'Seleziona i documenti (da 2 a 5)', lead: 'Mostra competenze di leadership', clear: 'Cancella selezione', need: (n: number) => `Seleziona almeno 2 documenti (${n} di 5 selezionati).`, avg: 'Ø', chart: 'Profili di competenza a confronto', noName: 'Senza nome',
+        comp: { title: 'Composizione', complementary: 'I profili si completano: ogni persona ha un punto di forza diverso.', clone: 'Profili simili: tutti hanno lo stesso punto di forza.', mixed: 'Profili misti.' },
+        halo: { title: 'Uniformità dei livelli', halo_positive: 'Sospetto effetto alone positivo (livelli alti e quasi uguali)', halo_negative: 'Sospetto effetto alone negativo (livelli bassi e quasi uguali)', uniform: 'Profilo molto uniforme', differentiated: 'Profilo differenziato' },
+        quality: { title: 'Motivazioni', green: 'A posto', amber: 'Da verificare', red: 'Intervenire', chars: (n: number) => `${n} caratteri di motivazione`,
+          issues: { extremes_unjustified: (n: number) => `${n} livelli diversi da 3, ma manca la motivazione.`, extremes_brief: (n: number, len: number, min: number) => `${n} livelli diversi da 3, motivazione troppo breve (${len} di ${min} caratteri).`, extremes_justified: (n: number) => `${n} livelli diversi da 3, motivati a sufficienza.`, top_performer_docs: (g: string) => `Risultato molto buono (GPS ${g}): si consiglia più testo.`, low_performer_docs: (g: string) => `Risultato debole (GPS ${g}): serve una motivazione dettagliata.`, tone_negative_high: 'Incoerenza: valutazione alta, ma tono critico nel testo.', tone_positive_low: 'Incoerenza: valutazione bassa, ma tono positivo nel testo.', no_extremes: 'Nessun livello diverso da 3.' } },
+        table: 'Livelli in dettaglio', person: 'Persona',
+      },
+    },
     trash: {
       title: 'Cestino', lead: 'Collaboratori rimossi e documenti eliminati. Il ripristino non sovrascrive mai nulla di esistente.', open: 'Cestino', back: 'Alla panoramica HR',
       empty: 'Il cestino è vuoto.', cols: { name: 'Voce', docs: 'Documenti', deleted: 'Rimosso', state: 'Stato' },

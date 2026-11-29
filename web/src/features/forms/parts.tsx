@@ -82,13 +82,27 @@ export function GoalsEditor({ goals, onChange, withAchievement }: { goals: Goal[
                 <div><div className="dlg-label">{t.gps.level}</div><div className="grid h-9 place-items-center rounded-lg bg-nw-blue-06 text-sm font-semibold tnum text-nw-blue" data-testid={`goal-level-${i}`}>{achievementToLevel(g.achievement)}</div></div>
               )}
             </div>
-            {withAchievement && String(g.target ?? '').trim() && <p className="mt-2 text-xs text-ink-60">{f.target}: {String(g.target)}</p>}
+            {withAchievement && <Field className="mt-3" label={t.form.review.goalComment} optional={t.form.fields.optional} value={String(g.comment ?? '')} onChange={(v) => set(i, { comment: v })} />}
           </li>
         ))}
       </ol>
-      <div className="mt-3"><Button icon="plus" onClick={() => onChange([...goals, { id: Date.now(), name: '', weight: 0, target: '', type: 'performance' }])}>{f.add}</Button></div>
+      <div className="mt-3"><Button icon="plus" onClick={() => onChange([...goals, withAchievement ? { id: Date.now(), name: '', weight: 0, achievement: 0, comment: '' } : { id: Date.now(), name: '', weight: 0, target: '', type: 'performance' }])}>{f.add}</Button></div>
       <WeightBar goals={goals} />
     </>
+  )
+}
+
+/** Stufe 1 bis 5 wählen. */
+export function LevelPicker({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+  return (
+    <div role="group" aria-label={label} className="inline-flex items-center gap-1">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button key={n} type="button" aria-pressed={value === n} aria-label={`${label}: ${n}`} onClick={() => onChange(n)}
+          className={`grid h-9 w-9 place-items-center rounded-full border text-sm font-semibold tnum transition-colors duration-150 ${value === n ? 'border-nw-blue bg-nw-blue text-white' : 'border-line bg-white text-ink-60 hover:border-nw-blue-25 hover:text-nw-blue'}`}>
+          {n}
+        </button>
+      ))}
+    </div>
   )
 }
 

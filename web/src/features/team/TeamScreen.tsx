@@ -51,9 +51,13 @@ function rowCells({ m, s, year, t }: { m: TeamMember; s: MemberStatus; year: str
       {m.position && <span className="block text-xs font-normal text-ink-60">{m.position}</span>}
     </>
   )
+  // Beurteilung: öffnet die digitale Fassung oder beginnt eine neue (ein PDF wird nicht im Bogen geöffnet)
+  const reviewHref = formHref('beurteilung', m, year, s.reviewDigital)
+  const reviewChip = s.reviewPdf && !s.reviewDigital ? <DocChip doc={s.review} done={t.state.reviewDone} t={t} />
+    : <Link href={reviewHref} aria-label={`${t.cols.review}: ${m.name || ''}`} className={linkCls}><DocChip doc={s.reviewDigital} done={t.state.reviewDone} t={t} /></Link>
   const review = (
     <span className="inline-flex flex-wrap items-center gap-2">
-      <DocChip doc={s.review} done={t.state.reviewDone} t={t} />
+      {reviewChip}
       {gps !== null && <span className="text-sm tnum text-ink-60">{t.gps} <span className="font-semibold text-nw-blue">{fmt(gps)}</span></span>}
     </span>
   )
@@ -63,8 +67,9 @@ function rowCells({ m, s, year, t }: { m: TeamMember; s: MemberStatus; year: str
   const goalsLabel = `${t.cols.goals(nextYear)}: ${m.name || ''}`
   const goalsCell: ReactNode = s.goalsPdf && !s.goalsDigital ? <DocChip doc={s.goals} done={t.state.goalsDone} t={t} />
     : <Link href={goalsHref} aria-label={goalsLabel} className={linkCls}><DocChip doc={s.goalsDigital} done={t.state.goalsDone} t={t} /></Link>
-  const nextEl = step === 'goalsStart' || step === 'goalsFinish'
-    ? <Link href={goalsHref} className="font-medium text-nw-blue underline-offset-2 hover:underline">{next}</Link>
+  const nextHref = step === 'goalsStart' || step === 'goalsFinish' ? goalsHref : step === 'reviewStart' || step === 'reviewFinish' ? reviewHref : null
+  const nextEl = nextHref
+    ? <Link href={nextHref} className="font-medium text-nw-blue underline-offset-2 hover:underline">{next}</Link>
     : <span className={step === 'done' ? 'text-ok' : 'text-ink'}>{next}</span>
   return { name, self: <DocChip doc={s.self} done={t.state.selfDone} t={t} />, review, meeting: <MeetingChip s={s} t={t} />, goals: goalsCell, next: nextEl }
 }

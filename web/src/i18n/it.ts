@@ -276,6 +276,17 @@ export const it: Texts = {
       cols: { manager: 'Responsabile', self: 'Autovalutazione', review: 'Valutazione', goals: (y: string) => `Obiettivi ${y}`, open: 'Valutazione ancora aperta per' },
       employees: (n: number) => (n === 1 ? '1 collaboratore' : `${n} collaboratori`), nobody: 'Nessuno', more: (n: number) => ` e altri ${n}`, unassigned: 'Senza assegnazione', of: (x: number, n: number) => `${x} su ${n}`,
     },
+    trash: {
+      title: 'Cestino', lead: 'Collaboratori rimossi e documenti eliminati. Il ripristino non sovrascrive mai nulla di esistente.', open: 'Cestino', back: 'Alla panoramica HR',
+      empty: 'Il cestino è vuoto.', cols: { name: 'Voce', docs: 'Documenti', deleted: 'Rimosso', state: 'Stato' },
+      member: 'Collaboratore', document: 'Documento', by: (when: string, who: string) => `${when} da ${who}`, restoredOn: (when: string) => `Ripristinato il ${when}`, pending: 'Salvataggio incompleto', inTrash: 'Nel cestino',
+      restore: 'Ripristina', restoreFor: (n: string) => `Ripristina ${n}`, restoreTitle: (n: string) => `Ripristinare ${n}?`,
+      restoreText: (count: number) => `La voce ricompare invariata con ${count} documenti presso il responsabile precedente.`,
+      restored: (n: string, count: number, skipped: number) => `Ripristinato: ${n} con ${count} documenti${skipped ? ` (${skipped} esistevano già)` : ''}`,
+      exists: 'Questo collaboratore esiste già. Non è stato ripristinato nulla.', restoreFailed: 'Ripristino non riuscito. Riprova.',
+      purge: 'Elimina definitivamente', purgeFor: (n: string) => `Elimina definitivamente ${n}`, purgeTitle: (n: string) => `Eliminare definitivamente ${n}?`,
+      purgeText: (n: string, count: number) => `${n} e ${count} documenti verranno eliminati in modo irreversibile dal cestino.`, purged: 'Eliminato definitivamente', purgeFailed: 'Eliminazione non riuscita.',
+    },
     docs: {
       title: 'Documenti', search: 'Cerca per nome', kind: 'Tipo', status: 'Stato', all: 'Tutti', count: (n: number) => (n === 1 ? '1 documento' : `${n} documenti`),
       cols: { employee: 'Collaboratore', manager: 'Responsabile', kind: 'Tipo', status: 'Stato', gps: 'GPS', updated: 'Ultima modifica' },

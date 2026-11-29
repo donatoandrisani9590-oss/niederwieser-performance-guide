@@ -275,6 +275,17 @@ export const de = {
       cols: { manager: 'Führungskraft', self: 'Selbstreflexion', review: 'Beurteilung', goals: (y: string) => `Zielvereinbarung ${y}`, open: 'Beurteilung noch offen bei' },
       employees: (n: number) => (n === 1 ? '1 Mitarbeiter' : `${n} Mitarbeiter`), nobody: 'Niemand', more: (n: number) => ` und ${n} weitere`, unassigned: 'Ohne Zuordnung', of: (x: number, n: number) => `${x} von ${n}`,
     },
+    trash: {
+      title: 'Papierkorb', lead: 'Entfernte Mitarbeiter und gelöschte Unterlagen. Wiederherstellen überschreibt nie etwas Vorhandenes.', open: 'Papierkorb', back: 'Zur HR-Übersicht',
+      empty: 'Der Papierkorb ist leer.', cols: { name: 'Eintrag', docs: 'Unterlagen', deleted: 'Entfernt', state: 'Stand' },
+      member: 'Mitarbeiter', document: 'Unterlage', by: (when: string, who: string) => `${when} von ${who}`, restoredOn: (when: string) => `Wiederhergestellt am ${when}`, pending: 'Unvollständig abgelegt', inTrash: 'Im Papierkorb',
+      restore: 'Wiederherstellen', restoreFor: (n: string) => `${n} wiederherstellen`, restoreTitle: (n: string) => `${n} wiederherstellen?`,
+      restoreText: (count: number) => `Der Eintrag erscheint mit ${count} Unterlagen wieder unverändert bei der bisherigen Führungskraft.`,
+      restored: (n: string, count: number, skipped: number) => `Wiederhergestellt: ${n} mit ${count} Unterlagen${skipped ? ` (${skipped} gab es schon)` : ''}`,
+      exists: 'Diesen Mitarbeiter gibt es bereits. Es wurde nichts wiederhergestellt.', restoreFailed: 'Wiederherstellen fehlgeschlagen. Bitte versuch es erneut.',
+      purge: 'Endgültig löschen', purgeFor: (n: string) => `${n} endgültig löschen`, purgeTitle: (n: string) => `${n} endgültig löschen?`,
+      purgeText: (n: string, count: number) => `${n} und ${count} Unterlagen werden unwiderruflich aus dem Papierkorb gelöscht.`, purged: 'Endgültig gelöscht', purgeFailed: 'Löschen fehlgeschlagen.',
+    },
     docs: {
       title: 'Unterlagen', search: 'Nach Name suchen', kind: 'Art', status: 'Stand', all: 'Alle', count: (n: number) => (n === 1 ? '1 Unterlage' : `${n} Unterlagen`),
       cols: { employee: 'Mitarbeiter', manager: 'Führungskraft', kind: 'Art', status: 'Stand', gps: 'GPS', updated: 'Zuletzt geändert' },

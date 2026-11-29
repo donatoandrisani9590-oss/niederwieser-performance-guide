@@ -276,6 +276,17 @@ export const en: Texts = {
       cols: { manager: 'Manager', self: 'Self-reflection', review: 'Review', goals: (y: string) => `Goal agreement ${y}`, open: 'Review still open for' },
       employees: (n: number) => (n === 1 ? '1 employee' : `${n} employees`), nobody: 'No one', more: (n: number) => ` and ${n} more`, unassigned: 'Unassigned', of: (x: number, n: number) => `${x} of ${n}`,
     },
+    trash: {
+      title: 'Trash', lead: 'Removed employees and deleted documents. Restoring never overwrites anything that exists.', open: 'Trash', back: 'To the HR overview',
+      empty: 'The trash is empty.', cols: { name: 'Entry', docs: 'Documents', deleted: 'Removed', state: 'Status' },
+      member: 'Employee', document: 'Document', by: (when: string, who: string) => `${when} by ${who}`, restoredOn: (when: string) => `Restored on ${when}`, pending: 'Stored incompletely', inTrash: 'In the trash',
+      restore: 'Restore', restoreFor: (n: string) => `Restore ${n}`, restoreTitle: (n: string) => `Restore ${n}?`,
+      restoreText: (count: number) => `The entry reappears unchanged with ${count} documents for the previous manager.`,
+      restored: (n: string, count: number, skipped: number) => `Restored: ${n} with ${count} documents${skipped ? ` (${skipped} already existed)` : ''}`,
+      exists: 'This employee already exists. Nothing was restored.', restoreFailed: 'Restore failed. Please try again.',
+      purge: 'Delete permanently', purgeFor: (n: string) => `Delete ${n} permanently`, purgeTitle: (n: string) => `Delete ${n} permanently?`,
+      purgeText: (n: string, count: number) => `${n} and ${count} documents will be irrevocably deleted from the trash.`, purged: 'Deleted permanently', purgeFailed: 'Delete failed.',
+    },
     docs: {
       title: 'Documents', search: 'Search by name', kind: 'Type', status: 'Status', all: 'All', count: (n: number) => (n === 1 ? '1 document' : `${n} documents`),
       cols: { employee: 'Employee', manager: 'Manager', kind: 'Type', status: 'Status', gps: 'GPS', updated: 'Last changed' },

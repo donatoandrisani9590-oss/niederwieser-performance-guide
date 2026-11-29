@@ -139,6 +139,11 @@ Collections, Feldnamen und Typen (abgeleitet aus dem Datenbestand, **nur Struktu
 - „Zugänge vorbereiten“ (Schalter `userAdmin`, 29.11.2026): `teamMembers.accountExists`, `accountCreatedAt`,
   `accountCreatedBy`, `accountInvitedAt`, `accountInvitedBy` (neu, optional). Konto anlegen über eine zweite,
   getrennte Auth-Instanz (`nwCreateAccountFor`); die Anmeldung der HR-Person bleibt unberührt.
+- Begründung bei HR-Änderungen (Schalter `changeReason`, standardmäßig aus; Freigabe 29.11.2026): ändert HR den
+  Inhalt einer abgeschlossenen Beurteilung, trägt der neue Eintrag in `teamAppraisals.versionHistory[]` zusätzlich
+  `changeReason`, `changedBy`, `changedByRole: 'hr'` (neu, optional; der Eintrag hält wie bisher den Stand vor der
+  Änderung fest). Dazu ein Protokoll-Eintrag `auditLog` mit `action: 'review_changed_by_hr'`, `reason`, `gpsBefore`,
+  `gpsAfter`. Beim Teilen mit dem Mitarbeiter geht der Verlauf wie bisher nicht mit.
 - Konten: Registrierung nur mit Firmen-Adresse (`NW_ALLOWED_EMAIL_DOMAINS`), „Passwort vergessen“, Abmelden entfernt
   `nw_current_employee`, `nw_view_self_assessment`, `nw_team_appraisals_cache`, `nw_return_to_appraisal`,
   `nw_hr_edit_appraisal_id` aus dem Browser.

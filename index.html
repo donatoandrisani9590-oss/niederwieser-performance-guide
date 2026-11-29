@@ -6778,9 +6778,18 @@
                     (() => {
                         const nwSum = nwR2(goals.reduce((sum, g) => sum + (parseFloat(g.weight) || 0), 0));
                         const nwOk = Math.abs(nwSum - 100) < 0.01;
-                        return e('div', { 'data-testid': 'goal-weight-sum', className: 'no-print mt-3 hidden items-center justify-end gap-2 text-sm md:flex ' + (nwOk ? 'text-ok' : 'text-warn') },
+                        const nwFmt = (n) => String(nwR2(n)).replace('.', lang === 'en' ? '.' : ',');
+                        // Balken mit Rest (Idee aus dem Vergleich mit GoalTrack Pro): Fehler fallen beim Eingeben auf, nicht erst beim Abschluss
+                        return e('div', { 'data-testid': 'goal-weight-sum', className: 'no-print mt-3 hidden md:block' },
+                          e('div', { className: 'flex flex-wrap items-center justify-end gap-2 text-sm ' + (nwOk ? 'text-ok' : 'text-warn') },
                             e('span', { className: 'font-semibold' }, (lang === 'de' ? 'Summe der Gewichtungen: ' : lang === 'it' ? 'Somma delle ponderazioni: ' : 'Sum of weights: ') + String(nwSum).replace('.', lang === 'en' ? '.' : ',') + ' %'),
-                            !nwOk && e('span', null, lang === 'de' ? '(soll 100 % sein)' : lang === 'it' ? '(deve essere 100 %)' : '(should be 100 %)'));
+                            !nwOk && e('span', null, lang === 'de' ? '(soll 100 % sein)' : lang === 'it' ? '(deve essere 100 %)' : '(should be 100 %)'),
+                            !nwOk && e('span', { 'data-testid': 'goal-weight-rest', className: 'font-medium' }, nwSum < 100
+                              ? (lang === 'de' ? `Rest: ${nwFmt(100 - nwSum)} %` : lang === 'it' ? `Resto: ${nwFmt(100 - nwSum)} %` : `Remaining: ${nwFmt(100 - nwSum)} %`)
+                              : (lang === 'de' ? `${nwFmt(nwSum - 100)} % zu viel` : lang === 'it' ? `${nwFmt(nwSum - 100)} % in eccesso` : `${nwFmt(nwSum - 100)} % too much`))),
+                          e('div', { role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.min(100, Math.max(0, nwSum)), 'aria-label': lang === 'de' ? 'Vergebene Gewichtung' : lang === 'it' ? 'Ponderazione assegnata' : 'Weight assigned',
+                            className: 'ml-auto mt-1.5 h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-nw-grey-40' },
+                            e('div', { className: 'h-full rounded-full transition-[width,background-color] duration-300 ' + (nwOk ? 'bg-nw-green' : nwSum > 100 ? 'bg-traffic-red' : 'bg-nw-blue'), style: { width: Math.min(100, Math.max(0, nwSum)) + '%' } })));
                     })(),
                     
                     e('button', { 
@@ -15371,11 +15380,11 @@ Weight more important goals higher!`
             showToast(getText(lang, 'Teilen fehlgeschlagen. Bitte erneut versuchen.', 'Condivisione non riuscita.', 'Sharing failed.'), 'error');
           }
         };
-        const nwMemberStatus = (member, teamYear) => {
+        const nwMemberStatus = (member, teamYear, source) => {
             // Beurteilungsjahr Y: Selbstreflexion und Beurteilung für Y, Zielvereinbarung für Y+1
             // (im Jahresgespräch wird Y beurteilt und werden die Ziele für Y+1 vereinbart).
             const nextYear = String(Number(teamYear) + 1);
-            const mine = teamAppraisals.filter(a => a.employeeId === member.id);
+            const mine = (source || teamAppraisals).filter(a => a.employeeId === member.id);
             const appraisals = mine.filter(a => nwIsGoalDoc(a) ? nwDocYear(a) === nextYear : nwCycleYear(a) === teamYear);
             // Bei mehreren Treffern: abgeschlossen vor Entwurf, dann das zuletzt bearbeitete
             const pick = (list) => list.slice().sort((x, y) =>
@@ -18877,6 +18886,51 @@ Best regards`
             try { await hrAudit('user_exported', u, { members: members.length, appraisals: appraisals.length }); } catch (e) { console.error(e); }
             showToast(getText(lang, `Export erstellt: ${members.length} Mitarbeiter, ${appraisals.length} Dokumente`, 'Export creato', 'Export created'), 'success');
           };
+          // ===== HR: Stand je Führungskraft (nur Anzeige aus vorhandenen Daten) =====
+          // Idee aus dem Vergleich mit GoalTrack Pro (Liste offener Schritte): HR sieht, wo der Prozess hängt und bei wem.
+          const renderHRProcess = () => {
+            const T = (de, it, en) => getText(lang, de, it, en);
+            if (!allCompanyMembers.length) return null;
+            const year = hrYearFilter && hrYearFilter !== 'all' ? String(hrYearFilter) : nwCurrentCycleYear();
+            const next = String(Number(year) + 1);
+            const done = (d) => !!d && (d.status === 'completed' || d.isPdfUpload === true || /_pdf$/.test(String(d.type || '')));
+            const groups = {};
+            allCompanyMembers.forEach(m => { const k = m.userId || ''; (groups[k] = groups[k] || []).push(m); });
+            // Name der Führungskraft: zuerst das Konto, dann der Name aus einer ihrer Unterlagen, zuletzt die Adresse am Mitarbeiter-Eintrag
+            const nameOf = (uid, ms) => { const reg = (registeredUsers || []).find(u => u.uid === uid); const a = allCompanyAppraisals.find(x => x.userId === uid && x.managerName);
+              return (reg && reg.name) || (a && a.managerName) || (ms[0] && ms[0].ownerEmail) || T('Ohne Zuordnung', 'Senza assegnazione', 'Unassigned'); };
+            const rows = Object.entries(groups).map(([uid, ms]) => {
+              const st = ms.map(m => ({ m, s: nwMemberStatus(m, year, allCompanyAppraisals) }));
+              const open = st.filter(x => !done(x.s.review)).map(x => x.m.name).filter(Boolean).sort((a, b) => a.localeCompare(b, 'de'));
+              return { uid, name: nameOf(uid, ms), n: ms.length, self: st.filter(x => done(x.s.self)).length, review: st.filter(x => done(x.s.review)).length, goals: st.filter(x => done(x.s.goals)).length, open };
+            }).sort((a, b) => (a.review / a.n) - (b.review / b.n) || a.name.localeCompare(b.name, 'de'));
+            const total = rows.reduce((acc, r) => ({ n: acc.n + r.n, review: acc.review + r.review }), { n: 0, review: 0 });
+            const cell = (x, n) => React.createElement('td', { className: 'px-4 py-2.5' },
+              React.createElement('div', { className: 'flex items-center gap-2' },
+                React.createElement('span', { className: 'tnum w-10 shrink-0 text-sm ' + (x === n ? 'font-semibold text-ok' : 'text-ink') }, x + '/' + n),
+                React.createElement('span', { 'aria-hidden': true, className: 'hidden h-1.5 w-16 overflow-hidden rounded-full bg-nw-grey-40 sm:block' },
+                  React.createElement('span', { className: 'block h-full rounded-full ' + (x === n ? 'bg-nw-green' : 'bg-nw-blue'), style: { width: (n ? Math.round(x / n * 100) : 0) + '%' } }))));
+            return React.createElement(NwPane, { 'data-testid': 'hr-process' },
+              React.createElement(NwPaneHeader, { title: T('Stand je Führungskraft', 'Stato per responsabile', 'Status by manager'), meta: T(`Beurteilungsjahr ${year}`, `Anno ${year}`, `Review year ${year}`) }),
+              React.createElement('p', { className: 'px-4 pt-3 text-sm text-ink-60' },
+                T(`${total.review} von ${total.n} Beurteilungen sind abgeschlossen. Oben steht, wo am meisten offen ist.`, `${total.review} di ${total.n} valutazioni concluse.`, `${total.review} of ${total.n} reviews are completed. Most open items first.`)),
+              React.createElement('div', { className: 'relative overflow-x-auto p-4 pt-2' },
+                React.createElement('table', { className: 'w-full text-sm', 'data-testid': 'hr-process-table' },
+                  React.createElement('thead', null, React.createElement('tr', { className: 'border-b border-line text-left text-xs text-ink-60' },
+                    [T('Führungskraft', 'Responsabile', 'Manager'), T('Selbstreflexion', 'Autovalutazione', 'Self-reflection'), T('Beurteilung', 'Valutazione', 'Review'), T(`Zielvereinbarung ${next}`, `Obiettivi ${next}`, `Goals ${next}`), T('Beurteilung noch offen bei', 'Valutazione ancora aperta per', 'Review still open for')].map((h, i) =>
+                      React.createElement('th', { key: i, scope: 'col', className: 'px-4 py-2 font-medium' }, h)))),
+                  React.createElement('tbody', null, rows.map(r => React.createElement('tr', { key: r.uid || 'none', className: 'border-b border-line last:border-0 transition-colors duration-fast hover:bg-nw-blue-06' },
+                    React.createElement('td', { className: 'px-4 py-2.5 font-medium text-ink' }, r.name,
+                      React.createElement('div', { className: 'text-xs font-normal text-ink-60' }, T(`${r.n} Mitarbeiter`, `${r.n} collaboratori`, `${r.n} employees`))),
+                    cell(r.self, r.n), cell(r.review, r.n), cell(r.goals, r.n),
+                    React.createElement('td', { className: 'px-4 py-2.5 text-ink-60' }, r.open.length === 0
+                      ? React.createElement(NwChip, { tone: 'ok' }, T('Niemand', 'Nessuno', 'No one'))
+                      : r.open.slice(0, 4).join(', ') + (r.open.length > 4 ? T(` und ${r.open.length - 4} weitere`, ` e altri ${r.open.length - 4}`, ` and ${r.open.length - 4} more`) : ''))
+                  )))
+                )
+              )
+            );
+          };
           const renderHRUsers = () => {
             const T = (de, it, en) => getText(lang, de, it, en);
             const rows = hrUsers.map(u => {
@@ -19464,6 +19518,7 @@ Best regards`
               
               // === CONTENT BASED ON SUB-TAB ===
               hrSubTab === 'overview' && React.createElement(React.Fragment, null,
+              renderHRProcess(),
               React.createElement('div', { className: 'bg-white rounded-card shadow-card border p-6' },
                 React.createElement('h3', { className: 'text-lg font-semibold text-nw-blue mb-4 flex items-center gap-2' },
                   React.createElement(TrendingUp, { size: 20 }),

@@ -140,6 +140,36 @@ export const de = {
     errorTitle: 'Das Team konnte nicht geladen werden', errorHint: 'Prüfe deine Verbindung und lade die Seite neu.',
     readOnly: 'Hier siehst du den Stand. Bearbeiten kannst du die Unterlagen vorerst weiter in der bisherigen App; beide zeigen dieselben Daten.',
   },
+  me: {
+    title: 'Mein Bereich', lead: 'Deine Ziele, deine Selbstreflexion und deine Beurteilung, Jahr für Jahr.',
+    current: 'Laufendes Jahr', yearLabel: (y: string) => `Jahr ${y}`,
+    rows: { goals: 'Zielvereinbarung', self: 'Selbstreflexion', review: 'Beurteilung' },
+    goals: {
+      none: 'Noch keine Zielvereinbarung', pdf: 'Liegt als PDF vor',
+      some: (n: number, when: string) => `${n === 1 ? '1 Ziel' : `${n} Ziele`}${when ? `, vereinbart am ${when}` : ''}`,
+      show: 'Ziele ansehen', weight: 'Gewichtung',
+    },
+    self: {
+      notStarted: 'Noch nicht begonnen', none: 'Keine Selbstreflexion', pdf: 'Liegt als PDF vor',
+      submitted: (when: string) => `Abgeschickt am ${when}`, draft: (when: string) => `Entwurf, zuletzt gespeichert am ${when}`,
+      oldDraft: (when: string) => `Nicht abgeschickt (Entwurf vom ${when})`, others: (n: number) => (n === 1 ? '1 weitere Fassung' : `${n} weitere Fassungen`),
+    },
+    review: {
+      none: 'Noch nicht freigegeben', shared: (when: string) => `Freigegeben am ${when}`, read: (when: string) => `gelesen am ${when}`, gps: 'GPS',
+    },
+    nextTitle: (y: string) => `Deine Selbstreflexion ${y}`,
+    next: {
+      notStarted: 'Noch nicht begonnen. Du kannst jederzeit unterbrechen, deine Eingaben werden gespeichert.',
+      draft: (when: string) => `Entwurf, zuletzt gespeichert am ${when}. Erst mit dem Abschicken sieht deine Führungskraft sie als eingegangen.`,
+      submitted: (when: string) => `Abgeschickt am ${when}. Deine Führungskraft sieht sie.`,
+    },
+    unverifiedTitle: 'Deine E-Mail-Adresse ist noch nicht bestätigt',
+    unverifiedText: 'Solange die Adresse nicht bestätigt ist, siehst du hier nur, was du selbst angelegt hast. Den Bestätigungs-Link findest du in der Einladung.',
+    conflictTitle: 'Deine Adresse ist mehreren Personen zugeordnet',
+    conflictText: 'Zur Sicherheit zeigen wir deshalb keine Unterlagen an. Bitte wende dich an HR.',
+    errorTitle: 'Deine Unterlagen konnten nicht geladen werden', errorText: 'Meist liegt das an der Internetverbindung. Es ist nichts verloren gegangen. Lade die Seite neu.',
+    readOnly: 'Hier siehst du den Stand. Ausfüllen und im Einzelnen ansehen kannst du die Unterlagen vorerst weiter in der bisherigen App; beide zeigen dieselben Daten.',
+  },
   common: { loading: 'Lädt …', back: 'Zurück', open: 'Öffnen', oldApp: 'Zur bisherigen App' },
 }
 

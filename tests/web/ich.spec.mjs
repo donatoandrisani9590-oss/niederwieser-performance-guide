@@ -1,0 +1,91 @@
+// Neue App, Etappe 1: Mein Bereich (nur lesen). Dieselben Grenzen wie in der bisherigen App:
+// nur Eigenes, Beurteilungen nur in der freigegebenen Fassung, Entwürfe der Führungskraft nie.
+import { test, expect, seed, USERS, nav, login, axe } from './helpers.mjs';
+import { YEAR, PREV_YEAR, getDoc, setDoc, listDocs, createUser } from '../e2e/seed.mjs';
+
+const field = (doc, name) => { const v = doc && doc.fields && doc.fields[name]; return v ? Object.values(v)[0] : undefined; };
+const plain = (v) => { const [k, x] = Object.entries(v)[0]; return k === 'mapValue' ? Object.fromEntries(Object.entries(x.fields || {}).map(([a, b]) => [a, plain(b)])) : k === 'arrayValue' ? (x.values || []).map(plain) : k === 'nullValue' ? null : k === 'integerValue' || k === 'doubleValue' ? Number(x) : x; };
+const docPlain = (d) => Object.fromEntries(Object.entries(d.fields).map(([k, v]) => [k, plain(v)]));
+const patch = async (path, changes) => setDoc(path, { ...docPlain(await getDoc(path)), ...changes });
+const snapshot = async () => JSON.stringify([await listDocs('teamMembers'), await listDocs('teamAppraisals')]);
+const DAVID = { id: 'tm-david', email: 'test.d.muster@niederwiesergroup.com', password: 'Test-1234', name: 'David Muster' };
+async function account(p, opts = {}) {
+  await createUser({ email: p.email, password: p.password, name: p.name, verified: opts.verified !== false });
+  await patch('teamMembers/' + p.id, { email: p.email });
+}
+async function openMe(page, user) {
+  await login(page, user);
+  await nav(page).getByRole('link', { name: 'Mein Bereich' }).click();
+  await expect(page).toHaveURL(/\/ich$/);
+  await expect(page.getByTestId('my-area')).toBeVisible({ timeout: 15000 });
+}
+const year = (page, y) => page.getByTestId('my-year-' + y);
+
+test.beforeEach(async () => { await seed(); });
+
+test('Eigene Ziele und eigener Entwurf sichtbar; Entwurf der Beurteilung und nicht Freigegebenes unsichtbar; nichts wird geschrieben', async ({ page, guard }) => {
+  await account(DAVID);
+  const before = await snapshot();
+  await openMe(page, DAVID);
+  await expect(page).toHaveTitle('Mein Bereich · Performance Manager · Niederwieser');
+  await expect(nav(page).getByRole('link')).toHaveText(['Start', 'Mein Bereich', 'Wissen']); // ohne Team kein Menüpunkt „Mein Team“
+  const cur = year(page, YEAR);
+  await expect(cur).toContainText('Laufendes Jahr');
+  await expect(cur.getByTestId('row-goals')).toContainText('2 Ziele');
+  await cur.getByTestId('row-goals').locator('summary').click();
+  await expect(cur.getByTestId('row-goals').getByRole('listitem')).toHaveText([/OEE auf 85 %\s*Gewichtung: 50 %/, /Team-Schulungen\s*Gewichtung: 50 %/]);
+  await expect(cur.getByTestId('row-self')).toContainText('Entwurf, zuletzt gespeichert am');
+  await expect(page.getByTestId('my-next')).toContainText('Erst mit dem Abschicken sieht deine Führungskraft sie als eingegangen.');
+  // Die Beurteilung steht als Entwurf in der Datenbank: Die Person sieht nur „Noch nicht freigegeben“, nie „Entwurf“
+  await expect(cur.getByTestId('row-review')).toContainText('Noch nicht freigegeben');
+  await expect(cur.getByTestId('row-review')).not.toContainText(/Entwurf|GPS/);
+  // Die abgeschlossene, aber nicht freigegebene Vorjahres-Beurteilung erscheint gar nicht
+  await expect(year(page, PREV_YEAR)).toHaveCount(0);
+  await expect(page.getByTestId('my-area')).not.toContainText(/Clara|Emil|Frieda/);
+  expect(await axe(page)).toEqual([]);
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});
+
+test('Freigegebene Beurteilung: gezeigt wird die freigegebene Fassung, nicht der spätere Arbeitsstand', async ({ page }) => {
+  await account(DAVID);
+  const live = docPlain(await getDoc('teamAppraisals/ap-david-review-legacy'));
+  const shared = { ...live }; delete shared.versionHistory;
+  // nach der Freigabe arbeitet die Führungskraft weiter: Der Arbeitsstand hat einen anderen GPS
+  await setDoc('teamAppraisals/ap-david-review-legacy', { ...live, gpsScore: 1.2, finalGPS: 1.2, sharedWithEmployee: true,
+    sharedWithEmployeeAt: `${YEAR}-02-03T10:00:00.000Z`, sharedEmployeeEmail: DAVID.email, sharedSnapshot: shared });
+  await openMe(page, DAVID);
+  // im Januar geführt, mit dem Kalenderjahr gespeichert: steht beim Vorjahr
+  const prev = year(page, PREV_YEAR);
+  await expect(prev.getByTestId('row-review')).toContainText(`Freigegeben am 03.02.${YEAR}`);
+  await expect(prev.getByTestId('row-review')).toContainText('GPS 3,4');
+  await expect(prev.getByTestId('row-review')).not.toContainText('1,2');
+  await expect(year(page, YEAR).getByTestId('row-review')).toContainText('Noch nicht freigegeben');
+});
+
+test('Unbestätigte Adresse: klarer Hinweis, keine Unterlagen aus dem Mitarbeiter-Eintrag', async ({ page }) => {
+  await account(DAVID, { verified: false });
+  await openMe(page, DAVID);
+  await expect(page.getByRole('status').filter({ hasText: 'Deine E-Mail-Adresse ist noch nicht bestätigt' })).toBeVisible();
+  await expect(year(page, YEAR).getByTestId('row-goals')).toContainText('Noch keine Zielvereinbarung');
+  await expect(year(page, YEAR).getByTestId('row-self')).toContainText('Noch nicht begonnen');
+});
+
+test('Dieselbe Adresse bei zwei verschiedenen Personen: nichts wird gezeigt, Hinweis an HR', async ({ page }) => {
+  await account(DAVID);
+  await patch('teamMembers/tm-emil', { email: DAVID.email });
+  await openMe(page, DAVID);
+  await expect(page.getByRole('status').filter({ hasText: 'Deine Adresse ist mehreren Personen zugeordnet' })).toBeVisible();
+  await expect(year(page, YEAR).getByTestId('row-goals')).toContainText('Noch keine Zielvereinbarung');
+  await expect(page.getByTestId('my-area')).not.toContainText(/OEE|Wartungsquote/);
+});
+
+test('Führungskraft ohne eigenen Mitarbeiter-Eintrag und Handy: leere, erklärende Übersicht ohne Überlauf', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, USERS.managerA);
+  await page.goto('/ich');
+  await expect(page.getByTestId('my-next')).toContainText('Noch nicht begonnen');
+  await expect(page.getByTestId('my-area').locator('section')).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  expect(await axe(page)).toEqual([]);
+});

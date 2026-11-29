@@ -173,6 +173,33 @@ export const de = {
     errorTitle: 'Deine Unterlagen konnten nicht geladen werden', errorText: 'Meist liegt das an der Internetverbindung. Es ist nichts verloren gegangen. Lade die Seite neu.',
     readOnly: 'Hier siehst du den Stand. Ausfüllen und im Einzelnen ansehen kannst du die Unterlagen vorerst weiter in der bisherigen App; beide zeigen dieselben Daten.',
   },
+  form: {
+    goalsName: 'Zielvereinbarung', reviewName: 'Beurteilung', goalsTitle: (y: string) => `Zielvereinbarung ${y}`, reviewTitle: (y: string) => `Beurteilung ${y}`,
+    status: { fresh: 'Neu', draft: 'Entwurf', completed: 'Abgeschlossen' },
+    achievement: 'Erreichung in %',
+    saveDraft: 'Entwurf speichern', complete: 'Abschließen', close: 'Schließen', unsaved: 'Nicht gespeicherte Änderungen',
+    savedDraft: (what: string, who: string, time: string) => `${what} für ${who} als Entwurf gespeichert · ${time}`, completed: (what: string, who: string) => `${what} für ${who} abgeschlossen`,
+    notSaved: 'Nicht gespeichert: Es ist ein Fehler aufgetreten. Deine Eingaben stehen noch im Bogen. Bitte versuch es erneut.',
+    denied: 'Nicht gespeichert: Dir fehlt die Berechtigung für diese Unterlage. Deine Eingaben stehen noch im Bogen.',
+    offline: 'Nicht gespeichert: keine Verbindung. Deine Eingaben stehen noch im Bogen. Speichere erneut, sobald du wieder online bist.',
+    sections: { talk: 'Gesprächsdaten', goals: 'Ziele', devGoals: 'Entwicklungsziele' },
+    hints: { goals: 'Was soll im Jahr erreicht werden? Die Gewichte müssen zusammen 100 % ergeben.', devGoals: 'Was will der Mitarbeiter lernen oder ausbauen? Zählt nicht in den GPS.' },
+    fields: { employee: 'Mitarbeiter', position: 'Stelle', manager: 'Führungskraft', date: 'Gesprächsdatum', bonus: 'Geplanter Bonus bei 100 % in €', optional: '(optional)' },
+    goal: { n: (n: number) => `Ziel ${n}`, name: 'Ziel', target: 'Messgröße oder Zielwert', weight: 'Gewicht in %', add: 'Ziel hinzufügen', remove: (n: number) => `Ziel ${n} entfernen`, namePh: 'Was soll erreicht werden?', targetPh: 'Woran erkennt ihr, dass es erreicht ist?' },
+    weights: { label: 'Verteilung der Gewichte', ok: '100 % verteilt', rest: (n: number) => `${n} % verteilt, ${100 - n} % offen`, over: (n: number) => `${n} % verteilt, ${n - 100} % zu viel` },
+    dev: {
+      n: (n: number) => `Entwicklungsziel ${n}`, name: 'Entwicklungsziel', target: 'Maßnahme oder Ergebnis', deadline: 'Bis wann', category: 'Bereich', add: 'Entwicklungsziel hinzufügen', remove: (n: number) => `Entwicklungsziel ${n} entfernen`,
+      cats: { skill: 'Fachkompetenz', leadership: 'Führung', certification: 'Zertifizierung', career: 'Karriere', soft: 'Soft Skills' },
+    },
+    check: {
+      blockedTitle: 'Abschließen noch nicht möglich', blockedText: (n: number) => `Die Zielgewichte ergeben ${n} % statt 100 %.`, blockedNote: 'Bitte die Gewichte anpassen. Als Entwurf speichern geht jederzeit.', understood: 'Verstanden',
+      title: (what: string) => `${what} abschließen?`, open: 'Noch offen:', noGoals: 'Keine Ziele eingetragen', unnamed: (n: number) => `${n} Ziel(e) mit Gewicht, aber ohne Bezeichnung`,
+      noAch: (n: number, of: number) => `${n} von ${of} Zielen ohne Zielerreichung`, noDev: 'Keine Entwicklungsmaßnahme', anyway: 'Trotzdem abschließen', keep: 'Weiter bearbeiten',
+    },
+    reopen: { title: 'Abgeschlossene Unterlage wieder öffnen?', text: '„Entwurf speichern“ setzt sie zurück auf Entwurf: Sie zählt dann nicht mehr als abgeschlossen, bis du sie erneut abschließt. Wenn du nur etwas korrigieren willst, nutze „Abschließen“.', ok: 'Zurück auf Entwurf setzen' },
+    leave: { title: 'Bogen schließen?', text: 'Nicht gespeicherte Änderungen gehen verloren.', ok: 'Schließen ohne Speichern', keep: 'Weiter bearbeiten' },
+    wrong: { title: 'Dieser Bogen wurde nicht geöffnet', text: 'Die Unterlage passt nicht zu diesem Bogen oder gehört zu einer anderen Person. Es wurde nichts verändert.', missing: 'Der Mitarbeiter oder die Unterlage wurde nicht gefunden.', error: 'Der Bogen konnte nicht geladen werden. Prüfe deine Verbindung und versuch es noch einmal.', back: 'Zurück zum Team' },
+  },
   common: { loading: 'Lädt …', back: 'Zurück', open: 'Öffnen', oldApp: 'Zur bisherigen App' },
 }
 

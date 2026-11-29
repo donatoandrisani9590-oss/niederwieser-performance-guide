@@ -1,5 +1,6 @@
 'use client'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
+import Link from 'next/link'
 import { useAuth } from '@/features/auth/auth'
 import { useTeam, type TeamMember } from '@/data/team'
 import { currentCycleYear, memberStatus, reviewYears, type AppraisalDoc, type MemberStatus } from '@/domain/placement'
@@ -34,6 +35,9 @@ function MeetingChip({ s, t }: { s: MemberStatus; t: Texts['team'] }) {
   return planned ? <Chip tone="brand" icon="calendar">{t.state.planned(planned)}</Chip> : <Chip tone="neutral">{t.state.open}</Chip>
 }
 
+const linkCls = 'rounded-full transition-opacity duration-150 hover:opacity-80'
+const formHref = (kind: 'ziele' | 'beurteilung', m: TeamMember, year: string, doc: AppraisalDoc | undefined) => `/team/${kind}?m=${encodeURIComponent(m.id)}&jahr=${year}${doc ? `&id=${encodeURIComponent(doc.id)}` : ''}`
+
 function rowCells({ m, s, year, t }: { m: TeamMember; s: MemberStatus; year: string; t: Texts['team'] }) {
   const gps = storedGps(s.review)
   const step = nextStep(s)
@@ -53,8 +57,16 @@ function rowCells({ m, s, year, t }: { m: TeamMember; s: MemberStatus; year: str
       {gps !== null && <span className="text-sm tnum text-ink-60">{t.gps} <span className="font-semibold text-nw-blue">{fmt(gps)}</span></span>}
     </span>
   )
-  const nextEl = <span className={step === 'done' ? 'text-ok' : 'text-ink'}>{next}</span>
-  return { name, self: <DocChip doc={s.self} done={t.state.selfDone} t={t} />, review, meeting: <MeetingChip s={s} t={t} />, goals: <DocChip doc={s.goals} done={t.state.goalsDone} t={t} />, next: nextEl }
+  const nextYear = String(Number(year) + 1)
+  // Zielvereinbarung: öffnet die digitale Fassung oder beginnt eine neue (ein PDF wird nicht im Bogen geöffnet)
+  const goalsHref = formHref('ziele', m, nextYear, s.goalsDigital)
+  const goalsLabel = `${t.cols.goals(nextYear)}: ${m.name || ''}`
+  const goalsCell: ReactNode = s.goalsPdf && !s.goalsDigital ? <DocChip doc={s.goals} done={t.state.goalsDone} t={t} />
+    : <Link href={goalsHref} aria-label={goalsLabel} className={linkCls}><DocChip doc={s.goalsDigital} done={t.state.goalsDone} t={t} /></Link>
+  const nextEl = step === 'goalsStart' || step === 'goalsFinish'
+    ? <Link href={goalsHref} className="font-medium text-nw-blue underline-offset-2 hover:underline">{next}</Link>
+    : <span className={step === 'done' ? 'text-ok' : 'text-ink'}>{next}</span>
+  return { name, self: <DocChip doc={s.self} done={t.state.selfDone} t={t} />, review, meeting: <MeetingChip s={s} t={t} />, goals: goalsCell, next: nextEl }
 }
 
 export function TeamScreen() {

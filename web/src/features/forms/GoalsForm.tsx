@@ -1,0 +1,120 @@
+'use client'
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { useAuth } from '@/features/auth/auth'
+import { saveDocument } from '@/data/documents'
+import { buildGoalsDoc, completionCheck, goalsStateFrom, type DevGoal, type DocStatus, type FormContext, type GoalsState } from '@/domain/documents'
+import { docYear } from '@/domain/placement'
+import { locale, useTexts } from '@/i18n'
+import { Button } from '@/ui/components/Button'
+import { PageHeader, Skeleton } from '@/ui/components/Layout'
+import { useUiStore } from '@/state/uiStore'
+import { Confirm, Field, FormBar, FormNotice, GoalsEditor, Section, StatusChip, gapTexts, useDirtyGuard } from './parts'
+import { useFormContext } from './useFormContext'
+
+// Zielvereinbarung: Gesprächsdaten, Ziele mit Gewichten, Entwicklungsziele. Speichert in derselben Form wie die
+// bisherige App (src/domain/documents.ts); Maßnahmen aus einer früheren Fassung (devPlan) bleiben unverändert erhalten.
+const CATS = ['skill', 'leadership', 'certification', 'career', 'soft'] as const
+
+function Form({ ctx: initial }: { ctx: FormContext }) {
+  const t = useTexts()
+  const f = t.form
+  const router = useRouter()
+  const { user } = useAuth()
+  const [ctx, setCtx] = useState(initial)
+  const [s, setS] = useState<GoalsState>(() => goalsStateFrom(initial))
+  const [dirty, setDirty] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [ask, setAsk] = useState<null | 'blocked' | 'complete' | 'reopen' | 'leave'>(null)
+  useDirtyGuard(dirty)
+
+  const change = (patch: Partial<GoalsState>) => { setS((old) => ({ ...old, ...patch })); setDirty(true) }
+  const fd = (patch: Partial<GoalsState['formData']>) => change({ formData: { ...s.formData, ...patch } })
+  const dev = (i: number, patch: Partial<DevGoal>) => change({ devGoals: s.devGoals.map((d, k) => (k === i ? { ...d, ...patch } : d)) })
+  const year = docYear({ id: '', period: ctx.period })
+  const who = String(ctx.employee.name || s.formData.employee || '')
+  const check = completionCheck('goals', s.goals, s.devGoals)
+
+  async function save(status: DocStatus) {
+    if (!user) return
+    setAsk(null)
+    setSaving(true)
+    try {
+      const saved = await saveDocument(buildGoalsDoc(ctx, s, status), user)
+      setDirty(false)
+      if (status === 'draft') {
+        setCtx({ ...ctx, appraisalId: saved.id, existing: saved })
+        useUiStore.getState().showToast(f.savedDraft(f.goalsName, who, new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })), 'success')
+      } else {
+        useUiStore.getState().showToast(f.completed(f.goalsName, who), 'success')
+        router.push('/team')
+      }
+    } catch (err) {
+      const code = (err as { code?: string }).code
+      useUiStore.getState().showToast(code === 'permission-denied' ? f.denied : code === 'unavailable' || (typeof navigator !== 'undefined' && navigator.onLine === false) ? f.offline : f.notSaved, 'error')
+    } finally { setSaving(false) }
+  }
+
+  const onDraft = () => (ctx.existing?.status === 'completed' ? setAsk('reopen') : save('draft'))
+  const onComplete = () => setAsk(check.blockedTotal !== null ? 'blocked' : 'complete')
+  const onClose = () => (dirty ? setAsk('leave') : router.push('/team'))
+
+  return (
+    <>
+      <PageHeader title={f.goalsTitle(year)} meta={<><span className="font-medium text-ink">{who}</span>{ctx.employee.position && <><span aria-hidden>·</span><span>{ctx.employee.position}</span></>}</>} actions={<StatusChip status={ctx.existing?.status as string | undefined} />} />
+
+      <Section n={1} title={f.sections.talk} testid="sec-talk">
+        <div className="grid gap-3 md:grid-cols-2">
+          <Field label={f.fields.employee} value={s.formData.employee} onChange={(v) => fd({ employee: v })} />
+          <Field label={f.fields.position} value={s.formData.position} onChange={(v) => fd({ position: v })} />
+          <Field label={f.fields.manager} value={s.formData.manager} onChange={(v) => fd({ manager: v })} />
+          <Field label={f.fields.date} type="date" value={s.formData.date} onChange={(v) => fd({ date: v })} />
+          <Field label={f.fields.bonus} optional={f.fields.optional} inputMode="decimal" value={s.formData.plannedBonus} onChange={(v) => fd({ plannedBonus: v })} />
+        </div>
+      </Section>
+
+      <Section n={2} title={f.sections.goals} hint={f.hints.goals} testid="sec-goals">
+        <GoalsEditor goals={s.goals} onChange={(goals) => change({ goals })} />
+      </Section>
+
+      <Section n={3} title={f.sections.devGoals} hint={f.hints.devGoals} testid="sec-dev">
+        <ol className="space-y-3">
+          {s.devGoals.map((d, i) => (
+            <li key={d.id} className="rounded-lg border border-line p-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="eyebrow">{f.dev.n(i + 1)}</span>
+                <Button variant="ghost" size="sm" icon="trash" iconOnly aria-label={f.dev.remove(i + 1)} title={f.dev.remove(i + 1)} onClick={() => change({ devGoals: s.devGoals.filter((_, k) => k !== i) })} />
+              </div>
+              <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_170px_150px]">
+                <Field label={f.dev.name} value={d.name || ''} onChange={(v) => dev(i, { name: v })} />
+                <Field label={f.dev.target} value={d.target || ''} onChange={(v) => dev(i, { target: v })} />
+                <div>
+                  <label htmlFor={`dev-cat-${d.id}`} className="dlg-label">{f.dev.category}</label>
+                  <select id={`dev-cat-${d.id}`} value={d.category || 'skill'} onChange={(e) => dev(i, { category: e.target.value })} className="dlg-input w-full">
+                    {CATS.map((c) => <option key={c} value={c}>{f.dev.cats[c]}</option>)}
+                  </select>
+                </div>
+                <Field label={f.dev.deadline} type="date" value={d.deadline || ''} onChange={(v) => dev(i, { deadline: v })} />
+              </div>
+            </li>
+          ))}
+        </ol>
+        <div className="mt-3"><Button icon="plus" onClick={() => change({ devGoals: [...s.devGoals, { id: Date.now(), name: '', target: '', deadline: '', category: 'skill' }] })}>{f.dev.add}</Button></div>
+      </Section>
+
+      <FormBar dirty={dirty} saving={saving} onDraft={onDraft} onComplete={onComplete} onClose={onClose} />
+
+      {ask === 'blocked' && <Confirm title={f.check.blockedTitle} text={f.check.blockedText(check.blockedTotal ?? 0)} note={f.check.blockedNote} okLabel={f.check.understood} cancelLabel={f.check.keep} onOk={() => setAsk(null)} onCancel={() => setAsk(null)} />}
+      {ask === 'complete' && (() => { const gaps = gapTexts(check, f.check); return <Confirm title={f.check.title(f.goalsName)} text={gaps.length ? f.check.open : undefined} items={gaps} okLabel={gaps.length ? f.check.anyway : f.complete} cancelLabel={f.check.keep} onOk={() => save('completed')} onCancel={() => setAsk(null)} /> })()}
+      {ask === 'reopen' && <Confirm danger title={f.reopen.title} text={f.reopen.text} okLabel={f.reopen.ok} onOk={() => save('draft')} onCancel={() => setAsk(null)} />}
+      {ask === 'leave' && <Confirm danger title={f.leave.title} text={f.leave.text} okLabel={f.leave.ok} cancelLabel={f.leave.keep} onOk={() => { setDirty(false); router.push('/team') }} onCancel={() => setAsk(null)} />}
+    </>
+  )
+}
+
+export function GoalsFormScreen() {
+  const load = useFormContext('goals')
+  if (load.status === 'loading') return <div aria-busy="true" className="space-y-3"><Skeleton className="h-10 w-1/2" /><Skeleton className="h-40 w-full" /><Skeleton className="h-64 w-full" /></div>
+  if (load.status !== 'ready') return <FormNotice kind={load.status} />
+  return <Form key={load.ctx.appraisalId} ctx={load.ctx} />
+}

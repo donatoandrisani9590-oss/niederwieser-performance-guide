@@ -1,0 +1,161 @@
+'use client'
+import { useEffect, useId, type ReactNode } from 'react'
+import { useRouter } from 'next/navigation'
+import { achievementToLevel } from '@/domain/gps'
+import type { CompletionCheck, Goal } from '@/domain/documents'
+import { useTexts } from '@/i18n'
+import type { Texts } from '@/i18n/de'
+import { Chip } from '@/ui/components/Badge'
+import { Button } from '@/ui/components/Button'
+import { EmptyState, Pane } from '@/ui/components/Layout'
+import { DialogButtons, Modal } from '@/ui/components/Modal'
+import { useFormGuard } from './guard'
+
+// Bausteine der Bögen: Abschnitt, Felder, Ziel-Zeilen mit Gewichts-Leiste, Fußleiste, Nachfragen.
+
+export function Section({ n, title, hint, children, testid }: { n: number; title: string; hint?: string; children: ReactNode; testid?: string }) {
+  return (
+    <Pane as="section" className="mb-5">
+      <div data-testid={testid}>
+        <div className="flex items-start gap-3 border-b border-line px-4 py-3">
+          <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-nw-blue-06 text-sm font-semibold tnum text-nw-blue">{n}</span>
+          <div className="min-w-0"><h2 className="text-base font-semibold text-nw-blue">{title}</h2>{hint && <p className="mt-0.5 text-sm text-ink-60">{hint}</p>}</div>
+        </div>
+        <div className="p-4">{children}</div>
+      </div>
+    </Pane>
+  )
+}
+
+export function Field({ label, optional, value, onChange, type = 'text', placeholder, className, inputMode, rows }: {
+  label: string; optional?: string; value: string | number; onChange: (v: string) => void
+  type?: 'text' | 'date' | 'number'; placeholder?: string; className?: string; inputMode?: 'decimal' | 'numeric'; rows?: number
+}) {
+  const id = useId()
+  return (
+    <div className={className}>
+      <label htmlFor={id} className="dlg-label">{label}{optional && <span className="ml-1 font-normal text-ink-60">{optional}</span>}</label>
+      {rows
+        ? <textarea id={id} rows={rows} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className="dlg-input w-full" />
+        : <input id={id} type={type} inputMode={inputMode} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className="dlg-input w-full" />}
+    </div>
+  )
+}
+
+const weightOf = (g: Goal) => parseFloat(String(g.weight)) || 0
+
+export function WeightBar({ goals }: { goals: Goal[] }) {
+  const t = useTexts().form.weights
+  const sum = Math.round(goals.reduce((s, g) => s + weightOf(g), 0) * 100) / 100
+  const ok = Math.abs(sum - 100) <= 0.5
+  return (
+    <div className="mt-3">
+      <div role="progressbar" aria-label={t.label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.max(0, sum))} className="h-1.5 overflow-hidden rounded-full bg-nw-blue-12">
+        <div className={`h-full rounded-full transition-[width,background-color] duration-300 ${ok ? 'bg-nw-green' : sum > 100 ? 'bg-danger' : 'bg-nw-blue'}`} style={{ width: `${Math.min(100, Math.max(0, sum))}%` }} />
+      </div>
+      <p role="status" data-testid="weight-sum" className={`mt-1.5 text-sm font-medium ${ok ? 'text-ok' : sum > 100 ? 'text-danger' : 'text-ink-60'}`}>{ok ? t.ok : sum > 100 ? t.over(sum) : t.rest(sum)}</p>
+    </div>
+  )
+}
+
+/** Ziel-Zeilen. Mit withAchievement (Beurteilung) kommen Erreichung und Stufe dazu. Unbekannte Felder eines Ziels bleiben erhalten. */
+export function GoalsEditor({ goals, onChange, withAchievement }: { goals: Goal[]; onChange: (goals: Goal[]) => void; withAchievement?: boolean }) {
+  const t = useTexts()
+  const f = t.form.goal
+  const set = (i: number, patch: Partial<Goal>) => onChange(goals.map((g, k) => (k === i ? { ...g, ...patch } : g)))
+  const num = (v: string): number | string => (v === '' ? '' : Number.isFinite(Number(v)) ? Number(v) : v)
+  return (
+    <>
+      <ol className="space-y-3" data-testid="goal-rows">
+        {goals.map((g, i) => (
+          <li key={g.id} className="rounded-lg border border-line p-3">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="eyebrow">{f.n(i + 1)}</span>
+              <Button variant="ghost" size="sm" icon="trash" iconOnly aria-label={f.remove(i + 1)} title={f.remove(i + 1)} onClick={() => onChange(goals.filter((_, k) => k !== i))} />
+            </div>
+            <div className={`grid gap-3 ${withAchievement ? 'md:grid-cols-[minmax(0,1fr)_110px_120px_70px]' : 'md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_110px]'}`}>
+              <Field label={f.name} value={String(g.name ?? '')} placeholder={f.namePh} onChange={(v) => set(i, { name: v })} />
+              {!withAchievement && <Field label={f.target} value={String(g.target ?? '')} placeholder={f.targetPh} onChange={(v) => set(i, { target: v })} />}
+              <Field label={f.weight} type="number" inputMode="decimal" value={g.weight ?? ''} onChange={(v) => set(i, { weight: num(v) })} />
+              {withAchievement && <Field label={t.form.achievement} type="number" inputMode="decimal" value={g.achievement ?? ''} onChange={(v) => set(i, { achievement: num(v) })} />}
+              {withAchievement && (
+                <div><div className="dlg-label">{t.gps.level}</div><div className="grid h-9 place-items-center rounded-lg bg-nw-blue-06 text-sm font-semibold tnum text-nw-blue" data-testid={`goal-level-${i}`}>{achievementToLevel(g.achievement)}</div></div>
+              )}
+            </div>
+            {withAchievement && String(g.target ?? '').trim() && <p className="mt-2 text-xs text-ink-60">{f.target}: {String(g.target)}</p>}
+          </li>
+        ))}
+      </ol>
+      <div className="mt-3"><Button icon="plus" onClick={() => onChange([...goals, { id: Date.now(), name: '', weight: 0, target: '', type: 'performance' }])}>{f.add}</Button></div>
+      <WeightBar goals={goals} />
+    </>
+  )
+}
+
+export function Confirm({ title, text, items, note, okLabel, cancelLabel, danger, onOk, onCancel }: {
+  title: string; text?: string; items?: string[]; note?: string; okLabel: string; cancelLabel?: string; danger?: boolean; onOk: () => void; onCancel: () => void
+}) {
+  return (
+    <Modal title={title} onClose={onCancel}>
+      {text && <p className="text-sm text-ink">{text}</p>}
+      {items && items.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink">{items.map((x) => <li key={x}>{x}</li>)}</ul>}
+      {note && <p className="mt-2 text-sm text-ink-60">{note}</p>}
+      <DialogButtons okLabel={okLabel} okDisabled={false} onOk={onOk} onCancel={onCancel} cancelLabel={cancelLabel} danger={danger} />
+    </Modal>
+  )
+}
+
+/** Offene Punkte der Abschluss-Prüfung als Sätze. */
+export function gapTexts(c: CompletionCheck, t: Texts['form']['check']): string[] {
+  const out: string[] = []
+  if (c.noGoals) out.push(t.noGoals)
+  if (c.unnamedWeighted > 0) out.push(t.unnamed(c.unnamedWeighted))
+  if (c.noAchievement > 0) out.push(t.noAch(c.noAchievement, c.named))
+  if (c.noDevelopment) out.push(t.noDev)
+  return out
+}
+
+/** Merkt ungespeicherte Eingaben: Der Browser fragt beim Schließen des Fensters, die Hülle beim Seitenwechsel. */
+export function useDirtyGuard(dirty: boolean) {
+  const setDirty = useFormGuard((s) => s.setDirty)
+  useEffect(() => { setDirty(dirty); return () => setDirty(false) }, [dirty, setDirty])
+  useEffect(() => {
+    if (!dirty) return
+    const onUnload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
+    window.addEventListener('beforeunload', onUnload)
+    return () => window.removeEventListener('beforeunload', onUnload)
+  }, [dirty])
+}
+
+export function FormBar({ dirty, saving, onDraft, onComplete, onClose }: { dirty: boolean; saving: boolean; onDraft: () => void; onComplete: () => void; onClose: () => void }) {
+  const t = useTexts().form
+  return (
+    <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t border-line bg-white/95 px-4 py-3 backdrop-blur md:-mx-8 md:px-8" data-testid="form-bar">
+      <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-end gap-2">
+        {dirty && <span className="mr-auto text-sm text-ink-60" data-testid="form-dirty">{t.unsaved}</span>}
+        <Button variant="ghost" onClick={onClose} disabled={saving}>{t.close}</Button>
+        <Button onClick={onDraft} loading={saving} disabled={saving}>{t.saveDraft}</Button>
+        <Button variant="primary" onClick={onComplete} disabled={saving}>{t.complete}</Button>
+      </div>
+    </div>
+  )
+}
+
+export function StatusChip({ status }: { status: string | undefined }) {
+  const t = useTexts().form.status
+  return status === 'completed' ? <Chip tone="ok" icon="check">{t.completed}</Chip> : status === 'draft' ? <Chip tone="warn" icon="pencil">{t.draft}</Chip> : <Chip tone="brand">{t.fresh}</Chip>
+}
+
+/** Seite, wenn der Bogen nicht geöffnet werden kann: sagt warum und führt zurück. */
+export function FormNotice({ kind }: { kind: 'missing' | 'wrong' | 'error' }) {
+  const t = useTexts().form.wrong
+  const router = useRouter()
+  return (
+    <Pane>
+      <div role="alert" data-testid="form-notice">
+        <EmptyState icon="alert-triangle" title={<span className="font-semibold text-ink">{t.title}</span>} hint={kind === 'wrong' ? t.text : kind === 'missing' ? t.missing : t.error}
+          action={<Button onClick={() => router.push('/team')}>{t.back}</Button>} />
+      </div>
+    </Pane>
+  )
+}

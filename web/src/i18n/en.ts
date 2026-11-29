@@ -238,5 +238,12 @@ export const en: Texts = {
     loadError: 'Your saved draft could not be loaded. Reload the page before you enter anything.',
     autoFailed: 'Automatic saving failed. Check your connection and save the draft manually.',
   },
+  reader: {
+    back: 'Back', print: 'Print or save as PDF', view: 'View', none: 'Not specified', bonus: 'Planned bonus at 100 %',
+    kinds: { goals: 'Goal agreement', review: 'Review', self: 'Self-reflection' }, title: (kind: string, y: string) => `${kind} ${y}`,
+    development: 'Development areas', checks: 'Aspirations', sharedOn: (when: string) => `Shared on ${when}`, readOn: (when: string) => `Read and discussed on ${when}`,
+    ack: 'Read and discussed', ackDone: 'Thank you. Your manager can see that you have read the review.', ackFailed: 'That did not work. Please try again.',
+    selfOf: (name: string, y: string) => `Self-reflection ${y} of ${name}`, noSelf: 'There is no digital self-reflection for this year.', draftNote: 'Draft: not submitted yet.',
+  },
   common: { loading: 'Loading …', back: 'Back', open: 'Open', oldApp: 'To the current app' },
 }

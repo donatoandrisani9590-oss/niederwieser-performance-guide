@@ -105,7 +105,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </button>
 
       {/* Handy und Tablet: Kopfzeile */}
-      <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-white px-3 lg:hidden">
+      <header className="no-print sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-white px-3 lg:hidden">
         <button type="button" onClick={() => setOpen(true)} aria-label={t.nav.open} aria-expanded={open}
           className="grid h-10 w-10 place-items-center rounded-lg text-ink-60 hover:bg-nw-grey-40/60 hover:text-ink">
           <Icon name="layout-grid" size={18} />
@@ -122,12 +122,12 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
 
       {/* Desktop: Seitenleiste im Fluss */}
-      <aside className="sticky top-0 hidden h-screen w-[264px] shrink-0 p-3 pr-0 lg:block">{side}</aside>
+      <aside className="no-print sticky top-0 hidden h-screen w-[264px] shrink-0 p-3 pr-0 lg:block">{side}</aside>
 
       <main id="nw-main" tabIndex={-1} className="min-w-0 flex-1 px-4 pb-16 pt-5 focus:outline-none md:px-8 lg:pt-7">
         <div className="mx-auto w-full max-w-5xl animate-fade-in">
           {trail.length > 1 && (
-            <nav aria-label={t.nav.here} data-testid="crumbs" className="mb-3">
+            <nav aria-label={t.nav.here} data-testid="crumbs" className="no-print mb-3">
               <ol className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-sm text-ink-60">
                 {trail.map((c, i) => (
                   <li key={i} className="flex min-w-0 items-center gap-1">

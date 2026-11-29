@@ -23,3 +23,10 @@
     to { opacity: 1; transform: translateX(0) }
   }
 }
+
+/* Druck: nur der Inhalt, ohne Menü, Kopfzeile und Knöpfe */
+@media print {
+  .no-print, [data-testid='form-bar'], [data-testid='skip-link'] { display: none !important; }
+  body { background: #fff !important; }
+  main { padding: 0 !important; }
+}

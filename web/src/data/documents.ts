@@ -36,3 +36,10 @@ export async function saveDocument(built: AppraisalDoc, user: { uid: string; ema
   }
   return saved
 }
+
+/** „Gelesen und besprochen“: Die beurteilte Person bestätigt ihre freigegebene Beurteilung (Felder wie in der bisherigen App). */
+export async function acknowledgeReview(id: string, email: string): Promise<string> {
+  const at = new Date().toISOString()
+  await updateDoc(doc(firebase().db, 'teamAppraisals', id), { employeeAcknowledgedAt: at, employeeAcknowledgedBy: email })
+  return at
+}

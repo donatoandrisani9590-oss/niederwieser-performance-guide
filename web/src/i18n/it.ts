@@ -238,5 +238,12 @@ export const it: Texts = {
     loadError: 'Impossibile caricare la bozza salvata. Ricarica la pagina prima di inserire qualcosa.',
     autoFailed: 'Salvataggio automatico non riuscito. Controlla la connessione e salva la bozza a mano.',
   },
+  reader: {
+    back: 'Indietro', print: 'Stampa o salva come PDF', view: 'Apri', none: 'Nessuna indicazione', bonus: 'Bonus previsto al 100 %',
+    kinds: { goals: 'Accordo sugli obiettivi', review: 'Valutazione', self: 'Autovalutazione' }, title: (kind: string, y: string) => `${kind} ${y}`,
+    development: 'Aree di sviluppo', checks: 'Aspirazioni', sharedOn: (when: string) => `Condivisa il ${when}`, readOn: (when: string) => `Letta e discussa il ${when}`,
+    ack: 'Letta e discussa', ackDone: 'Grazie. Il tuo responsabile vede che hai letto la valutazione.', ackFailed: 'Non riuscito. Riprova.',
+    selfOf: (name: string, y: string) => `Autovalutazione ${y} di ${name}`, noSelf: 'Per quest’anno non c’è un’autovalutazione digitale.', draftNote: 'Bozza: non ancora inviata.',
+  },
   common: { loading: 'Caricamento …', back: 'Indietro', open: 'Apri', oldApp: 'All’app attuale' },
 }

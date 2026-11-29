@@ -73,3 +73,20 @@ test('Handy: eine Karte je Mitarbeiter, nichts ragt über den Rand', async ({ pa
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   expect(await axe(page)).toEqual([]);
 });
+
+test('Die Führungskraft liest die Selbstreflexion eines Mitarbeiters; es wird nichts geschrieben', async ({ page }) => {
+  const before = await snapshot();
+  await openTeam(page, USERS.managerA);
+  await row(page, 'tm-clara').locator('[data-col="self"]').getByRole('link').click();
+  await expect(page).toHaveURL(new RegExp(`/team/selbst\\?m=tm-clara&jahr=${YEAR}$`));
+  const reader = page.getByTestId('doc-reader');
+  await expect(reader.getByRole('heading', { level: 1 })).toHaveText(`Selbstreflexion ${YEAR} von Clara Beispiel`);
+  await expect(reader).toContainText('Ich kenne mich gut aus');
+  expect(await axe(page)).toEqual([]);
+  await reader.getByRole('button', { name: 'Zurück' }).click();
+  await expect(page).toHaveURL(/\/team$/);
+  // David: Entwurf ist als solcher gekennzeichnet
+  await row(page, 'tm-david').locator('[data-col="self"]').getByRole('link').click();
+  await expect(page.getByTestId('doc-reader')).toContainText('Entwurf: noch nicht abgeschickt.');
+  expect(await snapshot()).toBe(before);
+});

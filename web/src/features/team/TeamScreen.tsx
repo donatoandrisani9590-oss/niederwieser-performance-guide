@@ -71,7 +71,11 @@ function rowCells({ m, s, year, t }: { m: TeamMember; s: MemberStatus; year: str
   const nextEl = nextHref
     ? <Link href={nextHref} className="font-medium text-nw-blue underline-offset-2 hover:underline">{next}</Link>
     : <span className={step === 'done' ? 'text-ok' : 'text-ink'}>{next}</span>
-  return { name, self: <DocChip doc={s.self} done={t.state.selfDone} t={t} />, review, meeting: <MeetingChip s={s} t={t} />, goals: goalsCell, next: nextEl }
+  // Selbstreflexion: die digitale Fassung lässt sich lesen
+  const selfCell: ReactNode = s.selfDigital
+    ? <Link href={`/team/selbst?m=${encodeURIComponent(m.id)}&jahr=${year}`} aria-label={`${t.cols.self}: ${m.name || ''}`} className={linkCls}><DocChip doc={s.selfDigital} done={t.state.selfDone} t={t} /></Link>
+    : <DocChip doc={s.self} done={t.state.selfDone} t={t} />
+  return { name, self: selfCell, review, meeting: <MeetingChip s={s} t={t} />, goals: goalsCell, next: nextEl }
 }
 
 export function TeamScreen() {

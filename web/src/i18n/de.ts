@@ -237,6 +237,13 @@ export const de = {
     loadError: 'Dein gespeicherter Entwurf konnte nicht geladen werden. Lade die Seite neu, bevor du etwas eingibst.',
     autoFailed: 'Automatisches Speichern fehlgeschlagen. Prüfe deine Verbindung und speichere den Entwurf von Hand.',
   },
+  reader: {
+    back: 'Zurück', print: 'Drucken oder als PDF speichern', view: 'Ansehen', none: 'Keine Angabe', bonus: 'Geplanter Bonus bei 100 %',
+    kinds: { goals: 'Zielvereinbarung', review: 'Beurteilung', self: 'Selbstreflexion' }, title: (kind: string, y: string) => `${kind} ${y}`,
+    development: 'Entwicklungsfelder', checks: 'Zielvorstellungen', sharedOn: (when: string) => `Freigegeben am ${when}`, readOn: (when: string) => `Gelesen und besprochen am ${when}`,
+    ack: 'Gelesen und besprochen', ackDone: 'Danke. Deine Führungskraft sieht, dass du die Beurteilung gelesen hast.', ackFailed: 'Das hat nicht geklappt. Bitte versuch es erneut.',
+    selfOf: (name: string, y: string) => `Selbstreflexion ${y} von ${name}`, noSelf: 'Für dieses Jahr liegt keine digitale Selbstreflexion vor.', draftNote: 'Entwurf: noch nicht abgeschickt.',
+  },
   common: { loading: 'Lädt …', back: 'Zurück', open: 'Öffnen', oldApp: 'Zur bisherigen App' },
 }
 

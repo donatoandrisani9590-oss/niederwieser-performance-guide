@@ -2,9 +2,9 @@
 import { useState } from 'react'
 import { useAuth } from '@/features/auth/auth'
 import type { TeamMember } from '@/data/team'
-import { addMember, clearSchedule, saveMemberEmail, setMeeting, setSchedule, shareReview } from '@/data/members'
-import { isEmail } from '@/domain/memberActions'
-import type { MemberStatus } from '@/domain/placement'
+import { addMember, clearSchedule, removeMember, saveMemberEmail, setMeeting, setSchedule, shareReview, shareWithManager, unshareManager } from '@/data/members'
+import { isEmail, nameConfirmed } from '@/domain/memberActions'
+import type { AppraisalDoc, MemberStatus } from '@/domain/placement'
 import { useTexts } from '@/i18n'
 import { Button } from '@/ui/components/Button'
 import { Menu, type MenuItem } from '@/ui/components/Menu'
@@ -52,11 +52,11 @@ export function AddMember() {
   )
 }
 
-export function RowActions({ m, s, year }: { m: TeamMember; s: MemberStatus; year: string }) {
+export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatus; year: string; docs: AppraisalDoc[] }) {
   const t = useTexts()
   const a = t.teamActions
   const { user } = useAuth()
-  const [dialog, setDialog] = useState<null | 'schedule' | 'email' | 'share' | 'unshare'>(null)
+  const [dialog, setDialog] = useState<null | 'schedule' | 'email' | 'share' | 'unshare' | 'shareMgr' | 'remove'>(null)
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
   const name = String(m.name || '')
@@ -88,6 +88,31 @@ export function RowActions({ m, s, year }: { m: TeamMember; s: MemberStatus; yea
     items.push(shared
       ? { label: a.unshare, icon: 'lock', separatorBefore: true, onSelect: () => setDialog('unshare') }
       : { label: a.share, icon: 'eye', separatorBefore: true, disabled: !ready || !String(m.email || '').trim(), title: !ready ? a.shareNeedsDone : !String(m.email || '').trim() ? a.shareNeedsEmail(name) : undefined, onSelect: () => setDialog('share') })
+  }
+
+  // Mit einer zweiten Führungskraft teilen (nur die eigene Führungskraft), geteilte Person aus der Ansicht nehmen, entfernen
+  const sharedList = (Array.isArray(m.sharedWith) ? m.sharedWith : []) as string[]
+  if (!m.shared) {
+    items.push({ label: a.shareMgr, icon: 'user-plus', separatorBefore: true, onSelect: () => { setValue(''); setDialog('shareMgr') } })
+    items.push({ label: a.remove, icon: 'trash', danger: true, separatorBefore: true, onSelect: () => { setValue(''); setDialog('remove') } })
+  }
+  // Eine geteilte Person aus der eigenen Ansicht zu nehmen ändert die Teilen-Liste; die gehört nach den Regeln der
+  // Führungskraft der Person und HR. Deshalb gibt es diese Aktion hier nicht.
+  const remove = async () => {
+    if (!user) return
+    setBusy(true)
+    try {
+      // Sicherungsdatei (nur Download, ändert nichts)
+      try {
+        const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), member: m, appraisals: docs }, null, 2)], { type: 'application/json' })
+        const link = document.createElement('a')
+        link.href = URL.createObjectURL(blob)
+        link.download = `Sicherung_${String(m.name || m.id).replace(/[^\wäöüÄÖÜß-]+/g, '_')}_${new Date().toISOString().slice(0, 10)}.json`
+        document.body.appendChild(link); link.click(); link.remove()
+      } catch (err) { console.warn('Sicherung konnte nicht erstellt werden', err) }
+      await removeMember(m, user)
+      toast(a.removeDone(name)); setDialog(null)
+    } catch { toast(a.removeFailed, 'error') } finally { setBusy(false) }
   }
 
   const parsed = value ? new Date(value) : null
@@ -123,6 +148,38 @@ export function RowActions({ m, s, year }: { m: TeamMember; s: MemberStatus; yea
         <Modal title={a.unshareTitle} onClose={() => setDialog(null)} busy={busy}>
           <p className="text-sm text-ink">{a.unshareText(name)}</p>
           <DialogButtons danger okLabel={a.unshare} okDisabled={busy} onOk={() => run(() => shareReview(m, review, false, user!), a.unshared)} onCancel={() => setDialog(null)} />
+        </Modal>
+      )}
+      {dialog === 'shareMgr' && (
+        <Modal title={a.shareMgrTitle(name)} onClose={() => setDialog(null)} busy={busy}>
+          <p className="mb-3 text-sm text-ink">{a.shareMgrText}</p>
+          <label htmlFor={`mgr-${m.id}`} className="dlg-label">{a.shareMgrLabel}</label>
+          <input id={`mgr-${m.id}`} type="email" className="dlg-input w-full" value={value} onChange={(e) => setValue(e.target.value)} />
+          {sharedList.length > 0 && (
+            <div className="mt-3">
+              <div className="dlg-label">{a.sharedWith}</div>
+              <ul className="divide-y divide-line rounded-lg border border-line">
+                {sharedList.map((mail) => (
+                  <li key={mail} className="flex items-center justify-between gap-2 px-3 py-1.5 text-sm text-ink">
+                    <span className="min-w-0 truncate">{mail}</span>
+                    <Button variant="ghost" size="sm" icon="x" iconOnly aria-label={a.shareMgrStop(mail)} title={a.shareMgrStop(mail)} disabled={busy} onClick={() => run(() => unshareManager(m, mail), a.shareMgrStopped(mail))} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <DialogButtons okLabel={a.shareMgrOk} okDisabled={!isEmail(mail) || busy}
+            onOk={async () => { if (!user) return; setBusy(true); try { const ok = await shareWithManager(m, mail, user); toast(ok ? a.shareMgrDone(name, mail) : a.shareMgrAlready, ok ? 'success' : 'info'); if (ok) setDialog(null) } catch { toast(a.failed, 'error') } finally { setBusy(false) } }}
+            onCancel={() => setDialog(null)} />
+        </Modal>
+      )}
+      {dialog === 'remove' && (
+        <Modal title={a.removeTitle(name)} onClose={() => setDialog(null)} busy={busy}>
+          <p className="text-sm text-ink">{a.removeText(name, docs.length)}</p>
+          <p className="mt-2 text-sm text-ink-60">{a.removeNote}</p>
+          <label htmlFor={`rm-${m.id}`} className="dlg-label mt-3">{a.removeLabel(name)}</label>
+          <input id={`rm-${m.id}`} className="dlg-input w-full" value={value} onChange={(e) => setValue(e.target.value)} autoComplete="off" />
+          <DialogButtons danger okLabel={a.removeOk} okDisabled={!nameConfirmed(value, m.name) || busy} onOk={remove} onCancel={() => setDialog(null)} />
         </Modal>
       )}
     </>

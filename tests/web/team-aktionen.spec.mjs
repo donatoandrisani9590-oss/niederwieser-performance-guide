@@ -130,3 +130,65 @@ test('Geteilte Mitarbeiterin: keine Freigabe durch die zweite Führungskraft; Ha
   await expect(page.getByRole('menuitem', { name: 'Beurteilung freigeben' })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
+
+test('Mit einer zweiten Führungskraft teilen und das Teilen beenden; die geteilte Führungskraft kann die Teilen-Liste nicht ändern', async ({ page }) => {
+  await openTeam(page, USERS.managerA);
+  await menu(page, 'tm-emil', 'Emil Probe', 'Mit Führungskraft teilen');
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('E-Mail-Adresse der Führungskraft').fill('Test.FK.Bernd@niederwiesergroup.com');
+  await dialog.getByRole('button', { name: 'Teilen', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'ist jetzt mit test.fk.bernd@niederwiesergroup.com geteilt' })).toBeVisible();
+  await expect.poll(async () => (await readDoc('teamMembers/tm-emil')).sharedWith).toEqual([USERS.managerB.email]);
+  // Frieda ist mit Anna geteilt: Die Teilen-Liste gehört Friedas Führungskraft, Anna kann sie nicht ändern
+  await row(page, 'tm-frieda').getByRole('button', { name: 'Aktionen für Frieda Geteilt' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Termin planen' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: /entfernen|teilen/i })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  // Anna beendet das Teilen von Emil wieder und teilt erneut
+  await menu(page, 'tm-emil', 'Emil Probe', 'Mit Führungskraft teilen');
+  await page.getByRole('dialog').getByRole('button', { name: `Teilen mit ${USERS.managerB.email} beenden` }).click();
+  await expect.poll(async () => (await readDoc('teamMembers/tm-emil')).sharedWith).toEqual([]);
+  await menu(page, 'tm-emil', 'Emil Probe', 'Mit Führungskraft teilen');
+  await page.getByRole('dialog').getByLabel('E-Mail-Adresse der Führungskraft').fill(USERS.managerB.email);
+  await page.getByRole('dialog').getByRole('button', { name: 'Teilen', exact: true }).click();
+  await expect.poll(async () => (await readDoc('teamMembers/tm-emil')).sharedWith).toEqual([USERS.managerB.email]);
+
+  // Bernd sieht Emil jetzt als geteilt
+  await page.getByRole('button', { name: 'Abmelden' }).click();
+  await expect(page).toHaveURL(/\/anmelden$/);
+  await openTeam(page, USERS.managerB);
+  await expect(row(page, 'tm-emil').locator('th')).toContainText('Geteilt');
+  await expect(page.getByTestId('team-table').locator('tbody tr')).toHaveCount(2);
+});
+
+test('Mitarbeiter entfernen: Name eintippen, Sicherungsdatei, erst Papierkorb, dann löschen; fremde Unterlagen bleiben', async ({ page }) => {
+  await openTeam(page, USERS.managerA);
+  const docsBefore = (await listDocs('teamAppraisals')).map((d) => d.name.split('/').pop());
+  const davids = docsBefore.filter((id) => id.startsWith('ap-david'));
+  expect(davids.length).toBeGreaterThan(2);
+  await menu(page, 'tm-david', 'David Muster', 'Mitarbeiter entfernen');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText(`David Muster und alle ${davids.length} Unterlagen`);
+  await expect(dialog.getByRole('button', { name: 'In den Papierkorb' })).toBeDisabled();
+  await dialog.getByLabel(/Zum Bestätigen den Namen eintippen/).fill('David');
+  await expect(dialog.getByRole('button', { name: 'In den Papierkorb' })).toBeDisabled();
+  await dialog.getByLabel(/Zum Bestätigen den Namen eintippen/).fill('david muster');
+  const download = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'In den Papierkorb' }).click();
+  expect((await download).suggestedFilename()).toMatch(/^Sicherung_David_Muster_\d{4}-\d{2}-\d{2}\.json$/);
+  await expect(page.getByRole('status').filter({ hasText: 'David Muster ist im Papierkorb' })).toBeVisible();
+  await expect(page.getByTestId('team-table').locator('tbody tr')).toHaveCount(3);
+
+  await expect.poll(async () => await readDoc('teamMembers/tm-david')).toBeNull();
+  const after = (await listDocs('teamAppraisals')).map((d) => d.name.split('/').pop());
+  expect(after.filter((id) => id.startsWith('ap-david'))).toEqual([]);
+  expect(after.length).toBe(docsBefore.length - davids.length); // nichts anderes ist verschwunden
+  const trash = await listDocs('trash');
+  expect(trash).toHaveLength(1);
+  const head = await readDoc('trash/' + trash[0].name.split('/').pop());
+  expect([head.kind, head.status, head.memberId, head.memberName, head.appraisalCount, head.member.name, head.member.accessCode, head.deletedBy, head.restoredAt])
+    .toEqual(['teamMember', 'complete', 'tm-david', 'David Muster', davids.length, 'David Muster', 'CODE-tm-david', USERS.managerA.email, null]);
+  const items = (await listDocs(`trash/${trash[0].name.split('/').pop()}/items`)).map((d) => d.name.split('/').pop()).sort();
+  expect(items).toEqual(davids.slice().sort());
+  void PREV_YEAR;
+});

@@ -11,7 +11,7 @@ nicht gebaut.
 |---|---|---|---|---|
 | 1 | Rahmen | Seitenleiste, Handy-Menü, Sprache DE/IT/EN | fertig | Wegweiser statt „Zurück/Start“ |
 | 2 | Rahmen | Fehlerseite, Meldungen, einheitlicher Dialog | teilweise | Offline-Hinweis fehlt |
-| 3 | Rahmen | HR-Copilot | offen | Entscheidung offen, ob er übernommen wird |
+| 3 | Rahmen | HR-Copilot | zurückgestellt | Entscheidung des Auftraggebers vom 29.11.2026: später, nicht jetzt |
 | 4 | Anmeldung | Anmelden, Passwort vergessen, Abmelden, Sitzung bleibt | teilweise | Registrieren mit E-Mail-Bestätigung und Sperrseiten fehlen |
 | 5 | Start | Stand des Jahres, offene Punkte mit Direktaktion | fertig | „Jetzt dran“ führt zum Team bzw. zur Selbstreflexion |
 | 6 | Team | Mitarbeiter anlegen | teilweise | anlegen ja; die Nachfrage bei gleichem Namen fehlt |
@@ -20,17 +20,17 @@ nicht gebaut.
 | 9 | Team | Selbstreflexion einladen (Link, Versand, Erinnern) | teilweise | Link kopieren ja; Versand-Dialog und Erinnern fehlen |
 | 10 | Team | Selbstreflexion ansehen, PDF | fertig | Druck über den Browser |
 | 11 | Team | Termin planen, Gespräch geführt, Zielgespräch geführt | fertig | je Jahr; ein Haken aus einem anderen Jahr bleibt erhalten |
-| 12 | Team | Mit Führungskraft teilen | teilweise | geteilte Mitarbeiter werden gezeigt; teilen selbst fehlt |
+| 12 | Team | Mit Führungskraft teilen | fertig | teilen und beenden durch die eigene Führungskraft; die geteilte Führungskraft kann sich nicht selbst austragen (die vorgeschlagenen Regeln lassen das nicht zu) |
 | 13 | Team | PDF hochladen, ansehen, ersetzen, löschen | offen | Status „Als PDF“ wird gezeigt |
 | 14 | Team | E-Mail ergänzen | fertig | |
-| 15 | Team | Mitarbeiter entfernen (Papierkorb) | offen | |
+| 15 | Team | Mitarbeiter entfernen (Papierkorb) | fertig | Name eintippen, Sicherungsdatei, erst Papierkorb, dann löschen; strenger als bisher: ohne Papierkorb wird nichts gelöscht |
 | 16 | Team | Mit Mitarbeiter teilen (Freigabe der Beurteilung) | teilweise | einzeln freigeben und zurücknehmen ja; Sammel-Freigabe durch HR fehlt |
 | 17 | Beurteilung | Ziele, Kompetenzen mit Ankern, GPS, Entwicklung, Karriere, Feedback | teilweise | Bonus-Berechnung je Ziel und „Wünsche für das kommende Jahr“ fehlen im Bogen (Werte bleiben erhalten) |
 | 18 | Beurteilung | Ziele übernehmen, Selbstreflexion daneben | teilweise | Stufen und Kommentare daneben ja; Abweichungs-Hinweise fehlen |
 | 19 | Beurteilung | Entwurf, Abschließen mit Prüfung, Versionsverlauf, PDF | teilweise | Verlauf wird geschrieben; Ansicht alter Fassungen und Begründung bei HR-Änderung fehlen |
 | 20 | Zielvereinbarung | Ziele, Entwicklungsziele, Bonus, Entwurf/Abschließen | teilweise | SMART-Hinweise und Übernahme von Maßnahmen aus der Beurteilung fehlen |
 | 21 | Selbstreflexion | eigener Bogen, Auto-Save, Abschicken | fertig | in „Mein Bereich“, mit Übernahme der vereinbarten Ziele |
-| 22 | Mitarbeiter-Link | Bogen ohne Konto über Zugangscode | teilweise | Bogen, Auto-Save und Abschicken ja; Adresse ist `/s?accessCode=…`, die bisherigen Links (`/?accessCode=…`) müssen bei der Ablösung dorthin führen; Willkommensseite fehlt |
+| 22 | Mitarbeiter-Link | Bogen ohne Konto über Zugangscode | teilweise | Bogen, Auto-Save und Abschicken ja; Adresse ist `/s?accessCode=…`, alte Links (`/?accessCode=…`) werden nicht umgeleitet (Entscheidung vom 29.11.2026: für 2026 ist nichts versendet, 2025 ist abgeschlossen); Willkommensseite fehlt |
 | 23 | Wartende Selbstreflexionen | Übernahme über die Adresse der Führungskraft | offen | Abschicken an eine Adresse ist fertig, das Übernehmen fehlt |
 | 24 | Kalibrierung | Kennzahlen, Heatmap, Warnungen | teilweise | Kennzahlen, Verteilung, Stufen je Kompetenz und Hinweise ja; Sortierung und Peer-Learning fehlen |
 | 25 | HR | Übersicht: Jahresfilter, Liste mit Suche/Filter, Ansehen, Bearbeiten | teilweise | Stand je Führungskraft und Liste ja; Kennzahlen, Löschen, CSV und Drucken fehlen |

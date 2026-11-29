@@ -1,7 +1,7 @@
 process.env.TZ = 'Europe/Rome'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { emailUpdate, isEmail, meetingUpdate, newAccessCode, newMemberDoc, scheduleClear, scheduleUpdate, shareUpdate } from './memberActions.ts'
+import { nameConfirmed, shareWithManagerUpdate, trashHead, unshareManagerUpdate, emailUpdate, isEmail, meetingUpdate, newAccessCode, newMemberDoc, scheduleClear, scheduleUpdate, shareUpdate } from './memberActions.ts'
 
 const NOW = new Date('2026-11-29T10:00:00.000Z')
 
@@ -34,4 +34,14 @@ test('Freigeben: Lese-Fassung ohne Verlauf; Zurücknehmen löscht nichts', () =>
   const s = shareUpdate({ id: 'm', email: 'D.Muster@X.de' }, doc, true, 'a@x', NOW)
   assert.deepEqual(s, { sharedWithEmployee: true, sharedWithEmployeeAt: NOW.toISOString(), sharedWithEmployeeBy: 'a@x', sharedEmployeeEmail: 'd.muster@x.de', sharedSnapshot: { type: 'review', status: 'completed', gpsScore: 3.4, formData: { strengths1: 'x' } } })
   assert.deepEqual(shareUpdate({ id: 'm' }, doc, false, 'a@x', NOW), { sharedWithEmployee: false, sharedRevokedAt: NOW.toISOString(), sharedRevokedBy: 'a@x' })
+})
+
+test('Teilen mit einer zweiten Führungskraft, Papierkorb-Kopf, Namensbestätigung', () => {
+  assert.deepEqual(shareWithManagerUpdate({ id: 'm' }, 'Bernd@X.de', 'anna@x.de'), { sharedWith: ['bernd@x.de'], ownerEmail: 'anna@x.de' })
+  assert.deepEqual(shareWithManagerUpdate({ id: 'm', sharedWith: ['c@x.de'], ownerEmail: 'alt@x.de' }, 'bernd@x.de', 'anna@x.de'), { sharedWith: ['c@x.de', 'bernd@x.de'] })
+  assert.equal(shareWithManagerUpdate({ id: 'm', sharedWith: ['Bernd@x.de'] }, 'bernd@X.de', 'a'), null)
+  assert.deepEqual(unshareManagerUpdate({ id: 'm', sharedWith: ['Bernd@x.de', 'c@x.de'] }, 'bernd@x.de'), { sharedWith: ['c@x.de'] })
+  assert.deepEqual(trashHead('m1', { name: 'Clara', userId: 'A' }, 3, { uid: 'A', email: 'anna@x.de' }, NOW),
+    { kind: 'teamMember', status: 'pending', memberId: 'm1', memberName: 'Clara', member: { name: 'Clara', userId: 'A' }, appraisalCount: 3, deletedAt: NOW.toISOString(), deletedBy: 'anna@x.de', deletedByUid: 'A', restoredAt: null })
+  assert.deepEqual([nameConfirmed(' clara beispiel ', 'Clara Beispiel'), nameConfirmed('Clara', 'Clara Beispiel'), nameConfirmed('', '')], [true, false, false])
 })

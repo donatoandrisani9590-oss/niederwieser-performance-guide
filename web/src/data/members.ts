@@ -1,10 +1,10 @@
 'use client'
 // Schreibende Aktionen am Mitarbeiter-Eintrag und die Freigabe einer Beurteilung. Die Felder kommen aus
 // src/domain/memberActions.ts (dieselben wie in der bisherigen App).
-import { addDoc, collection, doc, updateDoc } from 'firebase/firestore'
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore'
 import { firebase } from './firebase'
 import { displayNameOf } from '@/domain/documents'
-import { emailUpdate, meetingUpdate, newAccessCode, newMemberDoc, scheduleClear, scheduleUpdate, shareUpdate } from '@/domain/memberActions'
+import { shareWithManagerUpdate, trashHead, unshareManagerUpdate, emailUpdate, meetingUpdate, newAccessCode, newMemberDoc, scheduleClear, scheduleUpdate, shareUpdate } from '@/domain/memberActions'
 import type { AppraisalDoc, MemberDoc } from '@/domain/placement'
 
 type Who = { uid: string; email?: string | null; displayName?: string | null }
@@ -27,4 +27,37 @@ export async function saveMemberEmail(m: MemberDoc, email: string, user: Who) {
 export async function shareReview(m: MemberDoc, review: AppraisalDoc, share: boolean, user: Who) {
   await updateDoc(doc(firebase().db, 'teamAppraisals', review.id), shareUpdate(m, review, share, user.email || ''))
   await audit(user, { action: share ? 'share_with_employee' : 'unshare_with_employee', target: review.id, employeeId: m.id, docType: review.type || 'review' })
+}
+
+/** Mit einer zweiten Führungskraft teilen. Gibt false zurück, wenn schon geteilt. */
+export async function shareWithManager(m: MemberDoc, email: string, user: Who): Promise<boolean> {
+  const update = shareWithManagerUpdate(m, email, user.email)
+  if (!update) return false
+  await updateDoc(member(m.id), update)
+  return true
+}
+export const unshareManager = (m: MemberDoc, email: string) => updateDoc(member(m.id), unshareManagerUpdate(m, email))
+
+/**
+ * Mitarbeiter entfernen: erst vollständig in den Papierkorb, dann löschen (HR kann wiederherstellen).
+ * Strenger als die bisherige App: Lässt sich der Papierkorb nicht vollständig schreiben, wird NICHTS gelöscht.
+ * Gibt die Sicherung (Eintrag und Unterlagen) zurück, damit die Oberfläche sie als Datei anbieten kann.
+ */
+export async function removeMember(m: MemberDoc, user: Who): Promise<{ count: number }> {
+  const { db } = firebase()
+  const snap = await getDoc(member(m.id))
+  if (!snap.exists()) throw new Error('Mitarbeiter-Eintrag nicht gefunden')
+  // dieselbe Auswahl wie bisher: die eigenen Unterlagen zu dieser Person
+  const docs = (await getDocs(query(collection(db, 'teamAppraisals'), where('userId', '==', user.uid), where('employeeId', '==', m.id)))).docs
+  const trash = doc(collection(db, 'trash'))
+  await setDoc(trash, trashHead(m.id, snap.data(), docs.length, user))
+  for (const d of docs) await setDoc(doc(db, 'trash', trash.id, 'items', d.id), { data: d.data() })
+  await updateDoc(trash, { status: 'complete' })
+  await audit(user, { action: 'member_trashed', target: 'trash/' + trash.id, employeeId: m.id, count: docs.length })
+  // erst jetzt löschen
+  await deleteDoc(member(m.id))
+  const batch = writeBatch(db)
+  docs.forEach((d) => batch.delete(d.ref))
+  await batch.commit()
+  return { count: docs.length }
 }

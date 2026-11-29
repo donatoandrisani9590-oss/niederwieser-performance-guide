@@ -72,37 +72,43 @@ const DIALOG_BRIDGE = `
   }))).observe(document, { childList: true, subtree: true });
 })();`;
 
+// Richtet eine Seite für die bisherige App ein (lokale CDN-Dateien, Emulator, Dialog-Brücke, Sperre echter Server).
+// Eigene Funktion, damit auch die Tests der neuen App die bisherige App öffnen können (gleiche Unterlage in beiden Apps).
+export async function prepareOldApp(page, blockedRequests, consoleErrors) {
+  await page.addInitScript(EMULATOR_PATCH);
+  await page.exposeFunction('__nwDialogDecide', (kind, text, defaultValue) => new Promise((resolve) => {
+  if (manual.has(page)) return resolve({ manual: true });
+  const listeners = page.listeners('dialog');
+  if (!listeners.length) return resolve({ accept: false }); // wie der Browser: ohne Listener abbrechen
+  let settled = false;
+  const settle = (v) => { if (!settled) { settled = true; resolve(v); } };
+  const fake = {
+    type: () => kind, message: () => text, defaultValue: () => defaultValue || '', page: () => page,
+    accept: async (value) => settle({ accept: true, value: value == null ? null : String(value) }),
+    dismiss: async () => settle({ accept: false }),
+  };
+  for (const l of listeners) { try { l(fake); } catch (e) { /* Listener-Fehler nicht in die Seite tragen */ } }
+  }));
+  await page.addInitScript(DIALOG_BRIDGE);
+  await page.route('**/*', (route) => {
+  const url = route.request().url();
+  const u = new URL(url);
+  if (u.hostname === '127.0.0.1' || u.hostname === 'localhost') return route.continue();
+  const hit = CDN[url.split('?')[0]];
+  if (hit) return route.fulfill({ status: 200, contentType: hit[1], body: body(hit[0]), headers: { 'access-control-allow-origin': '*' } });
+  blockedRequests.push(url);
+  return route.abort('blockedbyclient');
+  });
+  page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
+  page.on('pageerror', (e) => consoleErrors.push('pageerror: ' + e.message));
+  page.on('dialog', (d) => d.dismiss().catch(() => {}));
+}
+
 export const test = base.extend({
   blockedRequests: async ({}, use) => { await use([]); },
   consoleErrors: async ({}, use) => { await use([]); },
   page: async ({ page, blockedRequests, consoleErrors }, use) => {
-    await page.addInitScript(EMULATOR_PATCH);
-    await page.exposeFunction('__nwDialogDecide', (kind, text, defaultValue) => new Promise((resolve) => {
-      if (manual.has(page)) return resolve({ manual: true });
-      const listeners = page.listeners('dialog');
-      if (!listeners.length) return resolve({ accept: false }); // wie der Browser: ohne Listener abbrechen
-      let settled = false;
-      const settle = (v) => { if (!settled) { settled = true; resolve(v); } };
-      const fake = {
-        type: () => kind, message: () => text, defaultValue: () => defaultValue || '', page: () => page,
-        accept: async (value) => settle({ accept: true, value: value == null ? null : String(value) }),
-        dismiss: async () => settle({ accept: false }),
-      };
-      for (const l of listeners) { try { l(fake); } catch (e) { /* Listener-Fehler nicht in die Seite tragen */ } }
-    }));
-    await page.addInitScript(DIALOG_BRIDGE);
-    await page.route('**/*', (route) => {
-      const url = route.request().url();
-      const u = new URL(url);
-      if (u.hostname === '127.0.0.1' || u.hostname === 'localhost') return route.continue();
-      const hit = CDN[url.split('?')[0]];
-      if (hit) return route.fulfill({ status: 200, contentType: hit[1], body: body(hit[0]), headers: { 'access-control-allow-origin': '*' } });
-      blockedRequests.push(url);
-      return route.abort('blockedbyclient');
-    });
-    page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
-    page.on('pageerror', (e) => consoleErrors.push('pageerror: ' + e.message));
-    page.on('dialog', (d) => d.dismiss().catch(() => {}));
+    await prepareOldApp(page, blockedRequests, consoleErrors);
     await use(page);
     // Harte Sicherung: Niemals echte Firebase-/Google-Server erreicht
     const prod = blockedRequests.filter((x) => /googleapis\.com|firebaseio\.com|firebaseapp\.com|cloudfunctions\.net|firebasestorage/.test(x));

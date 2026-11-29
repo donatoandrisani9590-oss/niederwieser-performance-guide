@@ -16,11 +16,19 @@ export default defineConfig({
     locale: 'de-DE',
     launchOptions: { executablePath: process.env.PW_CHROMIUM || undefined },
   },
-  webServer: {
-    // Ohne NEXT_PUBLIC_NW_BACKEND=live verbindet sich die App nur mit dem Emulator
-    command: 'cd ../web && npm run build && npx next start -H 127.0.0.1 -p 5174',
-    url: 'http://127.0.0.1:5174/anmelden',
-    reuseExistingServer: true,
-    timeout: 240_000,
-  },
+  webServer: [
+    {
+      // Ohne NEXT_PUBLIC_NW_BACKEND=live verbindet sich die App nur mit dem Emulator
+      command: 'cd ../web && npm run build && npx next start -H 127.0.0.1 -p 5174',
+      url: 'http://127.0.0.1:5174/anmelden',
+      reuseExistingServer: true,
+      timeout: 240_000,
+    },
+    {
+      // Die bisherige App: Tests prüfen, dass eine Unterlage aus der neuen App dort richtig erscheint (und umgekehrt)
+      command: 'python3 -m http.server 5173 --bind 127.0.0.1 --directory ..',
+      url: 'http://127.0.0.1:5173/index.html',
+      reuseExistingServer: true,
+    },
+  ],
 });

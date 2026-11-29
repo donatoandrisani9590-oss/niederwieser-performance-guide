@@ -10,7 +10,7 @@ export function navEntries(t: Texts): NavEntry[] {
   return [
     { href: '/', label: t.nav.start, icon: 'home', roles: all, stage: 0, text: '' },
     { href: '/ich', label: t.nav.me, icon: 'user', roles: all, stage: 1, text: t.areas.me.text },
-    { href: '/team', label: t.nav.team, icon: 'users', roles: all, stage: 1, text: t.areas.team.text },
+    { href: '/team', label: t.nav.team, icon: 'users', roles: all, stage: 0, text: t.areas.team.text },
     { href: '/hr', label: t.nav.hr, icon: 'building', roles: ['hr'], stage: 3, text: t.areas.hr.text },
     { href: '/gehalt', label: t.nav.salary, icon: 'table', roles: ['hr'], stage: 3, text: t.areas.salary.text },
     { href: '/wissen', label: t.nav.knowledge, icon: 'info', roles: all, stage: 0, text: t.areas.knowledge.text },

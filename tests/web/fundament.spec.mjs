@@ -1,37 +1,6 @@
 // Neue App, Etappe 0 (Fundament): Anmeldung, Hülle, Startseite, Erklärseite. Plan: docs/konzept/NEXT-APP-PLAN.md.
 // Nur Emulator und Testdaten; Anfragen an echte Firebase-Server werden abgebrochen und gezählt.
-import { test as base, expect } from '@playwright/test';
-import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
-import { seed, USERS } from '../e2e/seed.mjs';
-
-const require = createRequire(import.meta.url);
-const axeSrc = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
-
-const test = base.extend({
-  // Schutz: Die neue App darf im Test nie mit echten Servern sprechen
-  guard: [async ({ page }, use) => {
-    const real = [], errors = [];
-    // nach Rechnername, nicht nach Adresse: Der Emulator führt „googleapis.com“ im Pfad
-    await page.route((url) => /(^|\.)(googleapis\.com|firebaseio\.com|firebaseapp\.com|firebasestorage\.app)$/.test(url.hostname), (r) => { real.push(r.request().url()); return r.abort(); });
-    page.on('pageerror', (e) => errors.push(String(e)));
-    page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|auth\/|400 \(Bad Request\)/.test(m.text())) errors.push(m.text()); });
-    await use({ real, errors });
-    expect(real, 'Anfragen an echte Firebase-Server').toEqual([]);
-  }, { auto: true }],
-});
-
-const nav = (page) => page.getByRole('navigation', { name: 'Hauptnavigation' });
-const crumbs = (page) => page.getByTestId('crumbs');
-async function login(page, user) {
-  await page.goto('/anmelden');
-  await page.getByLabel('E-Mail-Adresse').fill(user.email);
-  await page.getByLabel('Passwort').fill(user.password);
-  await page.getByRole('button', { name: 'Anmelden' }).click();
-  // Startseite steht (die Konto-Karte ist am Handy im Menü eingeklappt, deshalb die Begrüßung)
-  await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toContainText('Hallo', { timeout: 15000 });
-}
-const axe = async (page) => { await page.addScriptTag({ content: axeSrc }); return page.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map((v) => v.id + ': ' + v.nodes.length)); };
+import { test, expect, seed, USERS, nav, crumbs, login, axe } from './helpers.mjs';
 
 test.beforeEach(async () => { await seed(); });
 

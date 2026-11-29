@@ -75,6 +75,21 @@ export const de = {
     levelNames: ['Nicht erreicht', 'Teilweise erreicht', 'Erreicht', 'Übertroffen', 'Herausragend'],
     yourLevel: 'Dein Beispiel',
   },
+  team: {
+    title: 'Mein Team', count: (n: number) => (n === 1 ? '1 Mitarbeiter' : `${n} Mitarbeiter`), year: 'Jahr', yearOf: (y: string) => `Jahr ${y}`,
+    progress: 'Fortschritt des Teams', caption: (y: string) => `Stand je Mitarbeiter im Jahr ${y}`,
+    cols: { name: 'Mitarbeiter', self: 'Selbstreflexion', review: 'Beurteilung', meeting: 'Gespräch', goals: (y: string) => `Zielvereinbarung ${y}`, next: 'Nächster Schritt' },
+    state: { open: 'Offen', draft: 'Entwurf', selfDone: 'Eingereicht', reviewDone: 'Abgeschlossen', goalsDone: 'Vereinbart', pdf: 'Als PDF', meetingDone: 'Geführt', planned: (d: string) => `Termin ${d}` },
+    gps: 'GPS', shared: 'Geteilt', sharedHint: 'Diese Person gehört zum Team einer anderen Führungskraft und wurde mit dir geteilt.',
+    next: {
+      self: 'Selbstreflexion anfordern', reviewStart: 'Beurteilung beginnen', reviewFinish: 'Beurteilung abschließen', meeting: 'Gespräch führen',
+      goalsStart: (y: string) => `Ziele für ${y} vereinbaren`, goalsFinish: 'Zielvereinbarung abschließen', done: 'Alles erledigt',
+    },
+    stats: { reviews: 'Beurteilungen abgeschlossen', selfs: 'Selbstreflexionen da', goals: (y: string) => `Ziele ${y} vereinbart`, avg: 'GPS im Schnitt', of: (n: number) => `von ${n}` },
+    emptyTitle: 'Du hast noch kein Team', emptyHint: 'Sobald dir Mitarbeiter zugeordnet sind, siehst du hier, wer wie weit ist.',
+    errorTitle: 'Das Team konnte nicht geladen werden', errorHint: 'Prüfe deine Verbindung und lade die Seite neu.',
+    readOnly: 'Hier siehst du den Stand. Bearbeiten kannst du die Unterlagen vorerst weiter in der bisherigen App; beide zeigen dieselben Daten.',
+  },
   common: { loading: 'Lädt …', back: 'Zurück', open: 'Öffnen', oldApp: 'Zur bisherigen App' },
 }
 

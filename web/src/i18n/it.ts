@@ -132,7 +132,7 @@ export const it: Texts = {
   team: {
     title: 'Il mio team', count: (n: number) => (n === 1 ? '1 collaboratore' : `${n} collaboratori`), year: 'Anno', yearOf: (y: string) => `Anno ${y}`,
     progress: 'Avanzamento del team', caption: (y: string) => `Stato per collaboratore nell’anno ${y}`,
-    cols: { name: 'Collaboratore', self: 'Autovalutazione', review: 'Valutazione', meeting: 'Colloquio', goals: (y: string) => `Obiettivi ${y}`, next: 'Prossimo passo' },
+    cols: { name: 'Collaboratore', self: 'Autovalutazione', review: 'Valutazione', meeting: 'Colloquio', goals: (y: string) => `Obiettivi ${y}`, next: 'Prossimo passo', actions: 'Azioni' },
     state: { open: 'Aperto', draft: 'Bozza', selfDone: 'Inviata', reviewDone: 'Conclusa', goalsDone: 'Concordati', pdf: 'In PDF', meetingDone: 'Svolto', planned: (d: string) => `Data ${d}` },
     gps: 'GPS', shared: 'Condiviso', sharedHint: 'Questa persona appartiene al team di un altro responsabile ed è stata condivisa con te.',
     next: {
@@ -142,7 +142,7 @@ export const it: Texts = {
     stats: { reviews: 'Valutazioni concluse', selfs: 'Autovalutazioni presenti', goals: (y: string) => `Obiettivi ${y} concordati`, avg: 'GPS medio', of: (n: number) => `su ${n}` },
     emptyTitle: 'Non hai ancora un team', emptyHint: 'Non appena ti vengono assegnati dei collaboratori, qui vedi chi è a che punto.',
     errorTitle: 'Impossibile caricare il team', errorHint: 'Controlla la connessione e ricarica la pagina.',
-    readOnly: 'Qui vedi lo stato. Per ora puoi modificare i documenti nell’app attuale; entrambe mostrano gli stessi dati.',
+    readOnly: 'Qui vedi lo stato. Un clic su uno stato apre il documento. Entrambe le app mostrano gli stessi dati.',
   },
   me: {
     title: 'La mia area', lead: 'I tuoi obiettivi, la tua autovalutazione e la tua valutazione, anno per anno.',
@@ -244,6 +244,19 @@ export const it: Texts = {
     development: 'Aree di sviluppo', checks: 'Aspirazioni', sharedOn: (when: string) => `Condivisa il ${when}`, readOn: (when: string) => `Letta e discussa il ${when}`,
     ack: 'Letta e discussa', ackDone: 'Grazie. Il tuo responsabile vede che hai letto la valutazione.', ackFailed: 'Non riuscito. Riprova.',
     selfOf: (name: string, y: string) => `Autovalutazione ${y} di ${name}`, noSelf: 'Per quest’anno non c’è un’autovalutazione digitale.', draftNote: 'Bozza: non ancora inviata.',
+  },
+  teamActions: {
+    add: 'Aggiungi collaboratore', name: 'Nome', position: 'Posizione', email: 'Indirizzo e-mail', addOk: 'Aggiungi', added: (n: string) => `${n} aggiunto`, needName: 'Inserisci nome e posizione.',
+    menu: (n: string) => `Azioni per ${n}`, failed: 'Salvataggio non riuscito. Riprova.',
+    schedule: 'Pianifica appuntamento', scheduleChange: 'Modifica appuntamento', scheduleTitle: (n: string) => `Appuntamento per ${n}`, scheduleLabel: 'Data e ora', scheduleSave: 'Salva appuntamento', scheduleDelete: 'Elimina appuntamento',
+    scheduled: (n: string) => `Appuntamento per ${n} salvato`, scheduleDeleted: 'Appuntamento eliminato. «Colloquio svolto» resta invariato.',
+    meetingDone: 'Colloquio svolto', meetingUndo: 'Colloquio non svolto', goalDone: 'Colloquio obiettivi svolto', goalUndo: 'Colloquio obiettivi non svolto',
+    meetingSaved: (n: string, y: string) => `Colloquio ${y} con ${n} segnato come svolto`, meetingRemoved: (n: string, y: string) => `Rimossa la nota «colloquio ${y} svolto» per ${n}`,
+    emailAdd: 'Aggiungi e-mail', emailTitle: (n: string) => `Indirizzo e-mail di ${n}`, emailSave: 'Salva', emailSaved: (n: string) => `E-mail di ${n} salvata`, emailInvalid: 'Indirizzo e-mail non valido.',
+    share: 'Condividi la valutazione', unshare: 'Annulla la condivisione', shareTitle: (n: string) => `Condividere la valutazione con ${n}?`,
+    shareText: (n: string) => `${n} vedrà una versione di sola lettura nella propria area. Le modifiche successive saranno visibili solo dopo una nuova condivisione. Puoi annullare in qualsiasi momento.`, shareOk: 'Condividi',
+    unshareTitle: 'Annullare la condivisione?', unshareText: (n: string) => `${n} non vedrà più la valutazione.`, shared: (n: string) => `Valutazione condivisa con ${n}`, unshared: 'Condivisione annullata',
+    shareNeedsEmail: (n: string) => `Per condividere serve un indirizzo e-mail per ${n}.`, shareNeedsDone: 'Prima concludi, poi condividi.', sharedChip: 'Condivisa',
   },
   common: { loading: 'Caricamento …', back: 'Indietro', open: 'Apri', oldApp: 'All’app attuale' },
 }

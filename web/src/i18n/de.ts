@@ -131,7 +131,7 @@ export const de = {
   team: {
     title: 'Mein Team', count: (n: number) => (n === 1 ? '1 Mitarbeiter' : `${n} Mitarbeiter`), year: 'Jahr', yearOf: (y: string) => `Jahr ${y}`,
     progress: 'Fortschritt des Teams', caption: (y: string) => `Stand je Mitarbeiter im Jahr ${y}`,
-    cols: { name: 'Mitarbeiter', self: 'Selbstreflexion', review: 'Beurteilung', meeting: 'Gespräch', goals: (y: string) => `Zielvereinbarung ${y}`, next: 'Nächster Schritt' },
+    cols: { name: 'Mitarbeiter', self: 'Selbstreflexion', review: 'Beurteilung', meeting: 'Gespräch', goals: (y: string) => `Zielvereinbarung ${y}`, next: 'Nächster Schritt', actions: 'Aktionen' },
     state: { open: 'Offen', draft: 'Entwurf', selfDone: 'Eingereicht', reviewDone: 'Abgeschlossen', goalsDone: 'Vereinbart', pdf: 'Als PDF', meetingDone: 'Geführt', planned: (d: string) => `Termin ${d}` },
     gps: 'GPS', shared: 'Geteilt', sharedHint: 'Diese Person gehört zum Team einer anderen Führungskraft und wurde mit dir geteilt.',
     next: {
@@ -141,7 +141,7 @@ export const de = {
     stats: { reviews: 'Beurteilungen abgeschlossen', selfs: 'Selbstreflexionen da', goals: (y: string) => `Ziele ${y} vereinbart`, avg: 'GPS im Schnitt', of: (n: number) => `von ${n}` },
     emptyTitle: 'Du hast noch kein Team', emptyHint: 'Sobald dir Mitarbeiter zugeordnet sind, siehst du hier, wer wie weit ist.',
     errorTitle: 'Das Team konnte nicht geladen werden', errorHint: 'Prüfe deine Verbindung und lade die Seite neu.',
-    readOnly: 'Hier siehst du den Stand. Bearbeiten kannst du die Unterlagen vorerst weiter in der bisherigen App; beide zeigen dieselben Daten.',
+    readOnly: 'Hier siehst du den Stand. Ein Klick auf einen Stand öffnet die Unterlage. Beide Apps zeigen dieselben Daten.',
   },
   me: {
     title: 'Mein Bereich', lead: 'Deine Ziele, deine Selbstreflexion und deine Beurteilung, Jahr für Jahr.',
@@ -243,6 +243,19 @@ export const de = {
     development: 'Entwicklungsfelder', checks: 'Zielvorstellungen', sharedOn: (when: string) => `Freigegeben am ${when}`, readOn: (when: string) => `Gelesen und besprochen am ${when}`,
     ack: 'Gelesen und besprochen', ackDone: 'Danke. Deine Führungskraft sieht, dass du die Beurteilung gelesen hast.', ackFailed: 'Das hat nicht geklappt. Bitte versuch es erneut.',
     selfOf: (name: string, y: string) => `Selbstreflexion ${y} von ${name}`, noSelf: 'Für dieses Jahr liegt keine digitale Selbstreflexion vor.', draftNote: 'Entwurf: noch nicht abgeschickt.',
+  },
+  teamActions: {
+    add: 'Mitarbeiter hinzufügen', name: 'Name', position: 'Position', email: 'E-Mail-Adresse', addOk: 'Hinzufügen', added: (n: string) => `${n} hinzugefügt`, needName: 'Bitte Name und Position eintragen.',
+    menu: (n: string) => `Aktionen für ${n}`, failed: 'Speichern fehlgeschlagen. Bitte versuch es erneut.',
+    schedule: 'Termin planen', scheduleChange: 'Termin ändern', scheduleTitle: (n: string) => `Gesprächstermin für ${n}`, scheduleLabel: 'Datum und Uhrzeit', scheduleSave: 'Termin speichern', scheduleDelete: 'Termin löschen',
+    scheduled: (n: string) => `Termin für ${n} gespeichert`, scheduleDeleted: 'Termin gelöscht. „Gespräch geführt“ bleibt unverändert.',
+    meetingDone: 'Gespräch geführt', meetingUndo: 'Gespräch doch nicht geführt', goalDone: 'Zielgespräch geführt', goalUndo: 'Zielgespräch doch nicht geführt',
+    meetingSaved: (n: string, y: string) => `Gespräch ${y} mit ${n} als geführt vermerkt`, meetingRemoved: (n: string, y: string) => `Vermerk „Gespräch ${y} geführt“ für ${n} entfernt`,
+    emailAdd: 'E-Mail ergänzen', emailTitle: (n: string) => `E-Mail-Adresse von ${n}`, emailSave: 'Speichern', emailSaved: (n: string) => `E-Mail für ${n} gespeichert`, emailInvalid: 'Das ist keine gültige E-Mail-Adresse.',
+    share: 'Beurteilung freigeben', unshare: 'Freigabe zurücknehmen', shareTitle: (n: string) => `Beurteilung mit ${n} teilen?`,
+    shareText: (n: string) => `${n} sieht danach eine schreibgeschützte Fassung im eigenen Bereich. Spätere Änderungen sieht ${n} erst nach einer neuen Freigabe. Du kannst das jederzeit zurücknehmen.`, shareOk: 'Freigeben',
+    unshareTitle: 'Freigabe zurücknehmen?', unshareText: (n: string) => `${n} sieht die Beurteilung danach nicht mehr.`, shared: (n: string) => `Beurteilung mit ${n} geteilt`, unshared: 'Freigabe zurückgenommen',
+    shareNeedsEmail: (n: string) => `Für die Freigabe braucht ${n} eine E-Mail-Adresse.`, shareNeedsDone: 'Erst abschließen, dann freigeben.', sharedChip: 'Freigegeben',
   },
   common: { loading: 'Lädt …', back: 'Zurück', open: 'Öffnen', oldApp: 'Zur bisherigen App' },
 }

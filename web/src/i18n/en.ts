@@ -132,7 +132,7 @@ export const en: Texts = {
   team: {
     title: 'My team', count: (n: number) => (n === 1 ? '1 employee' : `${n} employees`), year: 'Year', yearOf: (y: string) => `Year ${y}`,
     progress: 'Team progress', caption: (y: string) => `Status per employee in ${y}`,
-    cols: { name: 'Employee', self: 'Self-reflection', review: 'Review', meeting: 'Meeting', goals: (y: string) => `Goal agreement ${y}`, next: 'Next step' },
+    cols: { name: 'Employee', self: 'Self-reflection', review: 'Review', meeting: 'Meeting', goals: (y: string) => `Goal agreement ${y}`, next: 'Next step', actions: 'Actions' },
     state: { open: 'Open', draft: 'Draft', selfDone: 'Submitted', reviewDone: 'Completed', goalsDone: 'Agreed', pdf: 'As PDF', meetingDone: 'Held', planned: (d: string) => `Date ${d}` },
     gps: 'GPS', shared: 'Shared', sharedHint: 'This person belongs to another manager’s team and has been shared with you.',
     next: {
@@ -142,7 +142,7 @@ export const en: Texts = {
     stats: { reviews: 'Reviews completed', selfs: 'Self-reflections in', goals: (y: string) => `Goals ${y} agreed`, avg: 'Average GPS', of: (n: number) => `of ${n}` },
     emptyTitle: 'You do not have a team yet', emptyHint: 'As soon as employees are assigned to you, you will see here who is how far along.',
     errorTitle: 'The team could not be loaded', errorHint: 'Check your connection and reload the page.',
-    readOnly: 'This shows the status. For now you edit the documents in the current app; both show the same data.',
+    readOnly: 'This shows the status. Click a status to open the document. Both apps show the same data.',
   },
   me: {
     title: 'My area', lead: 'Your goals, your self-reflection and your review, year by year.',
@@ -244,6 +244,19 @@ export const en: Texts = {
     development: 'Development areas', checks: 'Aspirations', sharedOn: (when: string) => `Shared on ${when}`, readOn: (when: string) => `Read and discussed on ${when}`,
     ack: 'Read and discussed', ackDone: 'Thank you. Your manager can see that you have read the review.', ackFailed: 'That did not work. Please try again.',
     selfOf: (name: string, y: string) => `Self-reflection ${y} of ${name}`, noSelf: 'There is no digital self-reflection for this year.', draftNote: 'Draft: not submitted yet.',
+  },
+  teamActions: {
+    add: 'Add employee', name: 'Name', position: 'Position', email: 'Email address', addOk: 'Add', added: (n: string) => `${n} added`, needName: 'Please enter name and position.',
+    menu: (n: string) => `Actions for ${n}`, failed: 'Saving failed. Please try again.',
+    schedule: 'Schedule meeting', scheduleChange: 'Change date', scheduleTitle: (n: string) => `Meeting date for ${n}`, scheduleLabel: 'Date and time', scheduleSave: 'Save date', scheduleDelete: 'Delete date',
+    scheduled: (n: string) => `Date for ${n} saved`, scheduleDeleted: 'Date deleted. "Meeting held" stays unchanged.',
+    meetingDone: 'Meeting held', meetingUndo: 'Meeting not held after all', goalDone: 'Goal meeting held', goalUndo: 'Goal meeting not held after all',
+    meetingSaved: (n: string, y: string) => `Meeting ${y} with ${n} marked as held`, meetingRemoved: (n: string, y: string) => `Removed the note "meeting ${y} held" for ${n}`,
+    emailAdd: 'Add email', emailTitle: (n: string) => `Email address of ${n}`, emailSave: 'Save', emailSaved: (n: string) => `Email for ${n} saved`, emailInvalid: 'This is not a valid email address.',
+    share: 'Share review', unshare: 'Revoke sharing', shareTitle: (n: string) => `Share the review with ${n}?`,
+    shareText: (n: string) => `${n} will see a read-only version in their own area. Later changes become visible only after sharing again. You can revoke this at any time.`, shareOk: 'Share',
+    unshareTitle: 'Revoke sharing?', unshareText: (n: string) => `${n} will no longer see the review.`, shared: (n: string) => `Review shared with ${n}`, unshared: 'Sharing revoked',
+    shareNeedsEmail: (n: string) => `${n} needs an email address for sharing.`, shareNeedsDone: 'Complete first, then share.', sharedChip: 'Shared',
   },
   common: { loading: 'Loading …', back: 'Back', open: 'Open', oldApp: 'To the current app' },
 }

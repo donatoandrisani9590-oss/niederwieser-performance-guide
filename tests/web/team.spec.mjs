@@ -5,7 +5,7 @@ import { YEAR, PREV_YEAR, NEXT_YEAR, listDocs } from '../e2e/seed.mjs';
 test.beforeEach(async () => { await seed(); });
 
 const row = (page, id) => page.getByTestId('team-table').locator(`tr[data-member="${id}"]`);
-const cells = async (page, id) => (await row(page, id).locator('td').allInnerTexts()).map((s) => s.replace(/\s+/g, ' ').trim());
+const cells = async (page, id) => (await row(page, id).locator('td:not([data-col="actions"])').allInnerTexts()).map((s) => s.replace(/\s+/g, ' ').trim());
 const snapshot = async () => JSON.stringify([await listDocs('teamMembers'), await listDocs('teamAppraisals')]);
 async function openTeam(page, user) {
   await login(page, user);
@@ -19,7 +19,7 @@ test('Führungskraft: Stand je Mitarbeiter im laufenden Jahr, Vorjahr am richtig
   await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toHaveText('Mein Team');
   await expect(page).toHaveTitle('Mein Team · Performance Manager · Niederwieser');
   await expect(page.getByTestId('team-table').locator('tbody tr')).toHaveCount(4);
-  await expect(page.getByTestId('team-table').locator('thead th')).toHaveText(['Mitarbeiter', 'Selbstreflexion', 'Beurteilung', 'Gespräch', `Zielvereinbarung ${NEXT_YEAR}`, 'Nächster Schritt']);
+  await expect(page.getByTestId('team-table').locator('thead th')).toHaveText(['Mitarbeiter', 'Selbstreflexion', 'Beurteilung', 'Gespräch', `Zielvereinbarung ${NEXT_YEAR}`, 'Nächster Schritt', 'Aktionen']);
 
   // Laufendes Jahr
   await expect(row(page, 'tm-clara').locator('[data-col="review"]')).toContainText('3,9');

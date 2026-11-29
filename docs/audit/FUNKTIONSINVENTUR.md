@@ -9,7 +9,7 @@ Es gibt keinen eigenen Server: „Server-seitig“ wirken nur die Firestore-Rege
 |---|---|---|
 | Besucher (nicht angemeldet) | kein Konto | Dashboard (Einstieg), Anleitung, Kompetenzen, GPS Formel, HR-Copilot |
 | Mitarbeiter über Link | `?accessCode=…`, anonyme Anmeldung | nur Willkommensseite und eigene Selbstreflexion |
-| Führungskraft | Konto mit E-Mail und Passwort | eigenes Team, geteilte Mitarbeiter, Kalibrierung, eigene Selbstreflexion |
+| Führungskraft | Konto mit E-Mail und Passwort (Firmen-Adresse oder von HR freigegebene Ausnahme) | eigenes Team, geteilte Mitarbeiter, Kalibrierung, eigene Selbstreflexion |
 | Führungskraft mit Einladung | Eintrag in `salaryReviewAccess` (`executive` / `manager`) | zusätzlich Salary Review und/oder Ziel-Dashboard |
 | HR-Admin | E-Mail in `HR_ADMIN_EMAILS` | alles, dazu HR Dashboard mit allen Reitern |
 
@@ -23,7 +23,7 @@ Es gibt keinen eigenen Server: „Server-seitig“ wirken nur die Firestore-Rege
 | 1 | Rahmen | Seitenleiste, Handy-Menü, Zurück/Start, Sprache DE/IT/EN | alle | A, E |
 | 2 | Rahmen | Offline-Hinweis, Fehlerseite (ErrorBoundary), Meldungen (Toast), einheitlicher Dialog | alle | A, C |
 | 3 | Rahmen | HR-Copilot (lokaler Assistent, Strg+J), Schnellfragen, Aktionsknöpfe | alle | E, C |
-| 4 | Anmeldung | Anmelden, Registrieren (Name, Passwort bestätigen), Abmelden, Sitzung bleibt nach Neuladen | FK, HR | A, E |
+| 4 | Anmeldung | Anmelden, Registrieren (nur Firmen-Adresse, E-Mail bestätigen), Passwort vergessen, Abmelden (räumt Browser-Daten), Sitzung bleibt nach Neuladen, Sperrseiten | FK, HR | A, E, R |
 | 5 | Dashboard | Einstieg ohne Konto, „Lege dein Team an“, Stand des Jahres, offene Punkte mit Direktaktion, Grundlagen | alle | A |
 | 6 | Team-Übersicht | Mitarbeiter anlegen (Name, Position, E-Mail) | FK, HR | A, E |
 | 7 | Team-Übersicht | Status-Matrix je Jahr (Selbstreflexion · Beurteilung & Gespräch · Zielvereinbarung Folgejahr), Jahreswähler | FK, HR | A |
@@ -54,7 +54,7 @@ Es gibt keinen eigenen Server: „Server-seitig“ wirken nur die Firestore-Rege
 | 32 | Ziel-Dashboard | Kennzahlen, Jahresfilter, Details je Mitarbeiter | HR, eingeladen | A |
 | 33 | Wissen | Anleitung, Kompetenzen mit Stufen und Beispielen, GPS Formel, Glossar | alle | A |
 | 34 | Daten | Zyklus Juli–Juni, alte Daten laden unverändert, Migration lokaler Daten | – | A, C |
-| 35 | Sicherheit | Firestore-Regeln (Stufe 1b als Vorschlag), Maskierung in PDF/Druck | – | R, A |
+| 35 | Sicherheit | Firestore-Regeln (Stufe 1b und 1c als Vorschlag), Maskierung in PDF/Druck | – | R, A |
 
 ## Nicht automatisch prüfbar in dieser Umgebung
 

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
-import { cycleYear, docYear, memberStatus, type AppraisalDoc, type MemberDoc } from './placement.ts'
+import { cycleYear, docYear, memberStatus, reviewYears, type AppraisalDoc, type MemberDoc } from './placement.ts'
 
 const src = readFileSync(fileURLToPath(new URL('../../../index.html', import.meta.url)), 'utf8')
 function cut(name: string): string {
@@ -27,11 +27,12 @@ function cut(name: string): string {
   }
   throw new Error('kein Ende: ' + name)
 }
-const NAMES = ['nwDocYear', 'nwDateCycleYear', 'nwIsGoalDoc', 'nwCycleYear', 'nwMemberStatus']
+const NAMES = ['nwDocYear', 'nwDateCycleYear', 'nwIsGoalDoc', 'nwCycleYear', 'nwCurrentCycleYear', 'nwDocCycle', 'nwBeurteilungsjahre', 'nwMemberStatus']
 const old = vm.runInNewContext(`(function () { let teamAppraisals = [];\n${NAMES.map(cut).join('\n')}\nreturn { ${NAMES.join(', ')} }; })()`,
-  { Date, String, Number, Math, Object, Array, JSON, RegExp, isNaN }) as {
+  { Date, String, Number, Math, Object, Array, JSON, RegExp, Set, isNaN }) as {
     nwDocYear: (a: unknown) => string; nwCycleYear: (a: unknown) => string
     nwMemberStatus: (m: unknown, y: string, s: unknown[]) => Record<string, unknown>
+    nwBeurteilungsjahre: (s: unknown[]) => string[]
   }
 
 const SLOTS = ['self', 'selfDigital', 'selfPdf', 'review', 'reviewDigital', 'reviewPdf', 'goals', 'goalsDigital', 'goalsPdf', 'goalsForReview'] as const
@@ -45,6 +46,7 @@ function compare(members: MemberDoc[], docs: AppraisalDoc[]): { checked: number;
     const y = Number(cycleYear(a))
     if (y) { years.add(String(y - 1)); years.add(String(y)); years.add(String(y + 1)) }
   }
+  if (JSON.stringify(reviewYears(docs)) !== JSON.stringify(old.nwBeurteilungsjahre(docs))) diffs.push('Jahresliste')
   let checked = 0
   for (const m of members) for (const y of years) {
     const a = memberStatus(m, y, docs) as unknown as Record<string, unknown>, b = old.nwMemberStatus(m, y, docs)

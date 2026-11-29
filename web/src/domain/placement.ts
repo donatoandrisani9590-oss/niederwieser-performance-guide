@@ -60,6 +60,16 @@ export function cycleYear(a: AppraisalDoc | null | undefined): string {
 
 export const currentCycleYear = () => dateCycleYear(new Date().toISOString())
 
+/** Beurteilungsjahr, unter dem eine Unterlage in der Team-Übersicht steht (Zielvereinbarung für Y+1 steht unter Y). */
+export const docCycle = (a: AppraisalDoc | null | undefined) => (isGoalDoc(a) ? String(Number(docYear(a)) - 1) : cycleYear(a))
+
+/** Jahre, die die Team-Übersicht anbietet: das laufende und jedes, zu dem es Unterlagen gibt. Neuestes zuerst. */
+export function reviewYears(docs: AppraisalDoc[]): string[] {
+  const ys = new Set([currentCycleYear()])
+  for (const a of docs) { const y = docCycle(a); if (/^\d{4}$/.test(y)) ys.add(y) }
+  return [...ys].sort((x, y) => y.localeCompare(x))
+}
+
 const isSelfType = (a: AppraisalDoc) => a.type === 'self' || a.type === 'self-reflection' || a.type === 'self_assessment' || a.type === 'self_assessment_standalone'
 
 // Bei mehreren Treffern: abgeschlossen vor Entwurf, dann das zuletzt bearbeitete

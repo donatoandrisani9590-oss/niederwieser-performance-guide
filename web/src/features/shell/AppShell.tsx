@@ -4,6 +4,8 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useAuth } from '@/features/auth/auth'
 import { LangSwitch } from '@/features/common/LangSwitch'
+import { useFormGuard } from '@/features/forms/guard'
+import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { useLang, useTexts } from '@/i18n'
 import { IS_LIVE } from '@/data/firebase'
 import { Icon } from '@/ui/components/Icon'
@@ -19,6 +21,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
   const [open, setOpen] = useState(false)
+  // Ungespeicherter Bogen: vor dem Wechsel über das Menü oder den Wegweiser nachfragen
+  const dirty = useFormGuard((g) => g.dirty)
+  const [leaveTo, setLeaveTo] = useState<string | null>(null)
+  const guard = (href: string) => (ev: { preventDefault: () => void }) => { setOpen(false); if (dirty && href !== pathname) { ev.preventDefault(); setLeaveTo(href) } }
 
   useEffect(() => { if (user === null) router.replace('/anmelden') }, [user, router])
   useEffect(() => {
@@ -52,7 +58,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {entries.map((e) => {
         const on = active?.href === e.href
         return (
-          <Link key={e.href} href={e.href} aria-current={on ? 'page' : undefined} onClick={() => setOpen(false)}
+          <Link key={e.href} href={e.href} aria-current={on ? 'page' : undefined} onClick={guard(e.href)}
             className={`flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors duration-150 ${on ? 'bg-nw-blue-06 font-semibold text-nw-blue' : 'text-ink-60 hover:bg-nw-grey-40/60 hover:text-ink'}`}>
             <Icon name={e.icon} size={16} className="shrink-0" />
             <span className="min-w-0 flex-1 truncate">{e.label}</span>
@@ -99,7 +105,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </button>
 
       {/* Handy und Tablet: Kopfzeile */}
-      <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-white px-3 lg:hidden">
+      <header className="no-print sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-white px-3 lg:hidden">
         <button type="button" onClick={() => setOpen(true)} aria-label={t.nav.open} aria-expanded={open}
           className="grid h-10 w-10 place-items-center rounded-lg text-ink-60 hover:bg-nw-grey-40/60 hover:text-ink">
           <Icon name="layout-grid" size={18} />
@@ -116,18 +122,18 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
 
       {/* Desktop: Seitenleiste im Fluss */}
-      <aside className="sticky top-0 hidden h-screen w-[264px] shrink-0 p-3 pr-0 lg:block">{side}</aside>
+      <aside className="no-print sticky top-0 hidden h-screen w-[264px] shrink-0 p-3 pr-0 lg:block">{side}</aside>
 
       <main id="nw-main" tabIndex={-1} className="min-w-0 flex-1 px-4 pb-16 pt-5 focus:outline-none md:px-8 lg:pt-7">
         <div className="mx-auto w-full max-w-5xl animate-fade-in">
           {trail.length > 1 && (
-            <nav aria-label={t.nav.here} data-testid="crumbs" className="mb-3">
+            <nav aria-label={t.nav.here} data-testid="crumbs" className="no-print mb-3">
               <ol className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-sm text-ink-60">
                 {trail.map((c, i) => (
                   <li key={i} className="flex min-w-0 items-center gap-1">
                     {i > 0 && <Icon name="chevron-right" size={14} className="shrink-0" />}
                     {c.href && i < trail.length - 1
-                      ? <Link href={c.href} className="truncate rounded-sm underline-offset-2 transition-colors duration-150 hover:text-nw-blue hover:underline">{c.label}</Link>
+                      ? <Link href={c.href} onClick={guard(c.href)} className="truncate rounded-sm underline-offset-2 transition-colors duration-150 hover:text-nw-blue hover:underline">{c.label}</Link>
                       : <span aria-current="page" className="truncate font-semibold text-ink">{c.label}</span>}
                   </li>
                 ))}
@@ -137,6 +143,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           {children}
         </div>
       </main>
+      {leaveTo && (
+        <Modal title={t.form.leave.title} onClose={() => setLeaveTo(null)}>
+          <p className="text-sm text-ink">{t.form.leave.text}</p>
+          <DialogButtons danger okLabel={t.form.leave.ok} cancelLabel={t.form.leave.keep} okDisabled={false} onCancel={() => setLeaveTo(null)}
+            onOk={() => { const to = leaveTo; setLeaveTo(null); useFormGuard.getState().setDirty(false); router.push(to) }} />
+        </Modal>
+      )}
     </div>
   )
 }

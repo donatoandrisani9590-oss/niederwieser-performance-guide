@@ -1,7 +1,13 @@
 'use client'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import Link from 'next/link'
 import { useAuth } from '@/features/auth/auth'
 import { useMyArea } from '@/data/myArea'
+import { acknowledgeReview } from '@/data/documents'
+import { DocReader, type ReaderKind } from '@/features/reader/DocReader'
+import type { AppraisalDoc } from '@/domain/placement'
+import { Button } from '@/ui/components/Button'
+import { useUiStore } from '@/state/uiStore'
 import { isSubmitted, myAreaYears, namedGoals, type MyAreaYear } from '@/domain/myArea'
 import { currentCycleYear } from '@/domain/placement'
 import { storedGps } from '@/domain/teamView'
@@ -40,7 +46,8 @@ function Line({ label, testid, chip, children }: { label: string; testid: string
   )
 }
 
-function YearPane({ y, current, t }: { y: MyAreaYear; current: boolean; t: Texts['me'] }) {
+function YearPane({ y, current, t, view, onOpen }: { y: MyAreaYear; current: boolean; t: Texts['me']; view: string; onOpen: (doc: AppraisalDoc, kind: ReaderKind, year: string) => void }) {
+  const open = (doc: AppraisalDoc, kind: ReaderKind, label: string) => <button type="button" aria-label={`${label}: ${view}`} onClick={() => onOpen(doc, kind, y.year)} className="ml-2 inline-flex min-h-6 items-center rounded-sm font-medium text-nw-blue underline-offset-2 hover:underline">{view}</button>
   const goals = namedGoals(y.goals)
   const gps = storedGps(y.review || undefined)
   const selfWhen = y.self ? day(isSubmitted(y.self) ? y.self.submittedAt || y.self.updatedAt || y.self.createdAt : y.self.updatedAt || y.self.createdAt) : ''
@@ -57,7 +64,7 @@ function YearPane({ y, current, t }: { y: MyAreaYear; current: boolean; t: Texts
           <Line label={t.rows.goals} testid="row-goals" chip={y.goals ? { tone: 'ok', icon: 'check' } : { tone: 'neutral' }}>
             {!y.goals ? t.goals.none : y.goals.type !== 'goals' ? t.goals.pdf : (
               <>
-                <span className="text-ink">{t.goals.some(goals.length, day((y.goals.formData as { date?: string } | undefined)?.date || y.goals.updatedAt || y.goals.createdAt))}</span>
+                <span className="text-ink">{t.goals.some(goals.length, day((y.goals.formData as { date?: string } | undefined)?.date || y.goals.updatedAt || y.goals.createdAt))}</span>{open(y.goals, 'goals', t.rows.goals)}
                 {goals.length > 0 && (
                   <details className="group mt-1">
                     <summary className="inline-flex min-h-6 cursor-pointer list-none items-center gap-1 rounded-sm font-medium text-nw-blue underline-offset-2 hover:underline [&::-webkit-details-marker]:hidden">
@@ -79,13 +86,13 @@ function YearPane({ y, current, t }: { y: MyAreaYear; current: boolean; t: Texts
           <Line label={t.rows.self} testid="row-self" chip={selfState}>
             {!y.self
               ? (y.selfPdf ? t.self.pdf : current ? t.self.notStarted : t.self.none)
-              : <><span className="text-ink">{selfDone ? t.self.submitted(selfWhen) : current ? t.self.draft(selfWhen) : t.self.oldDraft(selfWhen)}</span>{y.selfOthers > 0 && <span className="text-xs"> · {t.self.others(y.selfOthers)}</span>}</>}
+              : <><span className="text-ink">{selfDone ? t.self.submitted(selfWhen) : current ? t.self.draft(selfWhen) : t.self.oldDraft(selfWhen)}</span>{y.selfOthers > 0 && <span className="text-xs"> · {t.self.others(y.selfOthers)}</span>}{open(y.self, 'self', t.rows.self)}</>}
           </Line>
           <Line label={t.rows.review} testid="row-review" chip={y.review ? { tone: 'ok', icon: 'check' } : { tone: 'neutral' }}>
             {!y.review ? t.review.none : (
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="text-ink">{t.review.shared(day(y.review.sharedWithEmployeeAt))}{y.review.employeeAcknowledgedAt ? ` · ${t.review.read(day(y.review.employeeAcknowledgedAt))}` : ''}</span>
-                {gps !== null && <Chip tone="brand">{t.review.gps} {fmt(gps)}</Chip>}
+                {gps !== null && <Chip tone="brand">{t.review.gps} {fmt(gps)}</Chip>}{open(y.review, 'review', t.rows.review)}
               </span>
             )}
           </Line>
@@ -96,13 +103,33 @@ function YearPane({ y, current, t }: { y: MyAreaYear; current: boolean; t: Texts
 }
 
 export function MyAreaScreen() {
-  const t = useTexts().me
+  const all = useTexts()
+  const t = all.me
   const { user } = useAuth()
   const area = useMyArea(user)
   const cur = currentCycleYear()
   const years = myAreaYears(area.docs, cur)
   const curSelf = years.find((y) => y.year === cur)?.self || null
+  const [opened, setOpened] = useState<{ doc: AppraisalDoc; kind: ReaderKind; year: string } | null>(null)
   const next = !curSelf ? t.next.notStarted : isSubmitted(curSelf) ? t.next.submitted(day(curSelf.submittedAt || curSelf.updatedAt)) : t.next.draft(day(curSelf.updatedAt || curSelf.createdAt))
+
+  if (opened && area.status === 'ready') {
+    const d = opened.doc
+    const ack = async () => {
+      try {
+        const at = await acknowledgeReview(d.id, user?.email || '')
+        setOpened({ ...opened, doc: { ...d, employeeAcknowledgedAt: at } })
+        useUiStore.getState().showToast(all.reader.ackDone, 'success')
+      } catch { useUiStore.getState().showToast(all.reader.ackFailed, 'error') }
+    }
+    return <DocReader doc={d} kind={opened.kind} year={opened.year} onBack={() => setOpened(null)}
+      extra={opened.kind === 'review' ? (
+        <div className="no-print mb-4 flex flex-wrap items-center gap-2" data-testid="reader-shared">
+          <Chip tone="ok">{all.reader.sharedOn(day(d.sharedWithEmployeeAt))}</Chip>
+          {d.employeeAcknowledgedAt ? <Chip tone="neutral">{all.reader.readOn(day(d.employeeAcknowledgedAt))}</Chip> : <Button size="sm" variant="primary" onClick={ack}>{all.reader.ack}</Button>}
+        </div>
+      ) : undefined} />
+  }
 
   return (
     <>
@@ -113,11 +140,12 @@ export function MyAreaScreen() {
           <div data-testid="my-area">
             {area.unverified && <Notice tone="warn" icon="info" title={t.unverifiedTitle} text={t.unverifiedText} />}
             {area.conflict && <Notice tone="warn" icon="alert-triangle" title={t.conflictTitle} text={t.conflictText} />}
-            <div data-testid="my-next" className="mb-5 flex gap-3 rounded-card border border-nw-blue-25 bg-nw-blue-06 px-4 py-3.5">
+            <div data-testid="my-next" className="mb-5 flex flex-wrap gap-3 rounded-card border border-nw-blue-25 bg-nw-blue-06 px-4 py-3.5">
               <Icon name={curSelf && isSubmitted(curSelf) ? 'check-circle' : 'pencil'} size={18} className="mt-0.5 shrink-0 text-nw-blue" />
-              <div className="min-w-0"><h2 className="text-sm font-semibold text-nw-blue">{t.nextTitle(cur)}</h2><p className="mt-0.5 text-sm text-ink">{next}</p></div>
+              <div className="min-w-0 flex-1"><h2 className="text-sm font-semibold text-nw-blue">{t.nextTitle(cur)}</h2><p className="mt-0.5 text-sm text-ink">{next}</p></div>
+              <Link href="/ich/selbstreflexion" className="inline-flex h-9 shrink-0 items-center self-center rounded-lg bg-nw-blue px-3.5 text-sm font-medium text-white transition-colors duration-150 hover:bg-nw-blue-90">{!curSelf ? all.selfForm.start : isSubmitted(curSelf) ? all.selfForm.edit : all.selfForm.resume}</Link>
             </div>
-            {years.map((y) => <YearPane key={y.year} y={y} current={y.year === cur} t={t} />)}
+            {years.map((y) => <YearPane key={y.year} y={y} current={y.year === cur} t={t} view={all.reader.view} onOpen={(doc, kind, year) => setOpened({ doc, kind, year })} />)}
             <p className="mt-4 text-xs text-ink-60">{t.readOnly}</p>
           </div>
         )}

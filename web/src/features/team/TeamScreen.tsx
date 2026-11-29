@@ -1,5 +1,6 @@
 'use client'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
+import Link from 'next/link'
 import { useAuth } from '@/features/auth/auth'
 import { useTeam, type TeamMember } from '@/data/team'
 import { currentCycleYear, memberStatus, reviewYears, type AppraisalDoc, type MemberStatus } from '@/domain/placement'
@@ -10,6 +11,7 @@ import { Chip, Tag, type Tone } from '@/ui/components/Badge'
 import type { IconName } from '@/ui/components/Icon'
 import { EmptyState, PageHeader, Pane, Skeleton, StatCard } from '@/ui/components/Layout'
 import { Segmented } from '@/ui/components/Tabs'
+import { AddMember, RowActions } from './TeamActions'
 
 // Mein Team: Wer ist wie weit? Je Mitarbeiter und Jahr dieselben Plätze wie in der bisherigen App
 // (src/domain/placement.ts). In dieser Etappe nur lesen.
@@ -34,7 +36,10 @@ function MeetingChip({ s, t }: { s: MemberStatus; t: Texts['team'] }) {
   return planned ? <Chip tone="brand" icon="calendar">{t.state.planned(planned)}</Chip> : <Chip tone="neutral">{t.state.open}</Chip>
 }
 
-function rowCells({ m, s, year, t }: { m: TeamMember; s: MemberStatus; year: string; t: Texts['team'] }) {
+const linkCls = 'rounded-full transition-opacity duration-150 hover:opacity-80'
+const formHref = (kind: 'ziele' | 'beurteilung', m: TeamMember, year: string, doc: AppraisalDoc | undefined) => `/team/${kind}?m=${encodeURIComponent(m.id)}&jahr=${year}${doc ? `&id=${encodeURIComponent(doc.id)}` : ''}`
+
+function rowCells({ m, s, year, t, shareLabel }: { m: TeamMember; s: MemberStatus; year: string; t: Texts['team']; shareLabel: string }) {
   const gps = storedGps(s.review)
   const step = nextStep(s)
   const next = step === 'goalsStart' ? t.next.goalsStart(String(Number(year) + 1)) : t.next[step]
@@ -47,18 +52,37 @@ function rowCells({ m, s, year, t }: { m: TeamMember; s: MemberStatus; year: str
       {m.position && <span className="block text-xs font-normal text-ink-60">{m.position}</span>}
     </>
   )
+  // Beurteilung: öffnet die digitale Fassung oder beginnt eine neue (ein PDF wird nicht im Bogen geöffnet)
+  const reviewHref = formHref('beurteilung', m, year, s.reviewDigital)
+  const reviewChip = s.reviewPdf && !s.reviewDigital ? <DocChip doc={s.review} done={t.state.reviewDone} t={t} />
+    : <Link href={reviewHref} aria-label={`${t.cols.review}: ${m.name || ''}`} className={linkCls}><DocChip doc={s.reviewDigital} done={t.state.reviewDone} t={t} /></Link>
   const review = (
     <span className="inline-flex flex-wrap items-center gap-2">
-      <DocChip doc={s.review} done={t.state.reviewDone} t={t} />
+      {reviewChip}
       {gps !== null && <span className="text-sm tnum text-ink-60">{t.gps} <span className="font-semibold text-nw-blue">{fmt(gps)}</span></span>}
+      {s.reviewDigital?.sharedWithEmployee === true && <Tag tone="ok" title={shareLabel}>{shareLabel}</Tag>}
     </span>
   )
-  const nextEl = <span className={step === 'done' ? 'text-ok' : 'text-ink'}>{next}</span>
-  return { name, self: <DocChip doc={s.self} done={t.state.selfDone} t={t} />, review, meeting: <MeetingChip s={s} t={t} />, goals: <DocChip doc={s.goals} done={t.state.goalsDone} t={t} />, next: nextEl }
+  const nextYear = String(Number(year) + 1)
+  // Zielvereinbarung: öffnet die digitale Fassung oder beginnt eine neue (ein PDF wird nicht im Bogen geöffnet)
+  const goalsHref = formHref('ziele', m, nextYear, s.goalsDigital)
+  const goalsLabel = `${t.cols.goals(nextYear)}: ${m.name || ''}`
+  const goalsCell: ReactNode = s.goalsPdf && !s.goalsDigital ? <DocChip doc={s.goals} done={t.state.goalsDone} t={t} />
+    : <Link href={goalsHref} aria-label={goalsLabel} className={linkCls}><DocChip doc={s.goalsDigital} done={t.state.goalsDone} t={t} /></Link>
+  const nextHref = step === 'goalsStart' || step === 'goalsFinish' ? goalsHref : step === 'reviewStart' || step === 'reviewFinish' ? reviewHref : null
+  const nextEl = nextHref
+    ? <Link href={nextHref} className="font-medium text-nw-blue underline-offset-2 hover:underline">{next}</Link>
+    : <span className={step === 'done' ? 'text-ok' : 'text-ink'}>{next}</span>
+  // Selbstreflexion: die digitale Fassung lässt sich lesen
+  const selfCell: ReactNode = s.selfDigital
+    ? <Link href={`/team/selbst?m=${encodeURIComponent(m.id)}&jahr=${year}`} aria-label={`${t.cols.self}: ${m.name || ''}`} className={linkCls}><DocChip doc={s.selfDigital} done={t.state.selfDone} t={t} /></Link>
+    : <DocChip doc={s.self} done={t.state.selfDone} t={t} />
+  return { name, self: selfCell, review, meeting: <MeetingChip s={s} t={t} />, goals: goalsCell, next: nextEl, actions: <RowActions m={m} s={s} year={year} /> }
 }
 
 export function TeamScreen() {
-  const t = useTexts().team
+  const all = useTexts()
+  const t = all.team
   const { user } = useAuth()
   const { members, appraisals, loading, error } = useTeam(user?.uid, user?.email)
   const [picked, setPicked] = useState<string | null>(null)
@@ -99,9 +123,9 @@ export function TeamScreen() {
   let body
   if (error) body = <Pane><EmptyState icon="alert-triangle" title={<span className="font-semibold text-ink">{t.errorTitle}</span>} hint={t.errorHint} /></Pane>
   else if (loading) body = <div aria-busy="true" className="space-y-3"><Skeleton className="h-20 w-full" /><Skeleton className="h-56 w-full" /></div>
-  else if (members.length === 0) body = <Pane><EmptyState icon="users" title={<span className="font-semibold text-ink">{t.emptyTitle}</span>} hint={t.emptyHint} /></Pane>
+  else if (members.length === 0) body = <Pane><EmptyState icon="users" title={<span className="font-semibold text-ink">{t.emptyTitle}</span>} hint={t.emptyHint} action={<AddMember />} /></Pane>
   else {
-    const cells = rows.map((r) => ({ id: r.m.id, ...rowCells({ ...r, year, t }) }))
+    const cells = rows.map((r) => ({ id: r.m.id, ...rowCells({ ...r, year, t, shareLabel: all.teamActions.sharedChip }) }))
     body = (
       <>
         <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="team-stats">
@@ -124,6 +148,7 @@ export function TeamScreen() {
                   <th scope="col" className="px-3 py-2.5 font-medium">{t.cols.meeting}</th>
                   <th scope="col" className="px-3 py-2.5 font-medium">{t.cols.goals(nextYear)}</th>
                   <th scope="col" className="px-4 py-2.5 font-medium">{t.cols.next}</th>
+                  <th scope="col" className="w-10 px-2 py-2.5"><span className="sr-only">{t.cols.actions}</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -135,6 +160,7 @@ export function TeamScreen() {
                     <td className="px-3 py-3 align-top" data-col="meeting">{c.meeting}</td>
                     <td className="px-3 py-3 align-top" data-col="goals">{c.goals}</td>
                     <td className="px-4 py-3 align-top" data-col="next">{c.next}</td>
+                    <td className="px-2 py-2 align-top" data-col="actions">{c.actions}</td>
                   </tr>
                 ))}
               </tbody>
@@ -146,7 +172,7 @@ export function TeamScreen() {
         <ul className="space-y-3 md:hidden" data-testid="team-cards">
           {cells.map((c) => (
             <li key={c.id} data-member={c.id} className="rounded-card border border-line bg-white px-4 py-3.5 shadow-card">
-              <div className="text-sm">{c.name}</div>
+              <div className="flex items-start justify-between gap-2"><div className="min-w-0 text-sm">{c.name}</div><div className="-mr-2 -mt-1 shrink-0">{c.actions}</div></div>
               <dl className="mt-3 space-y-2 text-sm">
                 {([[t.cols.self, c.self], [t.cols.review, c.review], [t.cols.meeting, c.meeting], [t.cols.goals(nextYear), c.goals]] as const).map(([label, value]) => (
                   <div key={label} className="flex items-center justify-between gap-3"><dt className="text-ink-60">{label}</dt><dd>{value}</dd></div>
@@ -164,7 +190,7 @@ export function TeamScreen() {
 
   return (
     <>
-      <PageHeader title={t.title} meta={meta} actions={!loading && !error && members.length > 0 ? yearPicker : undefined} />
+      <PageHeader title={t.title} meta={meta} actions={!loading && !error && members.length > 0 ? <>{yearPicker}<AddMember /></> : undefined} />
       {body}
     </>
   )

@@ -5,7 +5,7 @@ import { YEAR, PREV_YEAR, NEXT_YEAR, listDocs } from '../e2e/seed.mjs';
 test.beforeEach(async () => { await seed(); });
 
 const row = (page, id) => page.getByTestId('team-table').locator(`tr[data-member="${id}"]`);
-const cells = async (page, id) => (await row(page, id).locator('td').allInnerTexts()).map((s) => s.replace(/\s+/g, ' ').trim());
+const cells = async (page, id) => (await row(page, id).locator('td:not([data-col="actions"])').allInnerTexts()).map((s) => s.replace(/\s+/g, ' ').trim());
 const snapshot = async () => JSON.stringify([await listDocs('teamMembers'), await listDocs('teamAppraisals')]);
 async function openTeam(page, user) {
   await login(page, user);
@@ -19,7 +19,7 @@ test('Führungskraft: Stand je Mitarbeiter im laufenden Jahr, Vorjahr am richtig
   await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toHaveText('Mein Team');
   await expect(page).toHaveTitle('Mein Team · Performance Manager · Niederwieser');
   await expect(page.getByTestId('team-table').locator('tbody tr')).toHaveCount(4);
-  await expect(page.getByTestId('team-table').locator('thead th')).toHaveText(['Mitarbeiter', 'Selbstreflexion', 'Beurteilung', 'Gespräch', `Zielvereinbarung ${NEXT_YEAR}`, 'Nächster Schritt']);
+  await expect(page.getByTestId('team-table').locator('thead th')).toHaveText(['Mitarbeiter', 'Selbstreflexion', 'Beurteilung', 'Gespräch', `Zielvereinbarung ${NEXT_YEAR}`, 'Nächster Schritt', 'Aktionen']);
 
   // Laufendes Jahr
   await expect(row(page, 'tm-clara').locator('[data-col="review"]')).toContainText('3,9');
@@ -72,4 +72,21 @@ test('Handy: eine Karte je Mitarbeiter, nichts ragt über den Rand', async ({ pa
   await expect(cards.first()).toContainText(`Ziele für ${NEXT_YEAR} vereinbaren`);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   expect(await axe(page)).toEqual([]);
+});
+
+test('Die Führungskraft liest die Selbstreflexion eines Mitarbeiters; es wird nichts geschrieben', async ({ page }) => {
+  const before = await snapshot();
+  await openTeam(page, USERS.managerA);
+  await row(page, 'tm-clara').locator('[data-col="self"]').getByRole('link').click();
+  await expect(page).toHaveURL(new RegExp(`/team/selbst\\?m=tm-clara&jahr=${YEAR}$`));
+  const reader = page.getByTestId('doc-reader');
+  await expect(reader.getByRole('heading', { level: 1 })).toHaveText(`Selbstreflexion ${YEAR} von Clara Beispiel`);
+  await expect(reader).toContainText('Ich kenne mich gut aus');
+  expect(await axe(page)).toEqual([]);
+  await reader.getByRole('button', { name: 'Zurück' }).click();
+  await expect(page).toHaveURL(/\/team$/);
+  // David: Entwurf ist als solcher gekennzeichnet
+  await row(page, 'tm-david').locator('[data-col="self"]').getByRole('link').click();
+  await expect(page.getByTestId('doc-reader')).toContainText('Entwurf: noch nicht abgeschickt.');
+  expect(await snapshot()).toBe(before);
 });

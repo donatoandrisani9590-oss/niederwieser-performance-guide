@@ -106,3 +106,32 @@ test('Führungskraft ohne eigenen Mitarbeiter-Eintrag und Handy: leere, erkläre
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   expect(await axe(page)).toEqual([]);
 });
+
+test('Ansehen: Zielvereinbarung lesen; freigegebene Beurteilung lesen und „Gelesen und besprochen“ bestätigen', async ({ page, guard }) => {
+  await account(DAVID);
+  const live = docPlain(await getDoc('teamAppraisals/ap-david-review-legacy'));
+  const shared = { ...live, formData: { ...(live.formData || {}), strengths1: 'GETEILTE FASSUNG' } }; delete shared.versionHistory;
+  await setDoc('teamAppraisals/ap-david-review-legacy', { ...live, formData: { ...(live.formData || {}), strengths1: 'SPÄTERER ARBEITSSTAND' }, sharedWithEmployee: true,
+    sharedWithEmployeeAt: `${YEAR}-02-03T10:00:00.000Z`, sharedEmployeeEmail: DAVID.email, sharedSnapshot: shared });
+  await openMe(page, DAVID);
+
+  await year(page, YEAR).getByTestId('row-goals').getByRole('button', { name: 'Zielvereinbarung: Ansehen' }).click();
+  const reader = page.getByTestId('doc-reader');
+  await expect(reader.getByRole('heading', { level: 1 })).toHaveText(`Zielvereinbarung ${YEAR}`);
+  await expect(reader.getByTestId('reader-goals').locator('tbody tr')).toHaveCount(2);
+  await expect(reader.getByTestId('reader-goals')).toContainText('OEE auf 85 %');
+  await expect(reader).toContainText('Führungstraining'); // Entwicklungsziel
+  expect(await axe(page)).toEqual([]);
+  await reader.getByRole('button', { name: 'Zurück' }).click();
+
+  await year(page, PREV_YEAR).getByTestId('row-review').getByRole('button', { name: 'Beurteilung: Ansehen' }).click();
+  await expect(reader.getByTestId('reader-gps')).toHaveText('3,40');
+  await expect(reader).toContainText('GETEILTE FASSUNG');
+  await expect(reader).not.toContainText('SPÄTERER ARBEITSSTAND');
+  await expect(reader.getByTestId('reader-shared')).toContainText(`Freigegeben am 03.02.${YEAR}`);
+  await reader.getByRole('button', { name: 'Gelesen und besprochen' }).click();
+  await expect(reader.getByTestId('reader-shared')).toContainText('Gelesen und besprochen am');
+  const after = docPlain(await getDoc('teamAppraisals/ap-david-review-legacy'));
+  expect([typeof after.employeeAcknowledgedAt, after.employeeAcknowledgedBy, after.formData.strengths1, after.gpsScore]).toEqual(['string', DAVID.email, 'SPÄTERER ARBEITSSTAND', live.gpsScore]);
+  expect(guard.errors).toEqual([]);
+});

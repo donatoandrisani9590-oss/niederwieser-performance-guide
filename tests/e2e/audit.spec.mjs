@@ -289,3 +289,92 @@ test('Registrierung: alle Felder haben einen Namen für Screenreader', async ({ 
   const unnamed = await page.locator('form input').evaluateAll((els) => els.filter((e) => !(e.getAttribute('aria-label') || (e.labels && e.labels.length))).map((e) => e.type + ':' + e.placeholder));
   expect(unnamed).toEqual([]);
 });
+
+// ---- Paket 1 (Freigabe 28.11.2026): Selbstreflexion absichern ----
+const selfDocs = async (employeeId) => (await listDocs('teamAppraisals')).filter((d) => field(d, 'employeeId') === employeeId && /^self/.test(field(d, 'type')));
+const formText = (d, key) => d.fields.formData?.mapValue?.fields?.[key]?.stringValue;
+
+test('Abgeschickte Selbstreflexion bleibt abgeschickt: kein Auto-Save, kein „Entwurf speichern“, Änderungen nur durch erneutes Abschicken', async ({ page }) => {
+  const before = await getDoc('teamAppraisals/ap-clara-self');
+  await openApp(page, '?accessCode=TESTCODE-0001');
+  await page.getByRole('button', { name: /Selbstreflexion starten/ }).click();
+  await expect(page.getByTestId('self-submitted-note')).toContainText('Abgeschickt am');
+  await expect(page.getByRole('button', { name: /Entwurf speichern/ })).toHaveCount(0);
+  await page.locator('main textarea:visible, textarea:visible').first().fill('Nachtrag nach dem Abschicken');
+  await page.waitForTimeout(13000); // länger als der Auto-Save-Takt
+  const mid = await getDoc('teamAppraisals/ap-clara-self');
+  expect(field(mid, 'status')).toBe('completed');
+  expect(JSON.stringify(mid.fields)).toBe(JSON.stringify(before.fields)); // nichts still überschrieben
+  acceptDialogs(page);
+  await page.getByRole('button', { name: 'Änderungen abschicken' }).first().click();
+  await expect.poll(async () => JSON.stringify((await getDoc('teamAppraisals/ap-clara-self')).fields).includes('Nachtrag nach dem Abschicken'), { timeout: 10000 }).toBe(true);
+  const after = await getDoc('teamAppraisals/ap-clara-self');
+  expect(field(after, 'status')).toBe('completed');
+  expect(field(after, 'submittedAt') > field(before, 'submittedAt')).toBe(true);
+  expect(field(after, 'createdAt')).toBe(field(before, 'createdAt'));
+  expect(await selfDocs('tm-clara')).toHaveLength(1);
+});
+
+test('Mitarbeiter-Link öffnet nie die Selbstreflexion des Vorjahres; die alte bleibt unverändert, die neue ist ein eigenes Dokument', async ({ page }) => {
+  await setDoc('teamAppraisals/ap-emil-self-alt', { id: 'ap-emil-self-alt', type: 'self_assessment', status: 'completed', period: YEAR, employeeId: 'tm-emil', employeeName: 'Emil Probe', userId: ids.uidA,
+    isSelfAssessment: true, createdAt: `${YEAR}-02-10T09:00:00.000Z`, updatedAt: `${YEAR}-02-10T09:00:00.000Z`, submittedAt: `${YEAR}-02-10T09:00:00.000Z`, formData: { employee: 'Emil Probe', strengths1: 'VORJAHR-INHALT' } });
+  const old = JSON.stringify((await getDoc('teamAppraisals/ap-emil-self-alt')).fields);
+  await openApp(page, '?accessCode=CODE-tm-emil');
+  await page.getByRole('button', { name: /Selbstreflexion starten/ }).click();
+  await expect(page.getByRole('button', { name: 'Selbstreflexion abschicken' }).first()).toBeVisible();
+  await expect(page.getByTestId('self-submitted-note')).toHaveCount(0);
+  expect(await page.evaluate(() => [...document.querySelectorAll('textarea, input')].some((t) => t.value.includes('VORJAHR-INHALT')))).toBe(false);
+  await page.locator('textarea:visible').first().fill('Neuer Zyklus');
+  acceptDialogs(page);
+  await page.getByRole('button', { name: 'Selbstreflexion abschicken' }).first().click();
+  await expect.poll(async () => (await selfDocs('tm-emil')).length, { timeout: 10000 }).toBe(2);
+  expect(JSON.stringify((await getDoc('teamAppraisals/ap-emil-self-alt')).fields)).toBe(old);
+  const neu = (await selfDocs('tm-emil')).find((d) => !d.name.endsWith('ap-emil-self-alt'));
+  expect(field(neu, 'status')).toBe('completed');
+  expect(typeof field(neu, 'submittedAt')).toBe('string');
+});
+
+test('Entwurf des laufenden Zyklus wird gefunden, auch wenn ein anderes Kalenderjahr gespeichert ist; das gespeicherte Jahr bleibt', async ({ page }) => {
+  await setDoc('teamAppraisals/ap-emil-self-zyklus', { id: 'ap-emil-self-zyklus', type: 'self_assessment', status: 'draft', period: PREV_YEAR, employeeId: 'tm-emil', employeeName: 'Emil Probe', userId: ids.uidA,
+    isSelfAssessment: true, createdAt: `${YEAR}-07-15T09:00:00.000Z`, updatedAt: `${YEAR}-07-15T09:00:00.000Z`, formData: { employee: 'Emil Probe', strengths1: 'ENTWURF-AUS-DEM-ZYKLUS' } });
+  await openApp(page, '?accessCode=CODE-tm-emil');
+  await page.getByRole('button', { name: /Selbstreflexion starten/ }).click();
+  await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('textarea, input')].some((t) => t.value.includes('ENTWURF-AUS-DEM-ZYKLUS')))).toBe(true);
+  await page.locator('textarea:visible').last().fill('weitergeschrieben');
+  await page.getByRole('button', { name: /Entwurf speichern/ }).first().click();
+  await expect.poll(async () => JSON.stringify((await getDoc('teamAppraisals/ap-emil-self-zyklus')).fields).includes('weitergeschrieben'), { timeout: 10000 }).toBe(true);
+  const d = await getDoc('teamAppraisals/ap-emil-self-zyklus');
+  expect(field(d, 'period')).toBe(PREV_YEAR); // gespeichertes Jahr nicht umgeschrieben
+  expect(field(d, 'status')).toBe('draft');
+  expect(await selfDocs('tm-emil')).toHaveLength(1); // kein zweites Dokument
+});
+
+test('Auto-Save greift rund 10 Sekunden nach der Eingabe; Auto-Save und Klick legen zusammen nur ein Dokument an', async ({ page }) => {
+  await openApp(page, '?accessCode=CODE-tm-emil');
+  await page.getByRole('button', { name: /Selbstreflexion starten/ }).click();
+  await expect(page.getByRole('button', { name: /Entwurf speichern/ }).first()).toBeVisible();
+  expect(await selfDocs('tm-emil')).toHaveLength(0);
+  await page.locator('textarea:visible').first().fill('Auto-Save-Probe');
+  await expect.poll(async () => (await selfDocs('tm-emil')).some((d) => JSON.stringify(d.fields).includes('Auto-Save-Probe')), { timeout: 16000, intervals: [1000] }).toBe(true);
+  expect(field((await selfDocs('tm-emil'))[0], 'status')).toBe('draft');
+  // weitertippen und genau im Auto-Save-Fenster von Hand speichern
+  await page.locator('textarea:visible').first().fill('Auto-Save-Probe und mehr');
+  await page.waitForTimeout(9700);
+  await page.getByRole('button', { name: /Entwurf speichern/ }).first().click();
+  await expect.poll(async () => (await selfDocs('tm-emil')).some((d) => JSON.stringify(d.fields).includes('Auto-Save-Probe und mehr')), { timeout: 10000 }).toBe(true);
+  await page.waitForTimeout(1500);
+  expect(await selfDocs('tm-emil')).toHaveLength(1);
+});
+
+test('Selbstreflexion lässt sich offline nicht laden: Hinweis statt leerem Bogen, „Erneut laden“ holt den Stand', async ({ page, context }) => {
+  await openApp(page, '?accessCode=TESTCODE-0001');
+  await expect(page.getByRole('button', { name: /Selbstreflexion starten/ })).toBeVisible();
+  await context.setOffline(true);
+  await page.getByRole('button', { name: /Selbstreflexion starten/ }).click();
+  await expect(page.getByTestId('self-load-error')).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole('button', { name: /Entwurf speichern|abschicken/ })).toHaveCount(0);
+  await context.setOffline(false);
+  await page.getByRole('button', { name: 'Erneut laden' }).click();
+  await expect(page.getByTestId('self-submitted-note')).toBeVisible({ timeout: 30000 });
+  expect(await selfDocs('tm-clara')).toHaveLength(1);
+});

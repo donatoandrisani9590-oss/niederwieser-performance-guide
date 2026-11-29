@@ -450,7 +450,8 @@ test('Mitarbeiter-Link: am Ende des Bogens ein klarer Abschicken-Schritt', async
   const submit = page.getByRole('button', { name: 'Selbstreflexion abschicken' }).last(); // der Knopf im Abschluss-Kasten (im Kopf heißt er jetzt gleich, U4)
   await submit.scrollIntoViewIfNeeded();
   await expect(submit).toBeVisible();
-  await expect(page.getByText('Bisher ist deine Selbstreflexion nur als Entwurf gespeichert.')).toBeVisible();
+  // angepasst (Paket 1, 28.11.2026): Der Satz behauptete „als Entwurf gespeichert“, auch wenn noch nichts gespeichert war
+  await expect(page.getByText('Erst mit dem Abschicken sieht deine Führungskraft deine Selbstreflexion als eingegangen.')).toBeVisible();
 });
 
 test('Phase 1 (Schalter an): Führungskraft teilt Beurteilung mit Mitarbeiter und nimmt es zurück, mit Lese-Fassung und Protokoll', async ({ page }) => {

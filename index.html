@@ -26188,6 +26188,26 @@ const renderDashboard = () => {
               return () => { document.removeEventListener('input', mark, true); document.removeEventListener('change', mark, true); window.removeEventListener('beforeunload', unload); window.__nwFormDirty = null; };
             }, []);
             
+            // Paket 1 (Freigabe 28.11.2026): Selbstreflexion absichern.
+            // nwDocIdRef: Dokument-ID sofort verfügbar (Auto-Save und Klick legen nie zwei Dokumente an).
+            // nwSavingRef: es läuft immer nur ein Speichern. nwStoredPeriodRef: das gespeicherte Jahr eines geladenen
+            // Dokuments bleibt beim erneuten Speichern stehen. nwSubmittedAt: abgeschickt (Zeitpunkt) oder null.
+            const nwDocIdRef = React.useRef(null);
+            const nwSavingRef = React.useRef(false);
+            const nwStoredPeriodRef = React.useRef(null);
+            const nwSubmittedRef = React.useRef(false);
+            const [nwSubmittedAt, setNwSubmittedAt] = React.useState(null);
+            const [nwLoadError, setNwLoadError] = React.useState(false);
+            const [nwReload, setNwReload] = React.useState(0);
+            const nwMarkLoaded = (id, data) => {
+              nwDocIdRef.current = id;
+              nwStoredPeriodRef.current = (data && data.period) || null;
+              const sub = !!data && (data.status === 'completed' || data.status === 'submitted_self');
+              nwSubmittedRef.current = sub;
+              setNwSubmittedAt(sub ? (data.submittedAt || data.updatedAt || data.createdAt || new Date().toISOString()) : null);
+            };
+            const nwNewestFirst = (a, b) => String(b.data().updatedAt || b.data().createdAt || '').localeCompare(String(a.data().updatedAt || a.data().createdAt || ''));
+
             // Draft-ID: Im Guest-Modus basierend auf guestEmployee.id
             const draftId = isGuestMode && guestEmployee 
               ? `guest_self_${guestEmployee.id}_${new Date().getFullYear()}`
@@ -26217,18 +26237,24 @@ const renderDashboard = () => {
                 if (isGuestMode && guestEmployee) {
                   // Prüfe ob bereits eine Selbstreflexion für diesen Mitarbeiter existiert
                   try {
+                    // Paket 1 (S1): Die App rechnet im Zyklus Juli–Juni. Gesucht wird die Selbstreflexion des laufenden
+                    // Zyklus (nicht des Kalenderjahres): Ein Entwurf aus Dezember wird im Januar wiedergefunden, die
+                    // Selbstreflexion des Vorjahres wird nie geöffnet oder überschrieben.
                     const snapshot = await db.collection('teamAppraisals')
                       .where('employeeId', '==', guestEmployee.id)
                       .where('type', 'in', ['self_assessment', 'self'])
-                      .where('period', '==', period)
-                      .limit(1)
                       .get();
+                    // Ohne Verbindung liefert die Datenbank ein leeres Ergebnis aus dem Zwischenspeicher statt eines Fehlers.
+                    // Das gilt hier als „nicht geladen“, sonst entstünde beim Speichern ein zweites Dokument (S6).
+                    if (snapshot.metadata && snapshot.metadata.fromCache) throw new Error('nw-offline: Selbstreflexion nicht vom Server geladen');
+                    const nwCycleDocs = snapshot.docs.filter(d => nwCycleYear(d.data()) === nwCurrentCycleYear()).sort(nwNewestFirst);
                     
-                    if (!snapshot.empty) {
-                      const doc = snapshot.docs[0];
+                    if (nwCycleDocs.length > 0) {
+                      const doc = nwCycleDocs[0];
                       const data = doc.data();
                       devLog('✅ Existierende Gast-Selbstreflexion gefunden:', doc.id);
                       setFirestoreDocId(doc.id);
+                      nwMarkLoaded(doc.id, data);
                       
                       // Daten laden
                       if (data.formData) setFormData(prev => ({ ...prev, ...data.formData }));
@@ -26253,6 +26279,7 @@ const renderDashboard = () => {
                     }
                   } catch (err) {
                     console.error('Fehler beim Laden der Gast-Selbstreflexion:', err);
+                    setNwLoadError(true); // Paket 1 (S6): ohne geladenen Stand nichts speichern (sonst Doppel-Dokument)
                     showToast(lang === 'de' ? 'Dein gespeicherter Entwurf konnte nicht geladen werden. Lade die Seite neu, bevor du etwas eingibst.' : lang === 'it' ? 'Impossibile caricare la bozza salvata. Ricarica la pagina prima di inserire dati.' : 'Your saved draft could not be loaded. Reload the page before entering anything.', 'error');
                   }
                   setLoadingFirestore(false);
@@ -26273,13 +26300,13 @@ const renderDashboard = () => {
                   devLog('🔍 Lade Selbstreflexionen für User:', user.uid, 'Periode:', period);
                   const snapshot = await db.collection('teamAppraisals')
                     .where('createdByUid', '==', user.uid)
-                    .where('period', '==', period)
                     .get();
                   
-                  // Manuell nach Typ filtern und sortieren
+                  if (snapshot.metadata && snapshot.metadata.fromCache) throw new Error('nw-offline: Selbstreflexion nicht vom Server geladen');
+                  // Manuell nach Typ und Zyklus filtern und sortieren (Paket 1, S1: Zyklus statt Kalenderjahr)
                   const selfDocs = snapshot.docs.filter(doc => {
                     const type = doc.data().type;
-                    return type === 'self' || type === 'self_assessment' || type === 'self_assessment_standalone';
+                    return (type === 'self' || type === 'self_assessment' || type === 'self_assessment_standalone') && nwCycleYear(doc.data()) === nwCurrentCycleYear();
                   }).sort((a, b) => {
                     const aTime = a.data().updatedAt || a.data().createdAt || '';
                     const bTime = b.data().updatedAt || b.data().createdAt || '';
@@ -26294,6 +26321,7 @@ const renderDashboard = () => {
                     devLog('✅ Selbstreflexion aus Firestore geladen:', doc.id, 'Typ:', data.type);
                     
                     setFirestoreDocId(doc.id);
+                    nwMarkLoaded(doc.id, data);
                     
                     // Daten in States laden - mit Validierung
                     if (data.formData && Object.keys(data.formData).length > 0) {
@@ -26356,6 +26384,7 @@ const renderDashboard = () => {
                   }
                 } catch (err) {
                   console.error('❌ Fehler beim Laden aus Firestore:', err);
+                  setNwLoadError(true); // Paket 1 (S6)
                   // Fallback: Lokalen Draft laden
                   const draft = DraftManager.loadDraft(draftId);
                   if (draft) {
@@ -26377,7 +26406,7 @@ const renderDashboard = () => {
               };
               
               loadFromFirestore();
-            }, [user?.uid]);
+            }, [user?.uid, nwReload]);
             
             // === BERECHNUNGEN (VOLLSTÄNDIG wie AppraisalForm) ===
             const totalGoalWeight = goals.reduce((sum, g) => sum + (parseFloat(g.weight) || 0), 0);
@@ -26449,9 +26478,14 @@ const renderDashboard = () => {
             const [lastAutoSave, setLastAutoSave] = React.useState(null);
             const [autoSaveEnabled, setAutoSaveEnabled] = React.useState(true);
             
-            React.useEffect(() => {
-              // Nur Auto-Save wenn nicht gerade manuell gespeichert wird und Daten vorhanden
-              if (!autoSaveEnabled || isSaving || loadingFirestore) return;
+            // Paket 1 (S3): Auto-Save 10 Sekunden nach der letzten Eingabe (vorher 60) und beim Verlassen/Verbergen des Tabs.
+            // (S2): Eine abgeschickte Selbstreflexion wird vom Auto-Save nie angefasst; sie ändert sich nur durch
+            // erneutes Abschicken. (S6): Es läuft immer nur ein Speichern, die Dokument-ID steht sofort fest.
+            const nwAutoSaveRef = React.useRef(null);
+            nwAutoSaveRef.current = async () => {
+              if (!autoSaveEnabled || loadingFirestore || nwLoadError) return;
+              if (nwSubmittedRef.current) return;
+              if (!nwDirty.current || nwSavingRef.current) return;
               
               // Nur wenn mindestens der Name ausgefüllt ist
               const hasData = formData.employee?.trim() || 
@@ -26460,10 +26494,9 @@ const renderDashboard = () => {
               
               if (!hasData) return;
               
-              const autoSaveInterval = setInterval(async () => {
-                // Nicht auto-saven wenn bereits abgeschlossen
-                if (saveStatus === 'firebase_completed') return;
-                
+              {
+                nwSavingRef.current = true;
+                nwDirty.current = false; // Eingaben während des Speicherns setzen den Merker wieder
                 devLog('⏰ Auto-Save startet...');
                 try {
                   // Berechne Scores für Auto-Save
@@ -26487,7 +26520,7 @@ const renderDashboard = () => {
                   const autoSaveData = {
                     type: isGuestMode ? 'self_assessment' : 'self_assessment_standalone',
                     status: 'draft',
-                    period: period,
+                    period: nwStoredPeriodRef.current || period,
                     employeeName: formData.employee || (isGuestMode && guestEmployee ? guestEmployee.name : '') || '',
                     employeeEmail: formData.employeeEmail?.trim()?.toLowerCase() || '',
                     employeePosition: formData.position || '',
@@ -26525,31 +26558,61 @@ const renderDashboard = () => {
                       await auth.signInAnonymously();
                     }
                     
-                    if (firestoreDocId) {
-                      await db.collection('teamAppraisals').doc(firestoreDocId).update(autoSaveData);
+                    if (nwDocIdRef.current) {
+                      await db.collection('teamAppraisals').doc(nwDocIdRef.current).update(autoSaveData);
                     } else {
                       autoSaveData.createdAt = new Date().toISOString();
-                      const docRef = await db.collection('teamAppraisals').add(autoSaveData);
-                      setFirestoreDocId(docRef.id);
+                      const nwNewRef = db.collection('teamAppraisals').doc();
+                      nwDocIdRef.current = nwNewRef.id;
+                      try { await nwNewRef.set(autoSaveData); } catch (nwErr) { nwDocIdRef.current = null; throw nwErr; }
+                      setFirestoreDocId(nwNewRef.id);
                     }
                     setLastAutoSave(new Date());
-                    nwDirty.current = false;
                     devLog('✅ Auto-Save erfolgreich');
+                  } else {
+                    nwDirty.current = true;
                   }
                 } catch (err) {
                   console.error('❌ Auto-Save Fehler:', err);
+                  nwDirty.current = true;
                   // Nicht still scheitern: Wer weitertippt, soll wissen, dass der letzte Stand nicht gesichert ist
                   showToast(lang === 'de' ? 'Automatisches Speichern fehlgeschlagen. Prüfe deine Verbindung und speichere den Entwurf von Hand.' : lang === 'it' ? 'Salvataggio automatico non riuscito. Controlla la connessione e salva la bozza manualmente.' : 'Autosave failed. Check your connection and save the draft manually.', 'error');
+                } finally {
+                  nwSavingRef.current = false;
                 }
-              }, 60000); // Alle 60 Sekunden
-              
-              return () => clearInterval(autoSaveInterval);
-            }, [formData, goals, coreList, leadList, devPlan, careerChecks, isManager, noGoalsMode, firestoreDocId, autoSaveEnabled, isSaving, loadingFirestore, saveStatus]);
+              }
+            };
+            React.useEffect(() => {
+              const nwTimer = setTimeout(() => { if (nwAutoSaveRef.current) nwAutoSaveRef.current(); }, 10000);
+              return () => clearTimeout(nwTimer);
+            }, [formData, goals, coreList, leadList, devPlan, careerChecks, isManager, noGoalsMode]);
+            React.useEffect(() => {
+              const nwOnHide = () => { if (document.visibilityState === 'hidden' && nwAutoSaveRef.current) nwAutoSaveRef.current(); };
+              const nwOnLeave = () => { if (nwAutoSaveRef.current) nwAutoSaveRef.current(); };
+              document.addEventListener('visibilitychange', nwOnHide);
+              window.addEventListener('pagehide', nwOnLeave);
+              return () => { document.removeEventListener('visibilitychange', nwOnHide); window.removeEventListener('pagehide', nwOnLeave); };
+            }, []);
             
             // === HANDLER ===
             const handleFormChange = (field, value) => setFormData(prev => ({ ...prev, [field]: value }));
             
             const handleSave = async (status) => {
+              // Paket 1: ohne geladenen Stand nicht speichern (S6); Abgeschicktes nicht zum Entwurf machen (S2);
+              // nie zwei Speichervorgänge gleichzeitig (S6). Gibt true zurück, wenn gespeichert wurde (S4).
+              if (nwLoadError) {
+                showToast(getText(lang, 'Dein gespeicherter Stand konnte nicht geladen werden. Bitte lade ihn zuerst erneut, dann kannst du speichern.', 'Impossibile caricare i dati salvati. Ricaricali prima di salvare.', 'Your saved data could not be loaded. Please load it again first, then you can save.'), 'error');
+                return false;
+              }
+              if (status === 'draft' && nwSubmittedRef.current) {
+                showToast(getText(lang, 'Diese Selbstreflexion ist bereits abgeschickt. Änderungen übernimmst du mit „Änderungen abschicken“.', 'Questa autovalutazione è già stata inviata. Per applicare le modifiche usa «Invia modifiche».', 'This self-reflection has already been submitted. Use “Submit changes” to apply your changes.'), 'info');
+                return false;
+              }
+              if (nwSavingRef.current) {
+                for (let nwWait = 0; nwWait < 100 && nwSavingRef.current; nwWait++) await new Promise(r => setTimeout(r, 100));
+              }
+              nwSavingRef.current = true;
+              let nwSavedOk = false;
               setIsSaving(true);
               devLog('💾 === SAVE START ===');
               devLog('Status:', status);
@@ -26587,7 +26650,7 @@ const renderDashboard = () => {
               const saveData = {
                 type: docType,
                 status: status,
-                period: period,
+                period: nwStoredPeriodRef.current || period,
                 employeeName: formData.employee || (isGuestMode && guestEmployee ? guestEmployee.name : user?.displayName) || 'Unbekannt',
                 employeeEmail: formData.employeeEmail?.trim()?.toLowerCase() || user?.email || '',
                 employeePosition: formData.position || '',
@@ -26644,28 +26707,31 @@ const renderDashboard = () => {
                     devLog('✓ Anonymer Login erfolgreich');
                   }
                   
-                  if (firestoreDocId) {
+                  // Paket 1 (S10): Abgabezeitpunkt bei jedem Abschicken festhalten (vorher nur beim allerersten Anlegen)
+                  if (status === 'completed') saveData.submittedAt = new Date().toISOString();
+                  nwDirty.current = false; // Eingaben während des Speicherns setzen den Merker wieder
+                  if (nwDocIdRef.current) {
                     // Update existierendes Dokument
-                    devLog('📝 Update existierendes Dokument:', firestoreDocId);
-                    await db.collection('teamAppraisals').doc(firestoreDocId).update(saveData);
-                    devLog('✅ Selbstreflexion in Firestore aktualisiert:', firestoreDocId);
+                    devLog('📝 Update existierendes Dokument:', nwDocIdRef.current);
+                    await db.collection('teamAppraisals').doc(nwDocIdRef.current).update(saveData);
+                    devLog('✅ Selbstreflexion in Firestore aktualisiert:', nwDocIdRef.current);
                   } else {
                     // Neues Dokument erstellen
                     saveData.createdAt = new Date().toISOString();
-                    if (status === 'completed') {
-                      saveData.submittedAt = new Date().toISOString();
-                    }
                     devLog('📝 Erstelle neues Dokument...');
-                    const docRef = await db.collection('teamAppraisals').add(saveData);
-                    setFirestoreDocId(docRef.id);
-                    devLog('✅ Selbstreflexion in Firestore gespeichert:', docRef.id);
+                    const nwNewRef = db.collection('teamAppraisals').doc();
+                    nwDocIdRef.current = nwNewRef.id;
+                    try { await nwNewRef.set(saveData); } catch (nwErr) { nwDocIdRef.current = null; throw nwErr; }
+                    setFirestoreDocId(nwNewRef.id);
+                    devLog('✅ Selbstreflexion in Firestore gespeichert:', nwNewRef.id);
                   }
                   
                   // Auch lokal speichern als Backup
-                  DraftManager.saveDraft(draftId, { ...saveData, firestoreId: firestoreDocId });
+                  DraftManager.saveDraft(draftId, { ...saveData, firestoreId: nwDocIdRef.current });
                   
+                  nwSavedOk = true;
+                  if (status === 'completed') { nwSubmittedRef.current = true; setNwSubmittedAt(saveData.submittedAt); }
                   setSaveStatus(status === 'completed' ? 'firebase_completed' : 'firebase_draft');
-                  nwDirty.current = false;
                   devLog('💾 === SAVE COMPLETE ===');
                   
                   // USER FEEDBACK: Erfolgsmeldung anzeigen
@@ -26693,23 +26759,34 @@ const renderDashboard = () => {
                     setTimeout(() => onComplete(), 1500);
                   }
                 } else {
-                  // Fallback: Lokaler Draft (sollte nicht passieren)
-                  console.warn('⚠️ Keine DB-Verbindung, speichere lokal');
+                  // Keine Datenbank-Verbindung: nichts gespeichert (Paket 1, S4: ehrlich melden)
+                  console.warn('⚠️ Keine DB-Verbindung');
                   DraftManager.saveDraft(draftId, saveData);
-                  devLog('💾 Selbstreflexion lokal gespeichert (kein Firebase)');
-                  setSaveStatus(status);
+                  nwDirty.current = true;
+                  setSaveStatus('local_fallback');
+                  showToast(status === 'completed'
+                    ? getText(lang, 'Nicht abgeschickt: keine Verbindung zur Datenbank. Deine Eingaben stehen noch im Bogen. Bitte versuche es gleich noch einmal.', 'Non inviato: nessuna connessione al database. I tuoi dati sono ancora nella scheda. Riprova tra poco.', 'Not submitted: no connection to the database. Your entries are still in the form. Please try again shortly.')
+                    : getText(lang, 'Nicht gespeichert: keine Verbindung zur Datenbank. Deine Eingaben stehen noch im Bogen. Bitte versuche es gleich noch einmal.', 'Non salvato: nessuna connessione al database. I tuoi dati sono ancora nella scheda. Riprova tra poco.', 'Not saved: no connection to the database. Your entries are still in the form. Please try again shortly.'), 'error');
                 }
               } catch (err) {
                 console.error('❌ Fehler beim Speichern:', err);
                 console.error('Error Details:', err.message, err.code);
-                // Fallback: Lokal speichern
+                // Lokale Kopie als Notanker; gemeldet wird ehrlich, dass nichts in der Datenbank steht (Paket 1, S4)
                 DraftManager.saveDraft(draftId, saveData);
+                nwDirty.current = true;
                 setSaveStatus('local_fallback');
-                showToast(lang === 'de' ? 'Firebase-Fehler. Lokal gespeichert.' : 'Firebase error. Saved locally.', 'warning');
+                const nwOffline = (typeof navigator !== 'undefined' && navigator.onLine === false) || (err && (err.code === 'unavailable' || /offline|network/i.test(String(err.message || ''))));
+                showToast((status === 'completed'
+                  ? getText(lang, 'Nicht abgeschickt', 'Non inviato', 'Not submitted')
+                  : getText(lang, 'Nicht gespeichert', 'Non salvato', 'Not saved'))
+                  + (nwOffline ? getText(lang, ': keine Verbindung.', ': nessuna connessione.', ': no connection.') : getText(lang, ': Es ist ein Fehler aufgetreten.', ': si è verificato un errore.', ': something went wrong.'))
+                  + ' ' + getText(lang, 'Deine Eingaben stehen noch im Bogen. Bitte versuche es gleich noch einmal.', 'I tuoi dati sono ancora nella scheda. Riprova tra poco.', 'Your entries are still in the form. Please try again shortly.'), 'error');
               }
               
               setTimeout(() => setSaveStatus(null), 3000);
+              nwSavingRef.current = false;
               setIsSaving(false);
+              return nwSavedOk;
             };
             
             // === NEU: Abschließen & Senden Handler ===
@@ -26742,7 +26819,8 @@ const renderDashboard = () => {
               }
               
               // Speichern mit Status 'completed'
-              await handleSave('completed');
+              const nwSent = await handleSave('completed');
+              if (!nwSent) return; // Paket 1 (S4): keine Erfolgsmeldung, wenn nichts gespeichert wurde
               
               // Erfolgsmeldung - im Guest-Modus wird onComplete aufgerufen
               if (!isGuestMode) {
@@ -27483,9 +27561,21 @@ const renderDashboard = () => {
             if (loadingFirestore) {
               return e('div', { className: 'flex flex-col items-center justify-center py-20' },
                 e(Loader2, { className: 'animate-spin text-nw-blue', size: 48 }),
-                e('p', { className: 'mt-4 text-ink-60' }, lang === 'de' ? 'Lade Selbstreflexion...' : 'Caricamento autovalutazione...')
+                e('p', { className: 'mt-4 text-ink-60' }, lang === 'de' ? 'Lade Selbstreflexion...' : lang === 'it' ? 'Caricamento autovalutazione...' : 'Loading self-reflection...')
               );
             }
+            // Paket 1 (S6): Ließ sich der gespeicherte Stand nicht laden, gibt es keinen leeren Bogen (der beim Speichern
+            // ein zweites Dokument anlegen würde), sondern einen klaren Hinweis mit „Erneut laden“.
+            if (nwLoadError) {
+              return e('div', { role: 'alert', 'data-testid': 'self-load-error', className: 'mx-auto max-w-xl rounded-card border border-line bg-white p-8 text-center shadow-card' },
+                e('h2', { className: 'text-lg font-semibold text-nw-blue' }, getText(lang, 'Dein gespeicherter Stand konnte nicht geladen werden', 'Impossibile caricare i dati salvati', 'Your saved data could not be loaded')),
+                e('p', { className: 'mx-auto mt-2 max-w-md text-sm text-ink-60' }, getText(lang, 'Meist liegt das an der Internetverbindung. Es ist nichts verloren gegangen. Bitte lade erneut, bevor du etwas eingibst.', 'Di solito dipende dalla connessione. Non è andato perso nulla. Ricarica prima di inserire dati.', 'This is usually the internet connection. Nothing has been lost. Please load again before you enter anything.')),
+                e('div', { className: 'mt-4 flex justify-center' },
+                  e(NwButton, { variant: 'primary', onClick: () => { setNwLoadError(false); setLoadingFirestore(true); setNwReload(n => n + 1); } }, getText(lang, 'Erneut laden', 'Ricarica', 'Load again')))
+              );
+            }
+            const nwSubmittedLabel = nwSubmittedAt ? (() => { const d = new Date(nwSubmittedAt); return isNaN(d) ? '' : d.toLocaleString(lang === 'de' ? 'de-DE' : lang === 'it' ? 'it-IT' : 'en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); })() : '';
+            const nwSubmitText = nwSubmittedAt ? getText(lang, 'Änderungen abschicken', 'Invia modifiche', 'Submit changes') : getText(lang, 'Selbstreflexion abschicken', 'Invia autovalutazione', 'Submit self-reflection');
             
             return e('div', { className: 'space-y-6 max-w-4xl mx-auto print:max-w-none' },
               
@@ -27511,10 +27601,17 @@ const renderDashboard = () => {
                       e('p', { className: 'text-ink-60 text-sm' }, t.headerSubtitle)
                     ),
                     
+                    // Paket 1 (S2): klarer Stand nach dem Abschicken
+                    nwSubmittedAt && e('div', { role: 'status', 'data-testid': 'self-submitted-note', className: 'flex items-start gap-2.5 rounded-lg border border-nw-green/40 bg-nw-green-15 px-3.5 py-2.5 text-sm text-ok' },
+                      e(CheckCircle2, { size: 18, className: 'mt-0.5 shrink-0', 'aria-hidden': true }),
+                      e('span', null,
+                        e('strong', { className: 'font-semibold' }, getText(lang, 'Abgeschickt', 'Inviata', 'Submitted') + (nwSubmittedLabel ? getText(lang, ' am ', ' il ', ' on ') + nwSubmittedLabel : '') + '. '),
+                        getText(lang, 'Deine Führungskraft sieht diesen Stand. Wenn du noch etwas änderst, klicke danach auf „Änderungen abschicken“. Vorher wird nichts übernommen.', 'Il tuo responsabile vede questa versione. Se modifichi ancora qualcosa, clicca poi su «Invia modifiche». Prima non viene applicato nulla.', 'Your manager sees this version. If you change anything, click “Submit changes” afterwards. Nothing is applied before that.'))),
+
                     // Buttons: Im Guest-Modus nur "Entwurf" und "Abschließen", sonst mit Share
                     e('div', { className: isGuestMode ? 'grid grid-cols-1 gap-2 sm:grid-cols-2' : 'grid grid-cols-1 gap-2 sm:grid-cols-3' },
-                      // Entwurf-Button
-                      e('button', { 
+                      // Entwurf-Button (nach dem Abschicken ausgeblendet: Abgeschicktes wird nicht wieder Entwurf)
+                      !nwSubmittedAt && e('button', { 
                         onClick: () => handleSave('draft'), 
                         disabled: isSaving, 
                         className: nwBtnClass('secondary', 'lg') + ' w-full' 
@@ -27530,7 +27627,7 @@ const renderDashboard = () => {
                         className: nwBtnClass('primary', 'lg') + ' w-full' 
                       }, 
                         e(Send, { size: 18 }),
-                        getText(lang, 'Selbstreflexion abschicken', 'Invia autovalutazione', 'Submit self-reflection')
+                        nwSubmitText
                       ),
                       
                       // PDF-Button (nur im Normal-Modus)
@@ -27547,7 +27644,7 @@ const renderDashboard = () => {
                             ? (lang === 'de' ? 'Erfolgreich an deine Führungskraft gesendet!' : lang === 'it' ? 'Inviato con successo al tuo responsabile!' : 'Successfully sent to your manager!')
                             : (lang === 'de' ? 'Erfolgreich an deine Führungskraft übermittelt!' : 'Inviato con successo!'))
                         : saveStatus === 'firebase_draft' ? 'In Cloud als Entwurf gespeichert' 
-                        : saveStatus === 'local_fallback' ? 'Lokal gespeichert (offline)' 
+                        : saveStatus === 'local_fallback' ? getText(lang, 'Nicht gespeichert', 'Non salvato', 'Not saved') 
                         : 'Gespeichert!'
                     ),
                     
@@ -27573,7 +27670,7 @@ const renderDashboard = () => {
                   ? e('div', { className: 'mb-3 flex items-start gap-2.5 rounded-lg border border-nw-green/40 bg-nw-green-15 px-3.5 py-2.5 text-sm text-ok no-print' },
                       e('span', { className: 'mt-1.5 h-2 w-2 shrink-0 rounded-full bg-ok motion-safe:animate-pulse', 'aria-hidden': true }),
                       e('span', null,
-                        e('strong', { className: 'font-semibold' }, lang === 'de' ? 'Wird automatisch gespeichert. ' : lang === 'it' ? 'Salvataggio automatico. ' : 'Saved automatically. '),
+                        e('strong', { className: 'font-semibold' }, nwSubmittedAt ? getText(lang, 'Bereits abgeschickt. ', 'Già inviata. ', 'Already submitted. ') : (lang === 'de' ? 'Wird automatisch gespeichert. ' : lang === 'it' ? 'Salvataggio automatico. ' : 'Saved automatically. ')),
                         lang === 'de'
                           ? 'Du kannst jederzeit unterbrechen und mit demselben Link weitermachen. Am Ende auf „Selbstreflexion abschicken“ klicken.'
                           : lang === 'it'
@@ -27700,9 +27797,9 @@ const renderDashboard = () => {
               
               // Formular-Leiste: Abschnitte + Speichern/Senden immer erreichbar
               e(NwFormBar, { lang, offset: isGuestMode ? 52 : 0, actions: [
-                { label: getText(lang, 'Entwurf speichern', 'Salva bozza', 'Save draft'), icon: Save, onClick: () => handleSave('draft'), disabled: isSaving },
-                { label: getText(lang, 'Abschicken', 'Invia', 'Submit'), icon: Send, variant: 'primary', onClick: confirmCompleteAndSend, disabled: isSaving }
-              ] }),
+                !nwSubmittedAt && { label: getText(lang, 'Entwurf speichern', 'Salva bozza', 'Save draft'), icon: Save, onClick: () => handleSave('draft'), disabled: isSaving },
+                { label: nwSubmittedAt ? nwSubmitText : getText(lang, 'Abschicken', 'Invia', 'Submit'), icon: Send, variant: 'primary', onClick: confirmCompleteAndSend, disabled: isSaving }
+              ].filter(Boolean) }),
               // === TEIL A: STAMMDATEN ===
               e('div', { className: 'bg-white p-8 rounded-card shadow-card border border-line-2 break-inside-avoid' },
                 e('h3', { className: 'text-lg font-semibold text-nw-blue mb-4 border-b pb-2' }, t.partA),
@@ -28031,13 +28128,18 @@ const renderDashboard = () => {
                 e('div', { className: 'no-print rounded-card border border-nw-blue-25 bg-nw-blue-06 p-6 text-center', 'data-no-print': 'true' },
                   e('h3', { className: 'text-lg font-semibold text-nw-blue' }, getText(lang, 'Fertig?', 'Finito?', 'Done?')),
                   e('p', { className: 'mx-auto mt-1 max-w-xl text-sm text-ink-60' },
-                    getText(lang,
-                      'Bisher ist deine Selbstreflexion nur als Entwurf gespeichert. Erst mit dem Abschicken sieht deine Führungskraft sie als eingegangen.',
-                      'Finora la tua autovalutazione è salvata solo come bozza. Solo inviandola il tuo responsabile la vedrà come ricevuta.',
-                      'So far your self-reflection is only saved as a draft. Only after submitting will your manager see it as received.')),
+                    nwSubmittedAt
+                      ? getText(lang,
+                          'Du hast deine Selbstreflexion bereits abgeschickt. Hast du noch etwas geändert, schicke die Änderungen hier ab.',
+                          'Hai già inviato la tua autovalutazione. Se hai modificato qualcosa, invia qui le modifiche.',
+                          'You have already submitted your self-reflection. If you changed anything, submit the changes here.')
+                      : getText(lang,
+                      'Erst mit dem Abschicken sieht deine Führungskraft deine Selbstreflexion als eingegangen. Bis dahin bleibt sie ein Entwurf.',
+                      'Solo inviandola il tuo responsabile vedrà la tua autovalutazione come ricevuta. Fino ad allora resta una bozza.',
+                      'Only after submitting will your manager see your self-reflection as received. Until then it remains a draft.')),
                   e('div', { className: 'mt-4 flex flex-wrap justify-center gap-2' },
-                    e(NwButton, { variant: 'secondary', icon: Save, onClick: () => handleSave('draft'), disabled: isSaving }, getText(lang, 'Entwurf speichern', 'Salva bozza', 'Save draft')),
-                    e(NwButton, { variant: 'primary', size: 'lg', icon: Send, onClick: confirmCompleteAndSend, disabled: isSaving }, getText(lang, 'Selbstreflexion abschicken', 'Invia autovalutazione', 'Submit self-reflection'))
+                    !nwSubmittedAt && e(NwButton, { variant: 'secondary', icon: Save, onClick: () => handleSave('draft'), disabled: isSaving }, getText(lang, 'Entwurf speichern', 'Salva bozza', 'Save draft')),
+                    e(NwButton, { variant: 'primary', size: 'lg', icon: Send, onClick: confirmCompleteAndSend, disabled: isSaving }, nwSubmitText)
                   )
                 )
               )

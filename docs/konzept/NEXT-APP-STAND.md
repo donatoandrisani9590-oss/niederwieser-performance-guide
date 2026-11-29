@@ -17,7 +17,7 @@ nicht gebaut.
 | 6 | Team | Mitarbeiter anlegen | teilweise | anlegen ja; die Nachfrage bei gleichem Namen fehlt |
 | 7 | Team | Status je Jahr, Jahreswähler | fertig | gleiche Zuordnung, mit der Sicherung verglichen |
 | 8 | Team | Kartenansicht | fertig | am Handy automatisch |
-| 9 | Team | Selbstreflexion einladen (Link, Versand, Erinnern) | offen | hängt am Mitarbeiter-Link (22) |
+| 9 | Team | Selbstreflexion einladen (Link, Versand, Erinnern) | teilweise | Link kopieren ja; Versand-Dialog und Erinnern fehlen |
 | 10 | Team | Selbstreflexion ansehen, PDF | fertig | Druck über den Browser |
 | 11 | Team | Termin planen, Gespräch geführt, Zielgespräch geführt | fertig | je Jahr; ein Haken aus einem anderen Jahr bleibt erhalten |
 | 12 | Team | Mit Führungskraft teilen | teilweise | geteilte Mitarbeiter werden gezeigt; teilen selbst fehlt |
@@ -30,7 +30,7 @@ nicht gebaut.
 | 19 | Beurteilung | Entwurf, Abschließen mit Prüfung, Versionsverlauf, PDF | teilweise | Verlauf wird geschrieben; Ansicht alter Fassungen und Begründung bei HR-Änderung fehlen |
 | 20 | Zielvereinbarung | Ziele, Entwicklungsziele, Bonus, Entwurf/Abschließen | teilweise | SMART-Hinweise und Übernahme von Maßnahmen aus der Beurteilung fehlen |
 | 21 | Selbstreflexion | eigener Bogen, Auto-Save, Abschicken | fertig | in „Mein Bereich“, mit Übernahme der vereinbarten Ziele |
-| 22 | Mitarbeiter-Link | Bogen ohne Konto über Zugangscode | offen | |
+| 22 | Mitarbeiter-Link | Bogen ohne Konto über Zugangscode | teilweise | Bogen, Auto-Save und Abschicken ja; Adresse ist `/s?accessCode=…`, die bisherigen Links (`/?accessCode=…`) müssen bei der Ablösung dorthin führen; Willkommensseite fehlt |
 | 23 | Wartende Selbstreflexionen | Übernahme über die Adresse der Führungskraft | offen | Abschicken an eine Adresse ist fertig, das Übernehmen fehlt |
 | 24 | Kalibrierung | Kennzahlen, Heatmap, Warnungen | offen | Etappe 3 |
 | 25–30 | HR | Übersicht, Auswertungen, Versionen, Sicherung, Papierkorb, Benutzer, Werkzeuge | offen | Etappe 3 |

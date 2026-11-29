@@ -234,6 +234,7 @@ export const en: Texts = {
       title: 'Submit self-reflection?', empty: 'Still empty (all optional):', visible: 'Your manager will see it afterwards.', goals: 'Goals', noComment: (n: number, of: number) => `${n} of ${of} competencies without comment`,
       strengths: 'Strengths', development: 'Development areas', measures: 'Development measures', wishes: 'Wishes for next year', feedback: 'Feedback to manager', ok: 'Submit now', keep: 'Keep filling in',
     },
+    thanksTitle: 'Thank you, your self-reflection has been submitted', thanksText: 'Your manager can see it now. You can close this window or change it again.', badLinkTitle: 'This link is invalid or has expired', badLinkText: 'Please ask your manager for a new link.',
     nameMissing: 'Please enter your name.', managerMissing: 'Please enter your manager’s company email address.',
     loadError: 'Your saved draft could not be loaded. Reload the page before you enter anything.',
     autoFailed: 'Automatic saving failed. Check your connection and save the draft manually.',
@@ -247,6 +248,7 @@ export const en: Texts = {
   },
   teamActions: {
     add: 'Add employee', name: 'Name', position: 'Position', email: 'Email address', addOk: 'Add', added: (n: string) => `${n} added`, needName: 'Please enter name and position.',
+    copyLink: 'Copy self-reflection link', linkCopied: (n: string) => `Link copied. Send it to ${n}.`, linkFailed: (link: string) => `Could not copy: ${link}`,
     menu: (n: string) => `Actions for ${n}`, failed: 'Saving failed. Please try again.',
     schedule: 'Schedule meeting', scheduleChange: 'Change date', scheduleTitle: (n: string) => `Meeting date for ${n}`, scheduleLabel: 'Date and time', scheduleSave: 'Save date', scheduleDelete: 'Delete date',
     scheduled: (n: string) => `Date for ${n} saved`, scheduleDeleted: 'Date deleted. "Meeting held" stays unchanged.',

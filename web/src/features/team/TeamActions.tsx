@@ -75,7 +75,14 @@ export function RowActions({ m, s, year }: { m: TeamMember; s: MemberStatus; yea
     { label: s.meetingDone ? a.meetingUndo : a.meetingDone, icon: s.meetingDone ? 'undo' : 'check', onSelect: () => meeting('review', !s.meetingDone) },
     { label: s.goalMeetingDone ? a.goalUndo : a.goalDone, icon: s.goalMeetingDone ? 'undo' : 'check', onSelect: () => meeting('goal', !s.goalMeetingDone) },
   ]
-  if (!String(m.email || '').trim()) items.push({ label: a.emailAdd, icon: 'send', separatorBefore: true, onSelect: () => { setValue(''); setDialog('email') } })
+  // Einladung: der persönliche Link zur Selbstreflexion (ohne Konto)
+  if (m.accessCode && m.accessCode !== 'pending') {
+    items.push({ label: a.copyLink, icon: 'copy', separatorBefore: true, onSelect: () => {
+      const link = `${window.location.origin}/s?accessCode=${encodeURIComponent(String(m.accessCode))}`
+      navigator.clipboard.writeText(link).then(() => toast(a.linkCopied(name)), () => toast(a.linkFailed(link), 'info'))
+    } })
+  }
+  if (!String(m.email || '').trim()) items.push({ label: a.emailAdd, icon: 'send', onSelect: () => { setValue(''); setDialog('email') } })
   if (!m.shared && review) {
     const ready = review.status === 'completed'
     items.push(shared

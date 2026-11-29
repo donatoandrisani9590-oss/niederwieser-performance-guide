@@ -31,7 +31,7 @@ const fmt = (n: number) => n.toLocaleString(locale(), { minimumFractionDigits: 2
 const clock = () => new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
 const day = (raw: unknown) => { const d = new Date(String(raw || '')); return isNaN(d.getTime()) ? '' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
 
-function Form({ ctx, user }: { ctx: SelfContext; user: User }) {
+export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; user: User; guest?: boolean }) {
   const t = useTexts()
   const f = t.form, sf = t.selfForm
   const lang = useLang()
@@ -50,6 +50,7 @@ function Form({ ctx, user }: { ctx: SelfContext; user: User }) {
   const [saving, setSaving] = useState(false)
   const [autoAt, setAutoAt] = useState<string | null>(null)
   const [ask, setAsk] = useState<null | 'submit' | 'leave' | 'take'>(null)
+  const [thanks, setThanks] = useState(false)
   useDirtyGuard(dirty)
 
   const year = currentCycleYear()
@@ -105,7 +106,7 @@ function Form({ ctx, user }: { ctx: SelfContext; user: User }) {
     if (!(await write('completed'))) return
     const mail = String(s.formData.managerEmail || '').trim().toLowerCase()
     toast(ctx.mode === 'standalone' && mail ? sf.sentTo(mail) : sf.sent)
-    router.push('/ich')
+    if (guest) setThanks(true); else router.push('/ich')
   }
   const take = (keepOwn: boolean) => {
     setAsk(null)
@@ -133,6 +134,20 @@ function Form({ ctx, user }: { ctx: SelfContext; user: User }) {
       ))}
     </ol>
   )
+
+  // Über den Link, nach dem Abschicken: Dank und der Weg zurück in den Bogen
+  if (guest && thanks) {
+    return (
+      <Pane>
+        <div className="p-6 text-center" data-testid="self-thanks">
+          <Icon name="check-circle" size={28} className="mx-auto text-ok" />
+          <h1 className="mt-2 text-xl font-semibold text-nw-blue">{sf.thanksTitle}</h1>
+          <p className="mx-auto mt-1 max-w-[52ch] text-sm text-ink-60">{sf.thanksText}</p>
+          <div className="mt-4"><Button onClick={() => setThanks(false)}>{sf.edit}</Button></div>
+        </div>
+      </Pane>
+    )
+  }
 
   return (
     <>
@@ -255,7 +270,7 @@ function Form({ ctx, user }: { ctx: SelfContext; user: User }) {
       <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t border-line bg-white/95 px-4 py-3 backdrop-blur md:-mx-8 md:px-8" data-testid="form-bar">
         <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-end gap-2">
           <span className="mr-auto text-sm text-ink-60" data-testid="self-state">{dirty ? f.unsaved : autoAt ? sf.autosaved(autoAt) : ''}</span>
-          <Button variant="ghost" disabled={saving} onClick={() => (dirty ? setAsk('leave') : router.push('/ich'))}>{f.close}</Button>
+          {!guest && <Button variant="ghost" disabled={saving} onClick={() => (dirty ? setAsk('leave') : router.push('/ich'))}>{f.close}</Button>}
           {!submitted && <Button onClick={saveDraft} loading={saving} disabled={saving}>{f.saveDraft}</Button>}
           <Button variant="primary" onClick={trySubmit} disabled={saving}>{submitted ? sf.resubmit : sf.submit}</Button>
         </div>
@@ -288,5 +303,5 @@ export function SelfFormScreen() {
   // Ohne geladenen Stand wird nichts angeboten: Ein Speichern würde sonst eine zweite Unterlage anlegen
   if (mine?.error) return <FormNotice kind="error" />
   if (!user || !mine?.ctx) return <div aria-busy="true" className="space-y-3"><Skeleton className="h-10 w-1/2" /><Skeleton className="h-40 w-full" /><Skeleton className="h-64 w-full" /></div>
-  return <Form key={mine.stamp} ctx={mine.ctx} user={user} />
+  return <SelfReflectionForm key={mine.stamp} ctx={mine.ctx} user={user} />
 }

@@ -234,6 +234,7 @@ export const it: Texts = {
       title: 'Inviare l’autovalutazione?', empty: 'Ancora vuoto (tutto facoltativo):', visible: 'Dopo l’invio il tuo responsabile la vedrà.', goals: 'Obiettivi', noComment: (n: number, of: number) => `${n} di ${of} competenze senza commento`,
       strengths: 'Punti di forza', development: 'Aree di sviluppo', measures: 'Misure di sviluppo', wishes: 'Desideri per il prossimo anno', feedback: 'Feedback al responsabile', ok: 'Invia ora', keep: 'Continua a compilare',
     },
+    thanksTitle: 'Grazie, la tua autovalutazione è stata inviata', thanksText: 'Ora il tuo responsabile la vede. Puoi chiudere questa finestra o modificarla ancora.', badLinkTitle: 'Questo link non è valido o è scaduto', badLinkText: 'Chiedi un nuovo link al tuo responsabile.',
     nameMissing: 'Inserisci il tuo nome.', managerMissing: 'Inserisci l’indirizzo e-mail aziendale del tuo responsabile.',
     loadError: 'Impossibile caricare la bozza salvata. Ricarica la pagina prima di inserire qualcosa.',
     autoFailed: 'Salvataggio automatico non riuscito. Controlla la connessione e salva la bozza a mano.',
@@ -247,6 +248,7 @@ export const it: Texts = {
   },
   teamActions: {
     add: 'Aggiungi collaboratore', name: 'Nome', position: 'Posizione', email: 'Indirizzo e-mail', addOk: 'Aggiungi', added: (n: string) => `${n} aggiunto`, needName: 'Inserisci nome e posizione.',
+    copyLink: 'Copia il link per l’autovalutazione', linkCopied: (n: string) => `Link copiato. Invialo a ${n}.`, linkFailed: (link: string) => `Impossibile copiare: ${link}`,
     menu: (n: string) => `Azioni per ${n}`, failed: 'Salvataggio non riuscito. Riprova.',
     schedule: 'Pianifica appuntamento', scheduleChange: 'Modifica appuntamento', scheduleTitle: (n: string) => `Appuntamento per ${n}`, scheduleLabel: 'Data e ora', scheduleSave: 'Salva appuntamento', scheduleDelete: 'Elimina appuntamento',
     scheduled: (n: string) => `Appuntamento per ${n} salvato`, scheduleDeleted: 'Appuntamento eliminato. «Colloquio svolto» resta invariato.',

@@ -233,6 +233,7 @@ export const de = {
       title: 'Selbstreflexion abschicken?', empty: 'Noch leer (alles freiwillig):', visible: 'Deine Führungskraft sieht sie danach.', goals: 'Ziele', noComment: (n: number, of: number) => `${n} von ${of} Kompetenzen ohne Kommentar`,
       strengths: 'Stärken', development: 'Entwicklungsfelder', measures: 'Entwicklungsmaßnahmen', wishes: 'Wünsche für das nächste Jahr', feedback: 'Feedback an die Führungskraft', ok: 'Jetzt abschicken', keep: 'Weiter ausfüllen',
     },
+    thanksTitle: 'Danke, deine Selbstreflexion ist abgeschickt', thanksText: 'Deine Führungskraft sieht sie jetzt. Du kannst dieses Fenster schließen oder sie noch einmal ändern.', badLinkTitle: 'Dieser Link ist ungültig oder abgelaufen', badLinkText: 'Bitte deine Führungskraft um einen neuen Link.',
     nameMissing: 'Bitte trag deinen Namen ein.', managerMissing: 'Bitte trag die E-Mail-Adresse deiner Führungskraft ein (Firmen-Adresse).',
     loadError: 'Dein gespeicherter Entwurf konnte nicht geladen werden. Lade die Seite neu, bevor du etwas eingibst.',
     autoFailed: 'Automatisches Speichern fehlgeschlagen. Prüfe deine Verbindung und speichere den Entwurf von Hand.',
@@ -246,6 +247,7 @@ export const de = {
   },
   teamActions: {
     add: 'Mitarbeiter hinzufügen', name: 'Name', position: 'Position', email: 'E-Mail-Adresse', addOk: 'Hinzufügen', added: (n: string) => `${n} hinzugefügt`, needName: 'Bitte Name und Position eintragen.',
+    copyLink: 'Link zur Selbstreflexion kopieren', linkCopied: (n: string) => `Link kopiert. Schick ihn an ${n}.`, linkFailed: (link: string) => `Kopieren nicht möglich: ${link}`,
     menu: (n: string) => `Aktionen für ${n}`, failed: 'Speichern fehlgeschlagen. Bitte versuch es erneut.',
     schedule: 'Termin planen', scheduleChange: 'Termin ändern', scheduleTitle: (n: string) => `Gesprächstermin für ${n}`, scheduleLabel: 'Datum und Uhrzeit', scheduleSave: 'Termin speichern', scheduleDelete: 'Termin löschen',
     scheduled: (n: string) => `Termin für ${n} gespeichert`, scheduleDeleted: 'Termin gelöscht. „Gespräch geführt“ bleibt unverändert.',

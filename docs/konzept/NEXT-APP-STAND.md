@@ -32,7 +32,7 @@ nicht gebaut.
 | 21 | Selbstreflexion | eigener Bogen, Auto-Save, Abschicken | fertig | in „Mein Bereich“, mit Übernahme der vereinbarten Ziele |
 | 22 | Mitarbeiter-Link | Bogen ohne Konto über Zugangscode | teilweise | Bogen, Auto-Save und Abschicken ja; Adresse ist `/s?accessCode=…`, die bisherigen Links (`/?accessCode=…`) müssen bei der Ablösung dorthin führen; Willkommensseite fehlt |
 | 23 | Wartende Selbstreflexionen | Übernahme über die Adresse der Führungskraft | offen | Abschicken an eine Adresse ist fertig, das Übernehmen fehlt |
-| 24 | Kalibrierung | Kennzahlen, Heatmap, Warnungen | offen | Etappe 3 |
+| 24 | Kalibrierung | Kennzahlen, Heatmap, Warnungen | teilweise | Kennzahlen, Verteilung, Stufen je Kompetenz und Hinweise ja; Sortierung und Peer-Learning fehlen |
 | 25 | HR | Übersicht: Jahresfilter, Liste mit Suche/Filter, Ansehen, Bearbeiten | teilweise | Stand je Führungskraft und Liste ja; Kennzahlen, Löschen, CSV und Drucken fehlen |
 | 26–30 | HR | Auswertungen, Versionen, Sicherung, Papierkorb, Benutzer, Werkzeuge | offen | Etappe 3 |
 | 31 | Gehaltsrunde | Budget, Tabelle, Zugriffe, Verlauf, Export | offen | Etappe 3 |

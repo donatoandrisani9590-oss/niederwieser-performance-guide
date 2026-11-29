@@ -274,6 +274,16 @@ export const de = {
       empty: 'Keine Unterlage passt zu dieser Auswahl.', open: (kind: string, who: string) => `${kind} von ${who} öffnen`,
     },
   },
+  cal: {
+    title: 'Kalibrierung', lead: 'Sind die Beurteilungen im Team stimmig? Kennzahlen, Verteilung und Hinweise für das gewählte Jahr.', open: 'Kalibrierung',
+    stats: { completed: 'Abgeschlossen', drafts: 'Entwürfe', avg: 'GPS im Schnitt', spread: 'Streuung', spreadHint: 'Standardabweichung', was: 'WAS im Schnitt', wie: 'WIE im Schnitt' },
+    dist: 'Verteilung der Ergebnisse', distRow: (level: number, name: string) => `Stufe ${level}: ${name}`, heat: 'Stufen je Kompetenz', name: 'Mitarbeiter', draft: 'Entwurf',
+    warnTitle: 'Hinweise', none: 'Keine Hinweise. Die Beurteilungen sind stimmig.',
+    killer: (name: string, gps: string, comp: string) => `${name}: GPS ${gps} trotz Stufe 1 bei ${comp}. Der GPS sollte höchstens 2,5 sein.`,
+    distribution: (p: string, top: number, total: number) => `${p} % mit GPS ab 4,5 (${top} von ${total}). Üblich sind 10 bis 20 %. Bitte prüfen.`,
+    level1: (name: string, gps: string) => `${name}: GPS ${gps}, aber mindestens einmal Stufe 1. Entwicklungsbedarf?`,
+    emptyTitle: 'Noch keine Beurteilung mit Ergebnis', emptyHint: 'Sobald eine Beurteilung gespeichert ist, erscheint sie hier.', toTeam: 'Zum Team',
+  },
   common: { loading: 'Lädt …', back: 'Zurück', open: 'Öffnen', oldApp: 'Zur bisherigen App' },
 }
 

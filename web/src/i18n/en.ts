@@ -275,5 +275,15 @@ export const en: Texts = {
       empty: 'No document matches this selection.', open: (kind: string, who: string) => `Open ${kind} of ${who}`,
     },
   },
+  cal: {
+    title: 'Calibration', lead: 'Are the reviews in the team consistent? Key figures, distribution and notes for the selected year.', open: 'Calibration',
+    stats: { completed: 'Completed', drafts: 'Drafts', avg: 'Average GPS', spread: 'Spread', spreadHint: 'Standard deviation', was: 'Average WHAT', wie: 'Average HOW' },
+    dist: 'Distribution of results', distRow: (level: number, name: string) => `Level ${level}: ${name}`, heat: 'Levels per competency', name: 'Employee', draft: 'Draft',
+    warnTitle: 'Notes', none: 'No notes. The reviews are consistent.',
+    killer: (name: string, gps: string, comp: string) => `${name}: GPS ${gps} despite level 1 in ${comp}. The GPS should be 2.5 at most.`,
+    distribution: (p: string, top: number, total: number) => `${p} % with GPS of 4.5 or more (${top} of ${total}). Usual: 10 to 20 %. Please check.`,
+    level1: (name: string, gps: string) => `${name}: GPS ${gps}, but level 1 at least once. Development need?`,
+    emptyTitle: 'No review with a result yet', emptyHint: 'As soon as a review is saved, it appears here.', toTeam: 'Go to team',
+  },
   common: { loading: 'Loading …', back: 'Back', open: 'Open', oldApp: 'To the current app' },
 }

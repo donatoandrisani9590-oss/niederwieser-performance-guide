@@ -275,5 +275,15 @@ export const it: Texts = {
       empty: 'Nessun documento corrisponde a questa selezione.', open: (kind: string, who: string) => `Apri: ${kind} di ${who}`,
     },
   },
+  cal: {
+    title: 'Calibrazione', lead: 'Le valutazioni del team sono coerenti? Indicatori, distribuzione e note per l’anno scelto.', open: 'Calibrazione',
+    stats: { completed: 'Concluse', drafts: 'Bozze', avg: 'GPS medio', spread: 'Dispersione', spreadHint: 'Deviazione standard', was: 'COSA medio', wie: 'COME medio' },
+    dist: 'Distribuzione dei risultati', distRow: (level: number, name: string) => `Livello ${level}: ${name}`, heat: 'Livelli per competenza', name: 'Collaboratore', draft: 'Bozza',
+    warnTitle: 'Note', none: 'Nessuna nota. Le valutazioni sono coerenti.',
+    killer: (name: string, gps: string, comp: string) => `${name}: GPS ${gps} nonostante il livello 1 in ${comp}. Il GPS dovrebbe essere al massimo 2,5.`,
+    distribution: (p: string, top: number, total: number) => `${p} % con GPS da 4,5 (${top} su ${total}). Di norma 10–20 %. Verificare.`,
+    level1: (name: string, gps: string) => `${name}: GPS ${gps}, ma almeno una volta livello 1. Necessità di sviluppo?`,
+    emptyTitle: 'Ancora nessuna valutazione con risultato', emptyHint: 'Non appena una valutazione è salvata, compare qui.', toTeam: 'Vai al team',
+  },
   common: { loading: 'Caricamento …', back: 'Indietro', open: 'Apri', oldApp: 'All’app attuale' },
 }

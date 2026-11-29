@@ -26542,7 +26542,7 @@ const renderDashboard = () => {
 
           // === MEINE SELBSTREFLEXION KOMPONENTE (1:1 identisch mit AppraisalForm) ===
           // === MEINE SELBSTREFLEXION KOMPONENTE (VOLLSTÄNDIG wie AppraisalForm) ===
-          const MySelfReflectionComponent = ({ lang, user, guestEmployee, isGuestMode, onComplete }) => {
+          const MySelfReflectionComponent = ({ lang, user, guestEmployee, isGuestMode, onComplete, fromOwnArea }) => {
             const e = React.createElement;
             const t = FORM_TEXT[lang] || FORM_TEXT['de'];
             const defs = DEFAULTS[lang] || DEFAULTS['de'];
@@ -28383,7 +28383,12 @@ const renderDashboard = () => {
                 isGuestMode && e('div', { className: 'mt-4 p-4 bg-nw-green-15 border border-nw-green/40 rounded-card no-print' },
                   e('p', { className: 'text-sm text-ok flex items-center gap-2' }, 
                     e(CheckCircle2, { size: 16 }),
-                    lang === 'de' 
+                    // Nur der Wortlaut: aus „Mein Bereich“ gestartet gibt es keinen Link, die Zuordnung läuft über den eigenen Eintrag.
+                    fromOwnArea
+                      ? getText(lang, 'Deine Selbstreflexion ist mit deinem Mitarbeiter-Eintrag verknüpft und erscheint nach dem Abschicken automatisch bei deiner Führungskraft.',
+                          'La tua autovalutazione è collegata alla tua scheda e dopo l’invio arriva automaticamente al tuo responsabile.',
+                          'Your self-assessment is linked to your employee record and reaches your manager automatically once you submit it.')
+                      : lang === 'de' 
                       ? 'Deine Selbstreflexion wird automatisch deiner Führungskraft zugeordnet, da du sie über einen persönlichen Link aufgerufen hast.'
                       : lang === 'it'
                       ? 'La tua autovalutazione sarà automaticamente assegnata al tuo responsabile poiché è stata aperta tramite un link personale.'
@@ -31259,7 +31264,7 @@ const renderDashboard = () => {
                 activeView === 'teamoverview' && renderTeamOverview(),
                 activeView === 'viewSelfAssessment' && renderViewSelfAssessment(),
                 NW_FEATURES.employeeArea && activeView === 'myArea' && renderMyArea(),
-                NW_FEATURES.employeeArea && activeView === 'mySelfForMember' && mySelfMember && React.createElement(MySelfReflectionComponent, { key: 'member-' + mySelfMember.id, lang: lang, user: user, guestEmployee: mySelfMember, isGuestMode: true, onComplete: () => { setMyAreaReload(n => n + 1); setActiveView('myArea'); } }),
+                NW_FEATURES.employeeArea && activeView === 'mySelfForMember' && mySelfMember && React.createElement(MySelfReflectionComponent, { key: 'member-' + mySelfMember.id, lang: lang, user: user, guestEmployee: mySelfMember, isGuestMode: true, fromOwnArea: true, onComplete: () => { setMyAreaReload(n => n + 1); setActiveView('myArea'); } }),
                 activeView === 'formular' && React.createElement(AppraisalForm, { key: nwCtxKey(safeLocalStorage.getItem('nw_current_employee', 'default')), lang: lang, onSaveTeam: saveTeamAppraisal, onCancel: () => { safeLocalStorage.removeItem('nw_hr_edit_appraisal_id'); setActiveView(isHRAdmin ? 'hrdashboard' : 'teamoverview'); }, db: db, setActiveView: setActiveView, currentUid: user && user.uid }),
                 activeView === 'teamcalibration' && renderTeamCalibration(),
                 activeView === 'hrdashboard' && isHRAdmin && renderHRDashboard(),

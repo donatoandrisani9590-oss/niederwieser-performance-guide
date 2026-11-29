@@ -206,6 +206,9 @@ async function startEmilSelf(page) {
   await openMyArea(page, PERSON.emil);
   await page.getByRole('button', { name: `Selbstreflexion ${YEAR} starten` }).click();
   await expect(page.getByRole('button', { name: /Entwurf speichern/ }).first()).toBeVisible();
+  // Aus „Mein Bereich“ gestartet: der Hinweis spricht vom eigenen Eintrag, nicht von einem persönlichen Link
+  await expect(page.getByText('ist mit deinem Mitarbeiter-Eintrag verknüpft')).toBeVisible();
+  await expect(page.getByText('über einen persönlichen Link aufgerufen')).toHaveCount(0);
 }
 
 test('Ziele übernehmen: nur die abgeschlossene Vereinbarung desselben Jahres, Bezeichnung und Gewichtung gesperrt, kein Bonus', async ({ page, consoleErrors }) => {

@@ -269,5 +269,5 @@ export function ReviewFormScreen() {
   const load = useFormContext('review')
   if (load.status === 'loading') return <div aria-busy="true" className="space-y-3"><Skeleton className="h-10 w-1/2" /><Skeleton className="h-40 w-full" /><Skeleton className="h-64 w-full" /></div>
   if (load.status !== 'ready') return <FormNotice kind={load.status} />
-  return <Form key={load.ctx.appraisalId} ctx={load.ctx} />
+  return <Form key={load.stamp} ctx={load.ctx} />
 }

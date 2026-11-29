@@ -8,7 +8,7 @@ import { isGoalDoc } from '@/domain/placement'
 
 // Öffnet einen Bogen: Mitarbeiter (?m=), Jahr (?jahr=) und, wenn es die Unterlage schon gibt, ihre Kennung (?id=).
 // Passt die Unterlage nicht zum Bogen oder zur Person, wird nichts geöffnet (und nichts überschrieben).
-export type FormLoad = { status: 'loading' } | { status: 'missing' } | { status: 'wrong' } | { status: 'error' } | { status: 'ready'; ctx: FormContext }
+export type FormLoad = { status: 'loading' } | { status: 'missing' } | { status: 'wrong' } | { status: 'error' } | { status: 'ready'; ctx: FormContext; stamp: number }
 
 export function useFormContext(kind: 'goals' | 'review'): FormLoad {
   const params = useSearchParams()
@@ -30,7 +30,7 @@ export function useFormContext(kind: 'goals' | 'review'): FormLoad {
         if (!fits || existing.employeeId !== employee.id) return done({ status: 'wrong' })
       }
       done({
-        status: 'ready',
+        status: 'ready', stamp: Date.now(),
         ctx: {
           employee, existing,
           period: existing && existing.period != null && existing.period !== '' ? existing.period : year,
@@ -39,7 +39,9 @@ export function useFormContext(kind: 'goals' | 'review'): FormLoad {
         },
       })
     }).catch(() => done({ status: 'error' }))
-    return () => { alive = false }
+    // Beim Verlassen verwerfen: Die Seite bleibt im Hintergrund erhalten; beim Zurückkommen wird frisch geladen,
+    // statt kurz den alten Bogen mit altem Stand zu zeigen.
+    return () => { alive = false; setState({ key: '', load: { status: 'loading' } }) }
   }, [key, kind, m, year, id, user])
 
   return state.key === key ? state.load : { status: 'loading' }

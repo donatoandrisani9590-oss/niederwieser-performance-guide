@@ -38,11 +38,23 @@ test('Führungskraft: Startseite mit Begrüßung, Jahreskreis und nur den eigene
   await expect(nav(page).locator('[aria-current="page"]')).toHaveText('Start');
   await expect(page.getByTestId('user-card')).toContainText('Anna Testleiterin');
   await expect(page.getByTestId('user-card')).toContainText('Führungskraft');
+  // „Jetzt dran“: offene Schritte des Teams in der Reihenfolge des Jahres, jeder führt zum Team
+  const now = page.getByTestId('now-list').getByRole('listitem');
+  await expect(now).toHaveCount(4);
+  await expect(now.nth(0)).toContainText('1 Selbstreflexion fehlt noch');
+  await expect(now.nth(0)).toContainText('Emil Probe');
+  await expect(now.nth(1)).toContainText('1 Beurteilung abschließen');
+  await expect(now.nth(1)).toContainText('David Muster');
+  await expect(now.nth(2)).toContainText('1 Gespräch führen');
+  await expect(now.nth(3)).toContainText(/1 Zielvereinbarung für \d{4} beginnen/);
+  await expect(now.nth(3)).toContainText('Clara Beispiel');
   const cycle = page.getByTestId('year-cycle').getByRole('listitem');
   await expect(cycle).toHaveCount(5);
   await expect(page.getByTestId('year-cycle').locator('[aria-current="step"]')).toHaveCount(1);
   await expect(page.locator('h1:visible')).toHaveCount(1);
   expect(await axe(page)).toEqual([]);
+  await now.nth(1).getByRole('link').click();
+  await expect(page).toHaveURL(/\/team$/);
   expect(guard.errors).toEqual([]);
 });
 
@@ -50,6 +62,7 @@ test('HR sieht zusätzlich HR und Gehaltsrunde; Bereiche im Umzug sagen ehrlich,
   await login(page, USERS.hr);
   await expect(nav(page).getByRole('link')).toHaveText(['Start', 'Mein Bereich', 'Mein Team', 'HR', 'Gehaltsrunde', 'Wissen']);
   await expect(page.getByTestId('user-card')).toContainText('HR');
+  await expect(page.getByText('Im Moment ist nichts zu tun.')).toBeVisible(); // ohne eigenes Team keine Team-Aufgaben
   await nav(page).getByRole('link', { name: 'HR', exact: true }).click();
   await expect(page).toHaveURL(/\/hr$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('HR');

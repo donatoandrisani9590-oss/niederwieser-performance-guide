@@ -42,7 +42,7 @@ export function useTeam(uid: string | undefined, email: string | null | undefine
     if (!ids) return
     const { db } = firebase()
     const stops = ids.split('|').map((id) =>
-      onSnapshot(query(collection(db, 'teamAppraisals'), where('employeeId', '==', id)), (s) => setByMember((all) => ({ ...all, [id]: rows<AppraisalDoc>(s) })), () => {}))
+      onSnapshot(query(collection(db, 'teamAppraisals'), where('employeeId', '==', id)), (s) => setByMember((all) => ({ ...all, [id]: rows<AppraisalDoc>(s) })), () => setByMember((all) => ({ ...all, [id]: all[id] || [] }))))
     return () => stops.forEach((stop) => stop())
   }, [ids])
 
@@ -53,5 +53,7 @@ export function useTeam(uid: string | undefined, email: string | null | undefine
   for (const a of [...(byOwner || []), ...(ids ? ids.split('|') : []).flatMap((id) => byMember[id] || [])]) if (!docMap.has(a.id)) docMap.set(a.id, a)
 
   const error = !!cur.error
-  return { members, appraisals: [...docMap.values()], loading: !!uid && !error && (!owned || !shared || !byOwner), error }
+  // Fertig erst, wenn auch die Unterlagen jedes Mitarbeiters da sind: sonst stünde kurz „Offen“, wo etwas vorliegt
+  const waiting = !owned || !shared || !byOwner || (ids ? ids.split('|') : []).some((id) => !(id in byMember))
+  return { members, appraisals: [...docMap.values()], loading: !!uid && !error && waiting, error }
 }

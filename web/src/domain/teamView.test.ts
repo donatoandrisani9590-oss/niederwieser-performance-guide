@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { memberStatus, type AppraisalDoc } from './placement.ts'
-import { cellState, nextStep, storedGps, teamStats } from './teamView.ts'
+import { cellState, nextStep, openSteps, storedGps, teamStats } from './teamView.ts'
 
 const d = (id: string, type: string, status: string, period: string, extra: Record<string, unknown> = {}): AppraisalDoc =>
   ({ id, employeeId: 'm', type, status, period, createdAt: '2026-11-10T09:00:00.000Z', ...extra })
@@ -32,4 +32,15 @@ test('Kennzahlen: GPS nur aus abgeschlossenen Beurteilungen, so wie gespeichert'
   const st = teamStats([a, b])
   assert.deepEqual([st.total, st.progress, st.reviewsDone, st.selfsDone, st.goalsDone, st.avgGps], [2, 33, 1, 0, 0, 3.9])
   assert.equal(teamStats([]).progress, 0)
+})
+
+test('Jetzt dran: offene Schritte in der Reihenfolge des Jahres, Erledigte fehlen', () => {
+  const st = (id: string, docs: AppraisalDoc[]) => ({ who: id, status: memberStatus({ id }, '2026', docs.map((x) => ({ ...x, employeeId: id }))) })
+  const rows = [
+    st('a', [d('r', 'review', 'draft', '2026'), d('s', 'self', 'completed', '2026')]),
+    st('b', []),
+    st('c', [d('r2', 'review', 'draft', '2026'), d('s2', 'self', 'completed', '2026')]),
+  ]
+  assert.deepEqual(openSteps(rows), [{ step: 'self', who: ['b'] }, { step: 'reviewFinish', who: ['a', 'c'] }])
+  assert.deepEqual(openSteps([]), [])
 })

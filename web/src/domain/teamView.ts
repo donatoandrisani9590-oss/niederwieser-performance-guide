@@ -46,3 +46,10 @@ export function teamStats(list: MemberStatus[]) {
     avgGps: gps.length ? gps.reduce((a, b) => a + b, 0) / gps.length : null,
   }
 }
+
+export const STEP_ORDER: Exclude<NextStep, 'done'>[] = ['self', 'reviewStart', 'reviewFinish', 'meeting', 'goalsStart', 'goalsFinish']
+
+/** „Jetzt dran“ für die Führungskraft: offene Schritte in der Reihenfolge des Jahres, je Schritt die Personen. */
+export function openSteps<T>(rows: { who: T; status: MemberStatus }[]): { step: Exclude<NextStep, 'done'>; who: T[] }[] {
+  return STEP_ORDER.map((step) => ({ step, who: rows.filter((r) => nextStep(r.status) === step).map((r) => r.who) })).filter((g) => g.who.length > 0)
+}

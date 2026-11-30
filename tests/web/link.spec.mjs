@@ -8,6 +8,10 @@ const selfIds = async () => (await listDocs('teamAppraisals')).filter((d) => /^s
 test('Mitarbeiter-Link: ohne Konto ausfüllen und abschicken; eine Unterlage am Mitarbeiter-Eintrag; die Führungskraft sieht sie', async ({ page, browser, guard }) => {
   const before = await selfIds();
   await page.goto('/s?accessCode=CODE-tm-emil');
+  // Willkommensseite vor dem ersten Ausfüllen
+  await expect(page.getByTestId('guest-welcome')).toContainText('Willkommen, Emil Probe', { timeout: 15000 });
+  await expect(page.getByTestId('guest-welcome').locator('ol li')).toHaveCount(4);
+  await page.getByRole('button', { name: 'Selbstreflexion starten' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Selbstreflexion ${YEAR}`, { timeout: 15000 });
   await expect(page.getByTestId('sec-about').getByLabel('Mitarbeiter')).toHaveValue('Emil Probe');
   await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toHaveCount(0); // kein Menü, nur der eigene Bogen

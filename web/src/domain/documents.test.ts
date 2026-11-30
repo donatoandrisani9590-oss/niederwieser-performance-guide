@@ -9,7 +9,7 @@ import type { AppraisalDoc } from './placement.ts'
 import { CORE_IDS, LEAD_IDS } from './gps.ts'
 import {
   agreementGoalsAsRows, buildGoalsDoc, buildReviewDoc, completionCheck, displayNameOf, goalsStateFrom, nextVersionHistory, reviewStateFrom,
-  scheduleFromForm, withSaveMeta, type FormContext, devGoalsFromMeasures, latestReview, measuresOf } from './documents.ts'
+  scheduleFromForm, withSaveMeta, type FormContext, cleanReason, reviewContentChanged, devGoalsFromMeasures, latestReview, measuresOf } from './documents.ts'
 
 const NOW = new Date('2026-11-29T10:00:00.000Z')
 const member = { id: 'm1', name: 'Clara Beispiel', position: 'Einkauf' }
@@ -147,4 +147,17 @@ test('Maßnahmen aus der letzten Beurteilung als Entwicklungsziele', () => {
     [{ id: 5, name: 'Bleibt', target: 't', deadline: '', category: 'leadership' }, { id: 1000, name: 'Schulung', target: '', deadline: '2026-03-31', category: 'skill' }])
   assert.equal(latestReview([]), null)
   assert.deepEqual(measuresOf(null), [])
+})
+
+test('HR ändert eine abgeschlossene Beurteilung: nur inhaltliche Änderungen zählen; die Begründung steht am gesicherten Stand', () => {
+  const ex = { id: 'r', type: 'review', status: 'completed', gpsScore: 3.5, goals: [{ id: 1, name: 'A', weight: 100, achievement: 100 }], coreScores: { fach: 4 }, coreComments: { fach: 'gut', komm: '' }, formData: { employee: 'Clara', strengths1: '' }, careerChecks: [false, false], devPlan: [{ id: 201, measure: '', responsible: '', deadline: '' }] }
+  // geöffnet und unverändert gespeichert: ergänzte Leerwerte und Zeilen-Nummern sind keine Änderung
+  const reopened = { ...ex, goals: [{ id: 99, name: 'A', weight: '100', achievement: 100, comment: '' }], coreComments: { fach: 'gut' }, leaderScores: {}, leaderComments: {}, formData: { employee: 'Clara', strengths1: '', strengths2: '', feedbackQ7: 0 }, careerChecks: [false, false, false], devPlan: [] }
+  assert.equal(reviewContentChanged(ex, reopened), false)
+  assert.equal(reviewContentChanged(ex, { ...reopened, coreComments: { fach: 'sehr gut' } }), true)
+  assert.equal(reviewContentChanged(ex, { ...reopened, careerChecks: [false, true] }), true)
+  assert.deepEqual([cleanReason('  zu kurz '), cleanReason('  Tippfehler   im Ziel korrigiert ')], [null, 'Tippfehler im Ziel korrigiert'])
+  const h = nextVersionHistory({ ...ex, versionHistory: [{ gpsScore: 3.5, goals: ex.goals, coreScores: ex.coreScores }] }, NOW, { reason: 'Tippfehler im Ziel korrigiert', by: 'hr@x' }) as Record<string, unknown>[]
+  assert.equal(h.length, 2) // ohne Begründung wäre der gleiche Stand nicht noch einmal gesichert worden
+  assert.deepEqual([h[0].changeReason, h[0].changedBy, h[0].changedByRole, h[1].changeReason], ['Tippfehler im Ziel korrigiert', 'hr@x', 'hr', undefined])
 })

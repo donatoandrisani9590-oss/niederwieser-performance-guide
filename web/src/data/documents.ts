@@ -2,7 +2,7 @@
 // Unterlagen lesen und speichern. Geschrieben wird wie in der bisherigen App: bestehende Unterlagen mit „merge“
 // (Felder, die dieser Bogen nicht kennt, bleiben stehen), der Eigentümer bleibt, das Gesprächsdatum wird als
 // Termin am Mitarbeiter-Eintrag nachgezogen.
-import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore'
+import { addDoc, collection, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore'
 import { firebase } from './firebase'
 import { displayNameOf, scheduleFromForm, withSaveMeta } from '@/domain/documents'
 import type { AppraisalDoc, MemberDoc } from '@/domain/placement'
@@ -42,4 +42,9 @@ export async function acknowledgeReview(id: string, email: string): Promise<stri
   const at = new Date().toISOString()
   await updateDoc(doc(firebase().db, 'teamAppraisals', id), { employeeAcknowledgedAt: at, employeeAcknowledgedBy: email })
   return at
+}
+
+/** Protokoll: HR hat eine abgeschlossene Beurteilung mit Begründung geändert (wie in der bisherigen App). Fehler stören nicht. */
+export async function logHrChange(user: { uid: string; email?: string | null }, saved: AppraisalDoc, reason: string, before: AppraisalDoc | null) {
+  try { await addDoc(collection(firebase().db, 'auditLog'), { at: new Date().toISOString(), by: user.email || '', byUid: user.uid, action: 'review_changed_by_hr', target: saved.id, employeeId: saved.employeeId || '', reason, gpsBefore: before?.gpsScore ?? null, gpsAfter: saved.gpsScore ?? null }) } catch (err) { console.warn('Protokoll nicht gespeichert:', err) }
 }

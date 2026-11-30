@@ -8,6 +8,7 @@ import { loadGuestContext, type SelfContext } from '@/data/selfDoc'
 import { IS_LIVE } from '@/data/firebase'
 import { useTexts } from '@/i18n'
 import { Tag } from '@/ui/components/Badge'
+import { Button } from '@/ui/components/Button'
 import { EmptyState, Pane, Skeleton } from '@/ui/components/Layout'
 
 // Selbstreflexion über den Mitarbeiter-Link (?accessCode=…): ohne Konto, nur der eigene Bogen.
@@ -23,6 +24,9 @@ export function GuestSelfScreen() {
     return () => { alive = false }
   }, [code])
   const mine = state.code === code && state.stamp > 0 ? state : null
+  // Willkommensseite vor dem ersten Ausfüllen; wer schon begonnen hat, landet direkt im Bogen
+  const [started, setStarted] = useState(0)
+  const w = t.selfForm.welcome
 
   return (
     <div className="min-h-screen">
@@ -37,6 +41,18 @@ export function GuestSelfScreen() {
         <div className="mx-auto w-full max-w-5xl">
           {!mine ? <div aria-busy="true" className="space-y-3"><Skeleton className="h-10 w-1/2" /><Skeleton className="h-40 w-full" /><Skeleton className="h-64 w-full" /></div>
             : mine.bad || !mine.loaded ? <Pane><div role="alert" data-testid="bad-link"><EmptyState icon="alert-triangle" title={<span className="font-semibold text-ink">{t.selfForm.badLinkTitle}</span>} hint={t.selfForm.badLinkText} /></div></Pane>
+            : !mine.loaded.ctx.existing && started !== mine.stamp ? (
+              <Pane className="mx-auto max-w-2xl p-6">
+                <div data-testid="guest-welcome">
+                  <h1 className="text-xl font-semibold tracking-[-.02em] text-nw-blue">{w.title(String(mine.loaded.ctx.member?.name || ''))}</h1>
+                  <p className="mt-2 text-sm text-ink">{w.lead}</p>
+                  <p className="mt-3 text-sm font-semibold text-ink">{w.what} <span className="font-normal text-ink-60">({w.time})</span></p>
+                  <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm text-ink">{w.steps.map((x) => <li key={x}>{x}</li>)}</ol>
+                  <p className="mt-3 text-sm text-ink-60">{w.note}</p>
+                  <div className="mt-5"><Button variant="primary" size="lg" onClick={() => setStarted(mine.stamp)}>{w.start}</Button></div>
+                </div>
+              </Pane>
+            )
             : <SelfReflectionForm key={mine.stamp} ctx={mine.loaded.ctx} user={mine.loaded.user} guest />}
         </div>
       </main>

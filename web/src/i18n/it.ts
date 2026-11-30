@@ -188,6 +188,8 @@ export const it: Texts = {
     readOnly: 'Qui vedi lo stato. L’autovalutazione la compili qui. I documenti precedenti puoi per ora aprirli nell’app attuale; entrambe mostrano gli stessi dati.',
   },
   form: {
+    reason: { title: 'Perché modifichi questa valutazione conclusa?', text: 'La motivazione viene salvata con il tuo nome e lo stato precedente nello storico. La vedono responsabile e HR, non il collaboratore.', label: 'Motivazione (almeno 10 caratteri)', ok: 'Salva con motivazione' },
+    versions: { title: (n: number) => (n === 1 ? '1 versione precedente' : `${n} versioni precedenti`), row: (when: string, gps: string) => `${when} · GPS ${gps}`, byHr: (who: string, why: string) => `Poi modificato da HR${who ? ` (${who})` : ''}: ${why}` },
     measures: { title: 'Misure dall’ultima valutazione', text: 'Queste misure sono state concordate nell’ultima valutazione. Puoi riprenderle come obiettivi di sviluppo.', take: 'Riprendi tutte', done: (n: number) => (n === 1 ? '1 misura ripresa' : `${n} misure riprese`), responsible: 'Responsabile', until: 'entro' },
     smart: { specific: 'Concretizzare l’obiettivo', measurable: 'Aggiungere un indicatore', relevant: 'Impostare il peso', timeBound: 'Indicare una scadenza', lead: 'Suggerimento:' },
     bonusCalc: { title: 'Calcolo del bonus', goal: 'Obiettivo', weight: 'Peso', share: 'Quota', achieved: 'Raggiunto', payout: 'Pagamento', planned: 'Previsto', total: 'Pagamento effettivo', at100: 'Bonus al 100 %', note: 'Per ogni obiettivo si paga al massimo l’intera quota.' },
@@ -233,6 +235,7 @@ export const it: Texts = {
     wrong: { title: 'Questa scheda non è stata aperta', text: 'Il documento non corrisponde a questa scheda o appartiene a un’altra persona. Non è stato modificato nulla.', missing: 'Il collaboratore o il documento non è stato trovato.', error: 'Impossibile caricare la scheda. Controlla la connessione e riprova.', back: 'Torna al team' },
   },
   selfForm: {
+    welcome: { title: (n: string) => (n ? `Benvenuto, ${n}` : 'Benvenuto'), lead: 'Prenditi il tempo per la tua autoriflessione in preparazione al colloquio annuale con il tuo responsabile.', what: 'Cosa ti aspetta?', time: 'circa 15–20 minuti', steps: ['Valutare i tuoi obiettivi e le tue competenze', 'Indicare punti di forza e aree di sviluppo', 'Prospettive di carriera e desideri per il prossimo anno', 'Feedback sulla collaborazione, poi «Invia autoriflessione»'], note: 'I tuoi dati vengono salvati automaticamente e trattati in modo riservato. Puoi interrompere e continuare più tardi con lo stesso link.', start: 'Inizia l’autoriflessione' },
     name: 'Autovalutazione', title: (y: string) => `Autovalutazione ${y}`, lead: 'La tua valutazione dell’anno. Il tuo responsabile la vede come ricevuta non appena la invii.',
     submit: 'Invia', resubmit: 'Invia di nuovo', start: 'Inizia l’autovalutazione', resume: 'Continua a compilare', edit: 'Modifica',
     autosaved: (time: string) => `Salvata automaticamente alle ${time}`, savedDraft: (time: string) => `Bozza salvata · ${time}`,

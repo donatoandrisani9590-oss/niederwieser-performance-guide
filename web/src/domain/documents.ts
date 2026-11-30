@@ -157,13 +157,13 @@ export function reviewScores(s: Pick<ReviewState, 'goals' | 'core' | 'lead' | 'i
 }
 
 /** Versionsverlauf: Der bisherige Stand wird vor dem Überschreiben vorn angefügt, höchstens 15 Einträge. */
-export function nextVersionHistory(ex: AppraisalDoc | null, now = new Date()): unknown[] {
+export function nextVersionHistory(ex: AppraisalDoc | null, now = new Date(), change?: { reason: string; by: string }): unknown[] {
   let history = (Array.isArray(ex?.versionHistory) ? ex.versionHistory : []) as Record<string, unknown>[]
   if (!ex) return history
   const hasContent = Number(ex.gpsScore) > 0 || (Array.isArray(ex.goals) && ex.goals.length > 0) || !!ex.coreScores
   if (!hasContent) return history
   const obj = (v: unknown) => ({ ...((v && typeof v === 'object' ? v : {}) as Record<string, unknown>) })
-  const previous = {
+  const previous: Record<string, unknown> = {
     savedAt: now.toISOString(),
     savedStatus: ex.status || 'unknown',
     gpsScore: ex.gpsScore || 0, wasScore: ex.wasScore || 0, wieCoreScore: ex.wieCoreScore || 0, wieLeaderScore: ex.wieLeaderScore || 0,
@@ -175,11 +175,13 @@ export function nextVersionHistory(ex: AppraisalDoc | null, now = new Date()): u
   const last = history[0]
   const changed = !last || Math.abs((Number(last.gpsScore) || 0) - (Number(previous.gpsScore) || 0)) > 0.01 ||
     JSON.stringify(last.goals) !== JSON.stringify(previous.goals) || JSON.stringify(last.coreScores) !== JSON.stringify(previous.coreScores)
-  if (changed) history = [previous, ...history].slice(0, 15)
+  // Mit Begründung (HR ändert eine abgeschlossene Beurteilung) wird der bisherige Stand immer gesichert
+  if (change?.reason) { previous.changeReason = change.reason; previous.changedBy = change.by; previous.changedByRole = 'hr' }
+  if (changed || change?.reason) history = [previous, ...history].slice(0, 15)
   return history
 }
 
-export function buildReviewDoc(ctx: FormContext, s: ReviewState, status: DocStatus, now = new Date()): AppraisalDoc {
+export function buildReviewDoc(ctx: FormContext, s: ReviewState, status: DocStatus, now = new Date(), change?: { reason: string; by: string }): AppraisalDoc {
   const ex = ctx.existing
   const iso = now.toISOString()
   const sc = reviewScores(s)
@@ -202,7 +204,7 @@ export function buildReviewDoc(ctx: FormContext, s: ReviewState, status: DocStat
     formData: s.formData,
     careerChecks: s.careerChecks,
     devPlan: s.devPlan,
-    versionHistory: nextVersionHistory(ex, now),
+    versionHistory: nextVersionHistory(ex, now, change),
     managerId: (ex?.managerId as string | undefined) || ctx.managerId || null,
     managerName: str(ex?.managerName) || ctx.managerName || s.formData.manager || '',
   }
@@ -277,3 +279,25 @@ export const measuresOf = (review: AppraisalDoc | null): DevMeasure[] => (Array.
 export function devGoalsFromMeasures(current: DevGoal[], measures: DevMeasure[], now = Date.now()): DevGoal[] {
   return [...current.filter((g) => g.name), ...measures.map((d, idx) => ({ id: now + idx, name: d.measure, target: '', deadline: d.deadline || '', category: 'skill' }))]
 }
+
+// Vergleich ohne Leerwerte (wie in der bisherigen App): Der Bogen ergänzt beim Öffnen leere Felder und Zeilen
+// (''/false/0, leere Maßnahmen-Zeile, Zeilen-Nummern). Das ist keine inhaltliche Änderung.
+function norm(v: unknown): unknown {
+  if (v == null || v === '' || v === false || v === 0) return undefined
+  if (typeof v === 'string') { const t = v.trim(); return t === '' ? undefined : /^-?\d+(\.\d+)?$/.test(t) ? Number(t) || undefined : t }
+  if (Array.isArray(v)) {
+    const arr = v.map(norm)
+    if (arr.every((x) => x === undefined)) return undefined
+    return v.some((x) => x && typeof x === 'object') ? arr.filter((x) => x !== undefined) : arr.map((x) => (x === undefined ? null : x)) // Reihenfolge von Häkchen zählt
+  }
+  if (typeof v === 'object') { const o: Record<string, unknown> = {}; Object.keys(v as object).sort().forEach((k) => { if (k === 'id') return; const n = norm((v as Record<string, unknown>)[k]); if (n !== undefined) o[k] = n }); return Object.keys(o).length ? o : undefined }
+  return v
+}
+const same = (a: unknown, b: unknown) => JSON.stringify(norm(a) === undefined ? null : norm(a)) === JSON.stringify(norm(b) === undefined ? null : norm(b))
+/** Hat sich der Inhalt einer Beurteilung geändert? (Ziele, Stufen, Begründungen, Texte, Karriere, Maßnahmen) */
+export function reviewContentChanged(ex: AppraisalDoc, next: AppraisalDoc): boolean {
+  return !same(ex.goals || [], next.goals) || !same(ex.coreScores || {}, next.coreScores) || !same(ex.coreComments || {}, next.coreComments) || !same(ex.leaderScores || {}, next.leaderScores)
+    || !same(ex.leaderComments || {}, next.leaderComments) || !same(ex.formData || {}, next.formData) || !same(ex.careerChecks || null, next.careerChecks || null) || !same(ex.devPlan || null, next.devPlan || null)
+}
+/** Begründung: Leerzeichen bereinigt, mindestens 10 Zeichen; sonst null. */
+export function cleanReason(input: string): string | null { const r = input.trim().replace(/\s+/g, ' '); return r.length < 10 ? null : r }

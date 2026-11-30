@@ -1,6 +1,6 @@
 # Neue App: Stand gegenüber der bisherigen App
 
-Stand 29.11.2026 (abends). Grundlage ist die Funktionsinventur der bisherigen App (`docs/audit/FUNKTIONSINVENTUR.md`, Nummern
+Stand 30.11.2026. Grundlage ist die Funktionsinventur der bisherigen App (`docs/audit/FUNKTIONSINVENTUR.md`, Nummern
 in Spalte 1). Die neue App löst die bisherige erst ab, wenn jede Zeile hier „fertig“ oder ausdrücklich vom
 Auftraggeber gestrichen ist (Regel: nichts stillschweigend weglassen).
 
@@ -12,7 +12,7 @@ nicht gebaut.
 | 1 | Rahmen | Seitenleiste, Handy-Menü, Sprache DE/IT/EN | fertig | Wegweiser statt „Zurück/Start“ |
 | 2 | Rahmen | Fehlerseite, Meldungen, einheitlicher Dialog | fertig | mit Hinweis bei fehlender Internetverbindung |
 | 3 | Rahmen | HR-Copilot | zurückgestellt | Entscheidung des Auftraggebers vom 29.11.2026: später, nicht jetzt |
-| 4 | Anmeldung | Anmelden, Passwort vergessen, Abmelden, Sitzung bleibt | teilweise | Registrieren mit Firmen-Adresse und E-Mail-Bestätigung (Sperrseite bis zur Bestätigung) ja; gesperrte Konten werden abgemeldet; Ausnahmen für fremde Adressen (allowedAccounts) fehlen |
+| 4 | Anmeldung | Anmelden, Passwort vergessen, Abmelden, Sitzung bleibt | teilweise | Registrieren mit Firmen-Adresse und E-Mail-Bestätigung ja; gesperrte Konten werden abgemeldet. Ausnahmen für fremde Adressen (allowedAccounts) gibt es nicht: Der Regel-Vorschlag sieht sie nicht vor. Entscheidung des Auftraggebers offen |
 | 5 | Start | Stand des Jahres, offene Punkte mit Direktaktion | fertig | „Jetzt dran“ führt zum Team bzw. zur Selbstreflexion |
 | 6 | Team | Mitarbeiter anlegen | fertig | mit Nachfrage bei gleichem Namen |
 | 7 | Team | Status je Jahr, Jahreswähler | fertig | gleiche Zuordnung, mit der Sicherung verglichen |
@@ -28,10 +28,10 @@ nicht gebaut.
 | 16 | Team | Mit Mitarbeiter teilen (Freigabe der Beurteilung) | fertig | einzeln freigeben und zurücknehmen; Sammel-Freigabe eines Jahres durch HR auf der HR-Seite |
 | 17 | Beurteilung | Ziele, Kompetenzen mit Ankern, GPS, Entwicklung, Karriere, Feedback | fertig | mit Bonus-Berechnung je Ziel und „Wünsche für das kommende Jahr“ |
 | 18 | Beurteilung | Ziele übernehmen, Selbstreflexion daneben | fertig | Stufen, Kommentare und Wünsche daneben; Hinweis ab zwei Stufen Abweichung |
-| 19 | Beurteilung | Entwurf, Abschließen mit Prüfung, Versionsverlauf, PDF | teilweise | Verlauf wird geschrieben; Ansicht alter Fassungen und Begründung bei HR-Änderung fehlen |
+| 19 | Beurteilung | Entwurf, Abschließen mit Prüfung, Versionsverlauf, PDF | fertig | frühere Fassungen im Bogen aufklappbar; ändert HR eine abgeschlossene Beurteilung inhaltlich, ist eine Begründung Pflicht (steht im Verlauf und im Protokoll) |
 | 20 | Zielvereinbarung | Ziele, Entwicklungsziele, Bonus, Entwurf/Abschließen | fertig | mit SMART-Hinweisen (gegen die bisherige App geprüft), Bonus je Ziel und Übernahme der Maßnahmen aus der letzten Beurteilung |
 | 21 | Selbstreflexion | eigener Bogen, Auto-Save, Abschicken | fertig | in „Mein Bereich“, mit Übernahme der vereinbarten Ziele |
-| 22 | Mitarbeiter-Link | Bogen ohne Konto über Zugangscode | teilweise | Bogen, Auto-Save und Abschicken ja; Adresse ist `/s?accessCode=…`, alte Links (`/?accessCode=…`) werden nicht umgeleitet (Entscheidung vom 29.11.2026: für 2026 ist nichts versendet, 2025 ist abgeschlossen); Willkommensseite fehlt |
+| 22 | Mitarbeiter-Link | Bogen ohne Konto über Zugangscode | fertig | Willkommensseite, Bogen, Auto-Save, Abschicken; Adresse ist `/s?accessCode=…`, alte Links (`/?accessCode=…`) werden nicht umgeleitet (Entscheidung vom 29.11.2026: für 2026 ist nichts versendet, 2025 ist abgeschlossen) |
 | 23 | Wartende Selbstreflexionen | Übernahme über die Adresse der Führungskraft | fertig | Hinweis auf der Startseite; Übernahme legt den Mitarbeiter an (oder nutzt den vorhandenen) und ordnet die Unterlage zu |
 | 24 | Kalibrierung | Kennzahlen, Heatmap, Warnungen | teilweise | Kennzahlen, Verteilung, Stufen je Kompetenz und Hinweise ja; Sortierung und Peer-Learning fehlen |
 | 25 | HR | Übersicht: Jahresfilter, Liste mit Suche/Filter, Ansehen, Bearbeiten | fertig | mit Kennzahlen, CSV-Export (gleiche Spalten und Absicherung wie bisher), Drucken und Löschen einzelner Unterlagen über den Papierkorb |

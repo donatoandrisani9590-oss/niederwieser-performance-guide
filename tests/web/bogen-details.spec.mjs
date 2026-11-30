@@ -57,3 +57,37 @@ test('Zielvereinbarung: Maßnahmen aus der letzten Beurteilung als Entwicklungsz
   const dev = page.getByTestId('sec-dev');
   await expect(dev.locator('input').first()).toHaveValue('Schulung SAP MM');
 });
+
+test('HR ändert eine abgeschlossene Beurteilung: Begründung ist Pflicht und steht im Versionsverlauf', async ({ page }) => {
+  await login(page, USERS.hr);
+  await page.goto(`/team/beurteilung?m=tm-clara&jahr=${YEAR}&id=ap-clara-review`);
+  await expect(page.getByTestId('sec-goals')).toBeVisible({ timeout: 15000 });
+  const complete = async () => {
+    await page.getByRole('button', { name: 'Abschließen' }).first().click();
+    const d = page.getByRole('dialog');
+    await d.getByRole('button').last().click();
+  };
+  await page.locator('[data-comp="komm"]').getByLabel(/Begründung/).fill('Klar und verbindlich im Lieferantengespräch');
+  await complete();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Warum änderst du diese abgeschlossene Beurteilung?');
+  await dialog.getByLabel('Begründung (mindestens 10 Zeichen)').fill('zu kurz');
+  await expect(dialog.getByRole('button', { name: 'Mit Begründung speichern' })).toBeDisabled();
+  await dialog.getByLabel('Begründung (mindestens 10 Zeichen)').fill('Begründung der Stufe nachgetragen');
+  await dialog.getByRole('button', { name: 'Mit Begründung speichern' }).click();
+  await expect.poll(async () => ((await readDoc('teamAppraisals/ap-clara-review')).versionHistory || []).length, { timeout: 10000 }).toBe(1);
+  const d = await readDoc('teamAppraisals/ap-clara-review');
+  expect([d.status, d.coreComments.komm, d.versionHistory[0].changeReason, d.versionHistory[0].changedBy, d.versionHistory[0].changedByRole, d.versionHistory[0].coreComments.komm])
+    .toEqual(['completed', 'Klar und verbindlich im Lieferantengespräch', 'Begründung der Stufe nachgetragen', USERS.hr.email, 'hr', '']);
+  // im Bogen sichtbar
+  await page.goto(`/team/beurteilung?m=tm-clara&jahr=${YEAR}&id=ap-clara-review`);
+  await page.getByTestId('review-versions').locator('summary').filter({ visible: true }).first().click();
+  await expect(page.getByTestId('version-reason').filter({ visible: true }).first()).toHaveText(`Danach von HR geändert (${USERS.hr.email}): Begründung der Stufe nachgetragen`);
+  // ohne inhaltliche Änderung: keine Begründung nötig
+  await complete();
+  await expect(page).toHaveURL(/\/team$/, { timeout: 15000 });
+  // (der Verlauf darf dabei wie bisher einen weiteren Stand sichern, aber ohne Begründung)
+  const again = await readDoc('teamAppraisals/ap-clara-review');
+  expect(again.versionHistory.filter((v) => v.changeReason)).toHaveLength(1);
+  expect(again.status).toBe('completed');
+});

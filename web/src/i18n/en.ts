@@ -188,6 +188,8 @@ export const en: Texts = {
     readOnly: 'This shows the status. You fill in the self-reflection here. For now you open older documents in the current app; both show the same data.',
   },
   form: {
+    reason: { title: 'Why are you changing this completed review?', text: 'The reason is stored with your name and the previous state in the version history. Manager and HR can see it, the employee cannot.', label: 'Reason (at least 10 characters)', ok: 'Save with reason' },
+    versions: { title: (n: number) => (n === 1 ? '1 earlier version' : `${n} earlier versions`), row: (when: string, gps: string) => `${when} · GPS ${gps}`, byHr: (who: string, why: string) => `Then changed by HR${who ? ` (${who})` : ''}: ${why}` },
     measures: { title: 'Measures from the last review', text: 'These measures were agreed in the last review. You can take them over as development goals.', take: 'Take over all', done: (n: number) => (n === 1 ? '1 measure taken over' : `${n} measures taken over`), responsible: 'Responsible', until: 'by' },
     smart: { specific: 'Make the goal specific', measurable: 'Add a metric', relevant: 'Set a weight', timeBound: 'Add a deadline', lead: 'Tip:' },
     bonusCalc: { title: 'Bonus calculation', goal: 'Goal', weight: 'Weight', share: 'Share', achieved: 'Achieved', payout: 'Payout', planned: 'Planned', total: 'Actual payout', at100: 'Bonus at 100 %', note: 'At most the full share is paid per goal.' },
@@ -233,6 +235,7 @@ export const en: Texts = {
     wrong: { title: 'This form was not opened', text: 'The document does not match this form or belongs to another person. Nothing was changed.', missing: 'The employee or the document was not found.', error: 'The form could not be loaded. Check your connection and try again.', back: 'Back to team' },
   },
   selfForm: {
+    welcome: { title: (n: string) => (n ? `Welcome, ${n}` : 'Welcome'), lead: 'Please take your time for your self-reflection to prepare for the annual review meeting with your manager.', what: 'What to expect?', time: 'about 15 to 20 minutes', steps: ['Assess your goals and your competencies yourself', 'Name strengths and development areas', 'Career perspective and wishes for the coming year', 'Feedback on the collaboration, then “Submit self-reflection”'], note: 'Your entries are saved automatically and treated confidentially. You can pause and continue later with the same link.', start: 'Start self-reflection' },
     name: 'Self-reflection', title: (y: string) => `Self-reflection ${y}`, lead: 'Your own assessment of the year. Your manager sees it as received as soon as you submit it.',
     submit: 'Submit', resubmit: 'Submit again', start: 'Start self-reflection', resume: 'Continue', edit: 'Change',
     autosaved: (time: string) => `Saved automatically at ${time}`, savedDraft: (time: string) => `Draft saved · ${time}`,

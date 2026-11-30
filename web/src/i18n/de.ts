@@ -187,6 +187,8 @@ export const de = {
     readOnly: 'Hier siehst du den Stand. Die Selbstreflexion füllst du hier aus. Im Einzelnen ansehen kannst du ältere Unterlagen vorerst in der bisherigen App; beide zeigen dieselben Daten.',
   },
   form: {
+    reason: { title: 'Warum änderst du diese abgeschlossene Beurteilung?', text: 'Die Begründung steht mit deinem Namen und dem bisherigen Stand im Versionsverlauf. Führungskraft und HR sehen sie, der Mitarbeiter nicht.', label: 'Begründung (mindestens 10 Zeichen)', ok: 'Mit Begründung speichern' },
+    versions: { title: (n: number) => (n === 1 ? '1 frühere Fassung' : `${n} frühere Fassungen`), row: (when: string, gps: string) => `${when} · GPS ${gps}`, byHr: (who: string, why: string) => `Danach von HR geändert${who ? ` (${who})` : ''}: ${why}` },
     measures: { title: 'Maßnahmen aus der letzten Beurteilung', text: 'Diese Maßnahmen wurden in der letzten Beurteilung vereinbart. Du kannst sie als Entwicklungsziele übernehmen.', take: 'Alle übernehmen', done: (n: number) => (n === 1 ? '1 Maßnahme übernommen' : `${n} Maßnahmen übernommen`), responsible: 'Verantwortlich', until: 'bis' },
     smart: { specific: 'Ziel konkretisieren', measurable: 'Kennzahl ergänzen', relevant: 'Gewichtung setzen', timeBound: 'Termin angeben', lead: 'Tipp:' },
     bonusCalc: { title: 'Bonus-Berechnung', goal: 'Ziel', weight: 'Gewicht', share: 'Anteil', achieved: 'Erreicht', payout: 'Auszahlung', planned: 'Geplant', total: 'Tatsächliche Auszahlung', at100: 'Bonus bei 100 %', note: 'Je Ziel wird höchstens der volle Anteil ausgezahlt.' },
@@ -232,6 +234,7 @@ export const de = {
     wrong: { title: 'Dieser Bogen wurde nicht geöffnet', text: 'Die Unterlage passt nicht zu diesem Bogen oder gehört zu einer anderen Person. Es wurde nichts verändert.', missing: 'Der Mitarbeiter oder die Unterlage wurde nicht gefunden.', error: 'Der Bogen konnte nicht geladen werden. Prüfe deine Verbindung und versuch es noch einmal.', back: 'Zurück zum Team' },
   },
   selfForm: {
+    welcome: { title: (n: string) => (n ? `Willkommen, ${n}` : 'Willkommen'), lead: 'Bitte nimm dir Zeit für deine Selbstreflexion zur Vorbereitung auf das Jahresgespräch mit deiner Führungskraft.', what: 'Was erwartet dich?', time: 'ca. 15 bis 20 Minuten', steps: ['Deine Ziele und deine Kompetenzen selbst einschätzen', 'Stärken und Entwicklungsfelder benennen', 'Karriereperspektive und Wünsche für das kommende Jahr', 'Feedback zur Zusammenarbeit, dann „Selbstreflexion abschicken“'], note: 'Deine Eingaben werden automatisch gespeichert und vertraulich behandelt. Du kannst unterbrechen und später über denselben Link weitermachen.', start: 'Selbstreflexion starten' },
     name: 'Selbstreflexion', title: (y: string) => `Selbstreflexion ${y}`, lead: 'Deine eigene Einschätzung des Jahres. Deine Führungskraft sieht sie als eingegangen, sobald du sie abschickst.',
     submit: 'Abschicken', resubmit: 'Erneut abschicken', start: 'Selbstreflexion starten', resume: 'Weiter ausfüllen', edit: 'Ändern',
     autosaved: (time: string) => `Automatisch gespeichert um ${time}`, savedDraft: (time: string) => `Entwurf gespeichert · ${time}`,

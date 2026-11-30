@@ -10,7 +10,7 @@ import { locale, useTexts } from '@/i18n'
 import { Tag } from '@/ui/components/Badge'
 import { Icon } from '@/ui/components/Icon'
 import { EmptyState, PageHeader, Pane, PaneHeader, Skeleton, StatCard } from '@/ui/components/Layout'
-import { Segmented } from '@/ui/components/Tabs'
+import { YearBar } from '@/features/common/YearBar'
 
 // Kalibrierung des eigenen Teams: Kennzahlen, Verteilung, Stufen je Kompetenz und Hinweise (nur lesen).
 // Farbe trägt hier Bedeutung nur zusätzlich: Jede Zelle zeigt die Stufe als Zahl.
@@ -39,7 +39,8 @@ export function CalibrationScreen() {
 
   return (
     <>
-      <PageHeader title={c.title} meta={c.lead} actions={!loading && years.length > 1 ? <Segmented ariaLabel={t.team.year} value={year} onChange={setPicked} options={years.slice(0, 5).map((y) => ({ value: y, label: y }))} /> : undefined} />
+      <PageHeader title={c.title} meta={c.lead} />
+      {!loading && <YearBar years={years} value={year} current={currentCycleYear()} onChange={setPicked} hint={t.yearBar.reviews(year)} />}
       {error ? <Pane><EmptyState icon="alert-triangle" title={<span className="font-semibold text-ink">{t.team.errorTitle}</span>} hint={t.team.errorHint} /></Pane>
         : loading ? <div aria-busy="true" className="space-y-3"><Skeleton className="h-20 w-full" /><Skeleton className="h-56 w-full" /></div>
         : cal.rows.length === 0 ? <Pane><EmptyState icon="sliders" title={<span className="font-semibold text-ink">{c.emptyTitle}</span>} hint={c.emptyHint} action={<Link href="/team" className="text-sm font-medium text-nw-blue underline-offset-2 hover:underline">{c.toTeam}</Link>} /></Pane>

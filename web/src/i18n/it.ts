@@ -190,6 +190,7 @@ export const it: Texts = {
     readOnly: 'Qui vedi lo stato. L’autovalutazione la compili qui. I documenti precedenti puoi per ora aprirli nell’app attuale; entrambe mostrano gli stessi dati.',
   },
   form: {
+    flow: { label: 'Vista del modulo', all: 'Tutto in una pagina', steps: 'Passo dopo passo', count: (x: number, n: number) => `Passo ${x} di ${n}`, back: 'Indietro', next: 'Avanti' },
     note: { title: 'Nota interna', lead: 'Solo tu vedi questa nota. Non fa parte della valutazione, non viene condivisa con il collaboratore e non viene stampata.', later: 'Disponibile dopo il primo salvataggio del modulo.', unavailable: 'La nota interna non è ancora attiva (regole del database).', save: 'Salva nota', saved: 'Nota salvata', failed: 'Non è stato possibile salvare la nota.', savedOn: (d: string) => `Ultimo salvataggio il ${d}` },
     locked: { title: (y: string) => `L’anno ${y} è chiuso`, text: 'HR ha chiuso questo anno di valutazione. Il modulo si può consultare ma non più modificare. Rivolgiti a HR se va corretto qualcosa.', blocked: (y: string) => `L’anno ${y} è chiuso. Non è stato salvato nulla.` },
     reason: { title: 'Perché modifichi questa valutazione conclusa?', text: 'La motivazione viene salvata con il tuo nome e lo stato precedente nello storico. La vedono responsabile e HR, non il collaboratore.', label: 'Motivazione (almeno 10 caratteri)', ok: 'Salva con motivazione' },
@@ -365,6 +366,7 @@ export const it: Texts = {
   },
   search: { title: 'Cerca', label: 'Persona, pagina o termine', shortcut: 'Ctrl K', results: 'Risultati', none: 'Nessun risultato.', page: 'Pagina', kinds: { page: 'Pagina', person: 'Persona', term: 'Termine del glossario' }, keys: 'Le frecce selezionano, Invio apre, Esc chiude.' },
   yearBar: { label: 'Esercizio', prev: 'Anno precedente', next: 'Anno successivo', isCurrent: (y: string) => `Il ${y} è l’esercizio in corso.`, isPast: (y: string) => `Il ${y} è un esercizio concluso.`, isNext: (y: string) => `Il ${y} è il prossimo esercizio.`,
+    reviews: (y: string) => `Vedi le valutazioni per il ${y}.`, goals: (y: string) => `Vedi gli obiettivi per il ${y}.`, allGoals: 'Vedi gli obiettivi di tutti gli anni.', allReviews: 'Vedi le valutazioni di tutti gli anni.',
     team: (y: string, n: string) => `Vedi autoriflessione e valutazione per il ${y} e l’accordo sugli obiettivi per il ${n}.`, me: (y: string) => `Vedi i tuoi obiettivi, la tua autoriflessione e la tua valutazione per il ${y}.` },
   hr: {
     audit: { title: 'Registro', open: 'Registro', lead: 'Chi ha modificato cosa e quando. Le voci non possono essere modificate o eliminate.', search: 'Cerca per persona, oggetto o motivo', filter: 'Ambito', groups: { all: 'Tutti', docs: 'Documenti', people: 'Collaboratori', accounts: 'Account', other: 'Altro' }, cols: { at: 'Momento', by: 'Da', action: 'Cosa', target: 'Riguarda', detail: 'Dettagli' }, none: 'Ancora nessuna voce.', empty: 'Nessuna voce corrisponde.', capped: (n: number) => `Vengono mostrate le ultime ${n} voci.`,

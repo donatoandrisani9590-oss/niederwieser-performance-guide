@@ -13,13 +13,13 @@ import { setYearClosed, useClosedYears } from '@/data/notes'
 import { hrCsv, hrKpis } from '@/domain/hrCsv'
 import { StatCard } from '@/ui/components/Layout'
 import { useLang } from '@/i18n'
+import { YearBar } from '@/features/common/YearBar'
 import { openOutlookDraft } from '@/features/common/outlook'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { currentCycleYear, reviewYears } from '@/domain/placement'
 import { locale, useTexts } from '@/i18n'
 import { Chip } from '@/ui/components/Badge'
 import { EmptyState, PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
-import { Segmented } from '@/ui/components/Tabs'
 
 // HR: Stand je Führungskraft und alle Unterlagen eines Beurteilungsjahres. In dieser Etappe nur lesen;
 // eine Unterlage öffnet im selben Bogen bzw. in derselben Lese-Ansicht wie für die Führungskraft.
@@ -110,8 +110,8 @@ export function HrScreen() {
 
   return (
     <>
-      <PageHeader title={h.title} meta={h.lead}
-        actions={!loading && !error && years.length > 1 ? <Segmented ariaLabel={t.team.year} value={year} onChange={setPicked} options={years.slice(0, 5).map((y) => ({ value: y, label: y }))} /> : undefined} />
+      <PageHeader title={h.title} meta={h.lead} />
+      {!loading && !error && <YearBar years={years} value={year} current={currentCycleYear()} onChange={setPicked} hint={t.yearBar.team(year, next)} />}
       {error ? <Pane><EmptyState icon="alert-triangle" title={<span className="font-semibold text-ink">{h.errorTitle}</span>} hint={h.errorHint} /></Pane>
         : loading ? <div aria-busy="true" className="space-y-3"><Skeleton className="h-40 w-full" /><Skeleton className="h-64 w-full" /></div>
         : (

@@ -189,6 +189,7 @@ export const de = {
     readOnly: 'Hier siehst du den Stand. Die Selbstreflexion füllst du hier aus. Im Einzelnen ansehen kannst du ältere Unterlagen vorerst in der bisherigen App; beide zeigen dieselben Daten.',
   },
   form: {
+    flow: { label: 'Ansicht des Bogens', all: 'Alles auf einer Seite', steps: 'Schritt für Schritt', count: (x: number, n: number) => `Schritt ${x} von ${n}`, back: 'Zurück', next: 'Weiter' },
     note: { title: 'Interne Notiz', lead: 'Nur du siehst diese Notiz. Sie gehört nicht zur Beurteilung, wird nicht mit dem Mitarbeiter geteilt und nicht gedruckt.', later: 'Verfügbar, sobald der Bogen einmal gespeichert ist.', unavailable: 'Die interne Notiz ist noch nicht freigeschaltet (Datenbankregeln).', save: 'Notiz speichern', saved: 'Notiz gespeichert', failed: 'Die Notiz konnte nicht gespeichert werden.', savedOn: (d: string) => `Zuletzt gespeichert am ${d}` },
     locked: { title: (y: string) => `Das Jahr ${y} ist abgeschlossen`, text: 'HR hat dieses Beurteilungsjahr abgeschlossen. Der Bogen lässt sich ansehen, aber nicht mehr ändern. Wende dich an HR, wenn etwas korrigiert werden muss.', blocked: (y: string) => `Das Jahr ${y} ist abgeschlossen. Es wurde nichts gespeichert.` },
     reason: { title: 'Warum änderst du diese abgeschlossene Beurteilung?', text: 'Die Begründung steht mit deinem Namen und dem bisherigen Stand im Versionsverlauf. Führungskraft und HR sehen sie, der Mitarbeiter nicht.', label: 'Begründung (mindestens 10 Zeichen)', ok: 'Mit Begründung speichern' },
@@ -364,6 +365,7 @@ export const de = {
   },
   search: { title: 'Suchen', label: 'Person, Seite oder Begriff', shortcut: 'Strg K', results: 'Treffer', none: 'Nichts gefunden.', page: 'Seite', kinds: { page: 'Seite', person: 'Person', term: 'Begriff im Glossar' }, keys: 'Pfeiltasten wählen, Eingabe öffnet, Esc schließt.' },
   yearBar: { label: 'Geschäftsjahr', prev: 'Vorheriges Jahr', next: 'Nächstes Jahr', isCurrent: (y: string) => `${y} ist das laufende Geschäftsjahr.`, isPast: (y: string) => `${y} ist ein abgelaufenes Geschäftsjahr.`, isNext: (y: string) => `${y} ist das kommende Geschäftsjahr.`,
+    reviews: (y: string) => `Du siehst die Beurteilungen für ${y}.`, goals: (y: string) => `Du siehst die Ziele für ${y}.`, allGoals: 'Du siehst die Ziele aller Jahre.', allReviews: 'Du siehst die Beurteilungen aller Jahre.',
     team: (y: string, n: string) => `Du siehst Selbstreflexion und Beurteilung für ${y} und die Zielvereinbarung für ${n}.`, me: (y: string) => `Du siehst deine Ziele, deine Selbstreflexion und deine Beurteilung für ${y}.` },
   hr: {
     audit: { title: 'Protokoll', open: 'Protokoll', lead: 'Wer hat wann was geändert. Einträge lassen sich nicht ändern oder löschen.', search: 'Nach Person, Ziel oder Grund suchen', filter: 'Bereich', groups: { all: 'Alle', docs: 'Unterlagen', people: 'Mitarbeiter', accounts: 'Konten', other: 'Sonstiges' }, cols: { at: 'Zeitpunkt', by: 'Durch', action: 'Was', target: 'Betrifft', detail: 'Einzelheiten' }, none: 'Noch keine Einträge.', empty: 'Kein Eintrag passt.', capped: (n: number) => `Gezeigt werden die letzten ${n} Einträge.`,

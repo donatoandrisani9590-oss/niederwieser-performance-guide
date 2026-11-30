@@ -190,6 +190,7 @@ export const en: Texts = {
     readOnly: 'This shows the status. You fill in the self-reflection here. For now you open older documents in the current app; both show the same data.',
   },
   form: {
+    flow: { label: 'Form view', all: 'All on one page', steps: 'Step by step', count: (x: number, n: number) => `Step ${x} of ${n}`, back: 'Back', next: 'Next' },
     note: { title: 'Internal note', lead: 'Only you see this note. It is not part of the appraisal, is not shared with the employee and is not printed.', later: 'Available once the form has been saved for the first time.', unavailable: 'The internal note is not enabled yet (database rules).', save: 'Save note', saved: 'Note saved', failed: 'The note could not be saved.', savedOn: (d: string) => `Last saved on ${d}` },
     locked: { title: (y: string) => `The year ${y} is closed`, text: 'HR has closed this appraisal year. The form can be viewed but no longer changed. Contact HR if something needs to be corrected.', blocked: (y: string) => `The year ${y} is closed. Nothing was saved.` },
     reason: { title: 'Why are you changing this completed review?', text: 'The reason is stored with your name and the previous state in the version history. Manager and HR can see it, the employee cannot.', label: 'Reason (at least 10 characters)', ok: 'Save with reason' },
@@ -365,6 +366,7 @@ export const en: Texts = {
   },
   search: { title: 'Search', label: 'Person, page or term', shortcut: 'Ctrl K', results: 'Results', none: 'Nothing found.', page: 'Page', kinds: { page: 'Page', person: 'Person', term: 'Glossary term' }, keys: 'Arrow keys select, Enter opens, Esc closes.' },
   yearBar: { label: 'Business year', prev: 'Previous year', next: 'Next year', isCurrent: (y: string) => `${y} is the current business year.`, isPast: (y: string) => `${y} is a past business year.`, isNext: (y: string) => `${y} is the coming business year.`,
+    reviews: (y: string) => `You see the appraisals for ${y}.`, goals: (y: string) => `You see the goals for ${y}.`, allGoals: 'You see the goals of all years.', allReviews: 'You see the appraisals of all years.',
     team: (y: string, n: string) => `You see self-reflection and appraisal for ${y} and the goal agreement for ${n}.`, me: (y: string) => `You see your goals, your self-reflection and your appraisal for ${y}.` },
   hr: {
     audit: { title: 'Log', open: 'Log', lead: 'Who changed what and when. Entries cannot be changed or deleted.', search: 'Search by person, subject or reason', filter: 'Area', groups: { all: 'All', docs: 'Documents', people: 'Employees', accounts: 'Accounts', other: 'Other' }, cols: { at: 'Time', by: 'By', action: 'What', target: 'Concerns', detail: 'Details' }, none: 'No entries yet.', empty: 'No entry matches.', capped: (n: number) => `The last ${n} entries are shown.`,

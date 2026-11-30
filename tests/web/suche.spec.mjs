@@ -3,10 +3,17 @@ import { test, expect, seed, USERS, login, axe } from './helpers.mjs';
 
 test.beforeEach(async () => { await seed(); });
 const results = (page) => page.getByTestId('search-results').getByRole('option');
+// Direkt nach dem Anmelden kann das Kürzel einen Augenblick vor seiner Anmeldung gedrückt werden: drücken, bis der Dialog steht
+const openByKey = async (page) => {
+  await expect(async () => {
+    await page.keyboard.press('Control+k');
+    await expect(page.getByRole('dialog', { name: 'Suchen' })).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 10000 });
+};
 
 test('Führungskraft: Strg K findet Seiten, eigene Mitarbeiter und Begriffe; Tastatur wählt und öffnet', async ({ page, guard }) => {
   await login(page, USERS.managerA);
-  await page.keyboard.press('Control+k');
+  await openByKey(page);
   const dialog = page.getByRole('dialog', { name: 'Suchen' });
   const input = dialog.getByRole('combobox', { name: 'Person, Seite oder Begriff' });
   await expect(input).toBeFocused();
@@ -56,7 +63,7 @@ test('Führungskraft: Strg K findet Seiten, eigene Mitarbeiter und Begriffe; Tas
 
 test('HR findet alle Mitarbeiter und die HR-Seiten; am Handy über das Symbol in der Kopfzeile', async ({ page }) => {
   await login(page, USERS.hr);
-  await page.keyboard.press('Control+k');
+  await openByKey(page);
   const dialog = page.getByRole('dialog', { name: 'Suchen' });
   const input = dialog.getByRole('combobox');
   await input.fill('emil');

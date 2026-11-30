@@ -1,8 +1,9 @@
 'use client'
 // Gehaltsrunde: salaryReviewData/current (Budget und Zeilen, als Ganzes gespeichert), salaryReviewAccess (Zugriffe),
 // salaryReviewHistory (Verlauf, nur lesen). Dieselben Unterlagen und Felder wie die bisherige App.
+import { deleteDoc, setDoc } from '@/data/write'
 import { useEffect, useState } from 'react'
-import { collection, deleteDoc, doc, getDoc, limit, onSnapshot, orderBy, query, setDoc } from 'firebase/firestore'
+import { collection, doc, getDoc, limit, onSnapshot, orderBy, query } from 'firebase/firestore'
 import { firebase } from './firebase'
 import { accessEntry, accessKey, buildSalaryDoc, type SalaryAccessDoc, type SalaryDoc, type SalaryRow } from '@/domain/salary'
 

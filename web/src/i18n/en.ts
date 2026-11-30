@@ -463,5 +463,5 @@ export const en: Texts = {
     level1: (name: string, gps: string) => `${name}: GPS ${gps}, but level 1 at least once. Development need?`,
     emptyTitle: 'No review with a result yet', emptyHint: 'As soon as a review is saved, it appears here.', toTeam: 'Go to team',
   },
-  common: { offline: { title: 'No internet connection.', text: 'Keep this window open and save again once this notice has disappeared. Your entries stay in place.' }, loading: 'Loading …', back: 'Back', open: 'Open', oldApp: 'To the current app' },
+  common: { readOnly: { tag: 'Read-only trial', banner: 'Read-only trial with real data: you can view everything. Nothing is saved, deleted or sent.', blocked: 'Read-only trial: this action is blocked. Nothing was saved.' }, offline: { title: 'No internet connection.', text: 'Keep this window open and save again once this notice has disappeared. Your entries stay in place.' }, loading: 'Loading …', back: 'Back', open: 'Open', oldApp: 'To the current app' },
 }

@@ -1,7 +1,7 @@
 'use client'
 // Benutzerverwaltung (nur HR) und der eigene Konto-Eintrag. Felder wie in der bisherigen App.
-import { addDoc, collection, doc, getDoc, onSnapshot, setDoc, updateDoc } from 'firebase/firestore'
-import { createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, updateProfile } from 'firebase/auth'
+import { addDoc, setDoc, updateDoc, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, updateProfile } from '@/data/write'
+import { collection, doc, getDoc, onSnapshot } from 'firebase/firestore'
 import { firebase } from './firebase'
 import { lockUpdate, newAccountEntry, registeredEntry, renameUpdate, type UserRow } from '@/domain/users'
 

@@ -40,3 +40,12 @@ Deutsch/Italienisch/Englisch.
 - `src/content/competencies.<sprache>.json`: per `npm run content` aus der bisherigen App erzeugt. `npm run check`
   schlägt fehl, wenn die Dateien nicht mehr zur bisherigen App passen.
 - `src/i18n/{de,it,en}.ts`: alle Texte. `it` und `en` haben den Typ von `de`; fehlt ein Text, bricht die Typprüfung.
+
+## Echte Daten: Leseprobe und Betrieb
+
+| Schalter | Wirkung |
+|---|---|
+| `NEXT_PUBLIC_NW_BACKEND=live` | verbindet mit den echten Daten; ohne den zweiten Schalter nur lesend (Leseprobe) |
+| `NEXT_PUBLIC_NW_WRITE=on` | erlaubt das Schreiben in den echten Daten |
+
+Geschrieben wird ausschließlich über `src/data/write.ts`. Ablauf der Ablösung: `docs/konzept/ABLOESUNG.md`.

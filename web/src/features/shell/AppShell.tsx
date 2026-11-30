@@ -1,4 +1,7 @@
 'use client'
+import { useSyncExternalStore } from 'react'
+import { useUiStore } from '@/state/uiStore'
+import { isReadOnly } from '@/data/write'
 import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
@@ -16,6 +19,8 @@ import { activeEntry, crumbs, entriesFor, pageTitles } from './nav'
 
 // Hülle der App: Seitenleiste (Marke · Navigation · Konto), Wegweiser, Inhalt.
 // Am Handy eine schmale Kopfzeile, das Menü öffnet als Schublade.
+const noSubscribe = () => () => {}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const t = useTexts()
   const { user, roles, salary, goalsBoard, gate, displayName, signOut } = useAuth()
@@ -30,6 +35,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => { if (user === null) router.replace('/anmelden') }, [user, router])
   // Ohne Netz: sagen, was zu tun ist (Eingaben bleiben stehen, erst wieder speichern, wenn der Hinweis weg ist)
   const [offline, setOffline] = useState(false)
+  // Leseprobe: sagen, dass nichts gespeichert wird; eine gesperrte Aktion meldet sich einmal klar, egal wo sie ausgelöst wurde
+  const readOnly = useSyncExternalStore(noSubscribe, isReadOnly, () => false)
+  useEffect(() => {
+    const onBlocked = (ev: PromiseRejectionEvent) => { if ((ev.reason as { code?: string } | null)?.code === 'nw/read-only') { ev.preventDefault(); useUiStore.getState().showToast(t.common.readOnly.blocked, 'info') } }
+    window.addEventListener('unhandledrejection', onBlocked)
+    return () => window.removeEventListener('unhandledrejection', onBlocked)
+  }, [t])
   useEffect(() => {
     const sync = () => setOffline(navigator.onLine === false)
     sync()
@@ -92,7 +104,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* eslint-disable-next-line @next/next/no-img-element -- SVG-Wortmarke, keine Bildoptimierung nötig */}
       <img src="/nw-logo.svg" alt={t.app.company} width={196} height={46} className="h-auto w-[196px] max-w-full" />
       <span className="mt-1 flex items-center gap-2 pl-0.5 text-sm font-semibold text-nw-blue">
-        {t.app.name}{!IS_LIVE && <Tag tone="warn">{t.app.testData}</Tag>}
+        {t.app.name}{!IS_LIVE && <Tag tone="warn">{t.app.testData}</Tag>}{IS_LIVE && readOnly && <Tag tone="warn">{t.common.readOnly.tag}</Tag>}
       </span>
     </Link>
   )
@@ -118,6 +130,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-full flex-col lg:flex-row">
+      {readOnly && <div role="status" data-testid="readonly-banner" className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white px-4 py-2 text-center text-sm font-medium text-warn">{t.common.readOnly.banner}</div>}
       {offline && <div role="alert" data-testid="offline-banner" className="no-print fixed left-1/2 top-3 z-50 w-[min(560px,calc(100vw-32px))] -translate-x-1/2 rounded-card border border-line bg-white px-4 py-2.5 text-sm text-ink shadow-float"><strong className="font-semibold text-warn">{t.common.offline.title}</strong> {t.common.offline.text}</div>}
       <button type="button" data-testid="skip-link" onClick={() => document.getElementById('nw-main')?.focus()}
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-nw-blue focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white focus:shadow-float">
@@ -131,7 +144,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Icon name="layout-grid" size={18} />
         </button>
         <span className="min-w-0 flex-1 truncate text-sm font-semibold text-nw-blue">{active?.label || t.app.name}</span>
-        {!IS_LIVE && <Tag tone="warn">{t.app.testData}</Tag>}
+        {!IS_LIVE && <Tag tone="warn">{t.app.testData}</Tag>}{IS_LIVE && readOnly && <Tag tone="warn">{t.common.readOnly.tag}</Tag>}
       </header>
       {open && (
         <div className="fixed inset-0 z-30 animate-fade-in bg-ink/30 lg:hidden" onMouseDown={(ev) => { if (ev.target === ev.currentTarget) setOpen(false) }}>

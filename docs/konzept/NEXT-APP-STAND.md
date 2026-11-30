@@ -1,6 +1,6 @@
 # Neue App: Stand gegenüber der bisherigen App
 
-Stand 30.11.2026. Grundlage ist die Funktionsinventur der bisherigen App (`docs/audit/FUNKTIONSINVENTUR.md`, Nummern
+Stand 30.11.2026, nach den Entscheidungen des Auftraggebers. Grundlage ist die Funktionsinventur der bisherigen App (`docs/audit/FUNKTIONSINVENTUR.md`, Nummern
 in Spalte 1). Die neue App löst die bisherige erst ab, wenn jede Zeile hier „fertig“ oder ausdrücklich vom
 Auftraggeber gestrichen ist (Regel: nichts stillschweigend weglassen).
 
@@ -12,7 +12,7 @@ nicht gebaut.
 | 1 | Rahmen | Seitenleiste, Handy-Menü, Sprache DE/IT/EN | fertig | Wegweiser statt „Zurück/Start“ |
 | 2 | Rahmen | Fehlerseite, Meldungen, einheitlicher Dialog | fertig | mit Hinweis bei fehlender Internetverbindung |
 | 3 | Rahmen | HR-Copilot | zurückgestellt | Entscheidung des Auftraggebers vom 29.11.2026: später, nicht jetzt |
-| 4 | Anmeldung | Anmelden, Passwort vergessen, Abmelden, Sitzung bleibt | teilweise | Registrieren mit Firmen-Adresse und E-Mail-Bestätigung ja; gesperrte Konten werden abgemeldet. Ausnahmen für fremde Adressen (allowedAccounts) gibt es nicht: Der Regel-Vorschlag sieht sie nicht vor. Entscheidung des Auftraggebers offen |
+| 4 | Anmeldung | Anmelden, Passwort vergessen, Abmelden, Sitzung bleibt | fertig | Registrieren mit Firmen-Adresse und E-Mail-Bestätigung; gesperrte Konten werden abgemeldet. Ausnahmen für fremde Adressen gibt es nicht (Entscheidung vom 30.11.2026) |
 | 5 | Start | Stand des Jahres, offene Punkte mit Direktaktion | fertig | „Jetzt dran“ führt zum Team bzw. zur Selbstreflexion |
 | 6 | Team | Mitarbeiter anlegen | fertig | mit Nachfrage bei gleichem Namen |
 | 7 | Team | Status je Jahr, Jahreswähler | fertig | gleiche Zuordnung, mit der Sicherung verglichen |
@@ -38,17 +38,26 @@ nicht gebaut.
 | 26 | HR | Auswertungen (Normalverteilung, Rater-Bias, Kompetenz-Radar) | fertig | `/hr/auswertungen`: gleiche Rechnung (gegen die bisherige App geprüft), neu mit Jahreswahl; Einzelauswahl, Schnellwahl obere/untere 25 %, Detailtabellen und Begründungen je Kompetenz |
 | 27 | HR | Versionen, Backup erstellen, Backup laden mit Vergleich, wiederherstellen | fertig | Versionen ansehen und exportieren (`/hr/versionen`); Sicherung laden, vergleichen, einzeln oder gesammelt wiederherstellen (`/hr/sicherung`). Strenger als bisher: Gesammelt wird nichts überschrieben, was aktuell neuer ist, außer es wird ausdrücklich gewählt |
 | 28 | HR | Papierkorb: Wiederherstellen, endgültig löschen | fertig | getestet: nach Entfernen und Wiederherstellen steht jede Unterlage Feld für Feld wie vorher |
-| 29, 30 | HR | Benutzer, Werkzeuge | teilweise | Benutzer (`/hr/benutzer`) und „Zugänge vorbereiten“ (`/hr/zugaenge`: Adresse bestätigen, Konten anlegen, einladen) fertig. Die beiden Werkzeuge „Versionshistorie für alle anlegen“ und „Zuordnung reparieren“ sind nicht übernommen: Sie schreiben in viele Unterlagen auf einmal. Vorschlag: entfallen lassen; Entscheidung des Auftraggebers offen |
+| 29, 30 | HR | Benutzer, Werkzeuge | fertig | Benutzer (`/hr/benutzer`) und „Zugänge vorbereiten“ (`/hr/zugaenge`). Die Werkzeuge „Versionshistorie für alle anlegen“ und „Zuordnung reparieren“ entfallen (Entscheidung vom 30.11.2026) |
 | 31 | Gehaltsrunde | Budget, Tabelle, Zugriffe, Verlauf, Export | fertig | gleiche Unterlage und Rechnung (Zwillings-Prüfung); Schutz vor Überschreiben wie bisher; Zugriffe vergibt HR, neu mit Auswahl der zugewiesenen Zeilen; Verlauf zum Lesen. Einen Export hat die bisherige App an dieser Stelle nicht |
 | 32 | Ziel-Dashboard | Kennzahlen, Details | fertig | `/ziele`, nur lesen; gleiche Zählweise. Jede Zielvereinbarung steht als eigener Eintrag (bisher verdeckte bei „Alle Jahre“ die spätere Vereinbarung einer Person die frühere; betrifft 1 Person in der Sicherung) |
 | 33 | Wissen | Anleitung, Kompetenzen, GPS, Stufen, Ablauf | fertig | mit Glossar (Wortlaut aus der bisherigen App) |
 | 34 | Daten | Zyklus Juli–Juni, alte Daten laden unverändert | fertig | Zwillings-Prüfung und Rundlauf über die Sicherung |
-| 35 | Sicherheit | Regeln, Maskierung | teilweise | Regeln sind dieselben; nichts Eigenes in der neuen App |
+| 35 | Sicherheit | Regeln, Maskierung | fertig | Regeln sind dieselben; dazu die Schreibsperre der Leseprobe (`web/src/data/write.ts`) |
 
 Zusätzlich in der neuen App, in der bisherigen nur hinter Schaltern: „Mein Bereich“ mit eigener Lese-Ansicht,
 „Gelesen und besprochen“, Selbstreflexion direkt am Mitarbeiter-Eintrag.
 
-## Erweiterung des Datenmodells (zur Freigabe vorgelegt)
+## Entscheidungen des Auftraggebers vom 30.11.2026
+
+1. Das Feld `teamMembers.managerHistory` und die Austragen-Regel im Regel-Vorschlag sind freigegeben.
+2. Die beiden HR-Werkzeuge „Versionshistorie für alle anlegen“ und „Zuordnung reparieren“ entfallen.
+3. Konten ohne Firmen-Adresse: keine Ausnahmen.
+4. Etappe 4 (Server-Teil) ist gewünscht; sie braucht den Dienst-Schlüssel bei Vercel.
+5. Etappe 5 (Ablösung) ist freigegeben. Ablauf: `docs/konzept/ABLOESUNG.md`.
+6. Kein Demo-Modus mit erfundenen Daten.
+
+## Erweiterung des Datenmodells (freigegeben am 30.11.2026)
 
 **`teamMembers.managerHistory`** (neu, optional): Liste der Wechsel der Führungskraft. Je Wechsel: Zeitpunkt, bisherige
 und neue Führungskraft (Kennung, Adresse, Name), wer geändert hat, Grund, ob die bisherige Führungskraft Einblick behält.

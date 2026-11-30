@@ -39,8 +39,12 @@ eigentlichen Platz auftauchen** (dieselbe Person, dasselbe Jahr, dieselbe Art, d
 - Erweitern heißt ergänzen: neue Felder und Sammlungen optional; vorhandene Felder nie umbenennen, löschen oder
   umdeuten; keine Umstellung, die alte Unterlagen überschreibt.
 - Fehlt ein neues Feld in einer alten Unterlage, verhält sich die App wie vorher.
-- Jede einzelne Erweiterung wird dem Auftraggeber vorher gezeigt (was kommt dazu, wo wird geschrieben). Erst nach
-  seiner Freigabe wird die Schutzbereich-Baseline fortgeschrieben.
+- Neue Felder und neue Sammlungen dürfen ohne Rückfrage ergänzt werden, solange bestehende und historische Daten
+  unberührt bleiben (Entscheidung des Auftraggebers vom 30.11.2026). Jede Ergänzung wird danach benannt: was kommt
+  dazu, wo wird geschrieben, wer schreibt (`docs/konzept/NEXT-APP-STAND.md`).
+- Weiterhin nur nach Rückfrage: alles, was ein vorhandenes Feld ändert, umbenennt, umdeutet oder löscht, und jede
+  Umstellung, die alte Unterlagen anfasst. Die Schutzbereich-Baseline wird nur nach ausdrücklicher Freigabe
+  fortgeschrieben.
 - Vor und nach jeder Änderung an Datenmodell, Jahres-Zuordnung oder Status-Logik läuft die Platz-Prüfung gegen die
   Sicherung. Meldet sie eine Abweichung: STOPP und klären.
 

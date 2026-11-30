@@ -2,7 +2,8 @@
 // Unterlagen lesen und speichern. Geschrieben wird wie in der bisherigen App: bestehende Unterlagen mit „merge“
 // (Felder, die dieser Bogen nicht kennt, bleiben stehen), der Eigentümer bleibt, das Gesprächsdatum wird als
 // Termin am Mitarbeiter-Eintrag nachgezogen.
-import { addDoc, collection, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore'
+import { addDoc, setDoc, updateDoc } from '@/data/write'
+import { collection, doc, getDoc } from 'firebase/firestore'
 import { firebase } from './firebase'
 import { displayNameOf, scheduleFromForm, withSaveMeta } from '@/domain/documents'
 import type { AppraisalDoc, MemberDoc } from '@/domain/placement'

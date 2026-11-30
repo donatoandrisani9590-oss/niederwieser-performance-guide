@@ -1,8 +1,9 @@
 'use client'
 // Wartende Selbstreflexionen: Mitarbeiter ohne Eintrag schicken ihre Selbstreflexion an die Adresse der Führungskraft.
 // Die Führungskraft übernimmt sie; Ablauf und Felder wie in der bisherigen App (claimPendingSelfAssessments).
+import { addDoc, updateDoc } from '@/data/write'
 import { useEffect, useState } from 'react'
-import { addDoc, collection, doc, getDocs, limit, onSnapshot, query, updateDoc, where } from 'firebase/firestore'
+import { collection, doc, getDocs, limit, onSnapshot, query, where } from 'firebase/firestore'
 import { firebase } from './firebase'
 import { newAccessCode, newMemberDoc } from '@/domain/memberActions'
 import type { AppraisalDoc } from '@/domain/placement'

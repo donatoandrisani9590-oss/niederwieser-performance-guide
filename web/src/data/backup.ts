@@ -1,7 +1,8 @@
 'use client'
 // Vollständige Sicherung als Datei (nur HR, nur lesen). Dasselbe Dateiformat wie in der bisherigen App
 // (formatVersion 2), damit eine Sicherung aus der einen App in der anderen geladen und verglichen werden kann.
-import { addDoc, collection, doc, getDocs, setDoc } from 'firebase/firestore'
+import { addDoc, setDoc } from '@/data/write'
+import { collection, doc, getDocs } from 'firebase/firestore'
 import { firebase } from './firebase'
 import { restoreData } from '@/domain/backupRestore'
 import type { AppraisalDoc } from '@/domain/placement'

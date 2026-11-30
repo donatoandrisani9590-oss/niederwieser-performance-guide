@@ -1,7 +1,8 @@
 'use client'
 // Schreibende Aktionen am Mitarbeiter-Eintrag und die Freigabe einer Beurteilung. Die Felder kommen aus
 // src/domain/memberActions.ts (dieselben wie in der bisherigen App).
-import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore'
+import { addDoc, deleteDoc, setDoc, updateDoc, writeBatch } from '@/data/write'
+import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore'
 import { firebase } from './firebase'
 import { displayNameOf } from '@/domain/documents'
 import { reassignUpdate, type Person, shareWithManagerUpdate, trashHead, unshareManagerUpdate, emailUpdate, meetingUpdate, newAccessCode, newMemberDoc, scheduleClear, scheduleUpdate, shareUpdate } from '@/domain/memberActions'

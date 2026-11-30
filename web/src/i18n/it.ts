@@ -463,5 +463,5 @@ export const it: Texts = {
     level1: (name: string, gps: string) => `${name}: GPS ${gps}, ma almeno una volta livello 1. Necessità di sviluppo?`,
     emptyTitle: 'Ancora nessuna valutazione con risultato', emptyHint: 'Non appena una valutazione è salvata, compare qui.', toTeam: 'Vai al team',
   },
-  common: { offline: { title: 'Nessuna connessione.', text: 'Lascia aperta questa finestra e salva solo quando questo avviso sarà scomparso. I tuoi dati restano.' }, loading: 'Caricamento …', back: 'Indietro', open: 'Apri', oldApp: 'All’app attuale' },
+  common: { readOnly: { tag: 'Sola lettura', banner: 'Prova di lettura con dati reali: puoi vedere tutto. Nulla viene salvato, eliminato o inviato.', blocked: 'Prova di lettura: questa azione è bloccata. Non è stato salvato nulla.' }, offline: { title: 'Nessuna connessione.', text: 'Lascia aperta questa finestra e salva solo quando questo avviso sarà scomparso. I tuoi dati restano.' }, loading: 'Caricamento …', back: 'Indietro', open: 'Apri', oldApp: 'All’app attuale' },
 }

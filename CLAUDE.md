@@ -26,7 +26,8 @@ Entscheidung warten.**
 - **Neue App** (`web/`, Next.js): entsteht parallel nach `docs/konzept/NEXT-APP-PLAN.md`. Sie löst die bisherige App
   erst ab, wenn der Auftraggeber das freigibt (Etappe 5). Neue Fachfunktionen entstehen nur hier.
 - Beide lesen dieselbe Datenbank. Die neue App verbindet sich nur mit den echten Daten, wenn
-  `NEXT_PUBLIC_NW_BACKEND=live` gesetzt ist; das geschieht erst mit der Freigabe zur Ablösung.
+  `NEXT_PUBLIC_NW_BACKEND=live` gesetzt ist, und schreibt dort nur mit `NEXT_PUBLIC_NW_WRITE=on` (sonst Leseprobe).
+  Die Ablösung ist seit 30.11.2026 freigegeben; Ablauf und Stufen: `docs/konzept/ABLOESUNG.md`.
 - Prüfungen der neuen App: `cd web && npm run check` und `cd tests && npm run test:web`.
 - Alle Schutzregeln dieser Datei gelten für beide Apps.
 

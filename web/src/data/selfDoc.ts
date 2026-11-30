@@ -1,8 +1,9 @@
 'use client'
 // Selbstreflexion laden und speichern. Wie in der bisherigen App: Gehört die bestätigte Adresse des Kontos zu genau
 // einem Mitarbeiter-Eintrag, hängt die Selbstreflexion direkt daran. Sonst gehört sie dem Konto.
-import { signInAnonymously, signOut, type User } from 'firebase/auth'
-import { collection, doc, getDocsFromServer, limit, query, setDoc, updateDoc, where, type QueryConstraint } from 'firebase/firestore'
+import { setDoc, updateDoc, signInAnonymously } from '@/data/write'
+import { signOut, type User } from 'firebase/auth'
+import { collection, doc, getDocsFromServer, limit, query, where, type QueryConstraint } from 'firebase/firestore'
 import { firebase } from './firebase'
 import { nameKey } from '@/domain/myArea'
 import type { AppraisalDoc, MemberDoc } from '@/domain/placement'

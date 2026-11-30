@@ -1,6 +1,6 @@
 'use client'
+import { sendEmailVerification } from '@/data/write'
 import { useState } from 'react'
-import { sendEmailVerification } from 'firebase/auth'
 import { firebase } from '@/data/firebase'
 import { useAuth } from '@/features/auth/auth'
 import { useTexts } from '@/i18n'

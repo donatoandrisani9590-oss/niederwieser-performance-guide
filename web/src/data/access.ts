@@ -1,8 +1,9 @@
 'use client'
 // „Zugänge vorbereiten“: Konto anlegen (Zufallspasswort, das niemand kennt), einladen (Link zum Festlegen des
 // Passworts), Vermerke am Mitarbeiter-Eintrag. Ablauf und Felder wie in der bisherigen App.
-import { addDoc, collection, doc, updateDoc } from 'firebase/firestore'
-import { createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, updateProfile } from 'firebase/auth'
+import { addDoc, updateDoc, createUserWithEmailAndPassword, sendPasswordResetEmail, updateProfile } from '@/data/write'
+import { collection, doc } from 'firebase/firestore'
+import { signOut } from 'firebase/auth'
 import { firebase, secondaryAuth } from './firebase'
 import { createdMark, foundMark, invitedMark, type AccessRow } from '@/domain/access'
 

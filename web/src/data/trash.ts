@@ -1,8 +1,9 @@
 'use client'
 // Papierkorb (nur HR): entfernte Mitarbeiter und einzeln gelöschte Unterlagen ansehen, wiederherstellen, endgültig löschen.
 // Wie in der bisherigen App: Wiederherstellen überschreibt nie etwas Vorhandenes.
+import { addDoc, deleteDoc, setDoc, updateDoc } from '@/data/write'
 import { useEffect, useState } from 'react'
-import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, setDoc, updateDoc } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocs, onSnapshot } from 'firebase/firestore'
 import { firebase } from './firebase'
 
 export interface TrashEntry {

@@ -412,6 +412,8 @@ export const en: Texts = {
         table: 'Levels in detail', person: 'Person',
       },
     },
+    bulk: { title: 'Share reviews', lead: 'Shares all completed reviews of a year at once. Drafts are never shared.', state: (ready: number, shared: number, noEmail: number, revoked: number) => `${ready} ready to share, ${shared} already shared${noEmail ? `, ${noEmail} without e-mail address` : ''}${revoked ? `, ${revoked} revoked` : ''}.`,
+      button: (n: number, y: string) => `Share ${n} reviews ${y}`, confirmTitle: (n: number, y: string) => `Share ${n} completed reviews ${y}?`, confirmText: 'Each person then sees their own review read-only in “My area”. Each share can be revoked individually.', ok: (n: number) => `Share ${n}`, done: (ok: number, failed: number, y: string) => `${ok} reviews ${y} shared${failed ? `, ${failed} failed` : ''}.` },
     trash: {
       title: 'Trash', lead: 'Removed employees and deleted documents. Restoring never overwrites anything that exists.', open: 'Trash', back: 'To the HR overview',
       empty: 'The trash is empty.', cols: { name: 'Entry', docs: 'Documents', deleted: 'Removed', state: 'Status' },

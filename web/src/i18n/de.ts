@@ -411,6 +411,8 @@ export const de = {
         table: 'Stufen im Detail', person: 'Person',
       },
     },
+    bulk: { title: 'Beurteilungen freigeben', lead: 'Gibt alle abgeschlossenen Beurteilungen eines Jahres auf einmal frei. Entwürfe werden nie freigegeben.', state: (ready: number, shared: number, noEmail: number, revoked: number) => `${ready} bereit zur Freigabe, ${shared} schon freigegeben${noEmail ? `, ${noEmail} ohne E-Mail-Adresse` : ''}${revoked ? `, ${revoked} zurückgenommen` : ''}.`,
+      button: (n: number, y: string) => `${n} Beurteilungen ${y} freigeben`, confirmTitle: (n: number, y: string) => `${n} abgeschlossene Beurteilungen ${y} freigeben?`, confirmText: 'Jede Person sieht danach ihre eigene Beurteilung schreibgeschützt in „Mein Bereich“. Jede Freigabe lässt sich einzeln zurücknehmen.', ok: (n: number) => `${n} freigeben`, done: (ok: number, failed: number, y: string) => `${ok} Beurteilungen ${y} freigegeben${failed ? `, ${failed} fehlgeschlagen` : ''}.` },
     trash: {
       title: 'Papierkorb', lead: 'Entfernte Mitarbeiter und gelöschte Unterlagen. Wiederherstellen überschreibt nie etwas Vorhandenes.', open: 'Papierkorb', back: 'Zur HR-Übersicht',
       empty: 'Der Papierkorb ist leer.', cols: { name: 'Eintrag', docs: 'Unterlagen', deleted: 'Entfernt', state: 'Stand' },

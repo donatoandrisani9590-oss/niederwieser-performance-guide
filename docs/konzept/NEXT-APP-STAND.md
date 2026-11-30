@@ -25,7 +25,7 @@ nicht gebaut.
 | 13 | Team | PDF hochladen, ansehen, ersetzen, löschen | fertig | Menü „PDF-Unterlagen“; gleiche Unterlage, gleiche Kennung. Der Dateispeicher wird nur mit echten Daten benutzt; im Teststand liegen kleine Dateien wie bisher direkt in der Unterlage |
 | 14 | Team | E-Mail ergänzen | fertig | |
 | 15 | Team | Mitarbeiter entfernen (Papierkorb) | fertig | Name eintippen, Sicherungsdatei, erst Papierkorb, dann löschen; strenger als bisher: ohne Papierkorb wird nichts gelöscht |
-| 16 | Team | Mit Mitarbeiter teilen (Freigabe der Beurteilung) | teilweise | einzeln freigeben und zurücknehmen ja; Sammel-Freigabe durch HR fehlt |
+| 16 | Team | Mit Mitarbeiter teilen (Freigabe der Beurteilung) | fertig | einzeln freigeben und zurücknehmen; Sammel-Freigabe eines Jahres durch HR auf der HR-Seite |
 | 17 | Beurteilung | Ziele, Kompetenzen mit Ankern, GPS, Entwicklung, Karriere, Feedback | teilweise | Bonus-Berechnung je Ziel und „Wünsche für das kommende Jahr“ fehlen im Bogen (Werte bleiben erhalten) |
 | 18 | Beurteilung | Ziele übernehmen, Selbstreflexion daneben | teilweise | Stufen und Kommentare daneben ja; Abweichungs-Hinweise fehlen |
 | 19 | Beurteilung | Entwurf, Abschließen mit Prüfung, Versionsverlauf, PDF | teilweise | Verlauf wird geschrieben; Ansicht alter Fassungen und Begründung bei HR-Änderung fehlen |

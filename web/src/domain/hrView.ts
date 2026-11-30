@@ -1,6 +1,6 @@
 // HR-Übersicht: Stand je Führungskraft und die Liste aller Unterlagen eines Beurteilungsjahres.
 // Baut auf memberStatus auf (dieselbe Zuordnung wie Team-Übersicht und bisherige App).
-import { docCycle, docYear, isGoalDoc, memberStatus, type AppraisalDoc, type MemberDoc } from './placement.ts'
+import { cycleYear, docCycle, docYear, isGoalDoc, memberStatus, type AppraisalDoc, type MemberDoc } from './placement.ts'
 
 export interface RegisteredUser { uid?: string; id?: string; name?: string; fullName?: string; email?: string; [key: string]: unknown }
 export interface ManagerRow { uid: string; name: string; n: number; self: number; review: number; goals: number; open: string[] }
@@ -54,4 +54,20 @@ export const versionsOf = (d: AppraisalDoc): DocVersion[] => (Array.isArray(d.ve
 export function versionOverview(appraisals: AppraisalDoc[]) {
   const reviews = appraisals.filter((a) => a.type === 'review' || !a.type).sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')))
   return { reviews, withVersions: appraisals.filter((a) => versionsOf(a).length > 0).length, total: appraisals.reduce((sum, a) => sum + versionsOf(a).length, 0) }
+}
+
+/**
+ * Sammel-Freigabe: abgeschlossene Beurteilungen eines Jahres. Entwürfe, bereits freigegebene und ausdrücklich
+ * zurückgenommene Freigaben bleiben unberührt; ohne E-Mail-Adresse am Mitarbeiter ist keine Freigabe möglich.
+ */
+export function shareCandidates(appraisals: AppraisalDoc[], members: MemberDoc[], year: string) {
+  const out = { ready: [] as { a: AppraisalDoc; m: MemberDoc }[], noEmail: 0, revoked: 0, shared: 0 }
+  for (const a of appraisals) {
+    if (a.type !== 'review' || a.status !== 'completed' || cycleYear(a) !== year) continue
+    if (a.sharedWithEmployee === true) { out.shared++; continue }
+    if (a.sharedRevokedAt) { out.revoked++; continue }
+    const m = members.find((x) => x.id === a.employeeId)
+    if (m && String(m.email || '').trim()) out.ready.push({ a, m }); else out.noEmail++
+  }
+  return out
 }

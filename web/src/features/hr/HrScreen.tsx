@@ -6,7 +6,9 @@ import { buildBackup, downloadJson } from '@/data/backup'
 import { useHrData } from '@/data/hr'
 import { Button } from '@/ui/components/Button'
 import { useUiStore } from '@/state/uiStore'
-import { docRows, managerRows, type DocKind } from '@/domain/hrView'
+import { docRows, managerRows, shareCandidates, type DocKind } from '@/domain/hrView'
+import { shareReview } from '@/data/members'
+import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { currentCycleYear, reviewYears } from '@/domain/placement'
 import { locale, useTexts } from '@/i18n'
 import { Chip } from '@/ui/components/Badge'
@@ -39,6 +41,8 @@ export function HrScreen() {
     } catch { useUiStore.getState().showToast(h.backupFailed, 'error') } finally { setBacking(false) }
   }
 
+  const [bulk, setBulk] = useState(false)
+  const [sharing, setSharing] = useState(false)
   if (!isHr) return <Pane><div role="alert" data-testid="hr-denied"><EmptyState icon="lock" title={<span className="font-semibold text-ink">{h.onlyHr}</span>} action={<Link href="/" className="text-sm font-medium text-nw-blue underline-offset-2 hover:underline">{h.toStart}</Link>} /></div></Pane>
 
   const years = reviewYears(appraisals)
@@ -47,6 +51,15 @@ export function HrScreen() {
   const managers = managerRows(members, appraisals, users, year, h.process.unassigned)
   const total = managers.reduce((acc, r) => ({ n: acc.n + r.n, review: acc.review + r.review }), { n: 0, review: 0 })
   const all = docRows(members, appraisals, managers, year)
+  const sc = shareCandidates(appraisals, members, year)
+  const shareAll = async () => {
+    if (!user) return
+    setSharing(true)
+    let ok = 0, failed = 0
+    for (const { a, m } of sc.ready) { try { await shareReview(m, a, true, user); ok++ } catch { failed++ } }
+    useUiStore.getState().showToast(h.bulk.done(ok, failed, year), failed ? 'info' : 'success')
+    setSharing(false); setBulk(false)
+  }
   const q = search.trim().toLowerCase()
   const isDone = (s: unknown) => s !== 'draft'
   const docs = all.filter((r) => (kind === 'all' || r.kind === kind) && (status === 'all' || (status === 'done') === isDone(r.doc.status)) && (!q || r.employee.toLowerCase().includes(q) || r.manager.toLowerCase().includes(q)))
@@ -110,6 +123,12 @@ export function HrScreen() {
               </div>
             </Pane>
 
+            <Pane className="mb-5 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3" data-testid="hr-bulk">
+                <div className="min-w-0"><h2 className="text-md font-semibold text-nw-blue">{h.bulk.title}</h2><p className="text-sm text-ink-60">{h.bulk.lead}</p><p className="mt-1 text-sm text-ink">{h.bulk.state(sc.ready.length, sc.shared, sc.noEmail, sc.revoked)}</p></div>
+                <Button variant="primary" disabled={sc.ready.length === 0} onClick={() => setBulk(true)}>{h.bulk.button(sc.ready.length, year)}</Button>
+              </div>
+            </Pane>
             <Pane>
               <PaneHeader title={h.docs.title} hint={h.docs.count(docs.length)} />
               <div className="flex flex-wrap items-end gap-3 border-b border-line p-4">
@@ -152,6 +171,12 @@ export function HrScreen() {
             </Pane>
           </>
         )}
+      {bulk && (
+        <Modal title={h.bulk.confirmTitle(sc.ready.length, year)} onClose={() => setBulk(false)} busy={sharing}>
+          <p className="text-sm text-ink">{h.bulk.confirmText}</p>
+          <DialogButtons okLabel={h.bulk.ok(sc.ready.length)} okDisabled={sharing || sc.ready.length === 0} onOk={shareAll} onCancel={() => setBulk(false)} />
+        </Modal>
+      )}
     </>
   )
 }

@@ -1,5 +1,5 @@
 // Neue App, Etappe 3: HR-Übersicht (nur lesen). Stand je Führungskraft und alle Unterlagen eines Jahres.
-import { test, expect, seed, USERS, nav, login, axe } from './helpers.mjs';
+import { test, expect, seed, USERS, nav, login, axe, readDoc } from './helpers.mjs';
 import { YEAR, PREV_YEAR, NEXT_YEAR, listDocs } from '../e2e/seed.mjs';
 
 test.beforeEach(async () => { await seed(); });
@@ -83,4 +83,22 @@ test('Sicherung: eine Datei im Format der bisherigen App mit allen Unterlagen; e
   expect(backup.notIncluded).toHaveLength(2);
   await expect(page.getByRole('status').filter({ hasText: 'Sicherung mit' })).toBeVisible();
   expect(await snapshot()).toBe(before);
+});
+
+test('Sammel-Freigabe: alle abgeschlossenen Beurteilungen des Jahres auf einmal, Entwürfe bleiben unberührt', async ({ page }) => {
+  await login(page, USERS.hr);
+  await nav(page).getByRole('link', { name: 'HR', exact: true }).click();
+  const bulk = page.getByTestId('hr-bulk');
+  await expect(bulk).toContainText('2 bereit zur Freigabe, 0 schon freigegeben.', { timeout: 15000 });
+  const draftBefore = await readDoc('teamAppraisals/ap-david-draft');
+  await bulk.getByRole('button', { name: `2 Beurteilungen ${YEAR} freigeben` }).click();
+  await expect(page.getByRole('dialog')).toContainText('schreibgeschützt in „Mein Bereich“');
+  await page.getByRole('dialog').getByRole('button', { name: '2 freigeben' }).click();
+  await expect(bulk).toContainText('0 bereit zur Freigabe, 2 schon freigegeben.', { timeout: 15000 });
+  for (const id of ['ap-clara-review', 'ap-frieda-review']) {
+    const d = await readDoc('teamAppraisals/' + id);
+    expect([d.sharedWithEmployee, d.sharedWithEmployeeBy, typeof d.sharedSnapshot]).toEqual([true, USERS.hr.email, 'object']);
+  }
+  expect(await readDoc('teamAppraisals/ap-david-draft')).toEqual(draftBefore);
+  await expect(bulk.getByRole('button')).toBeDisabled();
 });

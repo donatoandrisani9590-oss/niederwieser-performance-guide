@@ -2,7 +2,7 @@ process.env.TZ = 'Europe/Rome'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { AppraisalDoc } from './placement.ts'
-import { docRows, managerRows, versionOverview, versionsOf } from './hrView.ts'
+import { docRows, managerRows, versionOverview, versionsOf, shareCandidates } from './hrView.ts'
 
 const d = (id: string, employeeId: string, userId: string, type: string, status: string, period: string, extra: Record<string, unknown> = {}): AppraisalDoc =>
   ({ id, employeeId, userId, type, status, period, createdAt: '2026-11-10T09:00:00.000Z', ...extra })
@@ -36,4 +36,15 @@ test('Versionen: nur Beurteilungen in der Liste, zuletzt geänderte zuerst; gez�
   const v = versionOverview(docs)
   assert.deepEqual([v.reviews.map((d) => d.id), v.withVersions, v.total], [['b', 'd', 'a'], 2, 3])
   assert.deepEqual(versionsOf(docs[3]), [])
+})
+
+test('Sammel-Freigabe: nur abgeschlossene Beurteilungen des Jahres mit E-Mail; Geteiltes und Zurückgenommenes bleibt', () => {
+  const members = [{ id: 'm1', email: 'a@x' }, { id: 'm2', email: ' ' }, { id: 'm3', email: 'c@x' }, { id: 'm4', email: 'd@x' }]
+  const docs = [
+    { id: 'r1', type: 'review', status: 'completed', period: '2026', employeeId: 'm1' }, { id: 'r2', type: 'review', status: 'completed', period: '2026', employeeId: 'm2' },
+    { id: 'r3', type: 'review', status: 'completed', period: '2026', employeeId: 'm3', sharedWithEmployee: true }, { id: 'r4', type: 'review', status: 'completed', period: '2026', employeeId: 'm4', sharedWithEmployee: false, sharedRevokedAt: '2026-12-01' },
+    { id: 'r5', type: 'review', status: 'draft', period: '2026', employeeId: 'm1' }, { id: 'r6', type: 'review', status: 'completed', period: '2025', employeeId: 'm1' }, { id: 'r7', status: 'completed', period: '2026', employeeId: 'm1' },
+  ]
+  const c = shareCandidates(docs, members, '2026')
+  assert.deepEqual([c.ready.map((x) => x.a.id), c.noEmail, c.revoked, c.shared], [['r1'], 1, 1, 1])
 })

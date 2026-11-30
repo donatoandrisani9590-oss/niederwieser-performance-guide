@@ -412,6 +412,8 @@ export const it: Texts = {
         table: 'Livelli in dettaglio', person: 'Persona',
       },
     },
+    bulk: { title: 'Condividi le valutazioni', lead: 'Condivide in una volta tutte le valutazioni concluse di un anno. Le bozze non vengono mai condivise.', state: (ready: number, shared: number, noEmail: number, revoked: number) => `${ready} pronte, ${shared} già condivise${noEmail ? `, ${noEmail} senza indirizzo e-mail` : ''}${revoked ? `, ${revoked} ritirate` : ''}.`,
+      button: (n: number, y: string) => `Condividi ${n} valutazioni ${y}`, confirmTitle: (n: number, y: string) => `Condividere ${n} valutazioni concluse ${y}?`, confirmText: 'Ogni persona vede poi la propria valutazione in sola lettura in «La mia area». Ogni condivisione può essere ritirata singolarmente.', ok: (n: number) => `Condividi ${n}`, done: (ok: number, failed: number, y: string) => `${ok} valutazioni ${y} condivise${failed ? `, ${failed} non riuscite` : ''}.` },
     trash: {
       title: 'Cestino', lead: 'Collaboratori rimossi e documenti eliminati. Il ripristino non sovrascrive mai nulla di esistente.', open: 'Cestino', back: 'Alla panoramica HR',
       empty: 'Il cestino è vuoto.', cols: { name: 'Voce', docs: 'Documenti', deleted: 'Rimosso', state: 'Stato' },

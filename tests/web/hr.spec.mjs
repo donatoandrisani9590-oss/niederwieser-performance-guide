@@ -1,6 +1,8 @@
 // Neue App, Etappe 3: HR-Übersicht (nur lesen). Stand je Führungskraft und alle Unterlagen eines Jahres.
 import { test, expect, seed, USERS, nav, login, axe, readDoc } from './helpers.mjs';
 import { YEAR, PREV_YEAR, NEXT_YEAR, listDocs } from '../e2e/seed.mjs';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 
 test.beforeEach(async () => { await seed(); });
 const snapshot = async () => JSON.stringify([await listDocs('teamMembers'), await listDocs('teamAppraisals')]);
@@ -101,4 +103,31 @@ test('Sammel-Freigabe: alle abgeschlossenen Beurteilungen des Jahres auf einmal,
   }
   expect(await readDoc('teamAppraisals/ap-david-draft')).toEqual(draftBefore);
   await expect(bulk.getByRole('button')).toBeDisabled();
+});
+
+test('Kennzahlen, CSV-Export wie bisher, Unterlage löschen geht über den Papierkorb und lässt sich wiederherstellen', async ({ page }) => {
+  const before = await readDoc('teamAppraisals/ap-frieda-review');
+  await login(page, USERS.hr);
+  await nav(page).getByRole('link', { name: 'HR', exact: true }).click();
+  await expect(page.getByTestId('hr-kpis')).toContainText('Beurteilungen abgeschlossen2', { timeout: 15000 });
+  await expect(page.getByTestId('hr-kpis')).toContainText('3,85');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'CSV exportieren' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^HR_Dashboard_Export_\d{4}-\d{2}-\d{2}\.csv$/);
+  const text = require('node:fs').readFileSync(await file.path(), 'utf8');
+  const lines = text.replace(/^﻿/, '').split('\n');
+  expect(lines[0].split(';').slice(0, 6)).toEqual(['Mitarbeiter', 'Position', 'Führungskraft', 'Typ', 'Status', 'GPS']);
+  expect(lines[0].split(';')).toHaveLength(26);
+  expect(lines.find((l) => l.startsWith('Frieda Geteilt;'))).toContain(';Bernd Testmann;Review;Fertig;3,8;');
+
+  await page.getByRole('button', { name: `Beurteilung ${YEAR} von Frieda Geteilt löschen` }).click();
+  await expect(page.getByRole('dialog')).toContainText('lässt sich dort wiederherstellen');
+  await page.getByRole('dialog').getByRole('button', { name: 'In den Papierkorb' }).click();
+  await expect.poll(async () => await readDoc('teamAppraisals/ap-frieda-review')).toBeNull();
+  await page.getByTestId('hr-tools').getByRole('link', { name: 'Papierkorb' }).click();
+  await page.getByRole('button', { name: 'Frieda Geteilt wiederherstellen' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Wiederherstellen', exact: true }).click();
+  await expect.poll(async () => await readDoc('teamAppraisals/ap-frieda-review')).not.toBeNull();
+  expect(await readDoc('teamAppraisals/ap-frieda-review')).toEqual(before);
 });

@@ -57,3 +57,22 @@ export async function purgeTrash(t: TrashEntry, user: Who): Promise<void> {
   await deleteDoc(doc(db, 'trash', t.docId))
   await audit(user, { action: 'trash_purged', target: 'trash/' + t.docId, employeeId: t.memberId || '' })
 }
+
+/**
+ * Eine einzelne Unterlage löschen (nur HR): erst vollständig in den Papierkorb, dann löschen. Form wie in der
+ * bisherigen App (kind 'appraisal'). Strenger: Lässt sich der Papierkorb nicht schreiben, wird nichts gelöscht.
+ */
+export async function trashAppraisal(id: string, year: string, user: Who) {
+  const { db } = firebase()
+  const ref = doc(db, 'teamAppraisals', id)
+  const snap = await getDoc(ref)
+  if (!snap.exists()) throw new Error('Unterlage nicht gefunden')
+  const data = snap.data(), now = new Date().toISOString()
+  const head = await addDoc(collection(db, 'trash'), { kind: 'appraisal', status: 'pending', appraisalId: id, memberId: data.employeeId || '',
+    memberName: data.employeeName || (data.formData && data.formData.employee) || 'Unterlage', docType: data.type || 'review', docYear: year || '',
+    appraisalCount: 1, deletedAt: now, deletedBy: user.email || '', deletedByUid: user.uid, restoredAt: null })
+  await setDoc(doc(db, 'trash', head.id, 'items', id), { data })
+  await updateDoc(head, { status: 'complete' })
+  await audit(user, { action: 'appraisal_trashed', target: 'trash/' + head.id, employeeId: data.employeeId || '', appraisalId: id })
+  await deleteDoc(ref)
+}

@@ -8,6 +8,10 @@ import { Button } from '@/ui/components/Button'
 import { useUiStore } from '@/state/uiStore'
 import { docRows, managerRows, shareCandidates, type DocKind } from '@/domain/hrView'
 import { shareReview } from '@/data/members'
+import { trashAppraisal } from '@/data/trash'
+import { hrCsv, hrKpis } from '@/domain/hrCsv'
+import { StatCard } from '@/ui/components/Layout'
+import { useLang } from '@/i18n'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { currentCycleYear, reviewYears } from '@/domain/placement'
 import { locale, useTexts } from '@/i18n'
@@ -42,6 +46,9 @@ export function HrScreen() {
   }
 
   const [bulk, setBulk] = useState(false)
+  const [del, setDel] = useState<{ id: string; label: string; name: string; year: string } | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const lang = useLang()
   const [sharing, setSharing] = useState(false)
   if (!isHr) return <Pane><div role="alert" data-testid="hr-denied"><EmptyState icon="lock" title={<span className="font-semibold text-ink">{h.onlyHr}</span>} action={<Link href="/" className="text-sm font-medium text-nw-blue underline-offset-2 hover:underline">{h.toStart}</Link>} /></div></Pane>
 
@@ -51,6 +58,20 @@ export function HrScreen() {
   const managers = managerRows(members, appraisals, users, year, h.process.unassigned)
   const total = managers.reduce((acc, r) => ({ n: acc.n + r.n, review: acc.review + r.review }), { n: 0, review: 0 })
   const all = docRows(members, appraisals, managers, year)
+  const kpi = hrKpis(all.map((r) => r.doc))
+  const exportCsv = () => {
+    const m = h.more
+    const text = hrCsv(docs.map((r) => r.doc), { headers: m.csvHead, self: m.csvSelf, selfPdf: m.csvSelfPdf, goals: m.csvGoals, done: m.csvDone, pdf: m.csvPdf, draft: m.csvDraft }, lang === 'en')
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8;' }))
+    link.download = 'HR_Dashboard_Export_' + new Date().toISOString().split('T')[0] + '.csv'
+    document.body.appendChild(link); link.click(); link.remove()
+  }
+  const remove = async () => {
+    if (!user || !del) return
+    setDeleting(true)
+    try { await trashAppraisal(del.id, del.year, user); useUiStore.getState().showToast(h.more.deleted, 'success'); setDel(null) } catch { useUiStore.getState().showToast(h.more.deleteFailed, 'error') } finally { setDeleting(false) }
+  }
   const sc = shareCandidates(appraisals, members, year)
   const shareAll = async () => {
     if (!user) return
@@ -94,6 +115,10 @@ export function HrScreen() {
               <Link href="/hr/papierkorb" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{h.trash.open}</Link>
               <Button size="sm" icon="download" loading={backing} disabled={backing} onClick={backup}>{h.backup}</Button>
             </div>
+            <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="hr-kpis">
+              <StatCard label={h.more.kpi.docs} value={kpi.docs} /><StatCard label={h.more.kpi.done} value={kpi.reviewsDone} /><StatCard label={h.more.kpi.drafts} value={kpi.drafts} tone={kpi.drafts ? 'warn' : 'neutral'} />
+              <StatCard label={h.more.kpi.avg} value={kpi.avgGps === null ? '–' : kpi.avgGps.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} />
+            </div>
             <Pane className="mb-5">
               <PaneHeader title={h.process.title} hint={t.team.yearOf(year)} />
               <p className="px-4 pt-3 text-sm text-ink-60" data-testid="hr-summary">{h.process.summary(total.review, total.n)}</p>
@@ -135,6 +160,7 @@ export function HrScreen() {
                 <div className="min-w-[200px] flex-1"><label htmlFor="hr-search" className="dlg-label">{h.docs.search}</label><input id="hr-search" type="search" className="dlg-input w-full" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
                 <div><label htmlFor="hr-kind" className="dlg-label">{h.docs.kind}</label><select id="hr-kind" className={select} value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}><option value="all">{h.docs.all}</option>{KINDS.map((k) => <option key={k} value={k}>{h.docs.kinds[k]}</option>)}</select></div>
                 <div><label htmlFor="hr-status" className="dlg-label">{h.docs.status}</label><select id="hr-status" className={select} value={status} onChange={(e) => setStatus(e.target.value as typeof status)}><option value="all">{h.docs.all}</option><option value="draft">{t.form.status.draft}</option><option value="done">{t.form.status.completed}</option></select></div>
+                <div className="no-print flex gap-2"><Button size="sm" icon="download" disabled={docs.length === 0} onClick={exportCsv}>{h.more.csv}</Button><Button size="sm" onClick={() => window.print()}>{h.more.print}</Button></div>
               </div>
               {docs.length === 0 ? <EmptyState icon="search" title={h.docs.empty} /> : (
                 <div className="overflow-x-auto">
@@ -147,6 +173,7 @@ export function HrScreen() {
                         <th scope="col" className="px-3 py-2.5 text-right font-medium">{h.docs.cols.gps}</th>
                         <th scope="col" className="px-3 py-2.5 font-medium">{h.docs.cols.manager}</th>
                         <th scope="col" className="px-4 py-2.5 font-medium">{h.docs.cols.updated}</th>
+                        <th scope="col" className="no-print px-2 py-2.5"><span className="sr-only">{t.team.cols.actions}</span></th>
                       </tr>
                     </thead>
                     <tbody>
@@ -161,6 +188,7 @@ export function HrScreen() {
                             <td className="px-3 py-2.5 text-right font-semibold tnum text-nw-blue">{r.gps === null ? '' : r.gps.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
                             <td className="px-3 py-2.5 text-ink-60">{r.manager}</td>
                             <td className="px-4 py-2.5 tnum text-ink-60">{day(r.doc.updatedAt || r.doc.createdAt)}</td>
+                            <td className="no-print px-2 py-1.5 text-right"><Button variant="ghost" size="sm" icon="trash" iconOnly aria-label={h.more.deleteFor(label, r.employee)} title={h.more.delete} onClick={() => setDel({ id: r.doc.id, label, name: r.employee, year: r.year })} /></td>
                           </tr>
                         )
                       })}
@@ -171,6 +199,12 @@ export function HrScreen() {
             </Pane>
           </>
         )}
+      {del && (
+        <Modal title={h.more.deleteTitle(del.label, del.name)} onClose={() => setDel(null)} busy={deleting}>
+          <p className="text-sm text-ink">{h.more.deleteText}</p>
+          <DialogButtons danger okLabel={h.more.deleteOk} okDisabled={deleting} onOk={remove} onCancel={() => setDel(null)} />
+        </Modal>
+      )}
       {bulk && (
         <Modal title={h.bulk.confirmTitle(sc.ready.length, year)} onClose={() => setBulk(false)} busy={sharing}>
           <p className="text-sm text-ink">{h.bulk.confirmText}</p>

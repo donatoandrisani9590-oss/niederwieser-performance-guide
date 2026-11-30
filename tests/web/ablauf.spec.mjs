@@ -34,7 +34,7 @@ test('Beurteilung Schritt für Schritt: ein Abschnitt je Bildschirm, Weiter und 
   await expect(strengths).toBeVisible();
   await strengths.locator('input, textarea').first().fill('Im Ablauf geändert');
   // zurück zum ersten Schritt und speichern: die Eingabe aus Schritt 4 ist dabei
-  await flow.getByRole('button', { name: /^1/ }).click();
+  await flow.locator('ol button').first().click(); // erster Schritt in der Schritt-Leiste
   await expect(page.getByTestId('sec-strengths')).toBeHidden();
   await page.getByRole('button', { name: 'Entwurf speichern' }).click();
   const ask = page.getByRole('dialog');

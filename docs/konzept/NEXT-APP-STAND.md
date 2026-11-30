@@ -54,8 +54,9 @@ nicht gebaut.
 | neu | Team | Akte je Person | fertig | `/team/akte`: je Jahr Stand von Selbstreflexion, Beurteilung (GPS, Gespräch, Freigabe) und Zielvereinbarungen, Zwischenstand, Berichtslinie mit Verlauf. Nur lesen, keine neuen Daten |
 | neu | HR | Zentrales Protokoll | fertig | `/hr/protokoll`: letzte 500 Einträge, Suche und Bereich. Nur lesen |
 | neu | Rahmen | Suche (Strg K) | fertig | Seiten, Personen (Führungskraft: eigenes Team, HR: alle) und Fachbegriffe. Nur lesen |
-| neu | Rahmen | Geschäftsjahr-Leiste, Sprachwahl mit Flagge | fertig | Mein Team: Jahr groß und mit Erklärung; Mein Bereich: ein Geschäftsjahr zur Zeit, jedes neue Jahr kommt von selbst dazu. Sprachwahl oben neben der Suche |
+| neu | Rahmen | Geschäftsjahr-Leiste, Sprachwahl mit Flagge | fertig | auf jeder Seite mit Jahreswahl (Mein Team, HR, Kalibrierung, Zwischenstand, Ziel-Dashboard, Auswertungen): Jahr groß und mit Erklärung; Mein Bereich: ein Geschäftsjahr zur Zeit, jedes neue Jahr kommt von selbst dazu. Sprachwahl oben neben der Suche |
 | neu | Team | Sammel-Einladung zur Selbstreflexion | fertig | je Person ein Outlook-Entwurf mit persönlichem Link; schreibt nichts |
+| neu | Bögen | Geführter Ablauf „Schritt für Schritt“ | fertig | umschaltbar in Beurteilung, Zielvereinbarung und Selbstreflexion; Vorgabe „Alles auf einer Seite“, die Wahl bleibt gemerkt (Browser-Schlüssel `nw_web_form_mode`, nur neue App). Gespeichert und geprüft wird immer der ganze Bogen |
 
 Zusätzlich in der neuen App, in der bisherigen nur hinter Schaltern: „Mein Bereich“ mit eigener Lese-Ansicht,
 „Gelesen und besprochen“, Selbstreflexion direkt am Mitarbeiter-Eintrag.

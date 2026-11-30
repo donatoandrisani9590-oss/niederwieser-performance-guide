@@ -6,6 +6,7 @@ import { bonusPayout } from '@/domain/gps'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { goalRows } from '@/domain/progress'
 import { useAuth } from '@/features/auth/auth'
 import { formTexts } from '@/content/formTexts'
 import { saveDocument } from '@/data/documents'
@@ -78,6 +79,10 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const check = completionCheck('review', s.goals, s.devPlan)
   const history = Array.isArray(ctx.existing?.versionHistory) ? ctx.existing.versionHistory.length : 0
 
+  // Vorschlag der Zielerreichung aus dem letzten gemessenen Zwischenstand (nur messbare Ziele; nur solange der
+  // Bogen einen anderen Wert trägt). Übernommen wird erst auf Knopfdruck.
+  const suggestions = goalRows(linked?.agreement).filter((row) => row.measure && row.pct !== null && s.goals.some((g) => String(g.name || '').trim() === row.name && Number(g.achievement) !== row.pct))
+    .map((row) => ({ name: row.name, pct: row.pct!, at: row.history.find((c) => c.value !== undefined)!.at }))
   const takeGoals = () => {
     setAsk(null)
     const rows = agreementGoalsAsRows(linked?.agreement, s.goals)
@@ -209,6 +214,16 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
               </div>
             )}
             <GoalsEditor goals={s.goals} onChange={(goals) => change({ goals })} withAchievement />
+            {suggestions.length > 0 && (
+              <ul className="mt-3 space-y-2" data-testid="goal-suggestions">
+                {suggestions.map((x) => (
+                  <li key={x.name} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2 text-sm text-ink">
+                    <span><span className="font-medium">{x.name}:</span> {t.progress.suggest(x.pct, day(x.at))}</span>
+                    <Button size="sm" aria-label={`${t.progress.suggestTake}: ${x.name}`} onClick={() => change({ goals: s.goals.map((g) => (String(g.name || '').trim() === x.name ? { ...g, achievement: x.pct } : g)) })}>{t.progress.suggestTake}</Button>
+                  </li>
+                ))}
+              </ul>
+            )}
             {bonus.planned > 0 && s.goals.length > 0 && (
               <div className="mt-4 rounded-lg border border-line p-3" data-testid="bonus-calc">
                 <h3 className="mb-2 text-sm font-semibold text-nw-blue">{f.bonusCalc.title}</h3>

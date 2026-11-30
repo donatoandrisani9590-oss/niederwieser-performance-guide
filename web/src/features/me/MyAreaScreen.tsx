@@ -10,6 +10,7 @@ import { Button } from '@/ui/components/Button'
 import { useUiStore } from '@/state/uiStore'
 import { isSubmitted, myAreaYears, namedGoals, type MyAreaYear } from '@/domain/myArea'
 import { currentCycleYear } from '@/domain/placement'
+import { goalRows } from '@/domain/progress'
 import { storedGps } from '@/domain/teamView'
 import { locale, useTexts } from '@/i18n'
 import type { Texts } from '@/i18n/de'
@@ -46,9 +47,11 @@ function Line({ label, testid, chip, children }: { label: string; testid: string
   )
 }
 
-function YearPane({ y, current, t, view, onOpen }: { y: MyAreaYear; current: boolean; t: Texts['me']; view: string; onOpen: (doc: AppraisalDoc, kind: ReaderKind, year: string) => void }) {
+function YearPane({ y, current, t, view, lights, pct, onOpen }: { y: MyAreaYear; current: boolean; t: Texts['me']; view: string; lights: Texts['progress']['lights']; pct: (n: number) => string; onOpen: (doc: AppraisalDoc, kind: ReaderKind, year: string) => void }) {
   const open = (doc: AppraisalDoc, kind: ReaderKind, label: string) => <button type="button" aria-label={`${label}: ${view}`} onClick={() => onOpen(doc, kind, y.year)} className="ml-2 inline-flex min-h-6 items-center rounded-sm font-medium text-nw-blue underline-offset-2 hover:underline">{view}</button>
   const goals = namedGoals(y.goals)
+  // Zwischenstand der Führungskraft: Ampel, Datum und Fortschritt (die Notiz bleibt bei der Führungskraft)
+  const progress = goalRows(y.goals)
   const gps = storedGps(y.review || undefined)
   const selfWhen = y.self ? day(isSubmitted(y.self) ? y.self.submittedAt || y.self.updatedAt || y.self.createdAt : y.self.updatedAt || y.self.createdAt) : ''
   const selfDone = !!y.self && isSubmitted(y.self)
@@ -72,8 +75,9 @@ function YearPane({ y, current, t, view, onOpen }: { y: MyAreaYear; current: boo
                     </summary>
                     <ul className="mt-2 divide-y divide-line rounded-lg border border-line">
                       {goals.map((g, i) => (
-                        <li key={i} className="flex items-baseline justify-between gap-3 px-3 py-2">
+                        <li key={i} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-3 py-2">
                           <span className="min-w-0 text-ink">{g.name}</span>
+                          {progress[i]?.last && <span className="flex items-center gap-2" data-testid="my-goal-progress"><Chip tone={({ green: 'ok', amber: 'warn', red: 'danger' } as const)[progress[i].last!.light]}>{lights[progress[i].last!.light]}</Chip><span className="tnum text-ink-60">{day(progress[i].last!.at)}{progress[i].pct !== null ? ' · ' + pct(progress[i].pct!) : ''}</span></span>}
                           {g.weight > 0 && <span className="shrink-0 tnum text-ink-60"><span className="sr-only">{t.goals.weight}: </span>{g.weight} %</span>}
                         </li>
                       ))}
@@ -145,7 +149,7 @@ export function MyAreaScreen() {
               <div className="min-w-0 flex-1"><h2 className="text-sm font-semibold text-nw-blue">{t.nextTitle(cur)}</h2><p className="mt-0.5 text-sm text-ink">{next}</p></div>
               <Link href="/ich/selbstreflexion" className="inline-flex h-9 shrink-0 items-center self-center rounded-lg bg-nw-blue px-3.5 text-sm font-medium text-white transition-colors duration-150 hover:bg-nw-blue-90">{!curSelf ? all.selfForm.start : isSubmitted(curSelf) ? all.selfForm.edit : all.selfForm.resume}</Link>
             </div>
-            {years.map((y) => <YearPane key={y.year} y={y} current={y.year === cur} t={t} view={all.reader.view} onOpen={(doc, kind, year) => setOpened({ doc, kind, year })} />)}
+            {years.map((y) => <YearPane key={y.year} y={y} current={y.year === cur} t={t} view={all.reader.view} lights={all.progress.lights} pct={all.progress.pct} onOpen={(doc, kind, year) => setOpened({ doc, kind, year })} />)}
             <p className="mt-4 text-xs text-ink-60">{t.readOnly}</p>
           </div>
         )}

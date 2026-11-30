@@ -132,3 +132,37 @@ test('Fremdes Team: kein Zugriff; Leseprobe: Eintragen ist gesperrt', async ({ p
   await page.goto('/team/zwischenstand?m=tm-frieda');
   await expect(page.getByTestId('readonly-banner')).toBeVisible({ timeout: 15000 });
 });
+
+test('Beurteilung schlägt die Zielerreichung aus dem Zwischenstand vor; Mein Bereich zeigt die Ampel ohne Notiz', async ({ page, browser }) => {
+  const { patchDoc } = await import('./helpers.mjs');
+  const { createUser } = await import('../e2e/seed.mjs');
+  await patchDoc('teamAppraisals/ap-emil-goals', {
+    goalMeasures: { 1: { unit: '%', start: 80, target: 95 } },
+    goalCheckins: [{ goalId: '1', at: `${YEAR}-06-10T08:00:00.000Z`, by: USERS.managerA.email, byUid: 'x', light: 'amber', value: 92, note: 'Vertrauliche Einschätzung' }],
+  });
+  await login(page, USERS.managerA);
+  await page.goto(`/team/beurteilung?m=tm-emil&jahr=${YEAR}`);
+  const hint = page.getByTestId('goal-suggestions').locator('li');
+  await expect(hint).toHaveCount(1, { timeout: 15000 });
+  await expect(hint).toContainText(`Wartungsquote 95 %: Vorschlag aus dem Zwischenstand vom 10.06.${YEAR}: 80 %`);
+  expect(await axe(page)).toEqual([]);
+  await hint.getByRole('button', { name: 'Übernehmen: Wartungsquote 95 %' }).click();
+  await expect(page.getByTestId('goal-suggestions')).toHaveCount(0); // übernommen: kein Vorschlag mehr
+  await expect(page.getByTestId('sec-goals').locator('input[inputmode="decimal"], input[type="number"]').filter({ visible: true }).nth(1)).toHaveValue('80');
+
+  // Emil selbst sieht in „Mein Bereich“ Ampel, Datum und Fortschritt, aber nicht die Notiz
+  const EMIL = { email: 'test.e.probe@niederwiesergroup.com', password: 'Test-1234', name: 'Emil Probe' };
+  await createUser(EMIL);
+  await patchDoc('teamMembers/tm-emil', { email: EMIL.email });
+  const context = await browser.newContext({ baseURL: 'http://127.0.0.1:5174', viewport: { width: 1440, height: 900 }, locale: 'de-DE' });
+  const mine = await context.newPage();
+  await login(mine, EMIL);
+  await nav(mine).getByRole('link', { name: 'Mein Bereich' }).click();
+  const pane = mine.getByTestId('my-year-' + YEAR);
+  await pane.getByText('Ziele ansehen').click();
+  await expect(pane.getByTestId('my-goal-progress')).toHaveCount(1, { timeout: 15000 });
+  await expect(pane.getByTestId('my-goal-progress')).toHaveText(`Gefährdet10.06.${YEAR} · 80 % erreicht`);
+  await expect(mine.getByText('Vertrauliche Einschätzung')).toHaveCount(0);
+  expect(await axe(mine)).toEqual([]);
+  await context.close();
+});

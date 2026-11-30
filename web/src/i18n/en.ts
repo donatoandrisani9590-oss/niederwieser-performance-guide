@@ -188,6 +188,8 @@ export const en: Texts = {
     readOnly: 'This shows the status. You fill in the self-reflection here. For now you open older documents in the current app; both show the same data.',
   },
   form: {
+    note: { title: 'Internal note', lead: 'Only you see this note. It is not part of the appraisal, is not shared with the employee and is not printed.', later: 'Available once the form has been saved for the first time.', unavailable: 'The internal note is not enabled yet (database rules).', save: 'Save note', saved: 'Note saved', failed: 'The note could not be saved.', savedOn: (d: string) => `Last saved on ${d}` },
+    locked: { title: (y: string) => `The year ${y} is closed`, text: 'HR has closed this appraisal year. The form can be viewed but no longer changed. Contact HR if something needs to be corrected.', blocked: (y: string) => `The year ${y} is closed. Nothing was saved.` },
     reason: { title: 'Why are you changing this completed review?', text: 'The reason is stored with your name and the previous state in the version history. Manager and HR can see it, the employee cannot.', label: 'Reason (at least 10 characters)', ok: 'Save with reason' },
     versions: { title: (n: number) => (n === 1 ? '1 earlier version' : `${n} earlier versions`), row: (when: string, gps: string) => `${when} · GPS ${gps}`, byHr: (who: string, why: string) => `Then changed by HR${who ? ` (${who})` : ''}: ${why}` },
     measures: { title: 'Measures from the last review', text: 'These measures were agreed in the last review. You can take them over as development goals.', take: 'Take over all', done: (n: number) => (n === 1 ? '1 measure taken over' : `${n} measures taken over`), responsible: 'Responsible', until: 'by' },
@@ -354,6 +356,7 @@ export const en: Texts = {
     mine: { title: 'Progress', none: 'No progress status yet.' }, suggest: (pct: number, d: string) => `Suggestion from the progress status of ${d}: ${pct} %`, suggestTake: 'Apply', followUps: (n: number) => (n === 1 ? '1 follow-up due' : `${n} follow-ups due`),
   },
   hr: {
+    yearLock: { close: (y: string) => `Close year ${y}`, reopen: (y: string) => `Reopen year ${y}`, closed: (y: string) => `${y} is closed`, closeTitle: (y: string) => `Close appraisal year ${y}?`, closeText: (y: string, open: number) => `Appraisals and goal agreements ${y} can then only be viewed. You as HR can still make changes and reopen the year at any time.${open > 0 ? ` Note: ${open} appraisals are not completed yet.` : ''}`, reopenTitle: (y: string) => `Reopen appraisal year ${y}?`, reopenText: 'Managers can then change the forms of this year again.', closeOk: 'Close', reopenOk: 'Reopen', closedDone: (y: string) => `Year ${y} closed`, reopenedDone: (y: string) => `Year ${y} reopened`, failed: 'That did not work. Nothing was changed.' },
     backup: 'Create backup', backupDone: (n: number) => `Backup with ${n} documents downloaded. PDF files and passwords are not included.`, backupPartial: (list: string) => `Backup downloaded, but these areas could not be read: ${list}.`, backupFailed: 'The backup could not be created.',
     title: 'HR', lead: 'Status by manager and all documents of the company.', onlyHr: 'This area is reserved for HR.', toStart: 'To the home page',
     errorTitle: 'The data could not be loaded', errorHint: 'Check your connection and reload the page.',

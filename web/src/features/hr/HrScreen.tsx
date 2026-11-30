@@ -9,6 +9,7 @@ import { useUiStore } from '@/state/uiStore'
 import { docRows, managerRows, reminderText, shareCandidates, type DocKind, type ManagerRow } from '@/domain/hrView'
 import { shareReview } from '@/data/members'
 import { trashAppraisal } from '@/data/trash'
+import { setYearClosed, useClosedYears } from '@/data/notes'
 import { hrCsv, hrKpis } from '@/domain/hrCsv'
 import { StatCard } from '@/ui/components/Layout'
 import { useLang } from '@/i18n'
@@ -49,6 +50,9 @@ export function HrScreen() {
   const [del, setDel] = useState<{ id: string; label: string; name: string; year: string } | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [remind, setRemind] = useState<ManagerRow | null>(null)
+  const locks = useClosedYears(user?.uid)
+  const [lockAsk, setLockAsk] = useState(false)
+  const [locking, setLocking] = useState(false)
   const lang = useLang()
   const [sharing, setSharing] = useState(false)
   if (!isHr) return <Pane><div role="alert" data-testid="hr-denied"><EmptyState icon="lock" title={<span className="font-semibold text-ink">{h.onlyHr}</span>} action={<Link href="/" className="text-sm font-medium text-nw-blue underline-offset-2 hover:underline">{h.toStart}</Link>} /></div></Pane>
@@ -56,6 +60,7 @@ export function HrScreen() {
   const years = reviewYears(appraisals)
   const year = picked && years.includes(picked) ? picked : currentCycleYear()
   const next = String(Number(year) + 1)
+  const yearClosed = locks.years.includes(year)
   const managers = managerRows(members, appraisals, users, year, h.process.unassigned)
   const total = managers.reduce((acc, r) => ({ n: acc.n + r.n, review: acc.review + r.review }), { n: 0, review: 0 })
   const all = docRows(members, appraisals, managers, year)
@@ -126,6 +131,10 @@ export function HrScreen() {
             <Pane className="mb-5">
               <PaneHeader title={h.process.title} hint={t.team.yearOf(year)} />
               <p className="px-4 pt-3 text-sm text-ink-60" data-testid="hr-summary">{h.process.summary(total.review, total.n)}</p>
+              <div className="flex flex-wrap items-center gap-2 px-4 pt-2" data-testid="year-lock">
+                {yearClosed && <Chip tone="neutral" icon="lock">{h.yearLock.closed(year)}</Chip>}
+                <Button size="sm" icon={yearClosed ? 'undo' : 'lock'} disabled={!locks.ready} onClick={() => setLockAsk(true)}>{yearClosed ? h.yearLock.reopen(year) : h.yearLock.close(year)}</Button>
+              </div>
               <div className="overflow-x-auto p-4 pt-2 focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
                 <table className="w-full text-sm" data-testid="hr-process">
                   <thead>
@@ -222,6 +231,16 @@ export function HrScreen() {
         <Modal title={h.bulk.confirmTitle(sc.ready.length, year)} onClose={() => setBulk(false)} busy={sharing}>
           <p className="text-sm text-ink">{h.bulk.confirmText}</p>
           <DialogButtons okLabel={h.bulk.ok(sc.ready.length)} okDisabled={sharing || sc.ready.length === 0} onOk={shareAll} onCancel={() => setBulk(false)} />
+        </Modal>
+      )}
+      {lockAsk && (
+        <Modal title={yearClosed ? h.yearLock.reopenTitle(year) : h.yearLock.closeTitle(year)} onClose={() => setLockAsk(false)} busy={locking}>
+          <p className="text-sm text-ink">{yearClosed ? h.yearLock.reopenText : h.yearLock.closeText(year, total.n - total.review)}</p>
+          <DialogButtons okLabel={yearClosed ? h.yearLock.reopenOk : h.yearLock.closeOk} okDisabled={locking} onCancel={() => setLockAsk(false)} onOk={async () => {
+            if (!user) return
+            setLocking(true)
+            try { await setYearClosed(year, !yearClosed, user); useUiStore.getState().showToast(yearClosed ? h.yearLock.reopenedDone(year) : h.yearLock.closedDone(year), 'success'); setLockAsk(false) } catch { useUiStore.getState().showToast(h.yearLock.failed, 'error') } finally { setLocking(false) }
+          }} />
         </Modal>
       )}
       {remind && (() => {

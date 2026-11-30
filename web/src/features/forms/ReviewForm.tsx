@@ -7,6 +7,9 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { goalRows } from '@/domain/progress'
+import { canWriteYear } from '@/domain/notes'
+import { useClosedYears } from '@/data/notes'
+import { InternalNote } from './InternalNote'
 import { useAuth } from '@/features/auth/auth'
 import { formTexts } from '@/content/formTexts'
 import { saveDocument } from '@/data/documents'
@@ -92,10 +95,13 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   }
 
   // HR ändert eine abgeschlossene Beurteilung einer anderen Führungskraft: Bei inhaltlicher Änderung ist eine Begründung Pflicht
+  // Abgeschlossenes Jahr: ansehen ja, ändern nur HR
+  const locked = !canWriteYear(year, useClosedYears(user?.uid).years, roles.includes('hr'))
   const hrEdit = roles.includes('hr') && !!ctx.existing && ctx.existing.status === 'completed' && ctx.existing.userId !== user?.uid
   const [reasonFor, setReasonFor] = useState<DocStatus | null>(null)
   const [reason, setReason] = useState('')
   async function save(status: DocStatus, why?: string) {
+    if (locked) { useUiStore.getState().showToast(f.locked.blocked(year), 'error'); return }
     if (!user) return
     setAsk(null)
     if (hrEdit && !why && reviewContentChanged(ctx.existing!, buildReviewDoc(ctx, s, status))) { setReason(''); setReasonFor(status); return }
@@ -185,6 +191,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   return (
     <>
       <PageHeader title={f.reviewTitle(year)} meta={<><span className="font-medium text-ink">{who}</span>{ctx.employee.position && <><span aria-hidden>·</span><span>{ctx.employee.position}</span></>}</>} actions={<StatusChip status={ctx.existing?.status as string | undefined} />} />
+      {locked && <div role="status" data-testid="year-locked" className="mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-white px-3 py-2.5 text-sm text-ink"><Icon name="lock" size={16} className="mt-0.5 shrink-0" /><span><span className="font-semibold">{f.locked.title(year)}.</span> {f.locked.text}</span></div>}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
         <div className="min-w-0">
@@ -311,6 +318,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
               </div>
             </div>
           </Section>
+          <InternalNote appraisalId={ctx.appraisalId} employeeId={String(ctx.employee.id || '')} saved={!!ctx.existing} />
         </div>
 
         <aside className="hidden lg:sticky lg:top-6 lg:block lg:self-start">{result}</aside>

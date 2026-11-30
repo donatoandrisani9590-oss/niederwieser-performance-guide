@@ -1,4 +1,7 @@
 'use client'
+import { canWriteYear } from '@/domain/notes'
+import { Icon } from '@/ui/components/Icon'
+import { useClosedYears } from '@/data/notes'
 import { fetchMemberDocs } from '@/data/memberDocs'
 import { devGoalsFromMeasures, latestReview, measuresOf, type DevMeasure } from '@/domain/documents'
 import { useEffect, useState } from 'react'
@@ -22,7 +25,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const t = useTexts()
   const f = t.form
   const router = useRouter()
-  const { user } = useAuth()
+  const { user, roles } = useAuth()
   const [ctx, setCtx] = useState(initial)
   const [s, setS] = useState<GoalsState>(() => goalsStateFrom(initial))
   const [dirty, setDirty] = useState(false)
@@ -46,7 +49,9 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const who = String(ctx.employee.name || s.formData.employee || '')
   const check = completionCheck('goals', s.goals, s.devGoals)
 
+  const locked = !canWriteYear(year, useClosedYears(user?.uid).years, roles.includes('hr'))
   async function save(status: DocStatus) {
+    if (locked) { useUiStore.getState().showToast(f.locked.blocked(year), 'error'); return }
     if (!user) return
     setAsk(null)
     setSaving(true)
@@ -73,6 +78,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   return (
     <>
       <PageHeader title={f.goalsTitle(year)} meta={<><span className="font-medium text-ink">{who}</span>{ctx.employee.position && <><span aria-hidden>·</span><span>{ctx.employee.position}</span></>}</>} actions={<StatusChip status={ctx.existing?.status as string | undefined} />} />
+      {locked && <div role="status" data-testid="year-locked" className="mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-white px-3 py-2.5 text-sm text-ink"><Icon name="lock" size={16} className="mt-0.5 shrink-0" /><span><span className="font-semibold">{f.locked.title(year)}.</span> {f.locked.text}</span></div>}
 
       <Section n={1} title={f.sections.talk} testid="sec-talk">
         <div className="grid gap-3 md:grid-cols-2">

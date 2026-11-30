@@ -165,6 +165,22 @@ service cloud.firestore {
       }
     }
 
+    // Interne Notiz zur Beurteilung (neue App): nur die verfassende Person und HR. Die beurteilte Person liest sie nie,
+    // auch nicht nach dem Teilen der Beurteilung. Kennung der Unterlage: <Beurteilung>_<Kennung der verfassenden Person>.
+    match /managerNotes/{noteId} {
+      allow read: if isAccount() && (resource == null || resource.data.userId == request.auth.uid || isHRAdmin());
+      allow create: if isAccount() && request.resource.data.userId == request.auth.uid;
+      allow update: if isAccount() && resource.data.userId == request.auth.uid && request.resource.data.userId == resource.data.userId;
+      allow delete: if false;
+    }
+
+    // Abgeschlossene Beurteilungsjahre (neue App): alle Konten lesen, nur HR schließt ab oder öffnet wieder.
+    match /cycleLocks/{year} {
+      allow read: if isAccount();
+      allow create, update: if isHRAdmin();
+      allow delete: if false;
+    }
+
     match /appraisals/{appraisalId} {
       allow read, write: if isAccount();
     }

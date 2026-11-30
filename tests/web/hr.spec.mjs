@@ -76,7 +76,8 @@ test('Sicherung: eine Datei im Format der bisherigen App mit allen Unterlagen; e
   const { readFileSync } = await import('node:fs');
   const backup = JSON.parse(readFileSync(await file.path(), 'utf8'));
   expect([backup.version, backup.formatVersion, backup.exportedBy, backup.incomplete]).toEqual(['v83', 2, USERS.hr.email, []]);
-  expect(Object.keys(backup.data).sort()).toEqual(['auditLog', 'registeredUsers', 'salaryReviewAccess', 'salaryReviewData', 'salaryReviewHistory', 'teamAppraisals', 'teamMembers', 'trash']);
+  // cycleLocks und managerNotes: neue Sammlungen der neuen App, gehören mit in die Sicherung
+  expect(Object.keys(backup.data).sort()).toEqual(['auditLog', 'cycleLocks', 'managerNotes', 'registeredUsers', 'salaryReviewAccess', 'salaryReviewData', 'salaryReviewHistory', 'teamAppraisals', 'teamMembers', 'trash']);
   expect(backup.data.teamAppraisals).toHaveLength((await listDocs('teamAppraisals')).length);
   expect(backup.data.teamMembers.map((m) => m.id).sort()).toEqual(['tm-clara', 'tm-david', 'tm-emil', 'tm-frieda']);
   const clara = backup.data.teamAppraisals.find((d) => d.id === 'ap-clara-review');

@@ -7,6 +7,8 @@ import { fetchMember } from '@/data/documents'
 import { fetchMemberDocs } from '@/data/memberDocs'
 import { addCheckin, saveGoalMeasure, saveMeasureStatus } from '@/data/progress'
 import { isReadOnly } from '@/data/write'
+import { useClosedYears } from '@/data/notes'
+import { canWriteYear } from '@/domain/notes'
 import { latestReview } from '@/domain/documents'
 import { docYear, cycleYear, type AppraisalDoc, type MemberDoc } from '@/domain/placement'
 import { LIGHTS, MEASURE_STATES, goalRows, measureRows, parseNumber, progressPct, type GoalRow, type Light, type MeasureRow, type MeasureState } from '@/domain/progress'
@@ -37,6 +39,7 @@ export function ProgressScreen() {
   const [picked, setPicked] = useState<string | null>(null)
   const [ask, setAsk] = useState<Ask>(null)
   const [busy, setBusy] = useState(false)
+  const closed = useClosedYears(user?.uid)
   const [form, setForm] = useState({ light: 'green' as Light, value: '', note: '', unit: '', start: '', target: '', state: 'open' as MeasureState, followUp: '' })
 
   useEffect(() => {
@@ -68,7 +71,8 @@ export function ProgressScreen() {
   const goals = goalRows(goalsDoc)
   const review = latestReview(docs.filter((d) => d.status === 'completed'))
   const measures = measureRows(review)
-  const readOnly = isReadOnly()
+  // Leseprobe oder abgeschlossenes Jahr der Zielvereinbarung: nur ansehen
+  const readOnly = isReadOnly() || (!!year && !canWriteYear(year, closed.years, isHr))
   const day = (raw: string) => { const d = new Date(raw.length === 10 ? raw + 'T12:00:00' : raw); return isNaN(d.getTime()) ? '' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
   const fmt = (n: number) => n.toLocaleString(locale(), { maximumFractionDigits: 2 })
   const replace = (next: AppraisalDoc) => setState((s) => (s.load.status === 'ready' ? { ...s, load: { ...s.load, docs: s.load.docs.map((d) => (d.id === next.id ? next : d)) } } : s))

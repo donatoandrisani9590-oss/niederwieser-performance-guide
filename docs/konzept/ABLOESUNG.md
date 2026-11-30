@@ -19,8 +19,12 @@ geschrieben wird. Ein Browser-Test belegt: Mit Sperre ändert sich in keiner Sam
 ### Stufe 1: Leseprobe (nichts kann kaputtgehen)
 
 1. Zweites Vercel-Projekt für den Ordner `web/` mit `NEXT_PUBLIC_NW_BACKEND=live` (ohne `NEXT_PUBLIC_NW_WRITE`).
-2. In der Firebase-Konsole unter Authentication → Einstellungen → Autorisierte Domains die Adresse des neuen
-   Vercel-Projekts eintragen. Ohne diesen Eintrag lehnt Firebase die Anmeldung von dort ab.
+   **Erledigt am 30.11.2026:** Projekt `nw-performance-next`, Adresse `https://nw-performance-next.vercel.app`.
+   Solange der Vercel-Zugriffsschutz des Projekts an ist, öffnet sich die Seite nur für Mitglieder des Vercel-Teams.
+   Für den Pilot (Stufe 2) braucht es deshalb eine eigene Domain oder der Schutz wird für dieses Projekt gelockert.
+2. Anmeldung dort ausprobieren. Lehnt Firebase sie ab (Meldung zu nicht erlaubter Domain oder gesperrtem Schlüssel):
+   in der Firebase-Konsole unter Authentication → Einstellungen → Autorisierte Domains die Adresse eintragen und,
+   falls der API-Schlüssel in der Google-Cloud-Konsole auf Webseiten eingeschränkt ist, sie auch dort ergänzen.
 3. Anmelden mit dem eigenen Konto und vergleichen, Seite für Seite, mit der bisherigen App:
    - Mein Team: dieselben Personen, je Jahr dieselben Stände.
    - Eine Beurteilung, eine Zielvereinbarung, eine Selbstreflexion öffnen: dieselben Inhalte, derselbe GPS.

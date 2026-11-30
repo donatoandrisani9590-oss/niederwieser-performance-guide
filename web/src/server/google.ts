@@ -1,0 +1,77 @@
+// Zugriff des Servers auf Konten und Datenbank (nur hier). Mit echten Daten über den Dienst-Schlüssel
+// (Geheimnis NW_SERVICE_ACCOUNT, nie im Browser); ohne NEXT_PUBLIC_NW_BACKEND=live nur der lokale Emulator.
+import 'server-only'
+import { parseServiceAccount, serviceAssertion, verifyIdToken, type Caller } from './token'
+import { serverState } from './accountRules'
+
+const LIVE = process.env.NEXT_PUBLIC_NW_BACKEND === 'live'
+const PROJECT = 'performance-manager-b0967'
+// Der Auth-Emulator führt alle Konten unter dem Projekt, mit dem er gestartet wurde (Teststand: demo-nw-test)
+const AUTH_PROJECT = LIVE ? PROJECT : process.env.NW_EMULATOR_PROJECT || 'demo-nw-test'
+const AUTH = LIVE ? 'https://identitytoolkit.googleapis.com/v1' : 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1'
+const DOCS = (LIVE ? 'https://firestore.googleapis.com/v1' : 'http://127.0.0.1:8080/v1') + `/projects/${PROJECT}/databases/(default)/documents`
+const CERTS = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com'
+const account = () => parseServiceAccount(process.env.NW_SERVICE_ACCOUNT)
+
+export const state = () => serverState(LIVE, !!account(), process.env.NEXT_PUBLIC_NW_WRITE === 'on')
+
+let token: { value: string; until: number } | null = null
+async function bearer(): Promise<string> {
+  if (!LIVE) return 'owner' // der Emulator kennt nur dieses Wort
+  if (token && token.until > Date.now() + 60_000) return token.value
+  const sa = account()
+  if (!sa) throw new Error('nw/no-key')
+  const res = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: serviceAssertion(sa, ['https://www.googleapis.com/auth/identitytoolkit', 'https://www.googleapis.com/auth/datastore']) }) })
+  if (!res.ok) throw new Error('nw/token ' + res.status)
+  const data = await res.json()
+  token = { value: String(data.access_token), until: Date.now() + Number(data.expires_in || 0) * 1000 }
+  return token.value
+}
+async function call(url: string, method: string, body?: unknown) {
+  const res = await fetch(url, { method, headers: { authorization: 'Bearer ' + (await bearer()), 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' })
+  if (res.status === 404) return null
+  if (!res.ok) throw new Error(`nw/google ${res.status}`)
+  return res.json()
+}
+
+let certs: { value: Record<string, string>; until: number } | null = null
+/** Wer ruft? Mit echten Daten wird die Unterschrift des Tokens geprüft; der Emulator stellt unsignierte Tokens aus und prüft selbst. */
+export async function callerOf(request: Request): Promise<Caller | null> {
+  const idToken = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')
+  if (!idToken) return null
+  if (LIVE) {
+    if (!certs || certs.until < Date.now()) {
+      const res = await fetch(CERTS, { cache: 'no-store' })
+      if (!res.ok) return null
+      certs = { value: await res.json(), until: Date.now() + 3600_000 }
+    }
+    return verifyIdToken(idToken, certs.value, PROJECT)
+  }
+  const res = await fetch(`${AUTH}/accounts:lookup?key=emulator`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken }), cache: 'no-store' })
+  if (!res.ok) return null
+  const u = (await res.json()).users?.[0]
+  return u?.localId ? { uid: String(u.localId), email: String(u.email || '').toLowerCase() } : null
+}
+
+/** Das Konto zu einer Kennung, oder null. */
+export async function accountOf(uid: string): Promise<{ uid: string; email: string } | null> {
+  const data = await call(`${AUTH}/projects/${AUTH_PROJECT}/accounts:lookup`, 'POST', { localId: [uid] })
+  const u = data?.users?.[0]
+  return u?.localId ? { uid: String(u.localId), email: String(u.email || '').toLowerCase() } : null
+}
+export const deleteAccount = (uid: string) => call(`${AUTH}/projects/${AUTH_PROJECT}/accounts:delete`, 'POST', { localId: uid })
+
+/** Anzahl der Mitarbeiter-Einträge, die diesem Konto gehören (höchstens `limit` werden gezählt). */
+export async function ownedMembers(uid: string, limit = 50): Promise<number> {
+  const rows = await call(`${DOCS}:runQuery`, 'POST', { structuredQuery: { from: [{ collectionId: 'teamMembers' }], where: { fieldFilter: { field: { fieldPath: 'userId' }, op: 'EQUAL', value: { stringValue: uid } } }, select: { fields: [{ fieldPath: '__name__' }] }, limit } })
+  return Array.isArray(rows) ? rows.filter((r) => r.document).length : 0
+}
+
+type Plain = Record<string, string | boolean>
+const fields = (data: Plain) => Object.fromEntries(Object.entries(data).map(([k, v]) => [k, typeof v === 'boolean' ? { booleanValue: v } : { stringValue: v }]))
+/** Ändert nur die genannten Felder einer vorhandenen Unterlage; legt nichts an. False, wenn es sie nicht gibt. */
+export async function patchExisting(path: string, data: Plain): Promise<boolean> {
+  const mask = Object.keys(data).map((k) => 'updateMask.fieldPaths=' + encodeURIComponent(k)).join('&')
+  try { return (await call(`${DOCS}/${path}?${mask}&currentDocument.exists=true`, 'PATCH', { fields: fields(data) })) !== null } catch { return false }
+}
+export const addEntry = (collection: string, data: Plain) => call(`${DOCS}/${collection}`, 'POST', { fields: fields(data) })

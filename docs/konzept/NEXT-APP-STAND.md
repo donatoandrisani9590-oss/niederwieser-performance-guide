@@ -44,6 +44,8 @@ nicht gebaut.
 | 33 | Wissen | Anleitung, Kompetenzen, GPS, Stufen, Ablauf | fertig | mit Glossar (Wortlaut aus der bisherigen App) |
 | 34 | Daten | Zyklus Juli–Juni, alte Daten laden unverändert | fertig | Zwillings-Prüfung und Rundlauf über die Sicherung |
 | 35 | Sicherheit | Regeln, Maskierung | fertig | Regeln sind dieselben; dazu die Schreibsperre der Leseprobe (`web/src/data/write.ts`) |
+| neu | Server-Teil | Konto löschen durch HR | fertig (Teststand) | Etappe 4. `/hr/benutzer` → „Konto löschen“. Der Server prüft selbst: nur HR, nie das eigene oder ein HR-Konto, kein Konto mit eigenem Team (erst neu zuordnen). Gelöscht wird nur das Anmelde-Konto; der Eintrag bleibt gesperrt stehen, alle Unterlagen bleiben. Mit echten Daten erst aktiv, wenn der Dienst-Schlüssel (`NW_SERVICE_ACCOUNT`) hinterlegt und das Schreiben eingeschaltet ist; bis dahin fehlt der Menüpunkt |
+| offen | Server-Teil | Einladungen und Erinnerungen als E-Mail aus der App | offen | braucht die Entscheidung für einen Mail-Dienst |
 
 Zusätzlich in der neuen App, in der bisherigen nur hinter Schaltern: „Mein Bereich“ mit eigener Lese-Ansicht,
 „Gelesen und besprochen“, Selbstreflexion direkt am Mitarbeiter-Eintrag.

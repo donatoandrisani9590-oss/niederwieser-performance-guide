@@ -1,10 +1,11 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@/features/auth/auth'
 import { downloadJson } from '@/data/backup'
 import { useHrData } from '@/data/hr'
-import { logExport, renameUser, sendReset, setUserLocked } from '@/data/users'
+import { canDeleteAccounts, deleteUserAccount, logExport, renameUser, sendReset, setUserLocked } from '@/data/users'
+import { isReadOnly } from '@/data/write'
 import { canLock, cleanFullName, filterUsers, userCounts, userExport, userRows, type UserFilter, type UserRow } from '@/domain/users'
 import { locale, useTexts } from '@/i18n'
 import { Chip } from '@/ui/components/Badge'
@@ -16,6 +17,7 @@ import { Segmented } from '@/ui/components/Tabs'
 import { useUiStore } from '@/state/uiStore'
 
 // Benutzer (nur HR): Konten ansehen, Namen ändern, sperren und entsperren, Passwort-Reset, Export.
+// Konto löschen läuft über den Server (nur wenn er bereit ist) und nur für Konten ohne eigenes Team.
 // Rollen werden nur angezeigt; vergeben werden sie nicht über ein Datenbankfeld.
 const toast = (msg: string, kind: 'success' | 'error' | 'info' = 'success') => useUiStore.getState().showToast(msg, kind)
 
@@ -27,9 +29,16 @@ export function UsersScreen() {
   const { members, appraisals, users, loading, error } = useHrData(user?.uid, isHr)
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<UserFilter>('all')
-  const [ask, setAsk] = useState<{ kind: 'rename' | 'reset' | 'lock'; row: UserRow } | null>(null)
+  const [ask, setAsk] = useState<{ kind: 'rename' | 'reset' | 'lock' | 'delete'; row: UserRow } | null>(null)
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
+  const [server, setServer] = useState(false)
+  useEffect(() => {
+    if (!isHr || !user || isReadOnly()) return
+    let on = true
+    void canDeleteAccounts().then((ok) => { if (on) setServer(ok) })
+    return () => { on = false }
+  }, [isHr, user])
 
   if (!isHr) return <Pane><div role="alert" data-testid="hr-denied"><EmptyState icon="lock" title={<span className="font-semibold text-ink">{t.hr.onlyHr}</span>} action={<Link href="/" className="text-sm font-medium text-nw-blue underline-offset-2 hover:underline">{t.hr.toStart}</Link>} /></div></Pane>
 
@@ -56,6 +65,7 @@ export function UsersScreen() {
       { label: h.export, icon: 'download', onSelect: () => exportUser(r) },
     ]
     if (r.disabled || canLock(r, user?.uid || '')) list.push({ label: r.disabled ? h.unlock : h.lock, icon: 'lock', danger: !r.disabled, separatorBefore: true, onSelect: () => setAsk({ kind: 'lock', row: r }) })
+    if (server && canLock(r, user?.uid || '')) list.push({ label: h.del, icon: 'trash', danger: true, onSelect: () => { setValue(''); setAsk({ kind: 'delete', row: r }) } })
     return list
   }
   const name = cleanFullName(value)
@@ -117,6 +127,24 @@ export function UsersScreen() {
         <Modal title={ask.row.disabled ? h.unlockTitle(ask.row.name) : h.lockTitle(ask.row.name)} onClose={() => setAsk(null)} busy={busy}>
           {!ask.row.disabled && <p className="text-sm text-ink">{h.lockText(ask.row.name)}</p>}
           <DialogButtons danger={!ask.row.disabled} okLabel={ask.row.disabled ? h.unlock : h.lock} okDisabled={busy} onOk={() => run(() => setUserLocked(ask.row, !ask.row.disabled, user!), ask.row.disabled ? h.unlockedDone : h.lockedDone)} onCancel={() => setAsk(null)} />
+        </Modal>
+      )}
+      {ask?.kind === 'delete' && (
+        <Modal title={h.delTitle(ask.row.name)} subtitle={String(ask.row.u.email || '')} onClose={() => setAsk(null)} busy={busy}>
+          {ask.row.team > 0 ? (
+            <>
+              <p className="text-sm text-ink" data-testid="delete-blocked">{h.delBlocked(ask.row.name, ask.row.team)}</p>
+              <p className="mt-3"><Link href="/hr/zuordnung" className="text-sm font-medium text-nw-blue underline-offset-2 hover:underline">{h.delToReassign}</Link></p>
+              <DialogButtons okLabel={t.form.close} okDisabled={false} onOk={() => setAsk(null)} onCancel={() => setAsk(null)} />
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-ink">{h.delText(ask.row.name)}</p>
+              <label htmlFor="user-delete" className="dlg-label mt-4">{h.delLabel(String(ask.row.u.email || ''))}</label>
+              <input id="user-delete" className="dlg-input w-full" value={value} onChange={(e) => setValue(e.target.value)} autoComplete="off" />
+              <DialogButtons danger okLabel={h.delOk} okDisabled={busy || !ask.row.u.email || value.trim().toLowerCase() !== String(ask.row.u.email).toLowerCase()} onOk={() => run(() => deleteUserAccount(ask.row), h.delDone, h.delFailed)} onCancel={() => setAsk(null)} />
+            </>
+          )}
         </Modal>
       )}
     </>

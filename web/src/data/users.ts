@@ -1,6 +1,6 @@
 'use client'
 // Benutzerverwaltung (nur HR) und der eigene Konto-Eintrag. Felder wie in der bisherigen App.
-import { addDoc, setDoc, updateDoc, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, updateProfile } from '@/data/write'
+import { addDoc, setDoc, updateDoc, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, updateProfile, serverGet, serverPost } from '@/data/write'
 import { collection, doc, getDoc, onSnapshot } from 'firebase/firestore'
 import { firebase } from './firebase'
 import { lockUpdate, newAccountEntry, registeredEntry, renameUpdate, type UserRow } from '@/domain/users'
@@ -24,6 +24,10 @@ export async function sendReset(r: UserRow, user: Who) {
   await sendPasswordResetEmail(firebase().auth, String(r.u.email))
   await audit(user, 'password_reset_sent', r)
 }
+/** Kann der Server Konten löschen? (Dienst-Schlüssel hinterlegt und Schreiben eingeschaltet; im Teststand immer.) */
+export const canDeleteAccounts = async () => { try { return (await serverGet('/api/konten')).state === 'ready' } catch { return false } }
+/** Löscht das Anmelde-Konto über den Server (prüft dort: nur HR, kein eigenes, kein HR-Konto, kein Konto mit Team). */
+export const deleteUserAccount = (r: UserRow) => serverPost('/api/konten', { uid: r.uid, entryId: String(r.u.id || r.uid) })
 export const logExport = (r: UserRow, user: Who, members: number, appraisals: number) => audit(user, 'user_exported', r, { members, appraisals })
 
 /** Nach der Anmeldung: Hat das Konto noch keinen Eintrag, wird er nachgetragen (wie bisher). Fehler stören die Anmeldung nicht. */

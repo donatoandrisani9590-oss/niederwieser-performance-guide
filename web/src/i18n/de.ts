@@ -357,6 +357,8 @@ export const de = {
     },
     users: {
       title: 'Benutzer', open: 'Benutzer', lead: 'Alle registrierten Konten. Sperren meldet ab und verhindert die Anmeldung; alle Daten bleiben erhalten.',
+      del: 'Konto löschen', delTitle: (n: string) => `Konto von ${n} löschen?`, delText: (n: string) => `Das Anmelde-Konto von ${n} wird endgültig gelöscht und lässt sich nicht wiederherstellen. Alle Unterlagen bleiben unverändert erhalten. Der Eintrag bleibt als „Gesperrt“ in dieser Liste stehen.`, delLabel: (m: string) => `Zur Bestätigung die Adresse eintippen: ${m}`, delOk: 'Endgültig löschen', delDone: 'Konto gelöscht', delFailed: 'Das Konto konnte nicht gelöscht werden. Es wurde nichts verändert oder das Konto ist nur gesperrt.',
+      delBlocked: (n: string, c: number) => `${n} führt noch ${c} Mitarbeiter. Ordne sie zuerst einer anderen Führungskraft zu; danach lässt sich das Konto löschen.`, delToReassign: 'Zu den Berichtslinien',
       search: 'Name oder E-Mail', filter: 'Auswahl', filters: { all: (n: number) => `Alle (${n})`, team: (n: number) => `Mit Team (${n})`, noteam: (n: number) => `Ohne Team (${n})`, disabled: (n: number) => `Gesperrt (${n})` },
       cols: { name: 'Name', email: 'E-Mail', role: 'Rolle', team: 'Team', registered: 'Registriert', status: 'Stand' }, roles: { hr: 'HR', manager: 'Führungskraft', none: 'Konto ohne Team' },
       active: 'Aktiv', locked: 'Gesperrt', empty: 'Kein Konto gefunden.', menu: (n: string) => `Aktionen für ${n}`,

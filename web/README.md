@@ -49,3 +49,9 @@ Deutsch/Italienisch/Englisch.
 | `NEXT_PUBLIC_NW_WRITE=on` | erlaubt das Schreiben in den echten Daten |
 
 Geschrieben wird ausschließlich über `src/data/write.ts`. Ablauf der Ablösung: `docs/konzept/ABLOESUNG.md`.
+
+## Server-Teil
+
+`src/server/` und `src/app/api/`: Aktionen mit Prüfung auf dem Server (zuerst: Konto löschen durch HR).
+Mit echten Daten nur aktiv mit `NEXT_PUBLIC_NW_WRITE=on` und dem Geheimnis `NW_SERVICE_ACCOUNT` (JSON eines
+Dienstkontos). Ohne `NEXT_PUBLIC_NW_BACKEND=live` spricht der Server-Teil nur mit dem lokalen Emulator.

@@ -58,6 +58,17 @@ geschrieben wird. Ein Browser-Test belegt: Mit Sperre ändert sich in keiner Sam
 | Pilot-Personen benennen; Betriebsrat und Datenschutz informieren | Auftraggeber |
 | Dateispeicher (PDF über 500 KB) einmal mit echter Datei prüfen | im Pilot; im Teststand gibt es keinen Dateispeicher |
 
+## Server-Teil (Etappe 4)
+
+Die neue App hat eine Server-Adresse (`/api/konten`) für Aktionen, die der Browser nicht darf: zuerst „Konto löschen“.
+
+- Ohne Dienst-Schlüssel oder ohne Schreib-Schalter tut der Server-Teil nichts; der Menüpunkt fehlt dann.
+- Einschalten: In Vercel beim Projekt `nw-performance-next` die Umgebungsvariable `NW_SERVICE_ACCOUNT` als
+  **Secret** anlegen. Inhalt ist die JSON-Datei eines Dienstkontos aus der Firebase-Konsole (Projekteinstellungen →
+  Dienstkonten → Neuen privaten Schlüssel generieren). Die Datei nie in den Chat, in eine E-Mail oder ins Repository.
+- Der Server prüft bei jedem Aufruf das Anmelde-Token (Unterschrift von Google, Projekt, Ablauf) und die Rolle.
+- Kein zusätzliches Paket: Der Zugriff läuft über die Web-Schnittstellen von Google mit Bordmitteln von Node.
+
 ## Bekannte Unterschiede zur bisherigen App
 
 - Strenger: Entfernen und Löschen nur über den Papierkorb; gesammeltes Wiederherstellen überschreibt nichts Neueres.

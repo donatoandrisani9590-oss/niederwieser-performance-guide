@@ -11,13 +11,14 @@ import { IS_LIVE } from '@/data/firebase'
 import { Icon } from '@/ui/components/Icon'
 import { Tag } from '@/ui/components/Badge'
 import { Skeleton } from '@/ui/components/Layout'
-import { activeEntry, crumbs, navEntries, pageTitles } from './nav'
+import { VerifyGate } from '@/features/auth/VerifyGate'
+import { activeEntry, crumbs, entriesFor, pageTitles } from './nav'
 
 // Hülle der App: Seitenleiste (Marke · Navigation · Konto), Wegweiser, Inhalt.
 // Am Handy eine schmale Kopfzeile, das Menü öffnet als Schublade.
 export function AppShell({ children }: { children: ReactNode }) {
   const t = useTexts()
-  const { user, roles, displayName, signOut } = useAuth()
+  const { user, roles, salary, goalsBoard, gate, displayName, signOut } = useAuth()
   const pathname = usePathname()
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -27,6 +28,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const guard = (href: string) => (ev: { preventDefault: () => void }) => { setOpen(false); if (dirty && href !== pathname) { ev.preventDefault(); setLeaveTo(href) } }
 
   useEffect(() => { if (user === null) router.replace('/anmelden') }, [user, router])
+  // Ohne Netz: sagen, was zu tun ist (Eingaben bleiben stehen, erst wieder speichern, wenn der Hinweis weg ist)
+  const [offline, setOffline] = useState(false)
+  useEffect(() => {
+    const sync = () => setOffline(navigator.onLine === false)
+    sync()
+    window.addEventListener('offline', sync); window.addEventListener('online', sync)
+    return () => { window.removeEventListener('offline', sync); window.removeEventListener('online', sync) }
+  }, [])
   useEffect(() => {
     if (!open) return
     const onKey = (ev: KeyboardEvent) => { if (ev.key === 'Escape') setOpen(false) }
@@ -34,17 +43,27 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('keydown', onKey)
   }, [open])
 
-  const entries = navEntries(t).filter((e) => e.roles.some((r) => roles.includes(r)))
+  const entries = entriesFor(t, roles, { salary, goals: goalsBoard })
   const active = activeEntry(entries, pathname)
   const trail = crumbs(entries, pageTitles(t), pathname)
   const role = roles[0] ? t.nav.roles[roles[0]] : ''
   // Seitentitel in der gewählten Sprache (Deutsch liefert bereits der Server aus)
   const lang = useLang()
   const pageLabel = trail.length ? trail[trail.length - 1].label : active?.label
-  useEffect(() => { if (lang !== 'de' && pageLabel) document.title = `${pageLabel} · ${t.app.name} · ${t.app.company}` }, [lang, pageLabel, pathname, t])
+  useEffect(() => {
+    if (lang === 'de' || !pageLabel) return
+    const wanted = `${pageLabel} · ${t.app.name} · ${t.app.company}`
+    const apply = () => { if (document.title !== wanted) document.title = wanted }
+    apply()
+    // Das Framework setzt den (deutschen) Titel der Seite nach dem Wechsel selbst; danach wieder den übersetzten
+    const watch = new MutationObserver(apply)
+    watch.observe(document.head, { childList: true, subtree: true, characterData: true })
+    return () => watch.disconnect()
+  }, [lang, pageLabel, pathname, t])
   const initials = displayName.split(/[\s.]+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '?'
 
-  if (!user) {
+  if (user && gate === 'verify') return <VerifyGate />
+  if (!user || gate === 'checking') {
     return (
       <div className="grid min-h-full place-items-center p-6" aria-busy="true">
         <div className="w-full max-w-md space-y-3"><Skeleton className="h-8 w-1/2" /><Skeleton className="h-24 w-full" /><Skeleton className="h-24 w-full" /></div>
@@ -99,6 +118,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-full flex-col lg:flex-row">
+      {offline && <div role="alert" data-testid="offline-banner" className="no-print fixed left-1/2 top-3 z-50 w-[min(560px,calc(100vw-32px))] -translate-x-1/2 rounded-card border border-line bg-white px-4 py-2.5 text-sm text-ink shadow-float"><strong className="font-semibold text-warn">{t.common.offline.title}</strong> {t.common.offline.text}</div>}
       <button type="button" data-testid="skip-link" onClick={() => document.getElementById('nw-main')?.focus()}
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-nw-blue focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white focus:shadow-float">
         {t.app.skip}

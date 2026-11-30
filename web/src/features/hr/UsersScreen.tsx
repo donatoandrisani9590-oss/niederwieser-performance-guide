@@ -1,0 +1,124 @@
+'use client'
+import { useState } from 'react'
+import Link from 'next/link'
+import { useAuth } from '@/features/auth/auth'
+import { downloadJson } from '@/data/backup'
+import { useHrData } from '@/data/hr'
+import { logExport, renameUser, sendReset, setUserLocked } from '@/data/users'
+import { canLock, cleanFullName, filterUsers, userCounts, userExport, userRows, type UserFilter, type UserRow } from '@/domain/users'
+import { locale, useTexts } from '@/i18n'
+import { Chip } from '@/ui/components/Badge'
+import { Button } from '@/ui/components/Button'
+import { EmptyState, PageHeader, Pane, Skeleton } from '@/ui/components/Layout'
+import { Menu, type MenuItem } from '@/ui/components/Menu'
+import { DialogButtons, Modal } from '@/ui/components/Modal'
+import { Segmented } from '@/ui/components/Tabs'
+import { useUiStore } from '@/state/uiStore'
+
+// Benutzer (nur HR): Konten ansehen, Namen ändern, sperren und entsperren, Passwort-Reset, Export.
+// Rollen werden nur angezeigt; vergeben werden sie nicht über ein Datenbankfeld.
+const toast = (msg: string, kind: 'success' | 'error' | 'info' = 'success') => useUiStore.getState().showToast(msg, kind)
+
+export function UsersScreen() {
+  const t = useTexts()
+  const h = t.hr.users
+  const { user, roles } = useAuth()
+  const isHr = roles.includes('hr')
+  const { members, appraisals, users, loading, error } = useHrData(user?.uid, isHr)
+  const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState<UserFilter>('all')
+  const [ask, setAsk] = useState<{ kind: 'rename' | 'reset' | 'lock'; row: UserRow } | null>(null)
+  const [value, setValue] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  if (!isHr) return <Pane><div role="alert" data-testid="hr-denied"><EmptyState icon="lock" title={<span className="font-semibold text-ink">{t.hr.onlyHr}</span>} action={<Link href="/" className="text-sm font-medium text-nw-blue underline-offset-2 hover:underline">{t.hr.toStart}</Link>} /></div></Pane>
+
+  const all = userRows(users, members)
+  const counts = userCounts(all)
+  const rows = filterUsers(all, filter, search)
+  const day = (raw: unknown) => { const d = new Date(String(raw || '')); return isNaN(d.getTime()) ? '–' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
+  const run = async (work: () => Promise<unknown>, done: string, failed = h.failed) => {
+    if (!user) return
+    setBusy(true)
+    try { await work(); toast(done); setAsk(null) } catch { toast(failed, 'error') } finally { setBusy(false) }
+  }
+  const exportUser = (r: UserRow) => {
+    if (!user) return
+    const data = userExport(r, members, appraisals, user.email || '')
+    downloadJson(`Export_${r.name.replace(/[^\wÄÖÜäöüß-]+/g, '_')}_${new Date().toISOString().slice(0, 10)}.json`, data)
+    void logExport(r, user, data.teamMembers.length, data.teamAppraisals.length)
+    toast(h.exported(data.teamMembers.length, data.teamAppraisals.length))
+  }
+  const items = (r: UserRow): MenuItem[] => {
+    const list: MenuItem[] = [
+      { label: h.rename, icon: 'pencil', onSelect: () => { setValue(String(r.u.fullName || r.u.name || '')); setAsk({ kind: 'rename', row: r }) } },
+      { label: h.reset, icon: 'send', disabled: !r.u.email, onSelect: () => setAsk({ kind: 'reset', row: r }) },
+      { label: h.export, icon: 'download', onSelect: () => exportUser(r) },
+    ]
+    if (r.disabled || canLock(r, user?.uid || '')) list.push({ label: r.disabled ? h.unlock : h.lock, icon: 'lock', danger: !r.disabled, separatorBefore: true, onSelect: () => setAsk({ kind: 'lock', row: r }) })
+    return list
+  }
+  const name = cleanFullName(value)
+
+  return (
+    <>
+      <PageHeader title={h.title} meta={h.lead} />
+      {error ? <Pane><EmptyState icon="alert-triangle" title={<span className="font-semibold text-ink">{t.hr.errorTitle}</span>} hint={t.hr.errorHint} /></Pane>
+        : loading ? <div aria-busy="true"><Skeleton className="h-64 w-full" /></div>
+        : (
+          <Pane>
+            <div className="flex flex-wrap items-end gap-3 border-b border-line p-4">
+              <div className="min-w-[200px] flex-1"><label htmlFor="users-search" className="dlg-label">{h.search}</label><input id="users-search" type="search" className="dlg-input w-full" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+              <div className="max-w-full overflow-x-auto"><Segmented ariaLabel={h.filter} value={filter} onChange={setFilter} options={(['all', 'team', 'noteam', 'disabled'] as const).map((k) => ({ value: k, label: h.filters[k](counts[k]) }))} /></div>
+            </div>
+            {rows.length === 0 ? <EmptyState icon="search" title={h.empty} /> : (
+              <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
+                <table className="w-full text-sm" data-testid="users-table">
+                  <thead>
+                    <tr className="border-b border-line text-left text-xs text-ink-60">
+                      <th scope="col" className="px-4 py-2.5 font-medium">{h.cols.name}</th><th scope="col" className="px-3 py-2.5 font-medium">{h.cols.email}</th><th scope="col" className="px-3 py-2.5 font-medium">{h.cols.role}</th>
+                      <th scope="col" className="px-3 py-2.5 text-right font-medium">{h.cols.team}</th><th scope="col" className="px-3 py-2.5 font-medium">{h.cols.registered}</th><th scope="col" className="px-3 py-2.5 font-medium">{h.cols.status}</th>
+                      <th scope="col" className="px-4 py-2.5"><span className="sr-only">{t.team.cols.actions}</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r) => (
+                      <tr key={r.uid} data-user={String(r.u.email || r.uid)} className="border-b border-line last:border-0">
+                        <th scope="row" className="px-4 py-2.5 text-left font-medium text-ink">{r.name}</th>
+                        <td className="px-3 py-2.5 text-ink-60">{String(r.u.email || '')}</td>
+                        <td className="px-3 py-2.5 text-ink">{h.roles[r.role]}</td>
+                        <td className="px-3 py-2.5 text-right tnum text-ink">{r.team || ''}</td>
+                        <td className="px-3 py-2.5 tnum text-ink-60">{day(r.u.createdAt)}</td>
+                        <td className="px-3 py-2.5" data-col="status">{r.disabled ? <Chip tone="danger" icon="lock">{h.locked}</Chip> : <Chip tone="ok" icon="check">{h.active}</Chip>}</td>
+                        <td className="px-4 py-1.5 text-right"><Menu items={items(r)} trigger={<Button variant="ghost" size="sm" icon="more" iconOnly aria-label={h.menu(r.name)} title={h.menu(r.name)} />} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Pane>
+        )}
+      {ask?.kind === 'rename' && (
+        <Modal title={h.rename} subtitle={String(ask.row.u.email || '')} onClose={() => setAsk(null)} busy={busy}>
+          <label htmlFor="user-name" className="dlg-label">{h.renameLabel}</label>
+          <input id="user-name" className="dlg-input w-full" value={value} onChange={(e) => setValue(e.target.value)} autoComplete="off" />
+          {value.trim() && !name && <p role="status" className="mt-1 text-xs text-warn">{h.renameHint}</p>}
+          <DialogButtons okLabel={h.renameSave} okDisabled={!name || name === String(ask.row.u.fullName || ask.row.u.name || '') || busy} onOk={() => run(() => renameUser(ask.row, name!, user!), h.renamed)} onCancel={() => setAsk(null)} />
+        </Modal>
+      )}
+      {ask?.kind === 'reset' && (
+        <Modal title={h.resetTitle(String(ask.row.u.email))} onClose={() => setAsk(null)} busy={busy}>
+          <p className="text-sm text-ink">{h.resetText(ask.row.name)}</p>
+          <DialogButtons okLabel={h.resetOk} okDisabled={busy} onOk={() => run(() => sendReset(ask.row, user!), h.resetSent(String(ask.row.u.email)), h.resetFailed)} onCancel={() => setAsk(null)} />
+        </Modal>
+      )}
+      {ask?.kind === 'lock' && (
+        <Modal title={ask.row.disabled ? h.unlockTitle(ask.row.name) : h.lockTitle(ask.row.name)} onClose={() => setAsk(null)} busy={busy}>
+          {!ask.row.disabled && <p className="text-sm text-ink">{h.lockText(ask.row.name)}</p>}
+          <DialogButtons danger={!ask.row.disabled} okLabel={ask.row.disabled ? h.unlock : h.lock} okDisabled={busy} onOk={() => run(() => setUserLocked(ask.row, !ask.row.disabled, user!), ask.row.disabled ? h.unlockedDone : h.lockedDone)} onCancel={() => setAsk(null)} />
+        </Modal>
+      )}
+    </>
+  )
+}

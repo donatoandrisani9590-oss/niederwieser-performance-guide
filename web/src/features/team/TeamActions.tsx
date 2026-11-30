@@ -2,9 +2,12 @@
 import { useState } from 'react'
 import { useAuth } from '@/features/auth/auth'
 import type { TeamMember } from '@/data/team'
-import { addMember, clearSchedule, saveMemberEmail, setMeeting, setSchedule, shareReview } from '@/data/members'
-import { isEmail } from '@/domain/memberActions'
-import type { MemberStatus } from '@/domain/placement'
+import { addMember, clearSchedule, removeMember, saveMemberEmail, setMeeting, setSchedule, shareReview, shareWithManager, unshareManager } from '@/data/members'
+import { deletePdf, pdfViewUrl, uploadPdf } from '@/data/pdf'
+import { isEmail, nameConfirmed } from '@/domain/memberActions'
+import { checkPdfFile, pdfPeriod, type PdfKind } from '@/domain/pdf'
+import { nameKey } from '@/domain/myArea'
+import type { AppraisalDoc, MemberStatus } from '@/domain/placement'
 import { useTexts } from '@/i18n'
 import { Button } from '@/ui/components/Button'
 import { Menu, type MenuItem } from '@/ui/components/Menu'
@@ -17,7 +20,7 @@ const toast = (msg: string, kind: 'success' | 'error' | 'info' = 'success') => u
 // Wert für <input type="datetime-local"> in Ortszeit
 const localInput = (iso: string | null) => { if (!iso) return ''; const d = new Date(iso); if (isNaN(d.getTime())) return ''; const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}` }
 
-export function AddMember() {
+export function AddMember({ existing = [] }: { existing?: { id: string; name?: unknown }[] }) {
   const t = useTexts()
   const a = t.teamActions
   const { user } = useAuth()
@@ -25,8 +28,13 @@ export function AddMember() {
   const [busy, setBusy] = useState(false)
   const [form, setForm] = useState({ name: '', position: '', email: '' })
   const valid = form.name.trim() && form.position.trim() && (!form.email.trim() || isEmail(form.email.trim()))
+  // Gleicher Name schon im Team (Reihenfolge und Schreibweise egal): erst nachfragen, dann anlegen
+  const twin = form.name.trim() ? existing.find((m) => nameKey(m.name) === nameKey(form.name)) : undefined
+  const [confirmed, setConfirmed] = useState('')
+  const needsConfirm = !!twin && confirmed !== nameKey(form.name)
   const save = async () => {
     if (!user || !valid) return
+    if (needsConfirm) { setConfirmed(nameKey(form.name)); return }
     setBusy(true)
     try {
       await addMember({ name: form.name.trim(), position: form.position.trim(), email: form.email.trim().toLowerCase() }, user)
@@ -45,18 +53,19 @@ export function AddMember() {
             <div><label htmlFor="add-email" className="dlg-label">{a.email}<span className="ml-1 font-normal text-ink-60">{t.form.fields.optional}</span></label><input id="add-email" type="email" className="dlg-input w-full" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
             {form.email.trim() && !isEmail(form.email.trim()) && <p role="status" className="text-xs text-warn">{a.emailInvalid}</p>}
           </div>
-          <DialogButtons okLabel={a.addOk} okDisabled={!valid || busy} onOk={save} onCancel={() => setOpen(false)} />
+          {twin && <p role="alert" data-testid="add-twin" className="mt-3 rounded-lg border border-line bg-white px-3 py-2 text-sm text-warn">{a.twin(String(twin.name || ''))}</p>}
+          <DialogButtons okLabel={twin ? a.addAnyway : a.addOk} okDisabled={!valid || busy} onOk={save} onCancel={() => setOpen(false)} />
         </Modal>
       )}
     </>
   )
 }
 
-export function RowActions({ m, s, year }: { m: TeamMember; s: MemberStatus; year: string }) {
+export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatus; year: string; docs: AppraisalDoc[] }) {
   const t = useTexts()
   const a = t.teamActions
   const { user } = useAuth()
-  const [dialog, setDialog] = useState<null | 'schedule' | 'email' | 'share' | 'unshare'>(null)
+  const [dialog, setDialog] = useState<null | 'schedule' | 'email' | 'share' | 'unshare' | 'shareMgr' | 'remove' | 'leave' | 'pdf' | 'invite'>(null)
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
   const name = String(m.name || '')
@@ -77,7 +86,8 @@ export function RowActions({ m, s, year }: { m: TeamMember; s: MemberStatus; yea
   ]
   // Einladung: der persönliche Link zur Selbstreflexion (ohne Konto)
   if (m.accessCode && m.accessCode !== 'pending') {
-    items.push({ label: a.copyLink, icon: 'copy', separatorBefore: true, onSelect: () => {
+    items.push({ label: a.invite, icon: 'send', separatorBefore: true, onSelect: () => setDialog('invite') })
+    items.push({ label: a.copyLink, icon: 'copy', onSelect: () => {
       const link = `${window.location.origin}/s?accessCode=${encodeURIComponent(String(m.accessCode))}`
       navigator.clipboard.writeText(link).then(() => toast(a.linkCopied(name)), () => toast(a.linkFailed(link), 'info'))
     } })
@@ -88,6 +98,33 @@ export function RowActions({ m, s, year }: { m: TeamMember; s: MemberStatus; yea
     items.push(shared
       ? { label: a.unshare, icon: 'lock', separatorBefore: true, onSelect: () => setDialog('unshare') }
       : { label: a.share, icon: 'eye', separatorBefore: true, disabled: !ready || !String(m.email || '').trim(), title: !ready ? a.shareNeedsDone : !String(m.email || '').trim() ? a.shareNeedsEmail(name) : undefined, onSelect: () => setDialog('share') })
+  }
+
+  items.push({ label: a.pdf, icon: 'upload', separatorBefore: true, onSelect: () => setDialog('pdf') })
+
+  // Mit einer zweiten Führungskraft teilen (nur die eigene Führungskraft), geteilte Person aus der Ansicht nehmen, entfernen
+  const sharedList = (Array.isArray(m.sharedWith) ? m.sharedWith : []) as string[]
+  if (!m.shared) {
+    items.push({ label: a.shareMgr, icon: 'user-plus', separatorBefore: true, onSelect: () => { setValue(''); setDialog('shareMgr') } })
+    items.push({ label: a.remove, icon: 'trash', danger: true, separatorBefore: true, onSelect: () => { setValue(''); setDialog('remove') } })
+  }
+  // Geteilte Person: sich selbst austragen. Es wird nichts gelöscht, nur die eigene Adresse verlässt die Teilen-Liste.
+  if (m.shared && user?.email) items.push({ label: a.leave, icon: 'x', separatorBefore: true, onSelect: () => setDialog('leave') })
+  const remove = async () => {
+    if (!user) return
+    setBusy(true)
+    try {
+      // Sicherungsdatei (nur Download, ändert nichts)
+      try {
+        const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), member: m, appraisals: docs }, null, 2)], { type: 'application/json' })
+        const link = document.createElement('a')
+        link.href = URL.createObjectURL(blob)
+        link.download = `Sicherung_${String(m.name || m.id).replace(/[^\wäöüÄÖÜß-]+/g, '_')}_${new Date().toISOString().slice(0, 10)}.json`
+        document.body.appendChild(link); link.click(); link.remove()
+      } catch (err) { console.warn('Sicherung konnte nicht erstellt werden', err) }
+      await removeMember(m, user)
+      toast(a.removeDone(name)); setDialog(null)
+    } catch { toast(a.removeFailed, 'error') } finally { setBusy(false) }
   }
 
   const parsed = value ? new Date(value) : null
@@ -125,6 +162,119 @@ export function RowActions({ m, s, year }: { m: TeamMember; s: MemberStatus; yea
           <DialogButtons danger okLabel={a.unshare} okDisabled={busy} onOk={() => run(() => shareReview(m, review, false, user!), a.unshared)} onCancel={() => setDialog(null)} />
         </Modal>
       )}
+      {dialog === 'shareMgr' && (
+        <Modal title={a.shareMgrTitle(name)} onClose={() => setDialog(null)} busy={busy}>
+          <p className="mb-3 text-sm text-ink">{a.shareMgrText}</p>
+          <label htmlFor={`mgr-${m.id}`} className="dlg-label">{a.shareMgrLabel}</label>
+          <input id={`mgr-${m.id}`} type="email" className="dlg-input w-full" value={value} onChange={(e) => setValue(e.target.value)} />
+          {sharedList.length > 0 && (
+            <div className="mt-3">
+              <div className="dlg-label">{a.sharedWith}</div>
+              <ul className="divide-y divide-line rounded-lg border border-line">
+                {sharedList.map((mail) => (
+                  <li key={mail} className="flex items-center justify-between gap-2 px-3 py-1.5 text-sm text-ink">
+                    <span className="min-w-0 truncate">{mail}</span>
+                    <Button variant="ghost" size="sm" icon="x" iconOnly aria-label={a.shareMgrStop(mail)} title={a.shareMgrStop(mail)} disabled={busy} onClick={() => run(() => unshareManager(m, mail), a.shareMgrStopped(mail))} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <DialogButtons okLabel={a.shareMgrOk} okDisabled={!isEmail(mail) || busy}
+            onOk={async () => { if (!user) return; setBusy(true); try { const ok = await shareWithManager(m, mail, user); toast(ok ? a.shareMgrDone(name, mail) : a.shareMgrAlready, ok ? 'success' : 'info'); if (ok) setDialog(null) } catch { toast(a.failed, 'error') } finally { setBusy(false) } }}
+            onCancel={() => setDialog(null)} />
+        </Modal>
+      )}
+      {dialog === 'invite' && (() => {
+        const link = `${window.location.origin}/s?accessCode=${encodeURIComponent(String(m.accessCode))}`
+        const subject = a.inviteSubject, body = a.inviteBody(name, link), mailTo = String(m.email || '')
+        const q = `subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+        return (
+          <Modal title={a.inviteTitle(name)} onClose={() => setDialog(null)} size="lg">
+            <p className="text-sm text-ink">{a.inviteLead}</p>
+            <p className="mt-2 text-sm text-ink-60" data-testid="invite-to">{mailTo ? a.inviteTo(mailTo) : a.inviteNoMail}</p>
+            <label htmlFor={`inv-${m.id}`} className="dlg-label mt-3">{a.inviteTextLabel}</label>
+            <textarea id={`inv-${m.id}`} readOnly rows={9} className="dlg-input w-full font-sans text-sm" value={`${subject}\n\n${body}`} />
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <Button icon="copy" onClick={() => navigator.clipboard.writeText(`${subject}\n\n${body}`).then(() => toast(a.inviteCopied), () => toast(a.linkFailed(link), 'info'))}>{a.inviteCopy}</Button>
+              <a data-testid="invite-mailto" href={`mailto:${encodeURIComponent(mailTo).replace(/%40/g, '@')}?${q}`} className="inline-flex h-9 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink hover:border-nw-blue-25 hover:text-nw-blue">{a.inviteMailApp}</a>
+              <Button variant="primary" icon="send" onClick={() => { if (window.open(`https://outlook.office.com/mail/deeplink/compose?to=${encodeURIComponent(mailTo)}&${q}`, '_blank', 'noopener') === null) toast(a.invitePopup, 'info') }}>{a.inviteOutlook}</Button>
+            </div>
+          </Modal>
+        )
+      })()}
+      {dialog === 'pdf' && <PdfDialog m={m} s={s} year={year} onClose={() => setDialog(null)} />}
+      {dialog === 'leave' && user?.email && (
+        <Modal title={a.leaveTitle(name)} onClose={() => setDialog(null)} busy={busy}>
+          <p className="text-sm text-ink">{a.leaveText}</p>
+          <DialogButtons okLabel={a.leaveOk} okDisabled={busy} onOk={() => run(() => unshareManager(m, user.email!), a.leaveDone(name))} onCancel={() => setDialog(null)} />
+        </Modal>
+      )}
+      {dialog === 'remove' && (
+        <Modal title={a.removeTitle(name)} onClose={() => setDialog(null)} busy={busy}>
+          <p className="text-sm text-ink">{a.removeText(name, docs.length)}</p>
+          <p className="mt-2 text-sm text-ink-60">{a.removeNote}</p>
+          <label htmlFor={`rm-${m.id}`} className="dlg-label mt-3">{a.removeLabel(name)}</label>
+          <input id={`rm-${m.id}`} className="dlg-input w-full" value={value} onChange={(e) => setValue(e.target.value)} autoComplete="off" />
+          <DialogButtons danger okLabel={a.removeOk} okDisabled={!nameConfirmed(value, m.name) || busy} onOk={remove} onCancel={() => setDialog(null)} />
+        </Modal>
+      )}
+    </>
+  )
+}
+
+// PDF-Unterlagen je Art: hochladen, ersetzen (mit Rückfrage), ansehen, löschen (mit Rückfrage)
+function PdfDialog({ m, s, year, onClose }: { m: TeamMember; s: MemberStatus; year: string; onClose: () => void }) {
+  const t = useTexts()
+  const a = t.teamActions
+  const { user } = useAuth()
+  const [busy, setBusy] = useState(false)
+  const [ask, setAsk] = useState<{ kind: PdfKind; file?: File } | null>(null)
+  const name = String(m.name || '')
+  const kinds: { kind: PdfKind; label: string; doc: AppraisalDoc | undefined }[] = [
+    { kind: 'self', label: t.hr.docs.kinds.self, doc: s.selfPdf }, { kind: 'review', label: t.hr.docs.kinds.review, doc: s.reviewPdf }, { kind: 'goals', label: t.hr.docs.kinds.goals, doc: s.goalsPdf },
+  ]
+  const label = (k: PdfKind) => kinds.find((x) => x.kind === k)!.label
+  const upload = async (kind: PdfKind, file: File) => {
+    if (!user) return
+    setBusy(true)
+    try { const r = await uploadPdf(kind, m, pdfPeriod(s, kind, year), file, user); toast(r === 'ok' ? a.pdfUploaded(label(kind)) : a.pdfNoStore, r === 'ok' ? 'success' : 'error') } catch { toast(a.pdfFailed, 'error') } finally { setBusy(false) }
+  }
+  const pick = (kind: PdfKind, has: boolean, file: File | undefined) => {
+    if (!file || busy) return
+    const c = checkPdfFile(file)
+    if (c !== 'ok') { toast(c === 'type' ? a.pdfOnly : a.pdfTooBig((file.size / 1024 / 1024).toFixed(1)), 'error'); return }
+    if (has) setAsk({ kind, file }); else void upload(kind, file)
+  }
+  const view = async (d: AppraisalDoc) => { try { const url = await pdfViewUrl(d); if (!url) throw new Error('leer'); window.open(url, '_blank', 'noopener') } catch { toast(a.pdfOpenFailed, 'error') } }
+  const remove = async (kind: PdfKind) => {
+    setBusy(true)
+    try { await deletePdf(kind, m, pdfPeriod(s, kind, year)); toast(a.pdfDeleted) } catch { toast(a.pdfFailed, 'error') } finally { setBusy(false); setAsk(null) }
+  }
+  return (
+    <>
+      <Modal title={a.pdfTitle(name)} onClose={onClose} busy={busy} size="lg">
+        <p className="mb-3 text-sm text-ink-60">{a.pdfLead}</p>
+        <ul className="divide-y divide-line rounded-lg border border-line" data-testid="pdf-list">
+          {kinds.map(({ kind, label: l, doc: d }) => (
+            <li key={kind} data-kind={kind} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-sm">
+              <span className="min-w-0"><span className="font-medium text-ink">{l} {pdfPeriod(s, kind, year)}</span><span className="block truncate text-xs text-ink-60">{d ? String(d.pdfFileName || 'PDF') : a.pdfNone}</span></span>
+              <span className="flex flex-wrap items-center gap-2">
+                {d && <Button size="sm" icon="eye" aria-label={a.pdfViewFor(l)} disabled={busy} onClick={() => view(d)}>{a.pdfView}</Button>}
+                <label className={`inline-flex h-8 cursor-pointer items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink hover:border-nw-blue-25 hover:text-nw-blue focus-within:outline-2 focus-within:outline-nw-blue ${busy ? 'pointer-events-none opacity-45' : ''}`}>
+                  {d ? a.pdfReplace(l) : a.pdfUpload(l)}
+                  <input type="file" accept="application/pdf,.pdf" className="sr-only" disabled={busy} onChange={(e) => { pick(kind, !!d, e.target.files?.[0]); e.target.value = '' }} />
+                </label>
+                {d && <Button size="sm" variant="danger" icon="trash" aria-label={a.pdfDeleteFor(l)} disabled={busy} onClick={() => setAsk({ kind })}>{a.pdfDelete}</Button>}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-4 flex justify-end"><Button onClick={onClose} disabled={busy}>{a.pdfClose}</Button></div>
+      </Modal>
+      {ask && (ask.file
+        ? <Modal title={a.pdfReplaceTitle(label(ask.kind), pdfPeriod(s, ask.kind, year))} onClose={() => setAsk(null)} busy={busy}><p className="text-sm text-ink">{a.pdfReplaceText}</p><DialogButtons danger okLabel={a.pdfReplaceOk} okDisabled={busy} onOk={() => { const { kind, file } = ask; setAsk(null); void upload(kind, file!) }} onCancel={() => setAsk(null)} /></Modal>
+        : <Modal title={a.pdfDeleteTitle(label(ask.kind), name)} onClose={() => setAsk(null)} busy={busy}><p className="text-sm text-ink">{a.pdfDeleteText}</p><DialogButtons danger okLabel={a.pdfDeleteOk} okDisabled={busy} onOk={() => remove(ask.kind)} onCancel={() => setAsk(null)} /></Modal>)}
     </>
   )
 }

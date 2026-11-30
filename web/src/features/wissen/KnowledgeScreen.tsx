@@ -14,6 +14,7 @@ export function KnowledgeScreen() {
     { ...k.levels, icon: 'table', href: '/wissen/stufen' },
     { ...k.competencies, icon: 'shield-check', href: '/wissen/kompetenzen' },
     { ...k.cycle, icon: 'calendar', href: '/wissen/ablauf' },
+    { ...k.glossary, icon: 'info', href: '/wissen/glossar' },
   ]
   const body = (c: (typeof cards)[number]) => (
     <>

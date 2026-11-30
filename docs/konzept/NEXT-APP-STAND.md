@@ -1,6 +1,6 @@
 # Neue App: Stand gegenüber der bisherigen App
 
-Stand 29.11.2026. Grundlage ist die Funktionsinventur der bisherigen App (`docs/audit/FUNKTIONSINVENTUR.md`, Nummern
+Stand 30.11.2026. Grundlage ist die Funktionsinventur der bisherigen App (`docs/audit/FUNKTIONSINVENTUR.md`, Nummern
 in Spalte 1). Die neue App löst die bisherige erst ab, wenn jede Zeile hier „fertig“ oder ausdrücklich vom
 Auftraggeber gestrichen ist (Regel: nichts stillschweigend weglassen).
 
@@ -10,44 +10,65 @@ nicht gebaut.
 | # | Bereich | Funktion der bisherigen App | Neue App | Anmerkung |
 |---|---|---|---|---|
 | 1 | Rahmen | Seitenleiste, Handy-Menü, Sprache DE/IT/EN | fertig | Wegweiser statt „Zurück/Start“ |
-| 2 | Rahmen | Fehlerseite, Meldungen, einheitlicher Dialog | teilweise | Offline-Hinweis fehlt |
-| 3 | Rahmen | HR-Copilot | offen | Entscheidung offen, ob er übernommen wird |
-| 4 | Anmeldung | Anmelden, Passwort vergessen, Abmelden, Sitzung bleibt | teilweise | Registrieren mit E-Mail-Bestätigung und Sperrseiten fehlen |
+| 2 | Rahmen | Fehlerseite, Meldungen, einheitlicher Dialog | fertig | mit Hinweis bei fehlender Internetverbindung |
+| 3 | Rahmen | HR-Copilot | zurückgestellt | Entscheidung des Auftraggebers vom 29.11.2026: später, nicht jetzt |
+| 4 | Anmeldung | Anmelden, Passwort vergessen, Abmelden, Sitzung bleibt | teilweise | Registrieren mit Firmen-Adresse und E-Mail-Bestätigung ja; gesperrte Konten werden abgemeldet. Ausnahmen für fremde Adressen (allowedAccounts) gibt es nicht: Der Regel-Vorschlag sieht sie nicht vor. Entscheidung des Auftraggebers offen |
 | 5 | Start | Stand des Jahres, offene Punkte mit Direktaktion | fertig | „Jetzt dran“ führt zum Team bzw. zur Selbstreflexion |
-| 6 | Team | Mitarbeiter anlegen | teilweise | anlegen ja; die Nachfrage bei gleichem Namen fehlt |
+| 6 | Team | Mitarbeiter anlegen | fertig | mit Nachfrage bei gleichem Namen |
 | 7 | Team | Status je Jahr, Jahreswähler | fertig | gleiche Zuordnung, mit der Sicherung verglichen |
 | 8 | Team | Kartenansicht | fertig | am Handy automatisch |
-| 9 | Team | Selbstreflexion einladen (Link, Versand, Erinnern) | teilweise | Link kopieren ja; Versand-Dialog und Erinnern fehlen |
+| 9 | Team | Selbstreflexion einladen (Link, Versand, Erinnern) | fertig | Link kopieren; „Einladung senden“ mit fertigem Text für Outlook, Mail-Programm oder zum Kopieren (dient auch als Erinnerung). Die App verschickt wie bisher nichts selbst |
 | 10 | Team | Selbstreflexion ansehen, PDF | fertig | Druck über den Browser |
 | 11 | Team | Termin planen, Gespräch geführt, Zielgespräch geführt | fertig | je Jahr; ein Haken aus einem anderen Jahr bleibt erhalten |
-| 12 | Team | Mit Führungskraft teilen | teilweise | geteilte Mitarbeiter werden gezeigt; teilen selbst fehlt |
-| 13 | Team | PDF hochladen, ansehen, ersetzen, löschen | offen | Status „Als PDF“ wird gezeigt |
+| 12 | Team | Mit Führungskraft teilen | fertig | teilen und beenden durch die eigene Führungskraft; die geteilte Führungskraft kann sich selbst austragen (Vorgabe vom 29.11.2026; der Regel-Vorschlag erlaubt genau das Entfernen der eigenen Adresse) |
+| neu | HR | Berichtslinien: Mitarbeiter neu zuordnen, mit Verlauf | fertig | Vorgabe vom 29.11.2026; `/hr/zuordnung`; schreibt nur den Mitarbeiter-Eintrag, siehe „Erweiterung des Datenmodells“ |
+| 13 | Team | PDF hochladen, ansehen, ersetzen, löschen | fertig | Menü „PDF-Unterlagen“; gleiche Unterlage, gleiche Kennung. Der Dateispeicher wird nur mit echten Daten benutzt; im Teststand liegen kleine Dateien wie bisher direkt in der Unterlage |
 | 14 | Team | E-Mail ergänzen | fertig | |
-| 15 | Team | Mitarbeiter entfernen (Papierkorb) | offen | |
-| 16 | Team | Mit Mitarbeiter teilen (Freigabe der Beurteilung) | teilweise | einzeln freigeben und zurücknehmen ja; Sammel-Freigabe durch HR fehlt |
-| 17 | Beurteilung | Ziele, Kompetenzen mit Ankern, GPS, Entwicklung, Karriere, Feedback | teilweise | Bonus-Berechnung je Ziel und „Wünsche für das kommende Jahr“ fehlen im Bogen (Werte bleiben erhalten) |
-| 18 | Beurteilung | Ziele übernehmen, Selbstreflexion daneben | teilweise | Stufen und Kommentare daneben ja; Abweichungs-Hinweise fehlen |
-| 19 | Beurteilung | Entwurf, Abschließen mit Prüfung, Versionsverlauf, PDF | teilweise | Verlauf wird geschrieben; Ansicht alter Fassungen und Begründung bei HR-Änderung fehlen |
-| 20 | Zielvereinbarung | Ziele, Entwicklungsziele, Bonus, Entwurf/Abschließen | teilweise | SMART-Hinweise und Übernahme von Maßnahmen aus der Beurteilung fehlen |
+| 15 | Team | Mitarbeiter entfernen (Papierkorb) | fertig | Name eintippen, Sicherungsdatei, erst Papierkorb, dann löschen; strenger als bisher: ohne Papierkorb wird nichts gelöscht |
+| 16 | Team | Mit Mitarbeiter teilen (Freigabe der Beurteilung) | fertig | einzeln freigeben und zurücknehmen; Sammel-Freigabe eines Jahres durch HR auf der HR-Seite |
+| 17 | Beurteilung | Ziele, Kompetenzen mit Ankern, GPS, Entwicklung, Karriere, Feedback | fertig | mit Bonus-Berechnung je Ziel und „Wünsche für das kommende Jahr“ |
+| 18 | Beurteilung | Ziele übernehmen, Selbstreflexion daneben | fertig | Stufen, Kommentare und Wünsche daneben; Hinweis ab zwei Stufen Abweichung |
+| 19 | Beurteilung | Entwurf, Abschließen mit Prüfung, Versionsverlauf, PDF | fertig | frühere Fassungen im Bogen aufklappbar; ändert HR eine abgeschlossene Beurteilung inhaltlich, ist eine Begründung Pflicht (steht im Verlauf und im Protokoll) |
+| 20 | Zielvereinbarung | Ziele, Entwicklungsziele, Bonus, Entwurf/Abschließen | fertig | mit SMART-Hinweisen (gegen die bisherige App geprüft), Bonus je Ziel und Übernahme der Maßnahmen aus der letzten Beurteilung |
 | 21 | Selbstreflexion | eigener Bogen, Auto-Save, Abschicken | fertig | in „Mein Bereich“, mit Übernahme der vereinbarten Ziele |
-| 22 | Mitarbeiter-Link | Bogen ohne Konto über Zugangscode | teilweise | Bogen, Auto-Save und Abschicken ja; Adresse ist `/s?accessCode=…`, die bisherigen Links (`/?accessCode=…`) müssen bei der Ablösung dorthin führen; Willkommensseite fehlt |
-| 23 | Wartende Selbstreflexionen | Übernahme über die Adresse der Führungskraft | offen | Abschicken an eine Adresse ist fertig, das Übernehmen fehlt |
-| 24 | Kalibrierung | Kennzahlen, Heatmap, Warnungen | offen | Etappe 3 |
-| 25–30 | HR | Übersicht, Auswertungen, Versionen, Sicherung, Papierkorb, Benutzer, Werkzeuge | offen | Etappe 3 |
-| 31 | Gehaltsrunde | Budget, Tabelle, Zugriffe, Verlauf, Export | offen | Etappe 3 |
-| 32 | Ziel-Dashboard | Kennzahlen, Details | offen | Etappe 3 |
-| 33 | Wissen | Anleitung, Kompetenzen, GPS, Stufen, Ablauf | fertig | Glossar fehlt |
+| 22 | Mitarbeiter-Link | Bogen ohne Konto über Zugangscode | fertig | Willkommensseite, Bogen, Auto-Save, Abschicken; Adresse ist `/s?accessCode=…`, alte Links (`/?accessCode=…`) werden nicht umgeleitet (Entscheidung vom 29.11.2026: für 2026 ist nichts versendet, 2025 ist abgeschlossen) |
+| 23 | Wartende Selbstreflexionen | Übernahme über die Adresse der Führungskraft | fertig | Hinweis auf der Startseite; Übernahme legt den Mitarbeiter an (oder nutzt den vorhandenen) und ordnet die Unterlage zu |
+| 24 | Kalibrierung | Kennzahlen, Heatmap, Warnungen | fertig | mit Sortierung der Tabelle und Peer-Learning (gleiche Regel wie bisher) |
+| 25 | HR | Übersicht: Jahresfilter, Liste mit Suche/Filter, Ansehen, Bearbeiten | fertig | mit Kennzahlen, CSV-Export (gleiche Spalten und Absicherung wie bisher), Drucken und Löschen einzelner Unterlagen über den Papierkorb |
+| 26 | HR | Auswertungen (Normalverteilung, Rater-Bias, Kompetenz-Radar) | fertig | `/hr/auswertungen`: gleiche Rechnung (gegen die bisherige App geprüft), neu mit Jahreswahl; Einzelauswahl, Schnellwahl obere/untere 25 %, Detailtabellen und Begründungen je Kompetenz |
+| 27 | HR | Versionen, Backup erstellen, Backup laden mit Vergleich, wiederherstellen | fertig | Versionen ansehen und exportieren (`/hr/versionen`); Sicherung laden, vergleichen, einzeln oder gesammelt wiederherstellen (`/hr/sicherung`). Strenger als bisher: Gesammelt wird nichts überschrieben, was aktuell neuer ist, außer es wird ausdrücklich gewählt |
+| 28 | HR | Papierkorb: Wiederherstellen, endgültig löschen | fertig | getestet: nach Entfernen und Wiederherstellen steht jede Unterlage Feld für Feld wie vorher |
+| 29, 30 | HR | Benutzer, Werkzeuge | teilweise | Benutzer (`/hr/benutzer`) und „Zugänge vorbereiten“ (`/hr/zugaenge`: Adresse bestätigen, Konten anlegen, einladen) fertig. Die beiden Werkzeuge „Versionshistorie für alle anlegen“ und „Zuordnung reparieren“ sind nicht übernommen: Sie schreiben in viele Unterlagen auf einmal. Vorschlag: entfallen lassen; Entscheidung des Auftraggebers offen |
+| 31 | Gehaltsrunde | Budget, Tabelle, Zugriffe, Verlauf, Export | fertig | gleiche Unterlage und Rechnung (Zwillings-Prüfung); Schutz vor Überschreiben wie bisher; Zugriffe vergibt HR, neu mit Auswahl der zugewiesenen Zeilen; Verlauf zum Lesen. Einen Export hat die bisherige App an dieser Stelle nicht |
+| 32 | Ziel-Dashboard | Kennzahlen, Details | fertig | `/ziele`, nur lesen; gleiche Zählweise. Jede Zielvereinbarung steht als eigener Eintrag (bisher verdeckte bei „Alle Jahre“ die spätere Vereinbarung einer Person die frühere; betrifft 1 Person in der Sicherung) |
+| 33 | Wissen | Anleitung, Kompetenzen, GPS, Stufen, Ablauf | fertig | mit Glossar (Wortlaut aus der bisherigen App) |
 | 34 | Daten | Zyklus Juli–Juni, alte Daten laden unverändert | fertig | Zwillings-Prüfung und Rundlauf über die Sicherung |
 | 35 | Sicherheit | Regeln, Maskierung | teilweise | Regeln sind dieselben; nichts Eigenes in der neuen App |
 
 Zusätzlich in der neuen App, in der bisherigen nur hinter Schaltern: „Mein Bereich“ mit eigener Lese-Ansicht,
 „Gelesen und besprochen“, Selbstreflexion direkt am Mitarbeiter-Eintrag.
 
+## Erweiterung des Datenmodells (zur Freigabe vorgelegt)
+
+**`teamMembers.managerHistory`** (neu, optional): Liste der Wechsel der Führungskraft. Je Wechsel: Zeitpunkt, bisherige
+und neue Führungskraft (Kennung, Adresse, Name), wer geändert hat, Grund, ob die bisherige Führungskraft Einblick behält.
+
+- Geschrieben wird nur von der neuen App, nur durch HR, nur beim Neu-Zuordnen (`/hr/zuordnung`).
+- Beim Neu-Zuordnen ändern sich am Mitarbeiter-Eintrag außerdem die vorhandenen Felder `userId` und `ownerEmail`
+  (Besitzer, gleiche Bedeutung wie bisher) und gegebenenfalls `sharedWith`. Keine Unterlage wird angefasst.
+- Fehlt das Feld, verhält sich alles wie vorher. Die bisherige App liest das Feld nicht und lässt es stehen.
+- Bis zur Ablösung arbeitet die neue App nur mit Testdaten; in echten Daten entsteht das Feld erst danach.
+
+Zu wissen: Die bisherige App gleicht, sobald HR sie öffnet, die Kennung der Führungskraft in den Unterlagen an den
+aktuellen Besitzer an (vorhandene stille Korrektur, der alte Wert wird dabei vermerkt). Der Name der Führungskraft,
+die eine Beurteilung geführt hat, bleibt in der Unterlage stehen.
+
 ## Was die Prüfungen heute belegen
 
 - Gleicher Platz: 187 Unterlagen der Sicherung, 7.040 Felder der Team-Übersicht, 0 Abweichungen zur bisherigen App.
 - Gleiche Form beim Speichern: 34 Zielvereinbarungen, 63 Beurteilungen und 80 Selbstreflexionen der Sicherung geöffnet
   und neu gebaut, Inhalt verändert: 0.
+- Gehaltsrunde: 10 Zeilen der Sicherung geladen und neu gebaut, verändert: 0; alle 3 Zugriffe werden erkannt.
 - Gleiche Unterlage in beiden Apps: Zielvereinbarung, Beurteilung und Selbstreflexion aus der neuen App erscheinen in
   der bisherigen App am selben Platz und mit demselben Ergebnis (Browser-Tests).
 

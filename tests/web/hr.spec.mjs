@@ -1,0 +1,133 @@
+// Neue App, Etappe 3: HR-Übersicht (nur lesen). Stand je Führungskraft und alle Unterlagen eines Jahres.
+import { test, expect, seed, USERS, nav, login, axe, readDoc } from './helpers.mjs';
+import { YEAR, PREV_YEAR, NEXT_YEAR, listDocs } from '../e2e/seed.mjs';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+
+test.beforeEach(async () => { await seed(); });
+const snapshot = async () => JSON.stringify([await listDocs('teamMembers'), await listDocs('teamAppraisals')]);
+
+test('HR: Stand je Führungskraft und Unterlagen des Jahres, Suche und Filter, Öffnen einer Unterlage; nichts wird geschrieben', async ({ page, guard }) => {
+  const before = await snapshot();
+  await login(page, USERS.hr);
+  await nav(page).getByRole('link', { name: 'HR', exact: true }).click();
+  await expect(page).toHaveTitle('HR · Performance Manager · Niederwieser');
+  const process = page.getByTestId('hr-process').locator('tbody tr');
+  await expect(process).toHaveCount(2, { timeout: 15000 });
+  await expect(page.getByTestId('hr-summary')).toHaveText('2 von 4 Beurteilungen sind abgeschlossen. Oben steht, wo am meisten offen ist.');
+  // Anna: 3 Mitarbeiter, 1 Beurteilung abgeschlossen (Clara), David und Emil offen; Bernd: Frieda abgeschlossen
+  await expect(process.nth(0)).toContainText('Anna Testleiterin');
+  await expect(process.nth(0)).toContainText('3 Mitarbeiter');
+  await expect(process.nth(0).locator('td').nth(1)).toContainText('1 von 3');
+  await expect(process.nth(0).locator('td').nth(3)).toHaveText('David Muster, Emil Probe');
+  await expect(process.nth(1)).toContainText('Bernd Testmann');
+  await expect(process.nth(1).locator('td').nth(3)).toHaveText('Niemand');
+  await expect(page.getByTestId('hr-process').locator('thead th').nth(3)).toHaveText(`Zielvereinbarung ${NEXT_YEAR}`);
+  expect(await axe(page)).toEqual([]);
+
+  const docs = page.getByTestId('hr-docs').locator('tbody tr');
+  const all = await docs.count();
+  expect(all).toBeGreaterThan(4);
+  await expect(page.getByTestId('hr-docs').locator('tr[data-doc="ap-clara-review"]')).toContainText('3,9');
+  await expect(page.getByTestId('hr-docs').locator('tr[data-doc="ap-david-draft"]')).toContainText('Entwurf');
+  // Davids im Januar geführte Vorjahres-Beurteilung steht nicht im laufenden Jahr
+  await expect(page.getByTestId('hr-docs').locator('tr[data-doc="ap-david-review-legacy"]')).toHaveCount(0);
+  await page.getByLabel('Nach Name suchen').fill('clara');
+  await expect(docs.filter({ hasNotText: 'Clara Beispiel' })).toHaveCount(0);
+  await page.locator('#hr-kind').selectOption('review');
+  await expect(docs).toHaveCount(1);
+  await page.getByLabel('Nach Name suchen').fill('');
+  await page.locator('#hr-status').selectOption('draft');
+  await expect(docs).toHaveCount(1);
+  await expect(docs.first()).toContainText('David Muster');
+
+  // Vorjahr
+  await page.getByRole('group', { name: 'Jahr' }).getByRole('button', { name: PREV_YEAR }).click();
+  await page.locator('#hr-status').selectOption('all');
+  await expect(page.getByTestId('hr-docs').locator('tr[data-doc="ap-david-review-legacy"]')).toContainText('3,4');
+
+  // Öffnen führt in den Bogen der Unterlage
+  await page.getByTestId('hr-docs').locator('tr[data-doc="ap-david-review-legacy"]').getByRole('link').click();
+  await expect(page).toHaveURL(/\/team\/beurteilung\?m=tm-david&jahr=\d{4}&id=ap-david-review-legacy$/);
+  await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toHaveText(`Beurteilung ${PREV_YEAR}`);
+  await page.getByRole('button', { name: 'Schließen', exact: true }).click();
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
+  void YEAR;
+});
+
+test('Ohne HR-Rolle: die Seite sagt, dass sie HR vorbehalten ist, und lädt keine Unternehmensdaten', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, USERS.managerA);
+  await page.goto('/hr');
+  await expect(page.getByTestId('hr-denied')).toContainText('Dieser Bereich ist HR vorbehalten.');
+  await expect(page.getByTestId('hr-process')).toHaveCount(0);
+  await expect(page.getByText('Frieda Geteilt')).toHaveCount(0);
+});
+
+test('Sicherung: eine Datei im Format der bisherigen App mit allen Unterlagen; es wird nichts geschrieben', async ({ page }) => {
+  const before = await snapshot();
+  await login(page, USERS.hr);
+  await page.goto('/hr');
+  const download = page.waitForEvent('download');
+  await page.getByTestId('hr-tools').getByRole('button', { name: 'Sicherung erstellen' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^niederwieser_backup_\d{4}-\d{2}-\d{2}_\d+\.json$/);
+  const { readFileSync } = await import('node:fs');
+  const backup = JSON.parse(readFileSync(await file.path(), 'utf8'));
+  expect([backup.version, backup.formatVersion, backup.exportedBy, backup.incomplete]).toEqual(['v83', 2, USERS.hr.email, []]);
+  expect(Object.keys(backup.data).sort()).toEqual(['auditLog', 'registeredUsers', 'salaryReviewAccess', 'salaryReviewData', 'salaryReviewHistory', 'teamAppraisals', 'teamMembers', 'trash']);
+  expect(backup.data.teamAppraisals).toHaveLength((await listDocs('teamAppraisals')).length);
+  expect(backup.data.teamMembers.map((m) => m.id).sort()).toEqual(['tm-clara', 'tm-david', 'tm-emil', 'tm-frieda']);
+  const clara = backup.data.teamAppraisals.find((d) => d.id === 'ap-clara-review');
+  expect([clara.gpsScore, clara.goals.length, clara.formData.strengths1]).toEqual([3.9, 2, 'Verhandlungsgeschick']);
+  expect(backup.data.salaryReviewData[0].budget).toBe(10000);
+  expect(backup.notIncluded).toHaveLength(2);
+  await expect(page.getByRole('status').filter({ hasText: 'Sicherung mit' })).toBeVisible();
+  expect(await snapshot()).toBe(before);
+});
+
+test('Sammel-Freigabe: alle abgeschlossenen Beurteilungen des Jahres auf einmal, Entwürfe bleiben unberührt', async ({ page }) => {
+  await login(page, USERS.hr);
+  await nav(page).getByRole('link', { name: 'HR', exact: true }).click();
+  const bulk = page.getByTestId('hr-bulk');
+  await expect(bulk).toContainText('2 bereit zur Freigabe, 0 schon freigegeben.', { timeout: 15000 });
+  const draftBefore = await readDoc('teamAppraisals/ap-david-draft');
+  await bulk.getByRole('button', { name: `2 Beurteilungen ${YEAR} freigeben` }).click();
+  await expect(page.getByRole('dialog')).toContainText('schreibgeschützt in „Mein Bereich“');
+  await page.getByRole('dialog').getByRole('button', { name: '2 freigeben' }).click();
+  await expect(bulk).toContainText('0 bereit zur Freigabe, 2 schon freigegeben.', { timeout: 15000 });
+  for (const id of ['ap-clara-review', 'ap-frieda-review']) {
+    const d = await readDoc('teamAppraisals/' + id);
+    expect([d.sharedWithEmployee, d.sharedWithEmployeeBy, typeof d.sharedSnapshot]).toEqual([true, USERS.hr.email, 'object']);
+  }
+  expect(await readDoc('teamAppraisals/ap-david-draft')).toEqual(draftBefore);
+  await expect(bulk.getByRole('button')).toBeDisabled();
+});
+
+test('Kennzahlen, CSV-Export wie bisher, Unterlage löschen geht über den Papierkorb und lässt sich wiederherstellen', async ({ page }) => {
+  const before = await readDoc('teamAppraisals/ap-frieda-review');
+  await login(page, USERS.hr);
+  await nav(page).getByRole('link', { name: 'HR', exact: true }).click();
+  await expect(page.getByTestId('hr-kpis')).toContainText('Beurteilungen abgeschlossen2', { timeout: 15000 });
+  await expect(page.getByTestId('hr-kpis')).toContainText('3,85');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'CSV exportieren' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^HR_Dashboard_Export_\d{4}-\d{2}-\d{2}\.csv$/);
+  const text = require('node:fs').readFileSync(await file.path(), 'utf8');
+  const lines = text.replace(/^﻿/, '').split('\n');
+  expect(lines[0].split(';').slice(0, 6)).toEqual(['Mitarbeiter', 'Position', 'Führungskraft', 'Typ', 'Status', 'GPS']);
+  expect(lines[0].split(';')).toHaveLength(26);
+  expect(lines.find((l) => l.startsWith('Frieda Geteilt;'))).toContain(';Bernd Testmann;Review;Fertig;3,8;');
+
+  await page.getByRole('button', { name: `Beurteilung ${YEAR} von Frieda Geteilt löschen` }).click();
+  await expect(page.getByRole('dialog')).toContainText('lässt sich dort wiederherstellen');
+  await page.getByRole('dialog').getByRole('button', { name: 'In den Papierkorb' }).click();
+  await expect.poll(async () => await readDoc('teamAppraisals/ap-frieda-review')).toBeNull();
+  await page.getByTestId('hr-tools').getByRole('link', { name: 'Papierkorb' }).click();
+  await page.getByRole('button', { name: 'Frieda Geteilt wiederherstellen' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Wiederherstellen', exact: true }).click();
+  await expect.poll(async () => await readDoc('teamAppraisals/ap-frieda-review')).not.toBeNull();
+  expect(await readDoc('teamAppraisals/ap-frieda-review')).toEqual(before);
+});

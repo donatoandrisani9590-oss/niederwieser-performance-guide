@@ -55,3 +55,49 @@ export function shareUpdate(member: MemberDoc, doc: AppraisalDoc, share: boolean
   const { versionHistory, sharedSnapshot, id, ...rest } = doc
   return { sharedWithEmployee: true, sharedWithEmployeeAt: iso, sharedWithEmployeeBy: by, sharedEmployeeEmail: String(member.email).toLowerCase(), sharedSnapshot: JSON.parse(JSON.stringify(rest)) }
 }
+
+/** Mit einer zweiten Führungskraft teilen: Adresse an sharedWith anhängen; fehlt ownerEmail noch, jetzt setzen. Null, wenn schon geteilt. */
+export function shareWithManagerUpdate(member: MemberDoc, email: string, ownerEmail: string | null | undefined): Record<string, unknown> | null {
+  const list = (Array.isArray(member.sharedWith) ? member.sharedWith : []) as string[]
+  if (list.map((e) => String(e).toLowerCase()).includes(email.toLowerCase())) return null
+  const update: Record<string, unknown> = { sharedWith: [...list, email.toLowerCase()] }
+  if (!member.ownerEmail && ownerEmail) update.ownerEmail = ownerEmail
+  return update
+}
+
+/** Eine Adresse aus sharedWith nehmen (Teilen beenden, oder die geteilte Person aus der eigenen Ansicht entfernen). */
+export function unshareManagerUpdate(member: MemberDoc, email: string): Record<string, unknown> {
+  const list = (Array.isArray(member.sharedWith) ? member.sharedWith : []) as string[]
+  return { sharedWith: list.filter((e) => String(e).toLowerCase() !== email.toLowerCase()) }
+}
+
+/** Kopf eines Papierkorb-Eintrags (trash/{id}); die Unterlagen liegen einzeln unter trash/{id}/items/{unterlage}. */
+export function trashHead(memberId: string, memberData: Record<string, unknown>, count: number, by: { uid: string; email?: string | null }, now = new Date()) {
+  return { kind: 'teamMember', status: 'pending', memberId, memberName: String(memberData.name || ''), member: memberData, appraisalCount: count,
+    deletedAt: now.toISOString(), deletedBy: by.email || '', deletedByUid: by.uid, restoredAt: null }
+}
+
+/** Entfernen verlangt den eingetippten Namen (Groß/Klein egal); ohne Namen am Eintrag lässt sich nichts bestätigen. */
+export const nameConfirmed = (typed: string, name: unknown) => String(name || '').trim() !== '' && typed.trim().toLowerCase() === String(name).trim().toLowerCase()
+
+/** Ein Eintrag im Verlauf der Zuordnung (teamMembers.managerHistory, neu und optional). */
+export interface ManagerChange { at: string; fromUserId: string; fromEmail: string; fromName: string; toUserId: string; toEmail: string; toName: string; by: string; reason: string; keptAccess: boolean }
+export type Person = { uid: string; email: string; name: string }
+export const managerHistory = (member: MemberDoc): ManagerChange[] => (Array.isArray(member.managerHistory) ? (member.managerHistory as ManagerChange[]) : [])
+/**
+ * HR ordnet einen Mitarbeiter einer anderen Führungskraft zu (Berichtslinie ändert sich).
+ * Geändert werden nur der Besitzer (userId, ownerEmail) und die Teilen-Liste; der Wechsel wird an managerHistory angehängt.
+ * Keine Unterlage wird angefasst: Jede bleibt bei Person, Jahr und Art, samt der Führungskraft, die sie geführt hat.
+ * keepAccess: Die bisherige Führungskraft behält Einblick (steht dann in der Teilen-Liste). Null, wenn sich nichts ändert.
+ */
+export function reassignUpdate(member: MemberDoc, from: Person, to: Person, opts: { by: string; reason?: string; keepAccess?: boolean }, now = new Date()): Record<string, unknown> | null {
+  if (!to.uid || to.uid === String(member.userId || '')) return null
+  const low = (v: unknown) => String(v || '').toLowerCase()
+  let shared = ((Array.isArray(member.sharedWith) ? member.sharedWith : []) as string[]).filter((e) => low(e) !== low(to.email))
+  if (opts.keepAccess && from.email && !shared.map(low).includes(low(from.email))) shared = [...shared, low(from.email)]
+  const entry: ManagerChange = { at: now.toISOString(), fromUserId: from.uid, fromEmail: low(from.email), fromName: from.name, toUserId: to.uid, toEmail: low(to.email), toName: to.name, by: opts.by, reason: (opts.reason || '').trim(), keptAccess: !!opts.keepAccess }
+  const update: Record<string, unknown> = { userId: to.uid, ownerEmail: low(to.email), managerHistory: [...managerHistory(member), entry] }
+  // die Teilen-Liste nur schreiben, wenn sie sich ändert (ein Eintrag ohne Liste bleibt ohne Liste)
+  if (JSON.stringify(shared) !== JSON.stringify(Array.isArray(member.sharedWith) ? member.sharedWith : [])) update.sharedWith = shared
+  return update
+}

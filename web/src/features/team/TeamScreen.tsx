@@ -39,7 +39,7 @@ function MeetingChip({ s, t }: { s: MemberStatus; t: Texts['team'] }) {
 const linkCls = 'rounded-full transition-opacity duration-150 hover:opacity-80'
 const formHref = (kind: 'ziele' | 'beurteilung', m: TeamMember, year: string, doc: AppraisalDoc | undefined) => `/team/${kind}?m=${encodeURIComponent(m.id)}&jahr=${year}${doc ? `&id=${encodeURIComponent(doc.id)}` : ''}`
 
-function rowCells({ m, s, year, t, shareLabel }: { m: TeamMember; s: MemberStatus; year: string; t: Texts['team']; shareLabel: string }) {
+function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: MemberStatus; year: string; t: Texts['team']; shareLabel: string; docs: AppraisalDoc[] }) {
   const gps = storedGps(s.review)
   const step = nextStep(s)
   const next = step === 'goalsStart' ? t.next.goalsStart(String(Number(year) + 1)) : t.next[step]
@@ -77,7 +77,7 @@ function rowCells({ m, s, year, t, shareLabel }: { m: TeamMember; s: MemberStatu
   const selfCell: ReactNode = s.selfDigital
     ? <Link href={`/team/selbst?m=${encodeURIComponent(m.id)}&jahr=${year}`} aria-label={`${t.cols.self}: ${m.name || ''}`} className={linkCls}><DocChip doc={s.selfDigital} done={t.state.selfDone} t={t} /></Link>
     : <DocChip doc={s.self} done={t.state.selfDone} t={t} />
-  return { name, self: selfCell, review, meeting: <MeetingChip s={s} t={t} />, goals: goalsCell, next: nextEl, actions: <RowActions m={m} s={s} year={year} /> }
+  return { name, self: selfCell, review, meeting: <MeetingChip s={s} t={t} />, goals: goalsCell, next: nextEl, actions: <RowActions m={m} s={s} year={year} docs={docs} /> }
 }
 
 export function TeamScreen() {
@@ -125,7 +125,7 @@ export function TeamScreen() {
   else if (loading) body = <div aria-busy="true" className="space-y-3"><Skeleton className="h-20 w-full" /><Skeleton className="h-56 w-full" /></div>
   else if (members.length === 0) body = <Pane><EmptyState icon="users" title={<span className="font-semibold text-ink">{t.emptyTitle}</span>} hint={t.emptyHint} action={<AddMember />} /></Pane>
   else {
-    const cells = rows.map((r) => ({ id: r.m.id, ...rowCells({ ...r, year, t, shareLabel: all.teamActions.sharedChip }) }))
+    const cells = rows.map((r) => ({ id: r.m.id, ...rowCells({ ...r, year, t, shareLabel: all.teamActions.sharedChip, docs: appraisals.filter((a) => a.employeeId === r.m.id) }) }))
     body = (
       <>
         <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="team-stats">
@@ -137,7 +137,7 @@ export function TeamScreen() {
 
         {/* Ab Tablet: Tabelle */}
         <Pane className="hidden md:block">
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
             <table className="w-full text-sm" data-testid="team-table">
               <caption className="sr-only">{t.caption(year)}</caption>
               <thead>
@@ -190,7 +190,13 @@ export function TeamScreen() {
 
   return (
     <>
-      <PageHeader title={t.title} meta={meta} actions={!loading && !error && members.length > 0 ? <>{yearPicker}<AddMember /></> : undefined} />
+      <PageHeader title={t.title} meta={meta} actions={!loading && !error && members.length > 0 ? yearPicker : undefined} />
+      {!loading && !error && members.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center justify-end gap-2" data-testid="team-tools">
+          <Link href="/team/kalibrierung" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{all.cal.open}</Link>
+          <AddMember existing={members} />
+        </div>
+      )}
       {body}
     </>
   )

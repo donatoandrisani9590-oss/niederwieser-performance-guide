@@ -1,4 +1,8 @@
 'use client'
+import { cleanReason, reviewContentChanged } from '@/domain/documents'
+import { logHrChange } from '@/data/documents'
+import { DialogButtons, Modal } from '@/ui/components/Modal'
+import { bonusPayout } from '@/domain/gps'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -32,7 +36,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const f = t.form, r = t.form.review
   const labels = formTexts(useLang())
   const router = useRouter()
-  const { user } = useAuth()
+  const { user, roles } = useAuth()
   const [ctx, setCtx] = useState(initial)
   const [s, setS] = useState<ReviewState>(() => reviewStateFrom(initial))
   const [dirty, setDirty] = useState(false)
@@ -82,12 +86,19 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     useUiStore.getState().showToast(r.take.toast(rows.length), 'success')
   }
 
-  async function save(status: DocStatus) {
+  // HR ändert eine abgeschlossene Beurteilung einer anderen Führungskraft: Bei inhaltlicher Änderung ist eine Begründung Pflicht
+  const hrEdit = roles.includes('hr') && !!ctx.existing && ctx.existing.status === 'completed' && ctx.existing.userId !== user?.uid
+  const [reasonFor, setReasonFor] = useState<DocStatus | null>(null)
+  const [reason, setReason] = useState('')
+  async function save(status: DocStatus, why?: string) {
     if (!user) return
     setAsk(null)
+    if (hrEdit && !why && reviewContentChanged(ctx.existing!, buildReviewDoc(ctx, s, status))) { setReason(''); setReasonFor(status); return }
+    setReasonFor(null)
     setSaving(true)
     try {
-      const saved = await saveDocument(buildReviewDoc(ctx, s, status), user)
+      const saved = await saveDocument(buildReviewDoc(ctx, s, status, new Date(), why ? { reason: why, by: user.email || '' } : undefined), user)
+      if (why) void logHrChange(user, saved, why, ctx.existing)
       setDirty(false)
       if (status === 'draft') {
         setCtx({ ...ctx, appraisalId: saved.id, existing: saved })
@@ -105,6 +116,9 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const selfScores = (key: 'selfCoreScores' | 'selfLeaderScores') => ((linked?.self?.[key] && typeof linked.self[key] === 'object' ? linked.self[key] : {}) as Record<string, unknown>)
   const selfComments = (key: 'selfCoreComments' | 'selfLeaderComments') => ((linked?.self?.[key] && typeof linked.self[key] === 'object' ? linked.self[key] : {}) as Record<string, unknown>)
 
+  const bonus = bonusPayout(s.goals, s.formData.plannedBonus)
+  const eur = (v: number) => `${Math.round(v).toLocaleString(locale())} €`
+  const selfWish = String(((linked?.self?.formData || {}) as Record<string, unknown>).wishesNextYear || '').trim()
   const competencies = (key: 'core' | 'lead', names: string[]) => (
     <ol className="divide-y divide-line" data-testid={`comp-${key}`}>
       {s[key].map((c, i) => {
@@ -124,6 +138,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
                 <Chip tone="brand">{r.self.label}: {self}</Chip>{selfNote && <span className="min-w-0">„{selfNote}“</span>}
               </p>
             )}
+            {self > 0 && Math.abs(c.rating - self) >= 2 && <p className="mt-1 text-xs text-warn" data-testid="deviation">{f.deviation(Math.abs(c.rating - self))}</p>}
             <Field className="mt-2" label={r.comment} optional={f.fields.optional} rows={2} value={c.comment} onChange={(v) => rate(key, i, { comment: v })} />
           </li>
         )
@@ -145,7 +160,19 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
           {s.isLeader && <div className="flex items-baseline justify-between gap-3"><dt className="text-ink-60">{t.gps.wieLead}</dt><dd className="font-semibold tnum text-ink">{fmt(scores.wieLead)}</dd></div>}
         </dl>
         <Link href="/wissen/gps" className="mt-3 inline-flex items-center gap-1 rounded-sm text-sm font-medium text-nw-blue underline-offset-2 hover:underline">{t.knowledge.gps.title}<Icon name="arrow-right" size={14} /></Link>
-        {history > 0 && <p className="mt-3 border-t border-line pt-3 text-xs text-ink-60" data-testid="review-versions">{r.versions(history)}</p>}
+        {history > 0 && (
+          <details className="mt-3 border-t border-line pt-3 text-xs text-ink-60" data-testid="review-versions">
+            <summary className="cursor-pointer">{r.versions(history)}</summary>
+            <ol className="mt-2 space-y-1.5">
+              {(ctx.existing!.versionHistory as Record<string, unknown>[]).map((v, i) => (
+                <li key={i}>
+                  <span className="tnum text-ink">{f.versions.row(day(v.savedAt), fmt(Number(v.gpsScore) || 0))}</span>
+                  {v.changeReason ? <span className="block text-ink" data-testid="version-reason">{f.versions.byHr(String(v.changedBy || ''), String(v.changeReason))}</span> : null}
+                </li>
+              ))}
+            </ol>
+          </details>
+        )}
       </div>
     </Pane>
   )
@@ -182,6 +209,19 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
               </div>
             )}
             <GoalsEditor goals={s.goals} onChange={(goals) => change({ goals })} withAchievement />
+            {bonus.planned > 0 && s.goals.length > 0 && (
+              <div className="mt-4 rounded-lg border border-line p-3" data-testid="bonus-calc">
+                <h3 className="mb-2 text-sm font-semibold text-nw-blue">{f.bonusCalc.title}</h3>
+                <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
+                  <table className="w-full text-sm">
+                    <thead><tr className="border-b border-line text-left text-xs text-ink-60"><th scope="col" className="py-1.5 pr-2 font-medium">{f.bonusCalc.goal}</th><th scope="col" className="px-2 py-1.5 text-right font-medium">{f.bonusCalc.weight}</th><th scope="col" className="px-2 py-1.5 text-right font-medium">{f.bonusCalc.share}</th><th scope="col" className="px-2 py-1.5 text-right font-medium">{f.bonusCalc.achieved}</th><th scope="col" className="py-1.5 pl-2 text-right font-medium">{f.bonusCalc.payout}</th></tr></thead>
+                    <tbody>{bonus.rows.map((b, i) => <tr key={i} className="border-b border-line last:border-0"><th scope="row" className="py-1.5 pr-2 text-left font-normal text-ink">{b.name || f.goal.n(i + 1)}</th><td className="px-2 py-1.5 text-right tnum text-ink-60">{b.weight} %</td><td className="px-2 py-1.5 text-right tnum text-ink-60">{eur(b.share)}</td><td className="px-2 py-1.5 text-right tnum text-ink-60">{b.achievement} %</td><td className="py-1.5 pl-2 text-right font-semibold tnum text-ink">{eur(b.payout)}</td></tr>)}</tbody>
+                  </table>
+                </div>
+                <p className="mt-2 flex flex-wrap justify-between gap-2 text-sm"><span className="text-ink-60">{f.bonusCalc.planned}: <span className="tnum">{eur(bonus.planned)}</span></span><span className="font-semibold text-nw-blue" data-testid="bonus-total">{f.bonusCalc.total}: <span className="tnum">{eur(bonus.total)} ({Math.round(bonus.percent)} %)</span></span></p>
+                <p className="mt-1 text-xs text-ink-60">{f.bonusCalc.note}</p>
+              </div>
+            )}
           </Section>
 
           <Section n={3} title={r.sections.comps} hint={r.hints.comps} testid="sec-comps">
@@ -236,6 +276,13 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
               ))}
             </ul>
             <Field className="mt-3" label={labels.comments} rows={2} value={s.formData.careerComment} onChange={(v) => fd({ careerComment: v })} />
+            {selfWish && selfWish !== String(s.formData.wishesNextYear || '') && (
+              <div className="mt-3 flex flex-wrap items-start justify-between gap-2 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2 text-sm" data-testid="self-wish">
+                <span className="min-w-0 text-ink"><span className="font-medium">{f.wishes.fromSelf}:</span> <span className="whitespace-pre-wrap">{selfWish}</span></span>
+                <Button size="sm" onClick={() => fd({ wishesNextYear: selfWish })}>{f.wishes.take}</Button>
+              </div>
+            )}
+            <Field className="mt-3" label={f.wishes.label} optional={f.fields.optional} rows={2} value={String(s.formData.wishesNextYear || '')} onChange={(v) => fd({ wishesNextYear: v })} />
           </Section>
 
           <Section n={6} title={r.sections.feedback} hint={labels.feedbackIntro} testid="sec-feedback">
@@ -260,6 +307,14 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       {ask === 'complete' && (() => { const gaps = gapTexts(check, f.check); return <Confirm title={f.check.title(f.reviewName)} text={gaps.length ? f.check.open : undefined} items={gaps} okLabel={gaps.length ? f.check.anyway : f.complete} cancelLabel={f.check.keep} onOk={() => save('completed')} onCancel={() => setAsk(null)} /> })()}
       {ask === 'reopen' && <Confirm danger title={f.reopen.title} text={f.reopen.text} okLabel={f.reopen.ok} onOk={() => save('draft')} onCancel={() => setAsk(null)} />}
       {ask === 'leave' && <Confirm danger title={f.leave.title} text={f.leave.text} okLabel={f.leave.ok} cancelLabel={f.leave.keep} onOk={() => { setDirty(false); router.push('/team') }} onCancel={() => setAsk(null)} />}
+      {reasonFor && (
+        <Modal title={f.reason.title} onClose={() => setReasonFor(null)}>
+          <p className="text-sm text-ink-60">{f.reason.text}</p>
+          <label htmlFor="change-reason" className="dlg-label mt-3">{f.reason.label}</label>
+          <textarea id="change-reason" rows={3} className="dlg-input w-full" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <DialogButtons okLabel={f.reason.ok} okDisabled={!cleanReason(reason)} onOk={() => save(reasonFor, cleanReason(reason)!)} onCancel={() => setReasonFor(null)} />
+        </Modal>
+      )}
       {ask === 'replace' && <Confirm title={r.take.replaceTitle} text={r.take.replaceText} okLabel={r.take.replaceOk} onOk={takeGoals} onCancel={() => setAsk(null)} />}
     </>
   )

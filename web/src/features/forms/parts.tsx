@@ -1,4 +1,6 @@
 'use client'
+import { smartTips } from '@/domain/smart'
+import { locale } from '@/i18n'
 import { useEffect, useId, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { achievementToLevel } from '@/domain/gps'
@@ -59,7 +61,7 @@ export function WeightBar({ goals }: { goals: Goal[] }) {
 }
 
 /** Ziel-Zeilen. Mit withAchievement (Beurteilung) kommen Erreichung und Stufe dazu. Unbekannte Felder eines Ziels bleiben erhalten. */
-export function GoalsEditor({ goals, onChange, withAchievement }: { goals: Goal[]; onChange: (goals: Goal[]) => void; withAchievement?: boolean }) {
+export function GoalsEditor({ goals, onChange, withAchievement, bonus = 0 }: { goals: Goal[]; onChange: (goals: Goal[]) => void; withAchievement?: boolean; bonus?: number }) {
   const t = useTexts()
   const f = t.form.goal
   const set = (i: number, patch: Partial<Goal>) => onChange(goals.map((g, k) => (k === i ? { ...g, ...patch } : g)))
@@ -82,6 +84,8 @@ export function GoalsEditor({ goals, onChange, withAchievement }: { goals: Goal[
                 <div><div className="dlg-label">{t.gps.level}</div><div className="grid h-9 place-items-center rounded-lg bg-nw-blue-06 text-sm font-semibold tnum text-nw-blue" data-testid={`goal-level-${i}`}>{achievementToLevel(g.achievement)}</div></div>
               )}
             </div>
+            {!withAchievement && (String(g.name || '').trim() || String(g.target || '').trim()) && smartTips(g).length > 0 && <p className="mt-2 text-xs text-ink-60" data-testid={`smart-${i}`}><span className="font-medium">{t.form.smart.lead}</span> {smartTips(g).map((k) => t.form.smart[k]).join(' · ')}</p>}
+            {!withAchievement && bonus > 0 && (parseFloat(String(g.weight)) || 0) > 0 && <p className="mt-1 text-xs tnum text-ink-60" data-testid={`goal-bonus-${i}`}>{t.form.bonusCalc.at100}: {Math.round(bonus * (parseFloat(String(g.weight)) || 0) / 100).toLocaleString(locale())} €</p>}
             {withAchievement && <Field className="mt-3" label={t.form.review.goalComment} optional={t.form.fields.optional} value={String(g.comment ?? '')} onChange={(v) => set(i, { comment: v })} />}
           </li>
         ))}

@@ -1,4 +1,8 @@
 'use client'
+import { useState } from 'react'
+import { claimPending, pendingName, usePendingSelf } from '@/data/pending'
+import { Button } from '@/ui/components/Button'
+import { useUiStore } from '@/state/uiStore'
 import Link from 'next/link'
 import { useAuth } from '@/features/auth/auth'
 import { useMyArea } from '@/data/myArea'
@@ -7,7 +11,7 @@ import { isSubmitted, myAreaYears } from '@/domain/myArea'
 import { currentCycleYear, memberStatus } from '@/domain/placement'
 import { openSteps } from '@/domain/teamView'
 import { YearCycle } from '@/features/common/YearCycle'
-import { navEntries } from '@/features/shell/nav'
+import { entriesFor } from '@/features/shell/nav'
 import { useTexts } from '@/i18n'
 import { EmptyState, PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
 import type { IconName } from '@/ui/components/Icon'
@@ -17,7 +21,7 @@ import { Tag } from '@/ui/components/Badge'
 // Startseite: Begrüßung, „Jetzt dran“, der Ablauf im Jahr, die Bereiche der eigenen Rolle.
 export function StartScreen() {
   const t = useTexts()
-  const { user, displayName, roles } = useAuth()
+  const { user, displayName, roles, salary, goalsBoard } = useAuth()
   const team = useTeam(user?.uid, user?.email)
   const area = useMyArea(user)
   const year = currentCycleYear(), nextYear = String(Number(year) + 1)
@@ -29,11 +33,33 @@ export function StartScreen() {
   const loading = team.loading || area.status === 'loading'
   const names = (who: string[]) => who.slice(0, 3).join(', ') + (who.length > 3 ? ' ' + t.start.more(who.length - 3) : '')
   const first = displayName.split(/[\s.]+/)[0] || displayName
-  const areas = navEntries(t).filter((e) => e.href !== '/' && e.roles.some((r) => roles.includes(r)))
+  const pending = usePendingSelf(user?.uid, user?.email)
+  const [claiming, setClaiming] = useState(false)
+  const claim = async () => {
+    if (!user) return
+    setClaiming(true)
+    const r = await claimPending(pending, user)
+    useUiStore.getState().showToast(t.start.pending.done(r.ok, r.failed), r.failed ? 'info' : 'success')
+    // neu laden: Mit dem ersten Mitarbeiter kommt der Menüpunkt „Mein Team“ dazu
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- bewusst mit Neuladen, damit die Rolle neu bestimmt wird
+    if (r.ok > 0) window.location.assign('/team'); else setClaiming(false)
+  }
+  const areas = entriesFor(t, roles, { salary, goals: goalsBoard }).filter((e) => e.href !== '/')
 
   return (
     <>
       <PageHeader title={t.start.hello(first.charAt(0).toUpperCase() + first.slice(1))} meta={t.start.lead} />
+
+      {pending.length > 0 && (
+        <Pane className="mb-5 p-4">
+          <div role="status" data-testid="pending-self">
+            <h2 className="text-md font-semibold text-nw-blue">{t.start.pending.title(pending.length)}</h2>
+            <p className="mt-1 text-sm text-ink-60">{t.start.pending.text}</p>
+            <ul className="mt-2 divide-y divide-line rounded-lg border border-line">{pending.map((p) => <li key={p.id} className="flex flex-wrap justify-between gap-2 px-3 py-2 text-sm"><span className="font-medium text-ink">{pendingName(p) || '–'}</span><span className="text-ink-60">{String(p.employeeEmail || '')}</span></li>)}</ul>
+            <div className="mt-3"><Button variant="primary" loading={claiming} disabled={claiming} onClick={claim}>{t.start.pending.claim(pending.length)}</Button></div>
+          </div>
+        </Pane>
+      )}
 
       <Pane className="mb-5">
         <PaneHeader title={t.start.nowTitle} hint={team.members.length > 0 ? t.start.nowTeam(year) : undefined} />

@@ -34,7 +34,7 @@ test('Führungskraft: Startseite mit Begrüßung, Jahreskreis und nur den eigene
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hallo Anna');
   await expect(page).toHaveTitle('Start · Performance Manager · Niederwieser');
-  await expect(nav(page).getByRole('link')).toHaveText(['Start', 'Mein Bereich', 'Mein Team', 'Wissen']);
+  await expect(nav(page).getByRole('link')).toHaveText(['Start', 'Mein Bereich', 'Mein Team', 'Ziel-Dashboard', 'Wissen']); // Anna ist zum Ziel-Dashboard eingeladen
   await expect(nav(page).locator('[aria-current="page"]')).toHaveText('Start');
   await expect(page.getByTestId('user-card')).toContainText('Anna Testleiterin');
   await expect(page.getByTestId('user-card')).toContainText('Führungskraft');
@@ -59,19 +59,19 @@ test('Führungskraft: Startseite mit Begrüßung, Jahreskreis und nur den eigene
   expect(guard.errors).toEqual([]);
 });
 
-test('HR sieht zusätzlich HR und Gehaltsrunde; Bereiche im Umzug sagen ehrlich, wann sie kommen', async ({ page }) => {
+// geändert am 29.11.2026: Die Gehaltsrunde ist umgezogen, es gibt keinen Platzhalter „zieht gerade um“ mehr
+test('HR sieht zusätzlich HR und Gehaltsrunde', async ({ page }) => {
   await login(page, USERS.hr);
-  await expect(nav(page).getByRole('link')).toHaveText(['Start', 'Mein Bereich', 'Mein Team', 'HR', 'Gehaltsrunde', 'Wissen']);
+  await expect(nav(page).getByRole('link')).toHaveText(['Start', 'Mein Bereich', 'Mein Team', 'HR', 'Gehaltsrunde', 'Ziel-Dashboard', 'Wissen']);
   await expect(page.getByTestId('user-card')).toContainText('HR');
   await expect(page.getByTestId('now-list').getByRole('listitem')).toHaveCount(1); // ohne eigenes Team nur das Eigene
   await expect(page.getByTestId('now-list')).toContainText('Deine Selbstreflexion');
-  await nav(page).getByRole('link', { name: 'HR', exact: true }).click();
-  await expect(page).toHaveURL(/\/hr$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('HR');
-  await expect(page.getByText('Dieser Bereich zieht gerade um').filter({ visible: true })).toHaveCount(1);
+  await nav(page).getByRole('link', { name: 'Gehaltsrunde', exact: true }).click();
+  await expect(page).toHaveURL(/\/gehalt$/);
   // Das Framework hält die vorige Seite unsichtbar bereit; deshalb nur Sichtbares prüfen
-  await expect(page.getByText('Geplant für Etappe 3').filter({ visible: true })).toHaveCount(1);
-  await expect(nav(page).locator('[aria-current="page"]')).toHaveText('HR');
+  await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toHaveText(`Gehaltsrunde ${new Date().getFullYear()}`);
+  await expect(page.getByText('Dieser Bereich zieht gerade um').filter({ visible: true })).toHaveCount(0);
+  await expect(nav(page).locator('[aria-current="page"]')).toHaveText('Gehaltsrunde');
   await page.goBack();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Hallo');
 });
@@ -128,7 +128,7 @@ test('Wissen: Stufen, Kompetenzen und Ablauf sind erreichbar, benannt und erklä
   await login(page, USERS.managerA);
   await nav(page).getByRole('link', { name: 'Wissen' }).click();
   const main = page.locator('main');
-  await expect(main.locator('a[href^="/wissen/"]').filter({ visible: true })).toHaveCount(4);
+  await expect(main.locator('a[href^="/wissen/"]').filter({ visible: true })).toHaveCount(5);
 
   // Die fünf Stufen: Grenzen aus dem Rechenkern
   await main.locator('a[href="/wissen/stufen"]').filter({ visible: true }).click();
@@ -179,7 +179,7 @@ test('Sprache: Italienisch und Englisch auf allen Seiten, die Wahl bleibt gemerk
   const h1 = page.getByRole('heading', { level: 1 }).filter({ visible: true });
   await expect(h1).toHaveText('Ciao Anna', { timeout: 15000 });
   const navIt = page.getByRole('navigation', { name: 'Navigazione principale' });
-  await expect(navIt.getByRole('link')).toHaveText(['Inizio', 'La mia area', 'Il mio team', 'Guida']);
+  await expect(navIt.getByRole('link')).toHaveText(['Inizio', 'La mia area', 'Il mio team', 'Dashboard obiettivi', 'Guida']);
   await expect(page.getByTestId('now-list').getByRole('listitem').first()).toContainText('La tua autovalutazione');
   await expect(page.getByTestId('now-list').getByRole('listitem').nth(1)).toContainText('Manca ancora 1 autovalutazione');
 
@@ -199,11 +199,33 @@ test('Sprache: Italienisch und Englisch auf allen Seiten, die Wahl bleibt gemerk
 
   // Englisch: Dezimalpunkt statt Komma
   await page.getByRole('group', { name: 'Lingua' }).getByRole('button', { name: 'EN' }).click();
-  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link')).toHaveText(['Home', 'My area', 'My team', 'Guide']);
+  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link')).toHaveText(['Home', 'My area', 'My team', 'Goal dashboard', 'Guide']);
   await expect(page.getByTestId('comp-detail').getByRole('heading', { level: 2 })).toHaveText('Technical Expertise & Application');
   await page.goto('/wissen/gps');
   await expect(page.getByTestId('gps-formula')).toContainText('0.5 × 3.60 + 0.5 × 3.60 = 3.60');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   expect(await axe(page)).toEqual([]);
   expect(guard.errors).toEqual([]);
+});
+
+test('Ohne Internet erscheint ein Hinweis, der wieder verschwindet', async ({ page, context }) => {
+  await login(page, USERS.managerA);
+  await expect(page.getByTestId('offline-banner')).toHaveCount(0);
+  await context.setOffline(true);
+  await expect(page.getByTestId('offline-banner')).toContainText('Keine Internetverbindung.');
+  await context.setOffline(false);
+  await expect(page.getByTestId('offline-banner')).toHaveCount(0);
+});
+
+test('Wissen: Glossar erklärt die Fachbegriffe im Wortlaut der bisherigen App, mit Suche', async ({ page }) => {
+  await login(page, USERS.managerA);
+  await nav(page).getByRole('link', { name: 'Wissen', exact: true }).click();
+  await page.getByRole('link', { name: /Glossar/ }).click();
+  await expect(page).toHaveURL(/\/wissen\/glossar$/);
+  await expect(page.getByTestId('glossary').locator('dt')).toHaveCount(4);
+  await expect(page.getByTestId('glossary')).toContainText('GPS: Global Performance Score');
+  await expect(page.getByTestId('glossary')).toContainText('50 % WAS (Zielerreichung) und 50 % WIE (Kompetenzen)');
+  expect(await axe(page)).toEqual([]);
+  await page.getByLabel('Begriff suchen').fill('gibtesnicht');
+  await expect(page.getByText('Kein Begriff gefunden.')).toBeVisible();
 });

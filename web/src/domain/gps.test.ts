@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
-import { achievementToLevel, wasScore, wieScore, gpsScore, RESULT_BANDS } from './gps.ts'
+import { bonusPayout, achievementToLevel, wasScore, wieScore, gpsScore, RESULT_BANDS } from './gps.ts'
 
 const src = readFileSync(fileURLToPath(new URL('../../../index.html', import.meta.url)), 'utf8')
 function cut(name: string): string {
@@ -51,4 +51,11 @@ test('WAS, WIE und GPS: Rechenweg der bisherigen App', () => {
 test('Ergebnis-Bänder: dieselben Grenzen wie in der bisherigen App', () => {
   const ratings = vm.runInNewContext(`(function () { ${cut('RATINGS')}\nreturn RATINGS; })()`) as { min: number; max: number }[]
   assert.equal(JSON.stringify(RESULT_BANDS.map((b) => [b.min, b.max])), JSON.stringify(ratings.map((r) => [r.min, r.max])))
+})
+
+test('Bonus je Ziel: Anteil nach Gewicht, Auszahlung nach Zielerreichung, höchstens 100 % je Ziel', () => {
+  const b = bonusPayout([{ name: 'A', weight: 60, achievement: 120 }, { name: 'B', weight: '40', achievement: '50' }, { name: 'C', weight: 0, achievement: 100 }], '5000')
+  assert.deepEqual(b.rows.map((r) => [r.share, r.factor, r.payout]), [[3000, 1, 3000], [2000, 0.5, 1000], [0, 1, 0]])
+  assert.deepEqual([b.planned, b.total, b.percent], [5000, 4000, 80])
+  assert.deepEqual([bonusPayout([], '').planned, bonusPayout([], '').percent], [0, 0])
 })

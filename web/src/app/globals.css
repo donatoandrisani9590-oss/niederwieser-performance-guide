@@ -30,3 +30,7 @@
   body { background: #fff !important; }
   main { padding: 0 !important; }
 }
+
+/* Rollbereiche (breite Tabellen): Unsichtbare Screenreader-Texte (.sr-only, absolut positioniert) bleiben im Rollbereich.
+   Ohne eigenen Bezugsrahmen ragen sie hinaus und machen am Handy die ganze Seite seitlich rollbar. */
+.overflow-x-auto { position: relative; }

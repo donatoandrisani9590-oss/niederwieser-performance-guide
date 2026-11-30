@@ -1,0 +1,105 @@
+// Neue App, Etappe 3: Benutzer (nur HR). Namen ändern, sperren und entsperren, Passwort-Reset, Export.
+// Geschrieben werden nur die Felder, die auch die bisherige App schreibt; ein gesperrtes Konto wird abgemeldet.
+import { test, expect, seed, USERS, nav, login, axe, readDoc } from './helpers.mjs';
+import { createUser, listDocs } from '../e2e/seed.mjs';
+
+test.beforeEach(async () => { await seed(); });
+const row = (page, user) => page.getByTestId('users-table').locator(`tr[data-user="${user.email}"]`);
+const menu = async (page, user, name, item) => {
+  await expect(page.getByRole('menuitem').filter({ visible: true })).toHaveCount(0); // ein vorheriges Menü ist geschlossen
+  await row(page, user).getByRole('button', { name: `Aktionen für ${name}` }).click();
+  await page.getByRole('menuitem', { name: item, exact: true }).filter({ visible: true }).click();
+};
+async function openUsers(page) {
+  await login(page, USERS.hr);
+  await nav(page).getByRole('link', { name: 'HR', exact: true }).click();
+  await page.getByTestId('hr-tools').getByRole('link', { name: 'Benutzer' }).click();
+  await expect(page.getByTestId('users-table')).toBeVisible({ timeout: 15000 });
+}
+const logout = async (page) => { await page.getByRole('button', { name: 'Abmelden' }).click(); await expect(page).toHaveURL(/\/anmelden$/); };
+const signIn = async (page, user) => {
+  await page.goto('/anmelden');
+  await page.getByLabel('E-Mail-Adresse').fill(user.email);
+  await page.getByLabel('Passwort').fill(user.password);
+  await page.getByRole('button', { name: 'Anmelden' }).click();
+};
+const uidOf = async (user) => { for (const d of await listDocs('registeredUsers')) { const id = d.name.split('/').pop(); if ((await readDoc('registeredUsers/' + id)).email === user.email) return id; } return null; };
+
+test('Konten ansehen, Namen ändern, sperren (meldet ab) und entsperren, Reset, Export', async ({ page, guard }) => {
+  const bernd = await uidOf(USERS.managerB);
+  const before = await readDoc('registeredUsers/' + bernd);
+  await openUsers(page);
+  await expect(page).toHaveTitle('Benutzer · Performance Manager · Niederwieser');
+  await expect(page.getByTestId('users-table').locator('tbody tr')).toHaveCount(3);
+  await expect(row(page, USERS.managerA)).toContainText('Führungskraft');
+  await expect(row(page, USERS.hr)).toContainText('HR');
+  await expect(page.getByRole('group', { name: 'Auswahl' }).getByRole('button')).toHaveText(['Alle (3)', 'Mit Team (2)', 'Ohne Team (1)', 'Gesperrt (0)']);
+  expect(await axe(page)).toEqual([]);
+
+  // HR-Konto: kein Sperren im Menü
+  await row(page, USERS.hr).getByRole('button', { name: /^Aktionen für/ }).click();
+  await expect(page.getByRole('menuitem', { name: 'Name ändern' }).filter({ visible: true })).toHaveCount(1);
+  await expect(page.getByRole('menuitem', { name: 'Konto sperren' }).filter({ visible: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menuitem').filter({ visible: true })).toHaveCount(0);
+
+  // Name ändern: nur Vor- und Nachname
+  await menu(page, USERS.managerB, 'Bernd Testmann', 'Name ändern');
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Vollständiger Name (Vor- und Nachname)').fill('Bernd');
+  await expect(dialog.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+  await dialog.getByLabel('Vollständiger Name (Vor- und Nachname)').fill('Bernd  Neumann');
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect.poll(async () => (await readDoc('registeredUsers/' + bernd)).fullName).toBe('Bernd Neumann');
+  let now = await readDoc('registeredUsers/' + bernd);
+  expect(now).toEqual({ ...before, fullName: 'Bernd Neumann', fullNameChangedBy: USERS.hr.email, fullNameChangedAt: now.fullNameChangedAt });
+
+  // Export (Datei, ändert nichts)
+  const download = page.waitForEvent('download');
+  await menu(page, USERS.managerA, 'Anna Testleiterin', 'Daten exportieren');
+  expect((await download).suggestedFilename()).toMatch(/^Export_Anna_Testleiterin_\d{4}-\d{2}-\d{2}\.json$/);
+  await expect(page.getByRole('status').filter({ hasText: 'Export erstellt: 3 Mitarbeiter' })).toBeVisible();
+
+  // Passwort-Reset
+  await menu(page, USERS.managerB, 'Bernd Neumann', 'Passwort-Reset senden');
+  await page.getByRole('dialog').getByRole('button', { name: 'Reset-Mail senden' }).click();
+  await expect(page.getByRole('status').filter({ hasText: `Reset-Mail an ${USERS.managerB.email} gesendet` })).toBeVisible();
+
+  // Sperren
+  await menu(page, USERS.managerB, 'Bernd Neumann', 'Konto sperren');
+  await expect(page.getByRole('dialog')).toContainText('Alle Daten bleiben unverändert erhalten');
+  await page.getByRole('dialog').getByRole('button', { name: 'Konto sperren' }).click();
+  await expect(row(page, USERS.managerB).locator('[data-col="status"]')).toHaveText('Gesperrt');
+  await expect.poll(async () => (await readDoc('registeredUsers/' + bernd)).disabled).toBe(true);
+  now = await readDoc('registeredUsers/' + bernd);
+  expect([now.disabledBy, now.fullName, now.email]).toEqual([USERS.hr.email, 'Bernd Neumann', USERS.managerB.email]);
+  await logout(page);
+
+  // Bernd wird nach der Anmeldung wieder abgemeldet, die Anmeldeseite sagt, warum
+  await signIn(page, USERS.managerB);
+  await expect(page.getByTestId('login-locked')).toHaveText('Dieses Konto ist gesperrt. Wende dich an HR.', { timeout: 15000 });
+  await expect(page).toHaveURL(/\/anmelden$/);
+
+  // Entsperren: Bernd kann wieder arbeiten
+  await openUsers(page);
+  await page.getByRole('group', { name: 'Auswahl' }).getByRole('button', { name: 'Gesperrt (1)' }).click();
+  await expect(page.getByTestId('users-table').locator('tbody tr')).toHaveCount(1);
+  await menu(page, USERS.managerB, 'Bernd Neumann', 'Konto entsperren');
+  await page.getByRole('dialog').getByRole('button', { name: 'Konto entsperren' }).click();
+  await expect.poll(async () => (await readDoc('registeredUsers/' + bernd)).disabled).toBe(false);
+  await logout(page);
+  await login(page, USERS.managerB);
+  expect(guard.errors).toEqual([]);
+});
+
+test('Erste Anmeldung trägt das Konto nach; ohne HR-Rechte ist die Seite gesperrt', async ({ page }) => {
+  const neu = { email: 'test.neu@niederwiesergroup.com', password: 'Test-1234', name: 'Nora Neu' };
+  const uid = await createUser(neu);
+  expect(await readDoc('registeredUsers/' + uid)).toBeNull();
+  await login(page, neu);
+  await expect.poll(async () => await readDoc('registeredUsers/' + uid)).not.toBeNull();
+  const entry = await readDoc('registeredUsers/' + uid);
+  expect([entry.email, entry.uid, Object.keys(entry).sort()]).toEqual([neu.email, uid, ['createdAt', 'email', 'uid']]);
+  await page.goto('/hr/benutzer');
+  await expect(page.getByTestId('hr-denied')).toBeVisible();
+});

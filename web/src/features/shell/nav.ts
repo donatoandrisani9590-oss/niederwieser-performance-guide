@@ -11,15 +11,16 @@ export function navEntries(t: Texts): NavEntry[] {
     { href: '/', label: t.nav.start, icon: 'home', roles: all, stage: 0, text: '' },
     { href: '/ich', label: t.nav.me, icon: 'user', roles: all, stage: 0, text: t.areas.me.text },
     { href: '/team', label: t.nav.team, icon: 'users', roles: ['hr', 'manager'], stage: 0, text: t.areas.team.text },
-    { href: '/hr', label: t.nav.hr, icon: 'building', roles: ['hr'], stage: 3, text: t.areas.hr.text },
-    { href: '/gehalt', label: t.nav.salary, icon: 'table', roles: ['hr'], stage: 3, text: t.areas.salary.text },
+    { href: '/hr', label: t.nav.hr, icon: 'building', roles: ['hr'], stage: 0, text: t.areas.hr.text },
+    { href: '/gehalt', label: t.nav.salary, icon: 'table', roles: ['hr'], stage: 0, text: t.areas.salary.text },
+    { href: '/ziele', label: t.nav.goals, icon: 'compare', roles: ['hr'], stage: 0, text: t.areas.goals.text },
     { href: '/wissen', label: t.nav.knowledge, icon: 'info', roles: all, stage: 0, text: t.areas.knowledge.text },
   ]
 }
 
 /** Namen der Unterseiten für den Wegweiser (Hauptseiten kommen aus navEntries). */
 export function pageTitles(t: Texts): Record<string, string> {
-  return { '/wissen/gps': t.knowledge.gps.title, '/wissen/stufen': t.knowledge.levels.title, '/wissen/kompetenzen': t.knowledge.competencies.title, '/wissen/ablauf': t.knowledge.cycle.title, '/ich/selbstreflexion': t.selfForm.name, '/team/selbst': t.reader.kinds.self, '/team/ziele': t.form.goalsName, '/team/beurteilung': t.form.reviewName }
+  return { '/wissen/gps': t.knowledge.gps.title, '/wissen/stufen': t.knowledge.levels.title, '/wissen/kompetenzen': t.knowledge.competencies.title, '/wissen/ablauf': t.knowledge.cycle.title, '/wissen/glossar': t.knowledge.glossary.title, '/ich/selbstreflexion': t.selfForm.name, '/hr/papierkorb': t.hr.trash.title, '/hr/zuordnung': t.hr.lines.title, '/hr/zugaenge': t.hr.access.title, '/hr/auswertungen': t.hr.stats.title, '/hr/sicherung': t.hr.backupPage.title, '/hr/versionen': t.hr.versions.title, '/hr/benutzer': t.hr.users.title, '/team/kalibrierung': t.cal.title, '/team/selbst': t.reader.kinds.self, '/team/ziele': t.form.goalsName, '/team/beurteilung': t.form.reviewName }
 }
 
 /** Der Menüpunkt, zu dem eine Adresse gehört (auch für Unterseiten). */
@@ -33,3 +34,7 @@ export function crumbs(entries: NavEntry[], titles: Record<string, string>, path
   if (!top || pathname === top.href) return []
   return [{ href: top.href, label: top.label }, { label: titles[pathname] || pathname.split('/').pop() || '' }]
 }
+
+/** Menüpunkte für ein Konto: nach Rolle; Gehaltsrunde und Ziel-Dashboard auch für Eingeladene. */
+export const entriesFor = (t: Texts, roles: Role[], invited: { salary: boolean; goals: boolean }): NavEntry[] =>
+  navEntries(t).filter((e) => e.roles.some((r) => roles.includes(r)) || (e.href === '/gehalt' && invited.salary) || (e.href === '/ziele' && invited.goals))

@@ -6,10 +6,13 @@ import { bonusPayout } from '@/domain/gps'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { goalRows } from '@/domain/progress'
+import { goalRows, measureRows } from '@/domain/progress'
 import { canWriteYear } from '@/domain/notes'
 import { useClosedYears } from '@/data/notes'
 import { InternalNote } from './InternalNote'
+import { CompetencyRating } from './LevelGuide'
+import { LastYear } from './LastYear'
+import { SelfPeek, type PeekRating } from './SelfPeek'
 import { useAuth } from '@/features/auth/auth'
 import { formTexts } from '@/content/formTexts'
 import { saveDocument } from '@/data/documents'
@@ -46,7 +49,9 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
   const [ask, setAsk] = useState<null | 'blocked' | 'complete' | 'reopen' | 'leave' | 'replace'>(null)
-  const [linked, setLinked] = useState<{ agreement?: AppraisalDoc; self?: AppraisalDoc } | null>(null)
+  const [linked, setLinked] = useState<{ agreement?: AppraisalDoc; self?: AppraisalDoc; prev?: AppraisalDoc } | null>(null)
+  const [showPrev, setShowPrev] = useState(true)
+  const [peek, setPeek] = useState(false)
   const [taken, setTaken] = useState(false)
   const autoApplied = useRef(false)
   useDirtyGuard(dirty)
@@ -61,7 +66,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     fetchMemberDocs(initial.employee.id).then((docs) => {
       if (!alive) return
       const st = memberStatus(initial.employee, year, docs)
-      setLinked({ agreement: st.goalsForReview, self: st.selfDigital })
+      setLinked({ agreement: st.goalsForReview, self: st.selfDigital, prev: memberStatus(initial.employee, String(Number(year) - 1), docs).reviewDigital })
     }).catch(() => { if (alive) setLinked({}) })
     return () => { alive = false }
   }, [initial.employee, year])
@@ -130,26 +135,38 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const bonus = bonusPayout(s.goals, s.formData.plannedBonus)
   const eur = (v: number) => `${Math.round(v).toLocaleString(locale())} €`
   const selfWish = String(((linked?.self?.formData || {}) as Record<string, unknown>).wishesNextYear || '').trim()
+  // Vorjahr: die Beurteilung des Jahres davor, nur zum Nachlesen neben den Feldern
+  const prevYear = String(Number(year) - 1)
+  const prev = showPrev ? linked?.prev : undefined
+  const prevFd = ((prev?.formData || {}) as Record<string, unknown>)
+  const map = (v: unknown) => ((v && typeof v === 'object' ? v : {}) as Record<string, unknown>)
+  const prevTag = t.form.lastYear.tag(prevYear)
+  const prevMeasures = prev ? measureRows(prev) : []
+  const prevCareer = (Array.isArray(prev?.careerChecks) ? (prev.careerChecks as unknown[]) : []).map((on, i) => (on ? labels.careerOptions[i] : null)).filter((x): x is string => !!x)
+  const agreedDev = ((linked?.agreement && Array.isArray(linked.agreement.devGoals) ? linked.agreement.devGoals : []) as Record<string, unknown>[]).filter((d) => d && String(d.name || '').trim())
+  const selfFd = ((linked?.self?.formData || {}) as Record<string, unknown>)
+  const selfGoals = ((linked?.self && Array.isArray(linked.self.goals) ? linked.self.goals : []) as Record<string, unknown>[]).filter((g) => g && String(g.name || '').trim())
+  const peekRatings: PeekRating[] = !linked?.self ? [] : ([['core', 'selfCoreScores', 'selfCoreComments', t.gps.coreNames], ['lead', 'selfLeaderScores', 'selfLeaderComments', t.gps.leadNames]] as const).flatMap(([key, sc, co, names]) =>
+    s[key].map((c, i) => ({ name: names[i], rating: Number(selfScores(sc)[c.id]) || 0, comment: String(selfComments(co)[c.id] || '').trim(), anchor: labels.anchors[c.id as keyof typeof labels.anchors]?.[(Number(selfScores(sc)[c.id]) || 0) - 1] || '' })).filter((c) => c.rating > 0 && (key === 'core' || !!linked.self?.isManager || s.isLeader)))
+
   const competencies = (key: 'core' | 'lead', names: string[]) => (
     <ol className="divide-y divide-line" data-testid={`comp-${key}`}>
       {s[key].map((c, i) => {
         const self = Number(selfScores(key === 'core' ? 'selfCoreScores' : 'selfLeaderScores')[c.id]) || 0
         const selfNote = String(selfComments(key === 'core' ? 'selfCoreComments' : 'selfLeaderComments')[c.id] || '').trim()
+        const last = prev ? Number(map(key === 'core' ? prev.coreScores : prev.leaderScores)[c.id]) || 0 : 0
+        const lastNote = prev ? String(map(key === 'core' ? prev.coreComments : prev.leaderComments)[c.id] || '').trim() : ''
         return (
           <li key={c.id} data-comp={c.id} className="py-4 first:pt-0 last:pb-0">
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <div className="min-w-0">
-                <div className="text-sm font-semibold text-ink">{names[i]}</div>
-                <p className="mt-0.5 text-sm text-ink-60" data-testid="anchor">{labels.anchors[c.id as keyof typeof labels.anchors]?.[c.rating - 1] || ''}</p>
-              </div>
-              <LevelPicker label={r.rating(names[i])} value={c.rating} onChange={(n) => rate(key, i, { rating: n })} />
-            </div>
-            {self > 0 && (
+            <CompetencyRating group={key} index={i} name={names[i]} anchors={labels.anchors[c.id as keyof typeof labels.anchors]} value={c.rating} onChange={(n) => rate(key, i, { rating: n })}
+              pickerLabel={r.rating(names[i])} self={self} last={last} lastLabel={t.form.lastYear.marker} />
+            {self > 0 && selfNote && (
               <p className="mt-2 inline-flex flex-wrap items-center gap-2 text-sm text-ink-60" data-testid="self-rating">
                 <Chip tone="brand">{r.self.label}: {self}</Chip>{selfNote && <span className="min-w-0">„{selfNote}“</span>}
               </p>
             )}
             {self > 0 && Math.abs(c.rating - self) >= 2 && <p className="mt-1 text-xs text-warn" data-testid="deviation">{f.deviation(Math.abs(c.rating - self))}</p>}
+            {last > 0 && <LastYear label={`${prevTag}: ${t.form.lastYear.level(last)}`} text={lastNote} testid="last-comp">{!lastNote && <span className="sr-only">{names[i]}</span>}</LastYear>}
             <Field className="mt-2" label={r.comment} optional={f.fields.optional} rows={2} value={c.comment} onChange={(v) => rate(key, i, { comment: v })} />
           </li>
         )
@@ -193,6 +210,14 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       <PageHeader title={f.reviewTitle(year)} meta={<><span className="font-medium text-ink">{who}</span>{ctx.employee.position && <><span aria-hidden>·</span><span>{ctx.employee.position}</span></>}</>} actions={<StatusChip status={ctx.existing?.status as string | undefined} />} />
       {locked && <div role="status" data-testid="year-locked" className="mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-white px-3 py-2.5 text-sm text-ink"><Icon name="lock" size={16} className="mt-0.5 shrink-0" /><span><span className="font-semibold">{f.locked.title(year)}.</span> {f.locked.text}</span></div>}
 
+      {(linked?.self || linked?.prev) && (
+        <div className="no-print mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-card border border-line bg-white px-3 py-2 shadow-card" data-testid="context-bar">
+          {linked.self && <Button size="sm" icon="panel-right" aria-pressed={peek} onClick={() => setPeek((v) => !v)}>{t.form.selfPeek.open}</Button>}
+          {linked.prev && <Toggle checked={showPrev} onChange={setShowPrev} label={t.form.lastYear.toggle(prevYear)} />}
+        </div>
+      )}
+      {peek && linked?.self && <SelfPeek doc={linked.self} name={who} ratings={peekRatings} onClose={() => setPeek(false)} />}
+
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
         <div className="min-w-0">
           <StepFlow steps={[f.sections.talk, f.sections.goals, r.sections.comps, r.sections.strengths, r.sections.career, r.sections.feedback]}>
@@ -222,6 +247,12 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
               </div>
             )}
             <GoalsEditor goals={s.goals} onChange={(goals) => change({ goals })} withAchievement />
+            {selfGoals.length > 0 && (
+              <div className="mt-3 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2 text-sm" data-testid="self-goals">
+                <div className="text-xs font-semibold text-nw-blue">{t.form.selfPeek.goalsInline}</div>
+                <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-ink">{selfGoals.map((g, i) => <li key={i}>{String(g.name)}: <span className="font-semibold tnum">{String(g.achievement ?? 0)} %</span></li>)}</ul>
+              </div>
+            )}
             {suggestions.length > 0 && (
               <ul className="mt-3 space-y-2" data-testid="goal-suggestions">
                 {suggestions.map((x) => (
@@ -264,11 +295,32 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
 
           <Section n={4} title={r.sections.strengths} testid="sec-strengths">
             <div className="grid gap-3">
-              <Field label={labels.strengthsProfessional} rows={3} value={s.formData.strengths1} onChange={(v) => fd({ strengths1: v })} />
-              <Field label={labels.strengthsPersonal} rows={3} value={s.formData.strengths2} onChange={(v) => fd({ strengths2: v })} />
+              <div>
+                <Field label={labels.strengthsProfessional} rows={3} value={s.formData.strengths1} onChange={(v) => fd({ strengths1: v })} />
+                {String(selfFd.strengths1 || '').trim() && <LastYear label={t.form.selfPeek.strengthsInline} text={selfFd.strengths1} testid="self-strength" />}
+                {prev && <LastYear label={prevTag} text={prevFd.strengths1} />}
+              </div>
+              <div>
+                <Field label={labels.strengthsPersonal} rows={3} value={s.formData.strengths2} onChange={(v) => fd({ strengths2: v })} />
+                {String(selfFd.strengths2 || '').trim() && <LastYear label={t.form.selfPeek.strengthsInline} text={selfFd.strengths2} testid="self-strength" />}
+                {prev && <LastYear label={prevTag} text={prevFd.strengths2} />}
+              </div>
             </div>
             <h3 className="mb-1 mt-5 text-sm font-semibold text-nw-blue">{r.measure.title}</h3>
             <p className="mb-3 text-sm text-ink-60">{labels.devIntro}</p>
+            {[String(selfFd.development1 || '').trim(), String(selfFd.development2 || '').trim()].filter(Boolean).length > 0 && (
+              <div className="mb-3"><LastYear label={`${t.form.selfPeek.strengthsInline}: ${t.form.selfPeek.development}`} text={[String(selfFd.development1 || '').trim(), String(selfFd.development2 || '').trim()].filter(Boolean).join('\n')} testid="self-development" /></div>
+            )}
+            {showPrev && agreedDev.length > 0 && (
+              <div className="mb-3"><LastYear label={t.form.lastYear.devGoals(year)} testid="agreed-dev">
+                <ul className="mt-1 grid gap-1 text-ink">{agreedDev.map((d, i) => <li key={i}><span className="font-medium">{String(d.name)}</span>{String(d.target || '').trim() && <span className="text-ink-60"> · {String(d.target)}</span>}{day(d.deadline) && <span className="text-ink-60"> · {t.form.lastYear.until(day(d.deadline))}</span>}</li>)}</ul>
+              </LastYear></div>
+            )}
+            {prevMeasures.length > 0 && (
+              <div className="mb-3"><LastYear label={`${prevTag}: ${t.form.lastYear.measures}`} testid="last-measures">
+                <ul className="mt-1 grid gap-1 text-ink">{prevMeasures.map((m) => <li key={m.key} className="flex flex-wrap items-center gap-x-2 gap-y-0.5"><span className="font-medium">{m.measure}</span>{m.responsible && <span className="text-ink-60">· {m.responsible}</span>}{day(m.deadline) && <span className="text-ink-60">· {t.form.lastYear.until(day(m.deadline))}</span>}<Chip tone={m.info.state === 'done' ? 'ok' : m.info.state === 'dropped' ? 'neutral' : m.info.state === 'in_progress' ? 'brand' : 'warn'}>{t.progress.states[m.info.state]}</Chip></li>)}</ul>
+              </LastYear></div>
+            )}
             <ol className="space-y-3" data-testid="measures">
               {s.devPlan.map((d, i) => (
                 <li key={d.id} className="rounded-lg border border-line p-3">
@@ -299,6 +351,11 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
               ))}
             </ul>
             <Field className="mt-3" label={labels.comments} rows={2} value={s.formData.careerComment} onChange={(v) => fd({ careerComment: v })} />
+            {prev && (prevCareer.length > 0 || String(prevFd.careerComment || '').trim()) && (
+              <LastYear label={`${prevTag}: ${t.form.lastYear.career}`} text={prevFd.careerComment} testid="last-career">
+                {prevCareer.length > 0 && <ul className="mt-1 flex flex-wrap gap-1.5">{prevCareer.map((c) => <li key={c}><Chip tone="neutral">{c}</Chip></li>)}</ul>}
+              </LastYear>
+            )}
             {selfWish && selfWish !== String(s.formData.wishesNextYear || '') && (
               <div className="mt-3 flex flex-wrap items-start justify-between gap-2 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2 text-sm" data-testid="self-wish">
                 <span className="min-w-0 text-ink"><span className="font-medium">{f.wishes.fromSelf}:</span> <span className="whitespace-pre-wrap">{selfWish}</span></span>
@@ -306,6 +363,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
               </div>
             )}
             <Field className="mt-3" label={f.wishes.label} optional={f.fields.optional} rows={2} value={String(s.formData.wishesNextYear || '')} onChange={(v) => fd({ wishesNextYear: v })} />
+            {prev && <LastYear label={`${prevTag}: ${t.form.lastYear.wishes}`} text={prevFd.wishesNextYear} />}
           </Section>
 
           <Section n={6} title={r.sections.feedback} hint={labels.feedbackIntro} testid="sec-feedback">

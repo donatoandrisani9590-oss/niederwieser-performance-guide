@@ -190,6 +190,9 @@ export const en: Texts = {
     readOnly: 'This shows the status. You fill in the self-reflection here. For now you open older documents in the current app; both show the same data.',
   },
   form: {
+    lastYear: { toggle: (y: string) => `Show previous year ${y}`, tag: (y: string) => `Review ${y}`, level: (n: number) => `Level ${n}`, marker: 'Previous year', measures: 'Measures agreed back then', devGoals: (y: string) => `Development goals from the goal agreement ${y}`, career: 'Career perspective', wishes: 'Wishes', more: 'Show more', less: 'Show less', until: (d: string) => `by ${d}` },
+    levelGuide: { open: 'Levels explained', close: 'Close explanation', level: (n: number) => `Level ${n}`, choose: (n: number) => `Choose level ${n}`, chosen: 'Selected', self: 'Self-assessment', examples: 'Everyday examples', hint: 'Click to choose this level', loading: 'Loading description …' },
+    selfPeek: { open: 'Show self-reflection alongside', title: 'Self-reflection', lead: (name: string) => `This is how ${name} sees their own year. The form stays editable next to it.`, close: 'Close self-reflection', draft: 'Draft, not submitted yet', sent: (d: string) => `Submitted on ${d}`, goals: 'Goals', achieved: 'Achievement', comps: 'Competencies', strengths: 'Strengths and development', development: 'Development areas', career: 'Career and wishes', wishes: 'Wishes for next year', feedback: 'Feedback', empty: 'Nothing was entered here.', goalsInline: 'Self-assessment of the goals', strengthsInline: 'From the self-reflection' },
     flow: { label: 'Form view', all: 'All on one page', steps: 'Step by step', count: (x: number, n: number) => `Step ${x} of ${n}`, back: 'Back', next: 'Next' },
     note: { title: 'Internal note', lead: 'Only you see this note. It is not part of the appraisal, is not shared with the employee and is not printed.', later: 'Available once the form has been saved for the first time.', unavailable: 'The internal note is not enabled yet (database rules).', save: 'Save note', saved: 'Note saved', failed: 'The note could not be saved.', savedOn: (d: string) => `Last saved on ${d}` },
     locked: { title: (y: string) => `The year ${y} is closed`, text: 'HR has closed this appraisal year. The form can be viewed but no longer changed. Contact HR if something needs to be corrected.', blocked: (y: string) => `The year ${y} is closed. Nothing was saved.` },
@@ -247,7 +250,7 @@ export const en: Texts = {
     submittedAt: (when: string) => `Submitted on ${when}. You can change it and submit again.`,
     sent: 'Self-reflection submitted. Your manager can see it now.', sentTo: (mail: string) => `Self-reflection submitted for ${mail}.`,
     sections: { about: 'Details', goals: 'Goals', comps: 'Competencies', strengths: 'Strengths and development areas', career: 'Career and wishes', feedback: 'Feedback' },
-    hints: { goals: 'How far did you achieve your goals?', comps: 'Which description fits your year best? Level 3 is the standard.' },
+    hints: { goals: 'How far did you achieve your goals?', career: 'Where would you like to develop? Several answers are possible.', comps: 'Which description fits your year best? Level 3 is the standard.' },
     noGoals: 'No goals were agreed for this year', managerEmail: 'Your manager’s email address', managerEmailHint: 'This makes sure your self-reflection reaches the right person.',
     take: {
       has: (n: number) => (n === 1 ? 'Your goal agreement contains 1 goal.' : `Your goal agreement contains ${n} goals.`), button: 'Take over goals',

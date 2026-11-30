@@ -118,6 +118,19 @@ Alles ist ergänzend und optional. Geschrieben wird nur von der neuen App. Fehlt
 - Mit der Sicherung geprüft: 187 Unterlagen, in keiner sind die neuen Felder vorhanden, und jede Auswertung der neuen
   Felder liefert dort „nichts eingetragen“.
 
+## Hilfen in den Bögen (30.11.2026, nur Anzeige, keine neuen Felder)
+
+- **Stufen erklärt:** Beim Überfahren oder mit der Tastatur zeigt jede Stufe 1 bis 5 ihre Beschreibung. „Stufen
+  erklärt“ klappt Definition und alle fünf Stufen mit Beispielen auf; ein Klick wählt die Stufe. Leitfaden Büro oder
+  Produktion umschaltbar. Gilt in Beurteilung und Selbstreflexion. Texte wie auf der Seite „Kompetenzen“.
+- **Selbstreflexion danebenlegen:** Leiste am rechten Rand mit der ganzen Selbstreflexion; der Bogen bleibt
+  bedienbar. Zusätzlich an den Feldern: Selbsteinschätzung der Ziele, eigene Stärken und Entwicklungsfelder.
+- **Vorjahr je Feld:** Unter Kompetenz, Stärken, Karriere und Wünschen steht, was im Jahr davor dort stand; dazu die
+  damals vereinbarten Maßnahmen mit ihrem Stand und die Entwicklungsziele aus der Zielvereinbarung. Abschaltbar.
+  In der Selbstreflexion dasselbe mit der eigenen Selbstreflexion des Vorjahres.
+- **Selbstreflexion vorbelegt:** Name aus dem Konto, Führungskraft aus der letzten Zielvereinbarung, vereinbarte
+  Ziele stehen bei einem neuen Bogen gleich drin. Gespeichert wird in derselben Form wie bisher.
+
 ## Was die Prüfungen heute belegen
 
 - Gleicher Platz: 187 Unterlagen der Sicherung, 7.040 Felder der Team-Übersicht, 0 Abweichungen zur bisherigen App.

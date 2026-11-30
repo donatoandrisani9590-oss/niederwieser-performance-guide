@@ -190,6 +190,9 @@ export const it: Texts = {
     readOnly: 'Qui vedi lo stato. L’autovalutazione la compili qui. I documenti precedenti puoi per ora aprirli nell’app attuale; entrambe mostrano gli stessi dati.',
   },
   form: {
+    lastYear: { toggle: (y: string) => `Mostra l’anno precedente ${y}`, tag: (y: string) => `Valutazione ${y}`, level: (n: number) => `Livello ${n}`, marker: 'Anno precedente', measures: 'Misure concordate allora', devGoals: (y: string) => `Obiettivi di sviluppo dall’accordo ${y}`, career: 'Prospettiva di carriera', wishes: 'Desideri', more: 'Mostra di più', less: 'Mostra meno', until: (d: string) => `entro il ${d}` },
+    levelGuide: { open: 'Livelli spiegati', close: 'Chiudi spiegazione', level: (n: number) => `Livello ${n}`, choose: (n: number) => `Scegli il livello ${n}`, chosen: 'Scelto', self: 'Autovalutazione', examples: 'Esempi quotidiani', hint: 'Clic per scegliere questo livello', loading: 'Caricamento della descrizione …' },
+    selfPeek: { open: 'Affianca l’autovalutazione', title: 'Autovalutazione', lead: (name: string) => `Così ${name} vede il proprio anno. Il modulo resta modificabile accanto.`, close: 'Chiudi autovalutazione', draft: 'Bozza, non ancora inviata', sent: (d: string) => `Inviata il ${d}`, goals: 'Obiettivi', achieved: 'Raggiungimento', comps: 'Competenze', strengths: 'Punti di forza e sviluppo', development: 'Aree di sviluppo', career: 'Carriera e desideri', wishes: 'Desideri per il prossimo anno', feedback: 'Feedback', empty: 'Qui non è stato inserito nulla.', goalsInline: 'Autovalutazione degli obiettivi', strengthsInline: 'Dall’autovalutazione' },
     flow: { label: 'Vista del modulo', all: 'Tutto in una pagina', steps: 'Passo dopo passo', count: (x: number, n: number) => `Passo ${x} di ${n}`, back: 'Indietro', next: 'Avanti' },
     note: { title: 'Nota interna', lead: 'Solo tu vedi questa nota. Non fa parte della valutazione, non viene condivisa con il collaboratore e non viene stampata.', later: 'Disponibile dopo il primo salvataggio del modulo.', unavailable: 'La nota interna non è ancora attiva (regole del database).', save: 'Salva nota', saved: 'Nota salvata', failed: 'Non è stato possibile salvare la nota.', savedOn: (d: string) => `Ultimo salvataggio il ${d}` },
     locked: { title: (y: string) => `L’anno ${y} è chiuso`, text: 'HR ha chiuso questo anno di valutazione. Il modulo si può consultare ma non più modificare. Rivolgiti a HR se va corretto qualcosa.', blocked: (y: string) => `L’anno ${y} è chiuso. Non è stato salvato nulla.` },
@@ -247,7 +250,7 @@ export const it: Texts = {
     submittedAt: (when: string) => `Inviata il ${when}. Puoi modificarla e inviarla di nuovo.`,
     sent: 'Autovalutazione inviata. Ora il tuo responsabile la vede.', sentTo: (mail: string) => `Autovalutazione inviata per ${mail}.`,
     sections: { about: 'Dati', goals: 'Obiettivi', comps: 'Competenze', strengths: 'Punti di forza e aree di sviluppo', career: 'Carriera e desideri', feedback: 'Feedback' },
-    hints: { goals: 'In che misura hai raggiunto i tuoi obiettivi?', comps: 'Quale descrizione corrisponde meglio al tuo anno? Il livello 3 è lo standard.' },
+    hints: { goals: 'In che misura hai raggiunto i tuoi obiettivi?', career: 'In quale direzione vuoi svilupparti? Sono possibili più risposte.', comps: 'Quale descrizione corrisponde meglio al tuo anno? Il livello 3 è lo standard.' },
     noGoals: 'Per quest’anno non sono stati concordati obiettivi', managerEmail: 'Indirizzo e-mail del tuo responsabile', managerEmailHint: 'Così la tua autovalutazione arriva alla persona giusta.',
     take: {
       has: (n: number) => (n === 1 ? 'Il tuo accordo contiene 1 obiettivo.' : `Il tuo accordo contiene ${n} obiettivi.`), button: 'Riprendi gli obiettivi',

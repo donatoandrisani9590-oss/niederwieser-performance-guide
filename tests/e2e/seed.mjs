@@ -133,6 +133,8 @@ export async function seed() {
   await base('ap-clara-self', clara, uidA, 'self_assessment', 'completed', {
     isSelfAssessment: true, selfCoreScores: CORE, selfCoreComments: { fach: 'Ich kenne mich gut aus' }, selfLeaderScores: null,
     selfLeaderComments: null, pendingForEmail: null, pendingStatus: null, submittedAt: iso(`${YEAR}-11-10`),
+    goals: [{ id: 1, name: 'Lieferantenbasis erweitern', weight: 100, achievement: 105 }],
+    formData: { employee: clara.name, strengths1: 'Verhandeln unter Zeitdruck', development1: 'Englisch in Verhandlungen', wishesNextYear: 'Mehr Verantwortung im Einkauf' },
   });
   await base('ap-david-draft', david, uidA, 'review', 'draft', {
     isManager: true, includeLeadership: true, noGoalsMode: false, isAutoSave: true,
@@ -170,7 +172,9 @@ export async function seed() {
     goals: [{ id: 1, name: 'Rahmenverträge neu verhandeln', weight: 100, achievement: 95 }],
     coreScores: CORE, wasScore: 95, wieCoreScore: 3.4, gpsScore: 3.2, finalGPS: 3.2,
     createdAt: iso(`${PREV_YEAR}-11-01`), updatedAt: iso(`${PREV_YEAR}-11-20`),
-    formData: { employee: clara.name, position: clara.position, manager: 'Anna Testleiterin', date: `${PREV_YEAR}-11-20` }, versionHistory: [],
+    coreComments: { fach: 'Kennt die Warengruppen sehr gut' }, careerChecks: [false, true],
+    devPlan: [{ id: 1, measure: 'Verhandlungstraining', responsible: 'Anna Testleiterin', deadline: `${YEAR}-06-30` }],
+    formData: { employee: clara.name, position: clara.position, manager: 'Anna Testleiterin', date: `${PREV_YEAR}-11-20`, strengths1: 'Marktkenntnis', wishesNextYear: 'Projektleitung übernehmen' }, versionHistory: [],
   });
   // David: Selbstreflexion ausgefüllt, aber nie abgeschickt (Entwurf per Auto-Save) – Fall aus den Echtdaten
   await base('ap-david-self-draft', david, uidA, 'self_assessment', 'draft', {

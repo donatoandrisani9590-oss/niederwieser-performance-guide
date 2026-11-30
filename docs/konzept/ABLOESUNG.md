@@ -57,6 +57,7 @@ geschrieben wird. Ein Browser-Test belegt: Mit Sperre ändert sich in keiner Sam
 | Datenbankregeln einspielen | Auftraggeber (ich habe keinen Zugriff auf die Produktion) |
 | Autorisierte Domain in Firebase eintragen | Auftraggeber |
 | Pilot-Personen benennen; Betriebsrat und Datenschutz informieren | Auftraggeber |
+| Jede Person bestätigt einmal ihre E-Mail-Adresse (sonst bleibt „Mein Bereich“ ohne Ziele und Beurteilungen) | alle, beim ersten Besuch; der Hinweis mit Knopf steht in „Mein Bereich“ |
 | Dateispeicher (PDF über 500 KB) einmal mit echter Datei prüfen | im Pilot; im Teststand gibt es keinen Dateispeicher |
 
 ## Server-Teil (Etappe 4)

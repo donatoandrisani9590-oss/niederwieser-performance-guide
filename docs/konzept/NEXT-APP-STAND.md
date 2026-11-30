@@ -54,6 +54,8 @@ nicht gebaut.
 | neu | Team | Akte je Person | fertig | `/team/akte`: je Jahr Stand von Selbstreflexion, Beurteilung (GPS, Gespräch, Freigabe) und Zielvereinbarungen, Zwischenstand, Berichtslinie mit Verlauf. Nur lesen, keine neuen Daten |
 | neu | HR | Zentrales Protokoll | fertig | `/hr/protokoll`: letzte 500 Einträge, Suche und Bereich. Nur lesen |
 | neu | Rahmen | Suche (Strg K) | fertig | Seiten, Personen (Führungskraft: eigenes Team, HR: alle) und Fachbegriffe. Nur lesen |
+| neu | Rahmen | Geschäftsjahr-Leiste, Sprachwahl mit Flagge | fertig | Mein Team: Jahr groß und mit Erklärung; Mein Bereich: ein Geschäftsjahr zur Zeit, jedes neue Jahr kommt von selbst dazu. Sprachwahl oben neben der Suche |
+| neu | Team | Sammel-Einladung zur Selbstreflexion | fertig | je Person ein Outlook-Entwurf mit persönlichem Link; schreibt nichts |
 
 Zusätzlich in der neuen App, in der bisherigen nur hinter Schaltern: „Mein Bereich“ mit eigener Lese-Ansicht,
 „Gelesen und besprochen“, Selbstreflexion direkt am Mitarbeiter-Eintrag.
@@ -125,6 +127,16 @@ Alles ist ergänzend und optional. Geschrieben wird nur von der neuen App. Fehlt
   der bisherigen App am selben Platz und mit demselben Ergebnis (Browser-Tests).
 
 ## Auffälligkeiten in den Daten (nur Zahlen, nichts verändert)
+
+- **E-Mail-Adressen sind nicht bestätigt:** In der Sicherung trägt keines der 143 Konten eine bestätigte Adresse
+  (31 ausdrücklich unbestätigt, 112 ohne Angabe). „Mein Bereich“ zeigt Ziele und freigegebene Beurteilungen aus dem
+  Mitarbeiter-Eintrag erst nach der Bestätigung (Schutz: sonst sähe ein fremdes Konto mit derselben Adresse sie).
+  Die Seite sagt das jetzt deutlich und bietet die Bestätigungs-Mail an. Für den Start heißt das: Jede Person
+  bestätigt einmal ihre Adresse.
+- 3 von 83 Selbstreflexionen sind selbst begonnene Entwürfe ohne Anlagedatum (Januar 2026, Jahres-Eintrag 2026).
+  Die neue App ordnet sie nach dem Datum im Bogen dem Geschäftsjahr 2025 zu (`selfCycleYear`); sonst würden sie als
+  die Selbstreflexion 2026 weitergeführt. An den Unterlagen wird nichts geändert. Sie haben keinen
+  Mitarbeiter-Eintrag und stehen in keiner Team-Übersicht.
 
 - 1 von 47 abgeschlossenen Beurteilungen trägt einen gespeicherten GPS, der von der heutigen Rechnung abweicht. Beim
   nächsten Speichern (in jeder der beiden Apps) würde er neu berechnet.

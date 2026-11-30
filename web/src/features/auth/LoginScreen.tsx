@@ -5,12 +5,14 @@ import { useAuth } from '@/features/auth/auth'
 import { LoginForm } from '@/features/auth/LoginForm'
 import { LangSwitch } from '@/features/common/LangSwitch'
 import { useTexts } from '@/i18n'
+import { useLocalTitle } from '@/features/common/useLocalTitle'
 import { IS_LIVE } from '@/data/firebase'
 import { Tag } from '@/ui/components/Badge'
 
 // Anmeldung: links Marke und ein Satz Nutzen, rechts das Formular. Am Handy untereinander.
 export function LoginScreen() {
   const t = useTexts()
+  useLocalTitle(t.login.title)
   const { user } = useAuth()
   const router = useRouter()
   useEffect(() => { if (user) router.replace('/') }, [user, router])

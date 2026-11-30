@@ -184,6 +184,7 @@ test('Sprache: Italienisch und Englisch auf allen Seiten, die Wahl bleibt gemerk
   await sw.getByRole('button', { name: 'Sprache: Deutsch' }).click();
   await sw.getByRole('menuitemradio', { name: 'Italiano' }).click();
   await expect(sw.getByRole('button', { name: 'Lingua: Italiano' })).toHaveText('IT');
+  await expect(page).toHaveTitle(/^Accedi · /); // auch der Titel im Browser-Reiter folgt der Sprache
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Accedi');
   await expect(page.locator('html')).toHaveAttribute('lang', 'it');
   await page.getByLabel('Indirizzo e-mail').fill(USERS.managerA.email);
@@ -245,4 +246,16 @@ test('Wissen: Glossar erklärt die Fachbegriffe im Wortlaut der bisherigen App, 
   expect(await axe(page)).toEqual([]);
   await page.getByLabel('Begriff suchen').fill('gibtesnicht');
   await expect(page.getByText('Kein Begriff gefunden.')).toBeVisible();
+});
+
+test('Dunkelmodus des Browsers: die App bleibt hell und im NW-Blau, statt umgefärbt zu werden', async ({ browser }) => {
+  const context = await browser.newContext({ baseURL: 'http://127.0.0.1:5174', colorScheme: 'dark' });
+  const page = await context.newPage();
+  await page.goto('/anmelden');
+  await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'only light');
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toMatch(/^(only light|light only)$/);
+  // Überschrift im NW-Blau (#243186), Formularfläche weiß
+  expect(await page.getByRole('heading', { level: 1 }).evaluate((el) => getComputedStyle(el).color)).toBe('rgb(36, 49, 134)');
+  expect(await page.locator('main').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)');
+  await context.close();
 });

@@ -5,6 +5,7 @@ import type { User } from 'firebase/auth'
 import { useAuth } from '@/features/auth/auth'
 import { formTexts } from '@/content/formTexts'
 import { loadSelfContext, saveSelf, type SelfContext } from '@/data/selfDoc'
+import { useClosedYears } from '@/data/notes'
 import type { DevMeasure } from '@/domain/documents'
 import { isCompanyEmail } from '@/domain/roles'
 import { currentCycleYear } from '@/domain/placement'
@@ -55,6 +56,10 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
 
   const year = currentCycleYear()
   const owner = { mode: ctx.mode, member: ctx.member, user }
+  // Abgeschlossenes Jahr: ansehen ja, ändern nein. Über den Link ohne Konto ist die Sperre nicht lesbar; dort gilt sie nicht.
+  const locked = useClosedYears(guest ? undefined : user.uid).years.includes(year)
+  const lockedRef = useRef(locked)
+  useEffect(() => { lockedRef.current = locked })
   const submitted = submittedAt !== null
   const scores = selfScores(s)
   const change = (patch: Partial<SelfState>) => { setS((old) => ({ ...old, ...patch })); setDirty(true) }
@@ -68,6 +73,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
   useEffect(() => { latest.current = { s, docId, dirty, saving, submitted } })
 
   async function write(next: 'draft' | 'completed', auto = false): Promise<boolean> {
+    if (lockedRef.current) { if (!auto) toast(f.locked.blocked(year), 'error'); return false }
     const cur = latest.current
     if (cur.saving) return false
     setSaving(true); latest.current.saving = true
@@ -152,6 +158,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
   return (
     <>
       <PageHeader title={sf.title(year)} meta={sf.lead} actions={<StatusChip status={status} />} />
+      {locked && <div role="status" data-testid="year-locked" className="mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-white px-3 py-2.5 text-sm text-ink"><Icon name="lock" size={16} className="mt-0.5 shrink-0" /><span><span className="font-semibold">{f.locked.title(year)}.</span> {f.locked.text}</span></div>}
       {submitted && (
         <div role="status" data-testid="self-submitted" className="mb-5 flex gap-3 rounded-card border border-nw-blue-25 bg-nw-blue-06 px-4 py-3.5 text-sm text-ink">
           <Icon name="check-circle" size={18} className="mt-0.5 shrink-0 text-nw-blue" />{sf.submittedAt(day(submittedAt))}

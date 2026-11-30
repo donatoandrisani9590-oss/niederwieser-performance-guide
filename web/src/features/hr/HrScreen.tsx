@@ -108,6 +108,7 @@ export function HrScreen() {
           <>
             <div className="mb-4 flex flex-wrap items-center justify-end gap-2" data-testid="hr-tools">
               <Link href="/hr/auswertungen" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{h.stats.open}</Link>
+              <Link href="/hr/zugaenge" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{h.access.open}</Link>
               <Link href="/hr/benutzer" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{h.users.open}</Link>
               <Link href="/hr/zuordnung" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{h.lines.open}</Link>
               <Link href="/hr/versionen" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{h.versions.open}</Link>

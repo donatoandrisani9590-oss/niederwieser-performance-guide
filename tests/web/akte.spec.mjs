@@ -49,6 +49,7 @@ test('Akte: fremdes Team gesperrt; HR sieht jede Person; am Handy ohne Querlauf'
   await page.goto('/team/akte?m=tm-clara');
   await expect(page.getByTestId('file-blocked')).toContainText('Dieser Mitarbeiter gehört nicht zu deinem Team.', { timeout: 15000 });
   await page.getByRole('button', { name: 'Abmelden' }).click();
+  await expect(page).toHaveURL(/\/anmelden$/);
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, USERS.hr);
   await page.goto('/team/akte?m=tm-clara');

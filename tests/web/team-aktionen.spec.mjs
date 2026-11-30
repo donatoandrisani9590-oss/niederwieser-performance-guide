@@ -264,6 +264,7 @@ test('Sammel-Einladung: je Person ein fertiger Entwurf in Outlook mit persönlic
 
   // Bernd: Frieda hat ihre Beurteilung schon, niemand ist einzuladen, der Knopf fehlt
   await page.getByRole('button', { name: 'Abmelden' }).click();
+  await expect(page).toHaveURL(/\/anmelden$/);
   await openTeam(page, USERS.managerB);
   await expect(page.getByTestId('bulk-invite-open')).toHaveCount(0);
 });

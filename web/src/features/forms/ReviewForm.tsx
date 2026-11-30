@@ -26,7 +26,7 @@ import { Toggle } from '@/ui/components/Field'
 import { Icon } from '@/ui/components/Icon'
 import { PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
 import { useUiStore } from '@/state/uiStore'
-import { Confirm, Field, FormBar, FormNotice, GoalsEditor, LevelPicker, Section, StatusChip, gapTexts, useDirtyGuard } from './parts'
+import { Confirm, Field, FormBar, FormNotice, GoalsEditor, LevelPicker, Section, StatusChip, gapTexts, useDirtyGuard, StepFlow } from './parts'
 import { useFormContext } from './useFormContext'
 
 // Beurteilung: Ziele mit Erreichung (WAS), Kompetenzen (WIE), Ergebnis, Stärken, Karriere, Feedback.
@@ -195,6 +195,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
         <div className="min-w-0">
+          <StepFlow steps={[f.sections.talk, f.sections.goals, r.sections.comps, r.sections.strengths, r.sections.career, r.sections.feedback]}>
           <Section n={1} title={f.sections.talk} testid="sec-talk">
             <div className="grid gap-3 md:grid-cols-2">
               <Field label={f.fields.employee} value={s.formData.employee} onChange={(v) => fd({ employee: v })} />
@@ -318,6 +319,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
               </div>
             </div>
           </Section>
+          </StepFlow>
           <InternalNote appraisalId={ctx.appraisalId} employeeId={String(ctx.employee.id || '')} saved={!!ctx.existing} />
         </div>
 

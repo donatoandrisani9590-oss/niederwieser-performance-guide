@@ -22,7 +22,7 @@ import { Icon } from '@/ui/components/Icon'
 import { PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { useUiStore } from '@/state/uiStore'
-import { Confirm, Field, FormNotice, GoalsEditor, LevelPicker, Section, StatusChip, useDirtyGuard } from './parts'
+import { Confirm, Field, FormNotice, GoalsEditor, LevelPicker, Section, StatusChip, useDirtyGuard, StepFlow } from './parts'
 
 // Selbstreflexion in „Mein Bereich“. Speichert in derselben Form wie die bisherige App (src/domain/selfDoc.ts).
 // Entwürfe werden zusätzlich automatisch gespeichert; abgeschickt wird nur ausdrücklich.
@@ -160,6 +160,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
         <div className="min-w-0">
+          <StepFlow steps={[sf.sections.about, sf.sections.goals, sf.sections.comps, sf.sections.strengths, sf.sections.career, sf.sections.feedback]}>
           <Section n={1} title={sf.sections.about} testid="sec-about">
             <div className="grid gap-3 md:grid-cols-2">
               <Field label={f.fields.employee} value={s.formData.employee} onChange={(v) => fd({ employee: v })} />
@@ -248,6 +249,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
               <Field label={sf.fields.feedbackManager} rows={3} value={s.formData.feedbackManager} onChange={(v) => fd({ feedbackManager: v })} />
             </div>
           </Section>
+          </StepFlow>
         </div>
 
         <aside className="lg:sticky lg:top-6 lg:self-start">

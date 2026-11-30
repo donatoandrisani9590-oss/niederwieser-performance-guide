@@ -14,7 +14,7 @@ import { locale, useTexts } from '@/i18n'
 import { Button } from '@/ui/components/Button'
 import { PageHeader, Skeleton } from '@/ui/components/Layout'
 import { useUiStore } from '@/state/uiStore'
-import { Confirm, Field, FormBar, FormNotice, GoalsEditor, Section, StatusChip, gapTexts, useDirtyGuard } from './parts'
+import { Confirm, Field, FormBar, FormNotice, GoalsEditor, Section, StatusChip, gapTexts, useDirtyGuard, StepFlow } from './parts'
 import { useFormContext } from './useFormContext'
 
 // Zielvereinbarung: Gesprächsdaten, Ziele mit Gewichten, Entwicklungsziele. Speichert in derselben Form wie die
@@ -80,6 +80,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       <PageHeader title={f.goalsTitle(year)} meta={<><span className="font-medium text-ink">{who}</span>{ctx.employee.position && <><span aria-hidden>·</span><span>{ctx.employee.position}</span></>}</>} actions={<StatusChip status={ctx.existing?.status as string | undefined} />} />
       {locked && <div role="status" data-testid="year-locked" className="mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-white px-3 py-2.5 text-sm text-ink"><Icon name="lock" size={16} className="mt-0.5 shrink-0" /><span><span className="font-semibold">{f.locked.title(year)}.</span> {f.locked.text}</span></div>}
 
+      <StepFlow steps={[f.sections.talk, f.sections.goals, f.sections.devGoals]}>
       <Section n={1} title={f.sections.talk} testid="sec-talk">
         <div className="grid gap-3 md:grid-cols-2">
           <Field label={f.fields.employee} value={s.formData.employee} onChange={(v) => fd({ employee: v })} />
@@ -125,6 +126,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
         </ol>
         <div className="mt-3"><Button icon="plus" onClick={() => change({ devGoals: [...s.devGoals, { id: Date.now(), name: '', target: '', deadline: '', category: 'skill' }] })}>{f.dev.add}</Button></div>
       </Section>
+      </StepFlow>
 
       <FormBar dirty={dirty} saving={saving} onDraft={onDraft} onComplete={onComplete} onClose={onClose} />
 

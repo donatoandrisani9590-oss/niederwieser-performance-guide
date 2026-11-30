@@ -1,7 +1,9 @@
 'use client'
 import { smartTips } from '@/domain/smart'
 import { locale } from '@/i18n'
-import { useEffect, useId, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useId, useState, type ReactNode } from 'react'
+import { create } from 'zustand'
+import { Segmented } from '@/ui/components/Tabs'
 import { useRouter } from 'next/navigation'
 import { achievementToLevel } from '@/domain/gps'
 import type { CompletionCheck, Goal } from '@/domain/documents'
@@ -15,17 +17,74 @@ import { useFormGuard } from './guard'
 
 // Bausteine der Bögen: Abschnitt, Felder, Ziel-Zeilen mit Gewichts-Leiste, Fußleiste, Nachfragen.
 
-export function Section({ n, title, hint, children, testid }: { n: number; title: string; hint?: string; children: ReactNode; testid?: string }) {
+// Geführter Ablauf: Wer mag, füllt den Bogen Schritt für Schritt aus (ein Abschnitt je Bildschirm) statt auf einer
+// langen Seite. Die Wahl bleibt gemerkt (Browser-Schlüssel nw_web_form_mode, nur in der neuen App). Alle Abschnitte
+// bleiben dabei im Bogen: Es geht nichts verloren, gespeichert und geprüft wird immer der ganze Bogen.
+type FlowMode = 'all' | 'steps'
+const MODE_KEY = 'nw_web_form_mode'
+const readMode = (): FlowMode => { try { return typeof window !== 'undefined' && window.localStorage.getItem(MODE_KEY) === 'steps' ? 'steps' : 'all' } catch { return 'all' } }
+const useFlowMode = create<{ mode: FlowMode; setMode: (mode: FlowMode) => void }>((set) => ({
+  mode: readMode(),
+  setMode: (mode) => { try { window.localStorage.setItem(MODE_KEY, mode) } catch { /* ohne Speicher gilt die Wahl bis zum Neuladen */ } set({ mode }) },
+}))
+const FlowContext = createContext<{ mode: FlowMode; current: number } | null>(null)
+
+export function StepFlow({ steps, children }: { steps: string[]; children: ReactNode }) {
+  const t = useTexts().form.flow
+  const { mode, setMode } = useFlowMode()
+  const [step, setStep] = useState(1)
+  const current = Math.min(Math.max(1, step), steps.length)
+  const go = (n: number) => { setStep(n); document.getElementById('step-flow')?.scrollIntoView({ block: 'start' }) }
   return (
-    <Pane as="section" className="mb-5">
-      <div data-testid={testid}>
-        <div className="flex items-start gap-3 border-b border-line px-4 py-3">
-          <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-nw-blue-06 text-sm font-semibold tnum text-nw-blue">{n}</span>
-          <div className="min-w-0"><h2 className="text-base font-semibold text-nw-blue">{title}</h2>{hint && <p className="mt-0.5 text-sm text-ink-60">{hint}</p>}</div>
+    <FlowContext.Provider value={{ mode, current }}>
+      <div id="step-flow" data-testid="step-flow" className="no-print mb-4 scroll-mt-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Segmented size="sm" ariaLabel={t.label} value={mode} onChange={setMode} options={[{ value: 'all', label: t.all }, { value: 'steps', label: t.steps }]} />
+          {mode === 'steps' && <span className="text-sm text-ink-60" role="status" data-testid="step-count">{t.count(current, steps.length)}</span>}
         </div>
-        <div className="p-4">{children}</div>
+        {mode === 'steps' && (
+          <ol className="mt-3 flex gap-1.5 overflow-x-auto pb-1" aria-label={t.label}>
+            {steps.map((title, i) => {
+              const n = i + 1, on = n === current
+              return (
+                <li key={n} className="shrink-0">
+                  <button type="button" aria-current={on ? 'step' : undefined} onClick={() => go(n)}
+                    className={`flex h-9 items-center gap-2 rounded-lg border px-2.5 text-sm font-medium transition-colors duration-150 ${on ? 'border-nw-blue bg-nw-blue text-white' : 'border-line bg-white text-ink hover:border-nw-blue-25 hover:text-nw-blue'}`}>
+                    <span aria-hidden className={`grid h-5 w-5 place-items-center rounded-full text-xs font-semibold tnum ${on ? 'bg-white text-nw-blue' : 'bg-nw-blue-06 text-nw-blue'}`}>{n}</span>{title}
+                  </button>
+                </li>
+              )
+            })}
+          </ol>
+        )}
       </div>
-    </Pane>
+      {children}
+      {mode === 'steps' && (
+        <div className="no-print mb-5 flex items-center justify-between gap-2" data-testid="step-nav">
+          <Button icon="chevron-left" disabled={current <= 1} onClick={() => go(current - 1)}>{t.back}</Button>
+          <Button variant="primary" disabled={current >= steps.length} onClick={() => go(current + 1)}>{t.next}</Button>
+        </div>
+      )}
+    </FlowContext.Provider>
+  )
+}
+
+export function Section({ n, title, hint, children, testid }: { n: number; title: string; hint?: string; children: ReactNode; testid?: string }) {
+  const flow = useContext(FlowContext)
+  // Im geführten Ablauf ist nur der aktuelle Abschnitt zu sehen; im Druck immer alle
+  const away = !!flow && flow.mode === 'steps' && flow.current !== n
+  return (
+    <div className={away ? 'hidden print:block' : undefined}>
+      <Pane as="section" className="mb-5">
+        <div data-testid={testid}>
+          <div className="flex items-start gap-3 border-b border-line px-4 py-3">
+            <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-nw-blue-06 text-sm font-semibold tnum text-nw-blue">{n}</span>
+            <div className="min-w-0"><h2 className="text-base font-semibold text-nw-blue">{title}</h2>{hint && <p className="mt-0.5 text-sm text-ink-60">{hint}</p>}</div>
+          </div>
+          <div className="p-4">{children}</div>
+        </div>
+      </Pane>
+    </div>
   )
 }
 

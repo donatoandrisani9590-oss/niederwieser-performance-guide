@@ -67,3 +67,18 @@ export function gpsScore(input: { goals: WeightedGoal[]; core: WeightedRating[];
 /** Kennungen der Kompetenzen, unter denen Stufen und Kommentare in einer Beurteilung gespeichert sind. */
 export const CORE_IDS = ['fach', 'komm', 'prob', 'adapt', 'orga'] as const
 export const LEAD_IDS = ['lead', 'strat', 'decide', 'exec', 'stake'] as const
+
+/**
+ * Bonus je Ziel (wie in der bisherigen App): Anteil = geplanter Bonus × Gewicht; ausgezahlt wird nach Zielerreichung,
+ * höchstens 100 % je Ziel.
+ */
+export function bonusPayout(goals: { name?: unknown; weight?: unknown; achievement?: unknown }[], plannedBonus: unknown) {
+  const planned = parseFloat(String(plannedBonus)) || 0
+  const rows = goals.map((g) => {
+    const weight = parseFloat(String(g.weight)) || 0, achievement = parseFloat(String(g.achievement)) || 0
+    const share = planned * (weight / 100), factor = Math.min(achievement / 100, 1)
+    return { name: String(g.name || ''), weight, achievement, share, factor, payout: share * factor }
+  })
+  const total = rows.reduce((sum, r) => sum + r.payout, 0)
+  return { planned, rows, total, percent: planned > 0 ? (total / planned) * 100 : 0 }
+}

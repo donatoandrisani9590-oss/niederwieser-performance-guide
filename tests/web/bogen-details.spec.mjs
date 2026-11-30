@@ -1,0 +1,48 @@
+// Neue App: Details der Bögen. Bonus je Ziel, SMART-Hinweise, Wünsche aus der Selbstreflexion, Hinweis bei großer Abweichung.
+import { test, expect, seed, USERS, login, readDoc, patchDoc } from './helpers.mjs';
+import { YEAR, NEXT_YEAR } from '../e2e/seed.mjs';
+
+test.beforeEach(async () => { await seed(); });
+
+test('Zielvereinbarung: Bonus je Ziel bei 100 % und SMART-Hinweise nur, wo etwas fehlt', async ({ page }) => {
+  await login(page, USERS.managerA);
+  await page.goto(`/team/ziele?m=tm-emil&jahr=${NEXT_YEAR}&id=ap-emil-goals-next`);
+  await expect(page.getByTestId('goal-rows').locator('> li')).toHaveCount(2, { timeout: 15000 });
+  await expect(page.getByTestId('smart-0')).toHaveCount(0); // „Neue Anlage einfahren“, Messgröße „Q2“, Gewicht 50: nichts zu ergänzen
+  await expect(page.getByTestId('goal-bonus-0')).toHaveCount(0);
+  await page.getByLabel(/Bonus/).first().fill('5000');
+  await expect(page.getByTestId('goal-bonus-0')).toHaveText('Bonus bei 100 %: 2.500 €');
+  await page.getByRole('button', { name: 'Ziel hinzufügen', exact: true }).click();
+  await page.getByTestId('goal-rows').locator('> li').nth(2).getByLabel('Ziel', { exact: true }).fill('x');
+  await expect(page.getByTestId('smart-2')).toHaveText('Tipp: Ziel konkretisieren · Kennzahl ergänzen · Gewichtung setzen · Termin angeben');
+});
+
+test('Beurteilung: Bonus-Berechnung, Wünsche aus der Selbstreflexion übernehmen, Hinweis bei Abweichung; gespeichert wird das bisherige Feld', async ({ page }) => {
+  const self = await readDoc('teamAppraisals/ap-clara-self');
+  await patchDoc('teamAppraisals/ap-clara-self', { formData: { ...(self.formData || {}), wishesNextYear: 'Mehr Projektarbeit' } });
+  await login(page, USERS.managerA);
+  await page.goto(`/team/beurteilung?m=tm-clara&jahr=${YEAR}&id=ap-clara-review`);
+  await expect(page.getByTestId('sec-goals')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId('bonus-calc')).toHaveCount(0);
+  await page.getByTestId('sec-talk').getByLabel(/Bonus/).fill('5000');
+  // 60 % bei 110 % erreicht: voller Anteil 3.000 €; 40 % bei 90 %: 1.800 €
+  await expect(page.getByTestId('bonus-calc')).toContainText('3.000 €');
+  await expect(page.getByTestId('bonus-total')).toHaveText('Tatsächliche Auszahlung: 4.800 € (96 %)');
+
+  // Abweichung: Selbsteinschätzung Fachkompetenz 4, Führungskraft wählt 1
+  const fach = page.locator('[data-comp="fach"]');
+  await expect(fach.getByTestId('deviation')).toHaveCount(0);
+  await fach.getByRole('button', { name: /: 1$/ }).click();
+  await expect(fach.getByTestId('deviation')).toHaveText('Weicht um 3 Stufen von der Selbsteinschätzung ab. Sprecht im Gespräch darüber.');
+
+  // Wünsche übernehmen und speichern
+  await expect(page.getByTestId('self-wish')).toContainText('Mehr Projektarbeit');
+  await page.getByTestId('self-wish').getByRole('button', { name: 'Übernehmen' }).click();
+  await expect(page.getByLabel('Wünsche für das kommende Jahr')).toHaveValue('Mehr Projektarbeit');
+  await expect(page.getByTestId('self-wish')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Entwurf speichern' }).first().click();
+  const ask = page.getByRole('dialog');
+  if (await ask.count()) await ask.getByRole('button').last().click();
+  await expect.poll(async () => (await readDoc('teamAppraisals/ap-clara-review')).formData.wishesNextYear, { timeout: 10000 }).toBe('Mehr Projektarbeit');
+  expect((await readDoc('teamAppraisals/ap-clara-review')).formData.plannedBonus).toBe('5000');
+});

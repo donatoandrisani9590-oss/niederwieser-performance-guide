@@ -1,4 +1,5 @@
 'use client'
+import { bonusPayout } from '@/domain/gps'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -105,6 +106,9 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const selfScores = (key: 'selfCoreScores' | 'selfLeaderScores') => ((linked?.self?.[key] && typeof linked.self[key] === 'object' ? linked.self[key] : {}) as Record<string, unknown>)
   const selfComments = (key: 'selfCoreComments' | 'selfLeaderComments') => ((linked?.self?.[key] && typeof linked.self[key] === 'object' ? linked.self[key] : {}) as Record<string, unknown>)
 
+  const bonus = bonusPayout(s.goals, s.formData.plannedBonus)
+  const eur = (v: number) => `${Math.round(v).toLocaleString(locale())} €`
+  const selfWish = String(((linked?.self?.formData || {}) as Record<string, unknown>).wishesNextYear || '').trim()
   const competencies = (key: 'core' | 'lead', names: string[]) => (
     <ol className="divide-y divide-line" data-testid={`comp-${key}`}>
       {s[key].map((c, i) => {
@@ -124,6 +128,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
                 <Chip tone="brand">{r.self.label}: {self}</Chip>{selfNote && <span className="min-w-0">„{selfNote}“</span>}
               </p>
             )}
+            {self > 0 && Math.abs(c.rating - self) >= 2 && <p className="mt-1 text-xs text-warn" data-testid="deviation">{f.deviation(Math.abs(c.rating - self))}</p>}
             <Field className="mt-2" label={r.comment} optional={f.fields.optional} rows={2} value={c.comment} onChange={(v) => rate(key, i, { comment: v })} />
           </li>
         )
@@ -182,6 +187,19 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
               </div>
             )}
             <GoalsEditor goals={s.goals} onChange={(goals) => change({ goals })} withAchievement />
+            {bonus.planned > 0 && s.goals.length > 0 && (
+              <div className="mt-4 rounded-lg border border-line p-3" data-testid="bonus-calc">
+                <h3 className="mb-2 text-sm font-semibold text-nw-blue">{f.bonusCalc.title}</h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead><tr className="border-b border-line text-left text-xs text-ink-60"><th scope="col" className="py-1.5 pr-2 font-medium">{f.bonusCalc.goal}</th><th scope="col" className="px-2 py-1.5 text-right font-medium">{f.bonusCalc.weight}</th><th scope="col" className="px-2 py-1.5 text-right font-medium">{f.bonusCalc.share}</th><th scope="col" className="px-2 py-1.5 text-right font-medium">{f.bonusCalc.achieved}</th><th scope="col" className="py-1.5 pl-2 text-right font-medium">{f.bonusCalc.payout}</th></tr></thead>
+                    <tbody>{bonus.rows.map((b, i) => <tr key={i} className="border-b border-line last:border-0"><th scope="row" className="py-1.5 pr-2 text-left font-normal text-ink">{b.name || f.goal.n(i + 1)}</th><td className="px-2 py-1.5 text-right tnum text-ink-60">{b.weight} %</td><td className="px-2 py-1.5 text-right tnum text-ink-60">{eur(b.share)}</td><td className="px-2 py-1.5 text-right tnum text-ink-60">{b.achievement} %</td><td className="py-1.5 pl-2 text-right font-semibold tnum text-ink">{eur(b.payout)}</td></tr>)}</tbody>
+                  </table>
+                </div>
+                <p className="mt-2 flex flex-wrap justify-between gap-2 text-sm"><span className="text-ink-60">{f.bonusCalc.planned}: <span className="tnum">{eur(bonus.planned)}</span></span><span className="font-semibold text-nw-blue" data-testid="bonus-total">{f.bonusCalc.total}: <span className="tnum">{eur(bonus.total)} ({Math.round(bonus.percent)} %)</span></span></p>
+                <p className="mt-1 text-xs text-ink-60">{f.bonusCalc.note}</p>
+              </div>
+            )}
           </Section>
 
           <Section n={3} title={r.sections.comps} hint={r.hints.comps} testid="sec-comps">
@@ -236,6 +254,13 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
               ))}
             </ul>
             <Field className="mt-3" label={labels.comments} rows={2} value={s.formData.careerComment} onChange={(v) => fd({ careerComment: v })} />
+            {selfWish && selfWish !== String(s.formData.wishesNextYear || '') && (
+              <div className="mt-3 flex flex-wrap items-start justify-between gap-2 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2 text-sm" data-testid="self-wish">
+                <span className="min-w-0 text-ink"><span className="font-medium">{f.wishes.fromSelf}:</span> <span className="whitespace-pre-wrap">{selfWish}</span></span>
+                <Button size="sm" onClick={() => fd({ wishesNextYear: selfWish })}>{f.wishes.take}</Button>
+              </div>
+            )}
+            <Field className="mt-3" label={f.wishes.label} optional={f.fields.optional} rows={2} value={String(s.formData.wishesNextYear || '')} onChange={(v) => fd({ wishesNextYear: v })} />
           </Section>
 
           <Section n={6} title={r.sections.feedback} hint={labels.feedbackIntro} testid="sec-feedback">

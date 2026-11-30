@@ -26,10 +26,10 @@ nicht gebaut.
 | 14 | Team | E-Mail ergänzen | fertig | |
 | 15 | Team | Mitarbeiter entfernen (Papierkorb) | fertig | Name eintippen, Sicherungsdatei, erst Papierkorb, dann löschen; strenger als bisher: ohne Papierkorb wird nichts gelöscht |
 | 16 | Team | Mit Mitarbeiter teilen (Freigabe der Beurteilung) | fertig | einzeln freigeben und zurücknehmen; Sammel-Freigabe eines Jahres durch HR auf der HR-Seite |
-| 17 | Beurteilung | Ziele, Kompetenzen mit Ankern, GPS, Entwicklung, Karriere, Feedback | teilweise | Bonus-Berechnung je Ziel und „Wünsche für das kommende Jahr“ fehlen im Bogen (Werte bleiben erhalten) |
-| 18 | Beurteilung | Ziele übernehmen, Selbstreflexion daneben | teilweise | Stufen und Kommentare daneben ja; Abweichungs-Hinweise fehlen |
+| 17 | Beurteilung | Ziele, Kompetenzen mit Ankern, GPS, Entwicklung, Karriere, Feedback | fertig | mit Bonus-Berechnung je Ziel und „Wünsche für das kommende Jahr“ |
+| 18 | Beurteilung | Ziele übernehmen, Selbstreflexion daneben | fertig | Stufen, Kommentare und Wünsche daneben; Hinweis ab zwei Stufen Abweichung |
 | 19 | Beurteilung | Entwurf, Abschließen mit Prüfung, Versionsverlauf, PDF | teilweise | Verlauf wird geschrieben; Ansicht alter Fassungen und Begründung bei HR-Änderung fehlen |
-| 20 | Zielvereinbarung | Ziele, Entwicklungsziele, Bonus, Entwurf/Abschließen | teilweise | SMART-Hinweise und Übernahme von Maßnahmen aus der Beurteilung fehlen |
+| 20 | Zielvereinbarung | Ziele, Entwicklungsziele, Bonus, Entwurf/Abschließen | teilweise | SMART-Hinweise (gegen die bisherige App geprüft) und Bonus je Ziel ja; die Übernahme von Maßnahmen aus der Beurteilung fehlt |
 | 21 | Selbstreflexion | eigener Bogen, Auto-Save, Abschicken | fertig | in „Mein Bereich“, mit Übernahme der vereinbarten Ziele |
 | 22 | Mitarbeiter-Link | Bogen ohne Konto über Zugangscode | teilweise | Bogen, Auto-Save und Abschicken ja; Adresse ist `/s?accessCode=…`, alte Links (`/?accessCode=…`) werden nicht umgeleitet (Entscheidung vom 29.11.2026: für 2026 ist nichts versendet, 2025 ist abgeschlossen); Willkommensseite fehlt |
 | 23 | Wartende Selbstreflexionen | Übernahme über die Adresse der Führungskraft | fertig | Hinweis auf der Startseite; Übernahme legt den Mitarbeiter an (oder nutzt den vorhandenen) und ordnet die Unterlage zu |

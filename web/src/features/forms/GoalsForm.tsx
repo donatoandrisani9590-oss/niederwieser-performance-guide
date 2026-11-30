@@ -74,7 +74,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       </Section>
 
       <Section n={2} title={f.sections.goals} hint={f.hints.goals} testid="sec-goals">
-        <GoalsEditor goals={s.goals} onChange={(goals) => change({ goals })} />
+        <GoalsEditor goals={s.goals} onChange={(goals) => change({ goals })} bonus={parseFloat(String(s.formData.plannedBonus)) || 0} />
       </Section>
 
       <Section n={3} title={f.sections.devGoals} hint={f.hints.devGoals} testid="sec-dev">

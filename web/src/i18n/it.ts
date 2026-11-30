@@ -188,6 +188,9 @@ export const it: Texts = {
     readOnly: 'Qui vedi lo stato. L’autovalutazione la compili qui. I documenti precedenti puoi per ora aprirli nell’app attuale; entrambe mostrano gli stessi dati.',
   },
   form: {
+    smart: { specific: 'Concretizzare l’obiettivo', measurable: 'Aggiungere un indicatore', relevant: 'Impostare il peso', timeBound: 'Indicare una scadenza', lead: 'Suggerimento:' },
+    bonusCalc: { title: 'Calcolo del bonus', goal: 'Obiettivo', weight: 'Peso', share: 'Quota', achieved: 'Raggiunto', payout: 'Pagamento', planned: 'Previsto', total: 'Pagamento effettivo', at100: 'Bonus al 100 %', note: 'Per ogni obiettivo si paga al massimo l’intera quota.' },
+    wishes: { label: 'Desideri per il prossimo anno', fromSelf: 'Dall’autoriflessione', take: 'Riprendi' }, deviation: (n: number) => `Si discosta di ${n} livelli dall’autovalutazione. Parlatene nel colloquio.`,
     goalsName: 'Accordo sugli obiettivi', reviewName: 'Valutazione', goalsTitle: (y: string) => `Accordo sugli obiettivi ${y}`, reviewTitle: (y: string) => `Valutazione ${y}`,
     status: { fresh: 'Nuovo', draft: 'Bozza', completed: 'Concluso' },
     achievement: 'Raggiungimento in %',

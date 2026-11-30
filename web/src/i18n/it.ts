@@ -355,6 +355,11 @@ export const it: Texts = {
     statusEdit: 'Stato', statusFor: (n: string) => `Modifica stato per ${n}`, statusTitle: 'Stato della misura', followUpLabel: 'Promemoria il', statusSave: 'Salva', statusSaved: 'Stato salvato',
     mine: { title: 'Stato intermedio', none: 'Nessuno stato intermedio inserito.' }, suggest: (pct: number, d: string) => `Proposta dallo stato intermedio del ${d}: ${pct} %`, suggestTake: 'Applica', followUps: (n: number) => (n === 1 ? '1 promemoria scaduto' : `${n} promemoria scaduti`),
   },
+  file: {
+    title: 'Fascicolo', open: 'Apri', start: 'Inizia', year: (y: string) => `Anno di valutazione ${y}`, rows: { goals: (y: string) => `Accordo sugli obiettivi ${y}` },
+    meeting: (d: string) => (d ? `Colloquio svolto il ${d}` : 'Colloquio svolto'), goalMeeting: (d: string) => (d ? `Colloquio sugli obiettivi svolto il ${d}` : 'Colloquio sugli obiettivi svolto'), shared: 'Condiviso con il collaboratore', acknowledged: (d: string) => `letto e discusso il ${d}`,
+    lineTitle: 'Linea di riporto', manager: 'Responsabile', sharedWith: 'Condiviso con', history: 'Cronologia', change: (from: string, to: string) => `da ${from} a ${to}`,
+  },
   hr: {
     yearLock: { close: (y: string) => `Chiudi l’anno ${y}`, reopen: (y: string) => `Riapri l’anno ${y}`, closed: (y: string) => `${y} è chiuso`, closeTitle: (y: string) => `Chiudere l’anno di valutazione ${y}?`, closeText: (y: string, open: number) => `Valutazioni e accordi sugli obiettivi ${y} potranno poi solo essere consultati. Tu come HR puoi ancora modificare e riaprire l’anno in qualsiasi momento.${open > 0 ? ` Attenzione: ${open} valutazioni non sono ancora concluse.` : ''}`, reopenTitle: (y: string) => `Riaprire l’anno di valutazione ${y}?`, reopenText: 'I responsabili potranno di nuovo modificare i moduli di questo anno.', closeOk: 'Chiudi', reopenOk: 'Riapri', closedDone: (y: string) => `Anno ${y} chiuso`, reopenedDone: (y: string) => `Anno ${y} riaperto`, failed: 'Non ha funzionato. Non è stato modificato nulla.' },
     backup: 'Crea backup', backupDone: (n: number) => `Backup con ${n} documenti scaricato. File PDF e password non sono inclusi.`, backupPartial: (list: string) => `Backup scaricato, ma queste aree non erano leggibili: ${list}.`, backupFailed: 'Impossibile creare il backup.',

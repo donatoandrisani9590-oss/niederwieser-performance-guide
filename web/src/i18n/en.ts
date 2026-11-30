@@ -355,6 +355,11 @@ export const en: Texts = {
     statusEdit: 'Status', statusFor: (n: string) => `Change status for ${n}`, statusTitle: 'Status of the measure', followUpLabel: 'Follow up on', statusSave: 'Save', statusSaved: 'Status saved',
     mine: { title: 'Progress', none: 'No progress status yet.' }, suggest: (pct: number, d: string) => `Suggestion from the progress status of ${d}: ${pct} %`, suggestTake: 'Apply', followUps: (n: number) => (n === 1 ? '1 follow-up due' : `${n} follow-ups due`),
   },
+  file: {
+    title: 'File', open: 'Open', start: 'Start', year: (y: string) => `Appraisal year ${y}`, rows: { goals: (y: string) => `Goal agreement ${y}` },
+    meeting: (d: string) => (d ? `Meeting held on ${d}` : 'Meeting held'), goalMeeting: (d: string) => (d ? `Goal meeting held on ${d}` : 'Goal meeting held'), shared: 'Shared with the employee', acknowledged: (d: string) => `read and discussed on ${d}`,
+    lineTitle: 'Reporting line', manager: 'Manager', sharedWith: 'Shared with', history: 'History', change: (from: string, to: string) => `from ${from} to ${to}`,
+  },
   hr: {
     yearLock: { close: (y: string) => `Close year ${y}`, reopen: (y: string) => `Reopen year ${y}`, closed: (y: string) => `${y} is closed`, closeTitle: (y: string) => `Close appraisal year ${y}?`, closeText: (y: string, open: number) => `Appraisals and goal agreements ${y} can then only be viewed. You as HR can still make changes and reopen the year at any time.${open > 0 ? ` Note: ${open} appraisals are not completed yet.` : ''}`, reopenTitle: (y: string) => `Reopen appraisal year ${y}?`, reopenText: 'Managers can then change the forms of this year again.', closeOk: 'Close', reopenOk: 'Reopen', closedDone: (y: string) => `Year ${y} closed`, reopenedDone: (y: string) => `Year ${y} reopened`, failed: 'That did not work. Nothing was changed.' },
     backup: 'Create backup', backupDone: (n: number) => `Backup with ${n} documents downloaded. PDF files and passwords are not included.`, backupPartial: (list: string) => `Backup downloaded, but these areas could not be read: ${list}.`, backupFailed: 'The backup could not be created.',

@@ -342,6 +342,10 @@ export const en: Texts = {
     title: 'HR', lead: 'Status by manager and all documents of the company.', onlyHr: 'This area is reserved for HR.', toStart: 'To the home page',
     errorTitle: 'The data could not be loaded', errorHint: 'Check your connection and reload the page.',
     process: {
+      overdue: { col: 'Overdue', none: 'Nothing overdue', item: (s: string, n: number) => `${s}: ${n}`, since: (d: string) => `Due ${d}`, steps: { self: 'Self-reflection', review: 'Appraisal', goals: 'Goal agreement' },
+        remind: 'Remind', remindFor: (n: string) => `Remind ${n}`, title: (n: string) => `Reminder for ${n}`, lead: 'The app does not send anything itself. Copy the text or open it in your mail program.', to: (m: string) => `To: ${m}`, noMail: 'No e-mail address is known for this manager.',
+        subject: (y: string) => `Performance Manager ${y}: open steps in your team`, hello: (n: string) => `Hello ${n},`, intro: 'a step is overdue for these employees:', line: (s: string, d: string, names: string) => `- ${s} (due ${d}): ${names}`, bye: 'Please catch up in the next few days. Thank you!',
+        textLabel: 'Reminder text', copy: 'Copy text', copied: 'Text copied', copyFailed: 'Copying is not possible. Please select the text and copy it by hand.', mailApp: 'Open in mail program' },
       title: 'Status by manager', summary: (d: number, n: number) => `${d} of ${n} reviews are completed. Most open items first.`,
       cols: { manager: 'Manager', self: 'Self-reflection', review: 'Review', goals: (y: string) => `Goal agreement ${y}`, open: 'Review still open for' },
       employees: (n: number) => (n === 1 ? '1 employee' : `${n} employees`), nobody: 'No one', more: (n: number) => ` and ${n} more`, unassigned: 'Unassigned', of: (x: number, n: number) => `${x} of ${n}`,

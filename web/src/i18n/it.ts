@@ -342,6 +342,10 @@ export const it: Texts = {
     title: 'HR', lead: 'Stato per responsabile e tutti i documenti dell’azienda.', onlyHr: 'Quest’area è riservata a HR.', toStart: 'Alla pagina iniziale',
     errorTitle: 'Impossibile caricare i dati', errorHint: 'Controlla la connessione e ricarica la pagina.',
     process: {
+      overdue: { col: 'In ritardo', none: 'Nessun ritardo', item: (s: string, n: number) => `${s}: ${n}`, since: (d: string) => `Scadenza ${d}`, steps: { self: 'Autoriflessione', review: 'Valutazione', goals: 'Accordo sugli obiettivi' },
+        remind: 'Ricorda', remindFor: (n: string) => `Ricorda a ${n}`, title: (n: string) => `Promemoria per ${n}`, lead: 'L’app non invia nulla da sola. Copia il testo o aprilo nel tuo programma di posta.', to: (m: string) => `A: ${m}`, noMail: 'Per questo responsabile non è noto alcun indirizzo e-mail.',
+        subject: (y: string) => `Performance Manager ${y}: passi aperti nel tuo team`, hello: (n: string) => `Ciao ${n},`, intro: 'per questi collaboratori un passo è in ritardo:', line: (s: string, d: string, names: string) => `- ${s} (scadenza ${d}): ${names}`, bye: 'Ti chiedo di recuperare nei prossimi giorni. Grazie!',
+        textLabel: 'Testo del promemoria', copy: 'Copia testo', copied: 'Testo copiato', copyFailed: 'Impossibile copiare. Seleziona il testo e copialo a mano.', mailApp: 'Apri nel programma di posta' },
       title: 'Stato per responsabile', summary: (d: number, n: number) => `${d} valutazioni su ${n} sono concluse. In alto dove resta più da fare.`,
       cols: { manager: 'Responsabile', self: 'Autovalutazione', review: 'Valutazione', goals: (y: string) => `Obiettivi ${y}`, open: 'Valutazione ancora aperta per' },
       employees: (n: number) => (n === 1 ? '1 collaboratore' : `${n} collaboratori`), nobody: 'Nessuno', more: (n: number) => ` e altri ${n}`, unassigned: 'Senza assegnazione', of: (x: number, n: number) => `${x} su ${n}`,

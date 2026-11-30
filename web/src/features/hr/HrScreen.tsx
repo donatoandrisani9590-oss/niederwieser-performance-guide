@@ -6,7 +6,7 @@ import { buildBackup, downloadJson } from '@/data/backup'
 import { useHrData } from '@/data/hr'
 import { Button } from '@/ui/components/Button'
 import { useUiStore } from '@/state/uiStore'
-import { docRows, managerRows, shareCandidates, type DocKind } from '@/domain/hrView'
+import { docRows, managerRows, reminderText, shareCandidates, type DocKind, type ManagerRow } from '@/domain/hrView'
 import { shareReview } from '@/data/members'
 import { trashAppraisal } from '@/data/trash'
 import { hrCsv, hrKpis } from '@/domain/hrCsv'
@@ -48,6 +48,7 @@ export function HrScreen() {
   const [bulk, setBulk] = useState(false)
   const [del, setDel] = useState<{ id: string; label: string; name: string; year: string } | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [remind, setRemind] = useState<ManagerRow | null>(null)
   const lang = useLang()
   const [sharing, setSharing] = useState(false)
   if (!isHr) return <Pane><div role="alert" data-testid="hr-denied"><EmptyState icon="lock" title={<span className="font-semibold text-ink">{h.onlyHr}</span>} action={<Link href="/" className="text-sm font-medium text-nw-blue underline-offset-2 hover:underline">{h.toStart}</Link>} /></div></Pane>
@@ -84,6 +85,8 @@ export function HrScreen() {
   const q = search.trim().toLowerCase()
   const isDone = (s: unknown) => s !== 'draft'
   const docs = all.filter((r) => (kind === 'all' || r.kind === kind) && (status === 'all' || (status === 'done') === isDone(r.doc.status)) && (!q || r.employee.toLowerCase().includes(q) || r.manager.toLowerCase().includes(q)))
+  // Fristen sind reine Kalendertage (JJJJ-MM-TT), unabhängig von der Zeitzone
+  const dueDay = (isoDay: string) => { const [y, m, d] = isoDay.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
   const day = (raw: unknown) => { const d = new Date(String(raw || '')); return isNaN(d.getTime()) ? '' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
   const href = (r: (typeof all)[number]) => {
     const m = encodeURIComponent(String(r.doc.employeeId || ''))
@@ -131,7 +134,8 @@ export function HrScreen() {
                       <th scope="col" className="px-3 py-2 font-medium">{h.process.cols.self}</th>
                       <th scope="col" className="px-3 py-2 font-medium">{h.process.cols.review}</th>
                       <th scope="col" className="px-3 py-2 font-medium">{h.process.cols.goals(next)}</th>
-                      <th scope="col" className="py-2 pl-3 font-medium">{h.process.cols.open}</th>
+                      <th scope="col" className="px-3 py-2 font-medium">{h.process.cols.open}</th>
+                      <th scope="col" className="py-2 pl-3 font-medium">{h.process.overdue.col}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -141,7 +145,15 @@ export function HrScreen() {
                         <td className="px-3 py-2.5">{bar(r.self, r.n)}</td>
                         <td className="px-3 py-2.5">{bar(r.review, r.n)}</td>
                         <td className="px-3 py-2.5">{bar(r.goals, r.n)}</td>
-                        <td className="py-2.5 pl-3 text-ink-60">{r.open.length === 0 ? <Chip tone="ok">{h.process.nobody}</Chip> : r.open.slice(0, 4).join(', ') + (r.open.length > 4 ? h.process.more(r.open.length - 4) : '')}</td>
+                        <td className="px-3 py-2.5 text-ink-60">{r.open.length === 0 ? <Chip tone="ok">{h.process.nobody}</Chip> : r.open.slice(0, 4).join(', ') + (r.open.length > 4 ? h.process.more(r.open.length - 4) : '')}</td>
+                        <td className="py-2.5 pl-3" data-col="overdue">
+                          {r.overdue.length === 0 ? <span className="text-ink-60">{h.process.overdue.none}</span> : (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {r.overdue.map((o) => <span key={o.step} title={`${h.process.overdue.since(dueDay(o.due))}: ${o.names.join(', ')}`}><Chip tone="warn">{h.process.overdue.item(h.process.overdue.steps[o.step], o.names.length)}</Chip></span>)}
+                              {r.uid && <Button size="sm" variant="ghost" icon="send" aria-label={h.process.overdue.remindFor(r.name)} onClick={() => setRemind(r)}>{h.process.overdue.remind}</Button>}
+                            </div>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -212,6 +224,24 @@ export function HrScreen() {
           <DialogButtons okLabel={h.bulk.ok(sc.ready.length)} okDisabled={sharing || sc.ready.length === 0} onOk={shareAll} onCancel={() => setBulk(false)} />
         </Modal>
       )}
+      {remind && (() => {
+        const o = h.process.overdue
+        const subject = o.subject(year), body = reminderText(remind.name, remind.overdue, { hello: o.hello, intro: o.intro, line: o.line, steps: o.steps, bye: o.bye }, dueDay)
+        const copy = () => navigator.clipboard.writeText(`${subject}\n\n${body}`).then(() => useUiStore.getState().showToast(o.copied, 'success'), () => useUiStore.getState().showToast(o.copyFailed, 'info'))
+        return (
+          <Modal title={o.title(remind.name)} onClose={() => setRemind(null)} size="lg">
+            <p className="text-sm text-ink">{o.lead}</p>
+            <p className="mt-2 text-sm text-ink-60" data-testid="remind-to">{remind.email ? o.to(remind.email) : o.noMail}</p>
+            <label htmlFor="remind-text" className="dlg-label mt-3">{o.textLabel}</label>
+            <textarea id="remind-text" readOnly rows={9} className="dlg-input w-full font-sans text-sm" value={`${subject}\n\n${body}`} />
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <Button icon="copy" onClick={copy}>{o.copy}</Button>
+              {remind.email && <a data-testid="remind-mailto" href={`mailto:${encodeURIComponent(remind.email).replace(/%40/g, '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`} className="inline-flex h-9 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink hover:border-nw-blue-25 hover:text-nw-blue">{o.mailApp}</a>}
+              <Button variant="primary" onClick={() => setRemind(null)}>{t.form.close}</Button>
+            </div>
+          </Modal>
+        )
+      })()}
     </>
   )
 }

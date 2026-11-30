@@ -3,12 +3,27 @@
 import { cycleYear, docCycle, docYear, isGoalDoc, memberStatus, type AppraisalDoc, type MemberDoc } from './placement.ts'
 
 export interface RegisteredUser { uid?: string; id?: string; name?: string; fullName?: string; email?: string; [key: string]: unknown }
-export interface ManagerRow { uid: string; name: string; n: number; self: number; review: number; goals: number; open: string[] }
+export type DueStep = 'self' | 'review' | 'goals'
+export interface Overdue { step: DueStep; due: string; names: string[] }
+export interface ManagerRow { uid: string; name: string; email: string; n: number; self: number; review: number; goals: number; open: string[]; overdue: Overdue[] }
+
+const iso = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+/**
+ * Fristen eines Beurteilungsjahres Y (Ablauf im Jahr): Selbstreflexion bis 30.11.Y, Beurteilung mit Gespräch bis
+ * 31.01.Y+1, Zielvereinbarung für Y+1 bis Ende Februar Y+1. Reine Anzeige; an den Unterlagen ändert das nichts.
+ */
+export function dueDates(year: string): Record<DueStep, string> {
+  const y = Number(year)
+  return { self: iso(y, 11, 30), review: iso(y + 1, 1, 31), goals: iso(y + 1, 2, new Date(y + 1, 2, 0).getDate()) }
+}
 
 const done = (d: AppraisalDoc | undefined) => !!d && (d.status === 'completed' || d.isPdfUpload === true || /_pdf$/.test(String(d.type || '')))
 
 /** Je Führungskraft: Teamgröße, wie viele Selbstreflexionen, Beurteilungen und Zielvereinbarungen vorliegen. Wo am meisten offen ist, steht oben. */
-export function managerRows(members: MemberDoc[], appraisals: AppraisalDoc[], users: RegisteredUser[], year: string, unassigned: string): ManagerRow[] {
+export function managerRows(members: MemberDoc[], appraisals: AppraisalDoc[], users: RegisteredUser[], year: string, unassigned: string, now = new Date()): ManagerRow[] {
+  const due = dueDates(year)
+  const today = iso(now.getFullYear(), now.getMonth() + 1, now.getDate())
+  const names = (list: { m: MemberDoc }[]) => list.map((x) => String(x.m.name || '')).filter(Boolean).sort((a, b) => a.localeCompare(b, 'de'))
   const groups = new Map<string, MemberDoc[]>()
   for (const m of members) { const k = String(m.userId || ''); groups.set(k, [...(groups.get(k) || []), m]) }
   // Name: zuerst das Konto, dann der Name aus einer ihrer Unterlagen, zuletzt die Adresse am Mitarbeiter-Eintrag
@@ -19,12 +34,22 @@ export function managerRows(members: MemberDoc[], appraisals: AppraisalDoc[], us
   }
   return [...groups.entries()].map(([uid, ms]) => {
     const st = ms.map((m) => ({ m, s: memberStatus(m, year, appraisals) }))
+    const reg = users.find((u) => (u.uid || u.id) === uid)
+    // Überfällig: Frist vorbei und der Schritt liegt nicht abgeschlossen vor
+    const overdue = (['self', 'review', 'goals'] as const).filter((k) => today > due[k])
+      .map((k) => ({ step: k, due: due[k], names: names(st.filter((x) => !done(x.s[k]))) })).filter((o) => o.names.length > 0)
     return {
-      uid, name: nameOf(uid, ms), n: ms.length,
+      uid, name: nameOf(uid, ms), email: String((reg && reg.email) || ms[0]?.ownerEmail || '').toLowerCase(), n: ms.length, overdue,
       self: st.filter((x) => done(x.s.self)).length, review: st.filter((x) => done(x.s.review)).length, goals: st.filter((x) => done(x.s.goals)).length,
-      open: st.filter((x) => !done(x.s.review)).map((x) => String(x.m.name || '')).filter(Boolean).sort((a, b) => a.localeCompare(b, 'de')),
+      open: names(st.filter((x) => !done(x.s.review))),
     }
   }).sort((a, b) => a.review / a.n - b.review / b.n || a.name.localeCompare(b.name, 'de'))
+}
+
+export interface ReminderTexts { hello: (first: string) => string; intro: string; line: (step: string, due: string, names: string) => string; steps: Record<DueStep, string>; bye: string }
+/** Fertiger Text für eine Erinnerung an die Führungskraft (die App verschickt nichts selbst). */
+export function reminderText(name: string, overdue: Overdue[], t: ReminderTexts, day: (iso: string) => string): string {
+  return [t.hello(name.split(' ')[0] || name), '', t.intro, ...overdue.map((o) => t.line(t.steps[o.step], day(o.due), o.names.join(', '))), '', t.bye].join('\n')
 }
 
 export type DocKind = 'review' | 'goals' | 'self' | 'pdf'

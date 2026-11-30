@@ -131,3 +131,29 @@ test('Kennzahlen, CSV-Export wie bisher, Unterlage löschen geht über den Papie
   await expect.poll(async () => await readDoc('teamAppraisals/ap-frieda-review')).not.toBeNull();
   expect(await readDoc('teamAppraisals/ap-frieda-review')).toEqual(before);
 });
+
+test('HR: überfällige Schritte je Führungskraft und Erinnerung als fertiger Text; nichts wird geschrieben', async ({ page }) => {
+  const before = await snapshot();
+  await login(page, USERS.hr);
+  await nav(page).getByRole('link', { name: 'HR', exact: true }).click();
+  await expect(page.getByTestId('hr-process').locator('tbody tr')).toHaveCount(2, { timeout: 15000 });
+  // Im Vorjahr sind alle Fristen vorbei: Was dort nicht abgeschlossen vorliegt, ist überfällig
+  await page.getByRole('group', { name: 'Jahr' }).getByRole('button', { name: PREV_YEAR }).click();
+  const anna = page.getByTestId('hr-process').locator('tbody tr').filter({ hasText: 'Anna Testleiterin' });
+  await expect(anna.locator('[data-col="overdue"]')).toContainText(/Selbstreflexion: \d/);
+  await expect(anna.locator('[data-col="overdue"]')).toContainText(/Beurteilung: \d/);
+  expect(await axe(page)).toEqual([]);
+  await anna.getByRole('button', { name: 'Anna Testleiterin erinnern' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Erinnerung an Anna Testleiterin' });
+  await expect(dialog.getByTestId('remind-to')).toHaveText('An: ' + USERS.managerA.email);
+  const text = await dialog.getByLabel('Text der Erinnerung').inputValue();
+  expect(text).toContain(`Performance Manager ${PREV_YEAR}: offene Schritte in deinem Team`);
+  expect(text).toContain('Hallo Anna,');
+  expect(text).toMatch(new RegExp(`- Selbstreflexion \\(Frist 30\\.11\\.${PREV_YEAR}\\): .+`));
+  expect(text).toMatch(new RegExp(`- Beurteilung \\(Frist 31\\.01\\.${YEAR}\\): .+`));
+  expect(await dialog.getByTestId('remind-mailto').getAttribute('href')).toMatch(new RegExp('^mailto:' + USERS.managerA.email.replace('.', '\\.') + '\\?subject=Performance%20Manager'));
+  expect(await axe(page)).toEqual([]);
+  await dialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
+  await expect(dialog).toHaveCount(0);
+  expect(await snapshot()).toBe(before);
+});

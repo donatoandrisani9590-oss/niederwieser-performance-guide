@@ -51,6 +51,9 @@ nicht gebaut.
 | neu | Entwicklung | Status je Entwicklungsmaßnahme mit Wiedervorlage | fertig | auf derselben Seite; fällige Wiedervorlagen stehen auf der Startseite. Neues Feld, siehe unten |
 | neu | Beurteilung | Interne Notiz | fertig | nur für die verfassende Person; eigene Sammlung, die der Mitarbeiter nicht lesen kann. Braucht die neue Regel |
 | neu | HR | Jahr abschließen und wieder öffnen | fertig | abgeschlossenes Jahr: Beurteilung, Zielvereinbarung und Zwischenstand nur ansehen (HR ausgenommen). Braucht die neue Regel |
+| neu | Team | Akte je Person | fertig | `/team/akte`: je Jahr Stand von Selbstreflexion, Beurteilung (GPS, Gespräch, Freigabe) und Zielvereinbarungen, Zwischenstand, Berichtslinie mit Verlauf. Nur lesen, keine neuen Daten |
+| neu | HR | Zentrales Protokoll | fertig | `/hr/protokoll`: letzte 500 Einträge, Suche und Bereich. Nur lesen |
+| neu | Rahmen | Suche (Strg K) | fertig | Seiten, Personen (Führungskraft: eigenes Team, HR: alle) und Fachbegriffe. Nur lesen |
 
 Zusätzlich in der neuen App, in der bisherigen nur hinter Schaltern: „Mein Bereich“ mit eigener Lese-Ansicht,
 „Gelesen und besprochen“, Selbstreflexion direkt am Mitarbeiter-Eintrag.

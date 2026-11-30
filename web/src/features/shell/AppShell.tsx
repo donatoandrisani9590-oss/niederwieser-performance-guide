@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useAuth } from '@/features/auth/auth'
 import { LangSwitch } from '@/features/common/LangSwitch'
+import { CommandSearch } from './CommandSearch'
 import { useFormGuard } from '@/features/forms/guard'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { useLang, useTexts } from '@/i18n'
@@ -85,6 +86,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const nav = (
+    <>
+    <CommandSearch />
     <nav aria-label={t.nav.label} className="flex flex-col gap-0.5">
       {entries.map((e) => {
         const on = active?.href === e.href
@@ -97,6 +100,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         )
       })}
     </nav>
+    </>
   )
 
   const brand = (
@@ -144,6 +148,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Icon name="layout-grid" size={18} />
         </button>
         <span className="min-w-0 flex-1 truncate text-sm font-semibold text-nw-blue">{active?.label || t.app.name}</span>
+        <CommandSearch compact />
         {!IS_LIVE && <Tag tone="warn">{t.app.testData}</Tag>}{IS_LIVE && readOnly && <Tag tone="warn">{t.common.readOnly.tag}</Tag>}
       </header>
       {open && (

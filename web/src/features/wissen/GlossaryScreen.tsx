@@ -1,4 +1,5 @@
 'use client'
+import { useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import glossary from '@/content/glossary.json'
 import { useLang, useTexts } from '@/i18n'
@@ -9,7 +10,8 @@ export function GlossaryScreen() {
   const t = useTexts()
   const k = t.knowledge
   const terms = glossary[useLang()]
-  const [search, setSearch] = useState('')
+  // ?q= kommt aus der Suche (Strg K) und belegt das Suchfeld vor
+  const [search, setSearch] = useState(useSearchParams().get('q') || '')
   const q = search.trim().toLowerCase()
   const shown = terms.filter((g) => !q || g.title.toLowerCase().includes(q) || g.text.toLowerCase().includes(q))
   return (

@@ -34,3 +34,14 @@ test('Namensabgleich: Reihenfolge, Groß/Klein und Akzente spielen keine Rolle',
   assert.equal(nameKey('Müller, José'), nameKey('jose MULLER'))
   assert.notEqual(nameKey('Anna Muster'), nameKey('Anna Master'))
 })
+
+test('Selbst begonnener Entwurf ohne Anlagedatum steht beim Geschäftsjahr seines Datums, nicht beim Jahres-Eintrag', () => {
+  // So in den Echtdaten: im Januar 2026 für das Jahr 2025 begonnen, period = 2026, kein createdAt
+  const draft = { id: 'e', type: 'self_assessment_standalone', status: 'draft', period: '2026', updatedAt: '2026-01-30T10:00:00.000Z', formData: { date: '2026-01-29' } }
+  assert.deepEqual(myAreaYears([draft], '2026').map((y) => [y.year, y.self?.id || null]), [['2026', null], ['2025', 'e']])
+  // ohne Datum im Bogen zählt die letzte Bearbeitung; ohne jedes Datum der Jahres-Eintrag
+  assert.deepEqual(myAreaYears([{ ...draft, formData: {} }], '2026').map((y) => [y.year, y.self?.id || null]), [['2026', null], ['2025', 'e']])
+  assert.deepEqual(myAreaYears([{ id: 'e', type: 'self_assessment_standalone', status: 'draft', period: '2026' }], '2026').map((y) => [y.year, y.self?.id || null]), [['2026', 'e']])
+  // mit Anlagedatum bleibt alles wie bisher
+  assert.deepEqual(myAreaYears([{ ...draft, createdAt: '2026-08-01T10:00:00.000Z' }], '2026').map((y) => [y.year, y.self?.id || null]), [['2026', 'e']])
+})

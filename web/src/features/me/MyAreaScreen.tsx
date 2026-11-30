@@ -9,7 +9,10 @@ import type { AppraisalDoc } from '@/domain/placement'
 import { Button } from '@/ui/components/Button'
 import { useUiStore } from '@/state/uiStore'
 import { isSubmitted, myAreaYears, namedGoals, type MyAreaYear } from '@/domain/myArea'
-import { currentCycleYear } from '@/domain/placement'
+import { currentCycleYear, yearRange } from '@/domain/placement'
+import { YearBar } from '@/features/common/YearBar'
+import { sendEmailVerification } from '@/data/write'
+import { firebase } from '@/data/firebase'
 import { goalRows } from '@/domain/progress'
 import { storedGps } from '@/domain/teamView'
 import { locale, useTexts } from '@/i18n'
@@ -24,11 +27,44 @@ import { PageHeader, Pane, Skeleton } from '@/ui/components/Layout'
 const day = (raw: unknown) => { if (!raw) return ''; const d = new Date(String(raw)); return isNaN(d.getTime()) ? '' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
 const fmt = (n: number) => n.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
-function Notice({ tone, icon, title, text }: { tone: 'warn' | 'danger'; icon: IconName; title: string; text: string }) {
+function Notice({ tone, icon, title, text, children }: { tone: 'warn' | 'danger'; icon: IconName; title: string; text: string; children?: ReactNode }) {
   return (
     <div role={tone === 'danger' ? 'alert' : 'status'} className={`mb-5 flex gap-3 rounded-card border bg-white px-4 py-3.5 ${tone === 'danger' ? 'border-danger/30' : 'border-warn/30'}`}>
       <Icon name={icon} size={18} className={`mt-0.5 shrink-0 ${tone === 'danger' ? 'text-danger' : 'text-warn'}`} />
-      <div className="min-w-0"><div className="text-sm font-semibold text-ink">{title}</div><p className="mt-0.5 text-sm text-ink-60">{text}</p></div>
+      <div className="min-w-0"><div className="text-sm font-semibold text-ink">{title}</div><p className="mt-0.5 text-sm text-ink-60">{text}</p>{children}</div>
+    </div>
+  )
+}
+
+// E-Mail-Adresse bestätigen: Erst danach zeigt „Mein Bereich“ Ziele und freigegebene Beurteilungen, die die
+// Führungskraft für diese Adresse angelegt hat (sonst könnte ein fremdes Konto mit derselben Adresse sie sehen).
+function VerifyAction() {
+  const all = useTexts()
+  const t = all.me, v = all.login.verify
+  const { user } = useAuth()
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ text: string; bad: boolean } | null>(null)
+  if (!user) return null
+  const send = async () => {
+    setBusy(true); setMsg(null)
+    try { await sendEmailVerification(user); setMsg({ text: v.sent(user.email || ''), bad: false }) }
+    catch (e) { const code = String((e as { code?: string }).code || ''); setMsg({ text: code === 'nw/read-only' ? all.common.readOnly.blocked : /too-many-requests/.test(code) ? v.wait : v.failed, bad: true }) }
+    setBusy(false)
+  }
+  const check = async () => {
+    setBusy(true); setMsg(null)
+    try {
+      const cur = firebase().auth.currentUser
+      await cur?.reload()
+      if (cur?.emailVerified) { try { await cur.getIdToken(true) } catch { /* wird beim nächsten Zugriff erneuert */ } window.location.reload(); return }
+      setMsg({ text: v.notYet, bad: true })
+    } catch { setMsg({ text: v.failed, bad: true }) }
+    setBusy(false)
+  }
+  return (
+    <div className="mt-3" data-testid="verify-action">
+      <div className="flex flex-wrap gap-2"><Button size="sm" variant="primary" icon="send" disabled={busy} onClick={send}>{t.verifySend}</Button><Button size="sm" disabled={busy} onClick={check}>{v.check}</Button></div>
+      {msg && <p role={msg.bad ? 'alert' : 'status'} className={`mt-2 text-sm ${msg.bad ? 'text-danger' : 'text-ink'}`}>{msg.text}</p>}
     </div>
   )
 }
@@ -47,7 +83,7 @@ function Line({ label, testid, chip, children }: { label: string; testid: string
   )
 }
 
-function YearPane({ y, current, t, view, lights, pct, onOpen }: { y: MyAreaYear; current: boolean; t: Texts['me']; view: string; lights: Texts['progress']['lights']; pct: (n: number) => string; onOpen: (doc: AppraisalDoc, kind: ReaderKind, year: string) => void }) {
+function YearPane({ y, current, t, view, lights, pct, unverified, onOpen }: { y: MyAreaYear; current: boolean; unverified: boolean; t: Texts['me']; view: string; lights: Texts['progress']['lights']; pct: (n: number) => string; onOpen: (doc: AppraisalDoc, kind: ReaderKind, year: string) => void }) {
   const open = (doc: AppraisalDoc, kind: ReaderKind, label: string) => <button type="button" aria-label={`${label}: ${view}`} onClick={() => onOpen(doc, kind, y.year)} className="ml-2 inline-flex min-h-6 items-center rounded-sm font-medium text-nw-blue underline-offset-2 hover:underline">{view}</button>
   const goals = namedGoals(y.goals)
   // Zwischenstand der Führungskraft: Ampel, Datum und Fortschritt (die Notiz bleibt bei der Führungskraft)
@@ -65,7 +101,7 @@ function YearPane({ y, current, t, view, lights, pct, onOpen }: { y: MyAreaYear;
         </div>
         <div role="list">
           <Line label={t.rows.goals} testid="row-goals" chip={y.goals ? { tone: 'ok', icon: 'check' } : { tone: 'neutral' }}>
-            {!y.goals ? t.goals.none : y.goals.type !== 'goals' ? t.goals.pdf : (
+            {!y.goals ? (unverified ? <span data-testid="needs-verify">{t.needsVerify}</span> : t.goals.none) : y.goals.type !== 'goals' ? t.goals.pdf : (
               <>
                 <span className="text-ink">{t.goals.some(goals.length, day((y.goals.formData as { date?: string } | undefined)?.date || y.goals.updatedAt || y.goals.createdAt))}</span>{open(y.goals, 'goals', t.rows.goals)}
                 {goals.length > 0 && (
@@ -93,7 +129,7 @@ function YearPane({ y, current, t, view, lights, pct, onOpen }: { y: MyAreaYear;
               : <><span className="text-ink">{selfDone ? t.self.submitted(selfWhen) : current ? t.self.draft(selfWhen) : t.self.oldDraft(selfWhen)}</span>{y.selfOthers > 0 && <span className="text-xs"> · {t.self.others(y.selfOthers)}</span>}{open(y.self, 'self', t.rows.self)}</>}
           </Line>
           <Line label={t.rows.review} testid="row-review" chip={y.review ? { tone: 'ok', icon: 'check' } : { tone: 'neutral' }}>
-            {!y.review ? t.review.none : (
+            {!y.review ? (unverified ? t.needsVerify : t.review.none) : (
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="text-ink">{t.review.shared(day(y.review.sharedWithEmployeeAt))}{y.review.employeeAcknowledgedAt ? ` · ${t.review.read(day(y.review.employeeAcknowledgedAt))}` : ''}</span>
                 {gps !== null && <Chip tone="brand">{t.review.gps} {fmt(gps)}</Chip>}{open(y.review, 'review', t.rows.review)}
@@ -115,6 +151,11 @@ export function MyAreaScreen() {
   const years = myAreaYears(area.docs, cur)
   const curSelf = years.find((y) => y.year === cur)?.self || null
   const [opened, setOpened] = useState<{ doc: AppraisalDoc; kind: ReaderKind; year: string } | null>(null)
+  // Gezeigt wird ein Geschäftsjahr zur Zeit; vorgewählt ist das laufende
+  const [picked, setPicked] = useState<string | null>(null)
+  const range = yearRange(years.map((y) => y.year), cur)
+  const year = picked && range.includes(picked) ? picked : cur
+  const shownYear = years.find((y) => y.year === year) || { year, goals: null, self: null, selfOthers: 0, selfPdf: null, review: null }
   const next = !curSelf ? t.next.notStarted : isSubmitted(curSelf) ? t.next.submitted(day(curSelf.submittedAt || curSelf.updatedAt)) : t.next.draft(day(curSelf.updatedAt || curSelf.createdAt))
 
   if (opened && area.status === 'ready') {
@@ -142,14 +183,15 @@ export function MyAreaScreen() {
         : area.status === 'loading' ? <div aria-busy="true" className="space-y-3"><Skeleton className="h-20 w-full" /><Skeleton className="h-44 w-full" /></div>
         : (
           <div data-testid="my-area">
-            {area.unverified && <Notice tone="warn" icon="info" title={t.unverifiedTitle} text={t.unverifiedText} />}
+            {area.unverified && <Notice tone="warn" icon="info" title={t.unverifiedTitle} text={t.unverifiedText}><VerifyAction /></Notice>}
             {area.conflict && <Notice tone="warn" icon="alert-triangle" title={t.conflictTitle} text={t.conflictText} />}
             <div data-testid="my-next" className="mb-5 flex flex-wrap gap-3 rounded-card border border-nw-blue-25 bg-nw-blue-06 px-4 py-3.5">
               <Icon name={curSelf && isSubmitted(curSelf) ? 'check-circle' : 'pencil'} size={18} className="mt-0.5 shrink-0 text-nw-blue" />
               <div className="min-w-0 flex-1"><h2 className="text-sm font-semibold text-nw-blue">{t.nextTitle(cur)}</h2><p className="mt-0.5 text-sm text-ink">{next}</p></div>
               <Link href="/ich/selbstreflexion" className="inline-flex h-9 shrink-0 items-center self-center rounded-lg bg-nw-blue px-3.5 text-sm font-medium text-white transition-colors duration-150 hover:bg-nw-blue-90">{!curSelf ? all.selfForm.start : isSubmitted(curSelf) ? all.selfForm.edit : all.selfForm.resume}</Link>
             </div>
-            {years.map((y) => <YearPane key={y.year} y={y} current={y.year === cur} t={t} view={all.reader.view} lights={all.progress.lights} pct={all.progress.pct} onOpen={(doc, kind, year) => setOpened({ doc, kind, year })} />)}
+            <YearBar years={years.map((y) => y.year)} value={year} current={cur} onChange={setPicked} hint={all.yearBar.me(year)} />
+            <YearPane key={shownYear.year} y={shownYear} current={shownYear.year === cur} unverified={area.unverified} t={t} view={all.reader.view} lights={all.progress.lights} pct={all.progress.pct} onOpen={(doc, kind, y) => setOpened({ doc, kind, year: y })} />
             <p className="mt-4 text-xs text-ink-60">{t.readOnly}</p>
           </div>
         )}

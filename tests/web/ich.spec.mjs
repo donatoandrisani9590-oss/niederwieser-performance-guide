@@ -1,7 +1,7 @@
 // Neue App, Etappe 1: Mein Bereich (nur lesen). Dieselben Grenzen wie in der bisherigen App:
 // nur Eigenes, Beurteilungen nur in der freigegebenen Fassung, Entwürfe der Führungskraft nie.
 import { test, expect, seed, USERS, nav, login, axe } from './helpers.mjs';
-import { YEAR, PREV_YEAR, getDoc, setDoc, listDocs, createUser } from '../e2e/seed.mjs';
+import { YEAR, PREV_YEAR, getDoc, setDoc, listDocs, createUser, confirmEmail } from '../e2e/seed.mjs';
 
 const field = (doc, name) => { const v = doc && doc.fields && doc.fields[name]; return v ? Object.values(v)[0] : undefined; };
 const plain = (v) => { const [k, x] = Object.entries(v)[0]; return k === 'mapValue' ? Object.fromEntries(Object.entries(x.fields || {}).map(([a, b]) => [a, plain(b)])) : k === 'arrayValue' ? (x.values || []).map(plain) : k === 'nullValue' ? null : k === 'integerValue' || k === 'doubleValue' ? Number(x) : x; };
@@ -20,6 +20,9 @@ async function openMe(page, user) {
   await expect(page.getByTestId('my-area')).toBeVisible({ timeout: 15000 });
 }
 const year = (page, y) => page.getByTestId('my-year-' + y);
+// Gezeigt wird ein Geschäftsjahr zur Zeit (Wunsch vom 30.11.2026); die Jahres-Leiste wechselt es
+const bar = (page) => page.getByTestId('year-bar');
+const pick = (page, y) => bar(page).getByRole('button', { name: y, exact: true }).click();
 
 test.beforeEach(async () => { await seed(); });
 
@@ -40,6 +43,10 @@ test('Eigene Ziele und eigener Entwurf sichtbar; Entwurf der Beurteilung und nic
   await expect(cur.getByTestId('row-review')).toContainText('Noch nicht freigegeben');
   await expect(cur.getByTestId('row-review')).not.toContainText(/Entwurf|GPS/);
   // Die abgeschlossene, aber nicht freigegebene Vorjahres-Beurteilung erscheint gar nicht
+  // (das Vorjahr steht deshalb auch nicht in der Jahres-Leiste; vorgewählt und markiert ist das laufende Jahr)
+  await expect(bar(page).getByRole('group', { name: 'Geschäftsjahr' }).getByRole('button', { pressed: true })).toHaveText(YEAR);
+  await expect(bar(page).getByRole('button', { name: PREV_YEAR, exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('year-bar-hint')).toContainText(`${YEAR} ist das laufende Geschäftsjahr.`);
   await expect(year(page, PREV_YEAR)).toHaveCount(0);
   await expect(page.getByTestId('my-area')).not.toContainText(/Clara|Emil|Frieda/);
   expect(await axe(page)).toEqual([]);
@@ -56,10 +63,16 @@ test('Freigegebene Beurteilung: gezeigt wird die freigegebene Fassung, nicht der
     sharedWithEmployeeAt: `${YEAR}-02-03T10:00:00.000Z`, sharedEmployeeEmail: DAVID.email, sharedSnapshot: shared });
   await openMe(page, DAVID);
   // im Januar geführt, mit dem Kalenderjahr gespeichert: steht beim Vorjahr
+  await expect(year(page, YEAR).getByTestId('row-review')).toContainText('Noch nicht freigegeben');
+  await pick(page, PREV_YEAR);
+  await expect(page.getByTestId('year-bar-hint')).toContainText(`${PREV_YEAR} ist ein abgelaufenes Geschäftsjahr.`);
+  await expect(year(page, YEAR)).toHaveCount(0); // ein Jahr zur Zeit
   const prev = year(page, PREV_YEAR);
   await expect(prev.getByTestId('row-review')).toContainText(`Freigegeben am 03.02.${YEAR}`);
   await expect(prev.getByTestId('row-review')).toContainText('GPS 3,4');
   await expect(prev.getByTestId('row-review')).not.toContainText('1,2');
+  // Pfeil „Nächstes Jahr“ führt zurück zum laufenden
+  await bar(page).getByRole('button', { name: 'Nächstes Jahr' }).click();
   await expect(year(page, YEAR).getByTestId('row-review')).toContainText('Noch nicht freigegeben');
 });
 
@@ -84,8 +97,38 @@ test('Unbestätigte Adresse: klarer Hinweis, keine Unterlagen aus dem Mitarbeite
   await account(DAVID, { verified: false });
   await openMe(page, DAVID);
   await expect(page.getByRole('status').filter({ hasText: 'Deine E-Mail-Adresse ist noch nicht bestätigt' })).toBeVisible();
-  await expect(year(page, YEAR).getByTestId('row-goals')).toContainText('Noch keine Zielvereinbarung');
+  // Der Hinweis sagt, was fehlt, und bietet die Bestätigung gleich an
+  await expect(page.getByTestId('my-area')).toContainText('vereinbarte Ziele und freigegebene Beurteilungen');
+  await page.getByTestId('verify-action').getByRole('button', { name: 'Bestätigungs-Mail senden' }).click();
+  await expect(page.getByTestId('verify-action').getByRole('status')).toContainText('Bestätigungs-Mail an ' + DAVID.email + ' gesendet.');
+  await page.getByTestId('verify-action').getByRole('button', { name: 'Ich habe bestätigt' }).click();
+  await expect(page.getByTestId('verify-action').getByRole('alert')).toContainText('noch nicht bestätigt');
+  // Die Zeilen behaupten nicht, es gäbe nichts (so sah es der Auftraggeber am 30.11.2026): Sie sagen, wann es sichtbar wird
+  await expect(year(page, YEAR).getByTestId('row-goals')).toHaveText(/Wird sichtbar, sobald du deine E-Mail-Adresse bestätigt hast\./);
+  await expect(year(page, YEAR).getByTestId('row-goals')).not.toContainText('Noch keine Zielvereinbarung');
   await expect(year(page, YEAR).getByTestId('row-self')).toContainText('Noch nicht begonnen');
+  // Nach der Bestätigung (Link aus der E-Mail) sind die vereinbarten Ziele da
+  await confirmEmail(DAVID.email);
+  await page.getByTestId('verify-action').getByRole('button', { name: 'Ich habe bestätigt' }).click();
+  await expect(year(page, YEAR).getByTestId('row-goals')).toContainText('2 Ziele', { timeout: 15000 });
+  await expect(page.getByTestId('verify-action')).toHaveCount(0);
+});
+
+test('Selbst begonnener Entwurf ohne Anlagedatum (Januar, für das abgelaufene Jahr) steht beim Vorjahr und wird nicht als die diesjährige Selbstreflexion weitergeführt', async ({ page }) => {
+  await account(DAVID);
+  const uid = (await listDocs('registeredUsers')).map((d) => d.name.split('/').pop());
+  const res = await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake-api-key', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: DAVID.email, password: DAVID.password, returnSecureToken: true }) });
+  const david = (await res.json()).localId;
+  void uid;
+  // so in den Echtdaten gefunden: period = Kalenderjahr, kein createdAt, im Januar zuletzt bearbeitet
+  await setDoc('teamAppraisals/self-alt', { type: 'self_assessment_standalone', status: 'draft', period: YEAR, createdByUid: david, isSelfAssessment: true, updatedAt: `${YEAR}-01-30T10:00:00.000Z`, formData: { employee: DAVID.name, date: `${YEAR}-01-29`, strengths1: 'ALTER ENTWURF' } });
+  const before = JSON.stringify(await getDoc('teamAppraisals/self-alt'));
+  await openMe(page, DAVID);
+  // laufendes Jahr: Davids eigentlicher Entwurf (aus dem Mitarbeiter-Eintrag), nicht der alte
+  await expect(year(page, YEAR).getByTestId('row-self')).not.toContainText('30.01.');
+  await pick(page, PREV_YEAR);
+  await expect(year(page, PREV_YEAR).getByTestId('row-self')).toContainText(`30.01.${YEAR}`);
+  expect(JSON.stringify(await getDoc('teamAppraisals/self-alt'))).toBe(before); // nur anders eingeordnet, nichts geschrieben
 });
 
 test('Dieselbe Adresse bei zwei verschiedenen Personen: nichts wird gezeigt, Hinweis an HR', async ({ page }) => {
@@ -124,6 +167,7 @@ test('Ansehen: Zielvereinbarung lesen; freigegebene Beurteilung lesen und „Gel
   expect(await axe(page)).toEqual([]);
   await reader.getByRole('button', { name: 'Zurück' }).click();
 
+  await pick(page, PREV_YEAR);
   await year(page, PREV_YEAR).getByTestId('row-review').getByRole('button', { name: 'Beurteilung: Ansehen' }).click();
   await expect(reader.getByTestId('reader-gps')).toHaveText('3,40');
   await expect(reader).toContainText('GETEILTE FASSUNG');

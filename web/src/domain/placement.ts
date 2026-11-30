@@ -58,6 +58,18 @@ export function cycleYear(a: AppraisalDoc | null | undefined): string {
   return dateCycleYear(a.createdAt || a.submittedAt) || docYear(a)
 }
 
+/**
+ * Geschäftsjahr einer Selbstreflexion. Wie cycleYear; fehlen aber Anlage- und Abgabedatum (so bei selbst begonnenen
+ * Entwürfen der bisherigen App), zählt das Datum im Bogen, danach die letzte Bearbeitung und erst zuletzt der
+ * Jahres-Eintrag. Sonst stünde ein im Januar begonnener Entwurf für das abgelaufene Jahr unter dem neuen Jahr
+ * (Meldung des Auftraggebers vom 30.11.2026). cycleYear selbst bleibt unverändert (Zwilling der bisherigen App).
+ */
+export function selfCycleYear(a: AppraisalDoc | null | undefined): string {
+  if (!a) return ''
+  const form = a.formData && typeof a.formData === 'object' ? (a.formData as { date?: unknown }).date : ''
+  return dateCycleYear(a.createdAt || a.submittedAt) || dateCycleYear(form) || dateCycleYear(a.updatedAt) || docYear(a)
+}
+
 export const currentCycleYear = () => dateCycleYear(new Date().toISOString())
 
 /** Beurteilungsjahr, unter dem eine Unterlage in der Team-Übersicht steht (Zielvereinbarung für Y+1 steht unter Y). */
@@ -122,4 +134,23 @@ export function memberStatus(member: MemberDoc, teamYear: string, source: Apprai
     goalMeetingDoneAt: hasG ? (by.goalDone ? by.goalDoneAt || null : null) : (legacyGoal ? member.goalMeetingDoneAt || null : null),
     scheduledAt: member.scheduledAt && dateCycleYear(member.scheduledAt) === teamYear ? member.scheduledAt : null,
   }
+}
+
+/**
+ * Geschäftsjahre für die Jahres-Leiste: lückenlos vom ersten Jahr mit Unterlagen bis zum laufenden Jahr (oder dem
+ * spätesten Jahr mit Unterlagen), aufsteigend. So kommt jedes neue Jahr von selbst dazu.
+ */
+export function yearRange(years: string[], current: string): string[] {
+  const ys = [...years, current].map(Number).filter((y) => Number.isInteger(y) && y > 1990 && y < 2200)
+  if (ys.length === 0) return []
+  const out: string[] = []
+  for (let y = Math.min(...ys); y <= Math.max(...ys); y++) out.push(String(y))
+  return out
+}
+/** Ausschnitt der Leiste, wenn es viele Jahre gibt: höchstens `size` Jahre rund um das gewählte. */
+export function yearWindow(range: string[], selected: string, size = 5): string[] {
+  if (range.length <= size) return range
+  const at = Math.max(0, range.indexOf(selected))
+  const start = Math.min(Math.max(0, at - Math.floor(size / 2)), range.length - size)
+  return range.slice(start, start + size)
 }

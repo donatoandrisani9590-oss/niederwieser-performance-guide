@@ -1,6 +1,6 @@
 // „Mein Bereich“: die eigenen Unterlagen je Jahr ordnen. Dieselbe Auswahl wie in der bisherigen App (renderMyArea):
 // Zielvereinbarungen stehen unter ihrem eigenen Jahr, Selbstreflexion und Beurteilung unter dem Beurteilungsjahr.
-import { cycleYear, docYear, isGoalDoc, type AppraisalDoc } from './placement.ts'
+import { cycleYear, docYear, isGoalDoc, selfCycleYear, type AppraisalDoc } from './placement.ts'
 
 export interface MyAreaYear {
   year: string
@@ -21,7 +21,7 @@ export function myAreaYears(docs: AppraisalDoc[], current: string): MyAreaYear[]
   const yr = (y: string) => (years[y] = years[y] || { goals: [], self: [], review: [] })
   yr(current)
   for (const x of docs) {
-    const y = isGoalDoc(x) ? docYear(x) : cycleYear(x)
+    const y = isGoalDoc(x) ? docYear(x) : isSelf(x) || x.type === 'self_pdf' ? selfCycleYear(x) : cycleYear(x)
     if (!y) continue
     if (isGoalDoc(x)) yr(y).goals.push(x)
     else if (x.type === 'review') yr(y).review.push(x)

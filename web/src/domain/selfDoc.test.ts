@@ -7,7 +7,8 @@ import type { AppraisalDoc } from './placement.ts'
 import { de } from '../i18n/de.ts'
 import { it } from '../i18n/it.ts'
 import { en } from '../i18n/en.ts'
-import { buildSelfDoc, selfOpenPoints, selfScores, selfStateFrom, takeAgreedGoals, foreignGoals, type CompetencyNames } from './selfDoc.ts'
+import { buildSelfDoc, currentSelfDoc, selfOpenPoints, selfScores, selfStateFrom, takeAgreedGoals, foreignGoals, type CompetencyNames } from './selfDoc.ts'
+import { currentCycleYear } from './placement.ts'
 
 const NOW = new Date('2026-11-29T10:00:00.000Z')
 const names = (t: typeof de): CompetencyNames => ({
@@ -105,4 +106,13 @@ test('Sicherung: jede Selbstreflexion öffnen und unverändert bauen', { skip: !
   console.log(`Sicherung: ${n} Selbstreflexionen geöffnet und neu gebaut; Inhalt verändert: ${changed}; Ergebnis anders berechnet als gespeichert: ${gpsDiff}`)
   if (changed) console.log('Sicherung, Gründe:', JSON.stringify(why))
   assert.equal(changed, 0)
+})
+
+test('Laufende Selbstreflexion: ein alter Entwurf ohne Anlagedatum aus dem Vorjahr wird nicht als die diesjährige weitergeführt', () => {
+  const cur = currentCycleYear(), start = Number(cur)
+  // im Januar des laufenden Geschäftsjahres-Beginns begonnen heißt: gehört zum Vorjahr
+  const old = { id: 'alt', type: 'self_assessment_standalone', status: 'draft', period: cur, updatedAt: `${start}-01-30T10:00:00.000Z`, formData: { date: `${start}-01-29` } }
+  const now = { id: 'neu', type: 'self_assessment_standalone', status: 'draft', period: cur, updatedAt: `${start}-11-05T10:00:00.000Z`, formData: { date: `${start}-11-05` } }
+  assert.equal(currentSelfDoc([old], ['self_assessment_standalone']), null)
+  assert.equal(currentSelfDoc([old, now], ['self_assessment_standalone'])?.id, 'neu')
 })

@@ -10,8 +10,8 @@ import type { Texts } from '@/i18n/de'
 import { Chip, Tag, type Tone } from '@/ui/components/Badge'
 import type { IconName } from '@/ui/components/Icon'
 import { EmptyState, PageHeader, Pane, Skeleton, StatCard } from '@/ui/components/Layout'
-import { Segmented } from '@/ui/components/Tabs'
 import { AddMember, BulkInvite, RowActions } from './TeamActions'
+import { YearBar } from '@/features/common/YearBar'
 
 // Mein Team: Wer ist wie weit? Je Mitarbeiter und Jahr dieselben Plätze wie in der bisherigen App
 // (src/domain/placement.ts). In dieser Etappe nur lesen.
@@ -91,15 +91,6 @@ export function TeamScreen() {
   const nextYear = String(Number(year) + 1)
   const rows = members.map((m) => ({ m, s: memberStatus(m, year, appraisals) }))
   const stats = teamStats(rows.map((r) => r.s))
-
-  const yearPicker = years.length <= 5
-    ? <Segmented ariaLabel={t.year} value={year} onChange={setPicked} options={years.map((y) => ({ value: y, label: y }))} />
-    : (
-      <select aria-label={t.year} value={year} onChange={(e) => setPicked(e.target.value)}
-        className="h-9 rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-[border-color,box-shadow] duration-150 focus:border-nw-blue focus:shadow-[0_0_0_3px_#f2f3f8] focus:outline-none">
-        {years.map((y) => <option key={y} value={y}>{y}</option>)}
-      </select>
-    )
 
   const meta = loading ? undefined : (
     <>
@@ -190,7 +181,9 @@ export function TeamScreen() {
 
   return (
     <>
-      <PageHeader title={t.title} meta={meta} actions={!loading && !error && members.length > 0 ? yearPicker : undefined} />
+      <PageHeader title={t.title} meta={meta} />
+      {/* Geschäftsjahr: groß und oben, damit immer klar ist, welches Jahr die Übersicht zeigt */}
+      {!loading && !error && members.length > 0 && <YearBar years={years} value={year} current={currentCycleYear()} onChange={setPicked} hint={all.yearBar.team(year, String(Number(year) + 1))} />}
       {!loading && !error && members.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center justify-end gap-2" data-testid="team-tools">
           <Link href="/team/kalibrierung" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{all.cal.open}</Link>

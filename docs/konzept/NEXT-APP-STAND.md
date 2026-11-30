@@ -46,6 +46,11 @@ nicht gebaut.
 | 35 | Sicherheit | Regeln, Maskierung | fertig | Regeln sind dieselben; dazu die Schreibsperre der Leseprobe (`web/src/data/write.ts`) |
 | neu | Server-Teil | Konto löschen durch HR | fertig (Teststand) | Etappe 4. `/hr/benutzer` → „Konto löschen“. Der Server prüft selbst: nur HR, nie das eigene oder ein HR-Konto, kein Konto mit eigenem Team (erst neu zuordnen). Gelöscht wird nur das Anmelde-Konto; der Eintrag bleibt gesperrt stehen, alle Unterlagen bleiben. Mit echten Daten erst aktiv, wenn der Dienst-Schlüssel (`NW_SERVICE_ACCOUNT`) hinterlegt und das Schreiben eingeschaltet ist; bis dahin fehlt der Menüpunkt |
 | offen | Server-Teil | Einladungen und Erinnerungen als E-Mail aus der App | offen | braucht die Entscheidung für einen Mail-Dienst |
+| neu | HR | Überfällige Schritte je Führungskraft, Erinnerung | fertig | Fristen: Selbstreflexion 30.11., Beurteilung 31.01., Zielvereinbarung Ende Februar. Erinnerung als fertiger Text (Mail-Programm oder Kopieren); keine neuen Felder |
+| neu | Ziele | Zwischenstand je Ziel, messbare Ziele | fertig | `/team/zwischenstand`: Ampel, Wert, Notiz, Verlauf; Messgröße mit Start und Ziel; Vorschlag der Zielerreichung in der Beurteilung; Ampel in „Mein Bereich“. Neue Felder, siehe unten |
+| neu | Entwicklung | Status je Entwicklungsmaßnahme mit Wiedervorlage | fertig | auf derselben Seite; fällige Wiedervorlagen stehen auf der Startseite. Neues Feld, siehe unten |
+| neu | Beurteilung | Interne Notiz | fertig | nur für die verfassende Person; eigene Sammlung, die der Mitarbeiter nicht lesen kann. Braucht die neue Regel |
+| neu | HR | Jahr abschließen und wieder öffnen | fertig | abgeschlossenes Jahr: Beurteilung, Zielvereinbarung und Zwischenstand nur ansehen (HR ausgenommen). Braucht die neue Regel |
 
 Zusätzlich in der neuen App, in der bisherigen nur hinter Schaltern: „Mein Bereich“ mit eigener Lese-Ansicht,
 „Gelesen und besprochen“, Selbstreflexion direkt am Mitarbeiter-Eintrag.
@@ -73,6 +78,33 @@ und neue Führungskraft (Kennung, Adresse, Name), wer geändert hat, Grund, ob d
 Zu wissen: Die bisherige App gleicht, sobald HR sie öffnet, die Kennung der Führungskraft in den Unterlagen an den
 aktuellen Besitzer an (vorhandene stille Korrektur, der alte Wert wird dabei vermerkt). Der Name der Führungskraft,
 die eine Beurteilung geführt hat, bleibt in der Unterlage stehen.
+
+## Erweiterungen vom 30.11.2026 (Ausbau, freigegeben: „du kannst ruhig die neuen Datenfelder bauen“)
+
+Alles ist ergänzend und optional. Geschrieben wird nur von der neuen App. Fehlt ein Feld, verhält sich alles wie vorher.
+
+| Was | Wo | Inhalt | Wer schreibt |
+|---|---|---|---|
+| `goalMeasures` | Zielvereinbarung (`teamAppraisals`, oberste Ebene) | je Ziel-Kennung: Einheit, Startwert, Zielwert | Führungskraft, HR |
+| `goalCheckins` | Zielvereinbarung, oberste Ebene | Liste, nur anhängen: Ziel-Kennung, Zeitpunkt, wer, Ampel, Wert, Notiz | Führungskraft, HR |
+| `measureStatus` | Beurteilung, oberste Ebene | je Maßnahmen-Kennung: Status, Wiedervorlage, Notiz, Zeitpunkt, wer | Führungskraft, HR |
+| `managerNotes` | neue Sammlung, Kennung `<Beurteilung>_<Person>` | Notiz, Beurteilung, Mitarbeiter, verfassende Person, Zeitpunkte | verfassende Person |
+| `cycleLocks` | neue Sammlung, Kennung = Jahr | abgeschlossen ja/nein, wann, durch wen | HR |
+
+- Vorhandene Felder der Unterlagen (Ziele, Gewichtung, Status, Versionen, `updatedAt`) werden dabei nicht angefasst.
+  Die Browser-Tests vergleichen die Unterlage vorher und nachher Feld für Feld.
+- Die bisherige App liest die neuen Felder nicht. Beim Speichern ändert sie einzelne Felder und lässt die neuen stehen.
+  Ausnahme: „Backup laden und wiederherstellen“ in der bisherigen App setzt eine Unterlage auf den Stand der Sicherung
+  zurück; neue Felder, die in der Sicherung fehlen, sind danach weg.
+- `managerNotes` und `cycleLocks` brauchen die beiden neuen Abschnitte im Regel-Vorschlag (`tests/rules/vorschlag.rules`).
+  Solange die Regeln nicht eingespielt sind, meldet die interne Notiz „noch nicht freigeschaltet“ und kein Jahr gilt
+  als abgeschlossen.
+- Die Sicherung der neuen App (HR → Sicherung) enthält beide Sammlungen.
+- Grenzen, bewusst so: Die Notiz zu einem Zwischenstand sieht der Mitarbeiter in der App nicht, technisch liegt sie
+  aber in der Zielvereinbarung, die er lesen darf. Vertrauliches gehört in die interne Notiz. Die Jahressperre gilt in
+  der neuen App; die bisherige App kennt sie nicht, und die eigene Selbstreflexion des Mitarbeiters sperrt sie nicht.
+- Mit der Sicherung geprüft: 187 Unterlagen, in keiner sind die neuen Felder vorhanden, und jede Auswertung der neuen
+  Felder liefert dort „nichts eingetragen“.
 
 ## Was die Prüfungen heute belegen
 

@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
 import { dueFollowUps, checkinUpdate, checkinsOf, goalMeasuresOf, goalRows, measureRows, measureStatusUpdate, measureUpdate, parseNumber, progressPct, suggestedAchievement } from './progress.ts'
 
 const NOW = new Date('2026-06-15T10:00:00.000Z')
@@ -72,4 +73,27 @@ test('Fällige Wiedervorlagen je Mitarbeiter: nur aus der letzten abgeschlossene
   ]
   assert.deepEqual(dueFollowUps([{ id: 'a' }, { id: 'b' }], docs, NOW), [{ member: { id: 'a' }, measures: ['Mentoring'] }])
   assert.deepEqual(dueFollowUps([{ id: 'a' }], docs, new Date(2026, 4, 1)), [])
+})
+
+// Mit NW_SICHERUNG=<pfad>: alle echten Unterlagen durchlaufen. Die neuen Felder fehlen dort; nichts darf erfunden
+// werden und jede Änderung darf nur das eine neue Feld betreffen. Ausgabe sind nur Zahlen.
+const backup = process.env.NW_SICHERUNG
+test('Sicherung: alte Unterlagen ohne die neuen Felder verhalten sich wie vorher', { skip: !backup || !existsSync(backup) ? 'NW_SICHERUNG nicht gesetzt' : false }, () => {
+  const data = JSON.parse(readFileSync(backup as string, 'utf8')) as { teamAppraisals: Record<string, unknown>[] }
+  let docs = 0, goals = 0, measures = 0
+  for (const raw of data.teamAppraisals) {
+    const d = { ...raw, id: String(raw.id || raw._id) }
+    const before = JSON.stringify(d)
+    const rows = goalRows(d), ms = measureRows(d, NOW)
+    assert.equal(checkinsOf(d).length, 0)
+    assert.deepEqual(goalMeasuresOf(d), {})
+    assert.ok(rows.every((r) => r.measure === null && r.last === null && r.pct === null))
+    assert.ok(ms.every((m) => m.info.state === 'open' && !m.due))
+    assert.deepEqual(Object.keys(checkinUpdate(d, { goalId: '1', light: 'green', note: '' }, who, NOW)), ['goalCheckins'])
+    assert.deepEqual(Object.keys(measureUpdate(d, '1', { unit: '', start: 0, target: 1 })), ['goalMeasures'])
+    assert.deepEqual(Object.keys(measureStatusUpdate(d, '1', { state: 'done', followUp: '', note: '' }, 'x', NOW)), ['measureStatus'])
+    assert.equal(JSON.stringify(d), before)
+    docs++; goals += rows.length; measures += ms.length
+  }
+  console.log(`Sicherung: ${docs} Unterlagen, ${goals} benannte Ziele, ${measures} Maßnahmen; neue Felder vorhanden: 0`)
 })

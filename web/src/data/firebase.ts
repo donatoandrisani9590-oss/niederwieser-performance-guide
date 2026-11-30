@@ -7,6 +7,7 @@
 import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app'
 import { getAuth, connectAuthEmulator, type Auth } from 'firebase/auth'
 import { getFirestore, connectFirestoreEmulator, type Firestore } from 'firebase/firestore'
+import { getStorage, type FirebaseStorage } from 'firebase/storage'
 
 // Öffentliche Web-Konfiguration des Projekts (dieselbe wie in der bisherigen App; kein Geheimnis)
 const firebaseConfig = {
@@ -20,7 +21,9 @@ const firebaseConfig = {
 
 export const IS_LIVE = process.env.NEXT_PUBLIC_NW_BACKEND === 'live'
 
-let cached: { app: FirebaseApp; auth: Auth; db: Firestore } | null = null
+// storage: der Dateispeicher für PDFs. Nur mit echten Daten; im Test- und Entwicklungsstand gibt es keinen
+// (kleine Dateien liegen dann wie in der bisherigen App direkt in der Unterlage).
+let cached: { app: FirebaseApp; auth: Auth; db: Firestore; storage: FirebaseStorage | null } | null = null
 
 export function firebase() {
   if (cached) return cached
@@ -32,6 +35,6 @@ export function firebase() {
     connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
     connectFirestoreEmulator(db, '127.0.0.1', 8080)
   }
-  cached = { app, auth, db }
+  cached = { app, auth, db, storage: IS_LIVE ? getStorage(app) : null }
   return cached
 }

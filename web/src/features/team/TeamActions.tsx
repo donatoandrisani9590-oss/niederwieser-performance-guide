@@ -3,7 +3,9 @@ import { useState } from 'react'
 import { useAuth } from '@/features/auth/auth'
 import type { TeamMember } from '@/data/team'
 import { addMember, clearSchedule, removeMember, saveMemberEmail, setMeeting, setSchedule, shareReview, shareWithManager, unshareManager } from '@/data/members'
+import { deletePdf, pdfViewUrl, uploadPdf } from '@/data/pdf'
 import { isEmail, nameConfirmed } from '@/domain/memberActions'
+import { checkPdfFile, pdfPeriod, type PdfKind } from '@/domain/pdf'
 import { nameKey } from '@/domain/myArea'
 import type { AppraisalDoc, MemberStatus } from '@/domain/placement'
 import { useTexts } from '@/i18n'
@@ -63,7 +65,7 @@ export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatu
   const t = useTexts()
   const a = t.teamActions
   const { user } = useAuth()
-  const [dialog, setDialog] = useState<null | 'schedule' | 'email' | 'share' | 'unshare' | 'shareMgr' | 'remove' | 'leave'>(null)
+  const [dialog, setDialog] = useState<null | 'schedule' | 'email' | 'share' | 'unshare' | 'shareMgr' | 'remove' | 'leave' | 'pdf'>(null)
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
   const name = String(m.name || '')
@@ -96,6 +98,8 @@ export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatu
       ? { label: a.unshare, icon: 'lock', separatorBefore: true, onSelect: () => setDialog('unshare') }
       : { label: a.share, icon: 'eye', separatorBefore: true, disabled: !ready || !String(m.email || '').trim(), title: !ready ? a.shareNeedsDone : !String(m.email || '').trim() ? a.shareNeedsEmail(name) : undefined, onSelect: () => setDialog('share') })
   }
+
+  items.push({ label: a.pdf, icon: 'upload', separatorBefore: true, onSelect: () => setDialog('pdf') })
 
   // Mit einer zweiten Führungskraft teilen (nur die eigene Führungskraft), geteilte Person aus der Ansicht nehmen, entfernen
   const sharedList = (Array.isArray(m.sharedWith) ? m.sharedWith : []) as string[]
@@ -180,6 +184,7 @@ export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatu
             onCancel={() => setDialog(null)} />
         </Modal>
       )}
+      {dialog === 'pdf' && <PdfDialog m={m} s={s} year={year} onClose={() => setDialog(null)} />}
       {dialog === 'leave' && user?.email && (
         <Modal title={a.leaveTitle(name)} onClose={() => setDialog(null)} busy={busy}>
           <p className="text-sm text-ink">{a.leaveText}</p>
@@ -195,6 +200,62 @@ export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatu
           <DialogButtons danger okLabel={a.removeOk} okDisabled={!nameConfirmed(value, m.name) || busy} onOk={remove} onCancel={() => setDialog(null)} />
         </Modal>
       )}
+    </>
+  )
+}
+
+// PDF-Unterlagen je Art: hochladen, ersetzen (mit Rückfrage), ansehen, löschen (mit Rückfrage)
+function PdfDialog({ m, s, year, onClose }: { m: TeamMember; s: MemberStatus; year: string; onClose: () => void }) {
+  const t = useTexts()
+  const a = t.teamActions
+  const { user } = useAuth()
+  const [busy, setBusy] = useState(false)
+  const [ask, setAsk] = useState<{ kind: PdfKind; file?: File } | null>(null)
+  const name = String(m.name || '')
+  const kinds: { kind: PdfKind; label: string; doc: AppraisalDoc | undefined }[] = [
+    { kind: 'self', label: t.hr.docs.kinds.self, doc: s.selfPdf }, { kind: 'review', label: t.hr.docs.kinds.review, doc: s.reviewPdf }, { kind: 'goals', label: t.hr.docs.kinds.goals, doc: s.goalsPdf },
+  ]
+  const label = (k: PdfKind) => kinds.find((x) => x.kind === k)!.label
+  const upload = async (kind: PdfKind, file: File) => {
+    if (!user) return
+    setBusy(true)
+    try { const r = await uploadPdf(kind, m, pdfPeriod(s, kind, year), file, user); toast(r === 'ok' ? a.pdfUploaded(label(kind)) : a.pdfNoStore, r === 'ok' ? 'success' : 'error') } catch { toast(a.pdfFailed, 'error') } finally { setBusy(false) }
+  }
+  const pick = (kind: PdfKind, has: boolean, file: File | undefined) => {
+    if (!file || busy) return
+    const c = checkPdfFile(file)
+    if (c !== 'ok') { toast(c === 'type' ? a.pdfOnly : a.pdfTooBig((file.size / 1024 / 1024).toFixed(1)), 'error'); return }
+    if (has) setAsk({ kind, file }); else void upload(kind, file)
+  }
+  const view = async (d: AppraisalDoc) => { try { const url = await pdfViewUrl(d); if (!url) throw new Error('leer'); window.open(url, '_blank', 'noopener') } catch { toast(a.pdfOpenFailed, 'error') } }
+  const remove = async (kind: PdfKind) => {
+    setBusy(true)
+    try { await deletePdf(kind, m, pdfPeriod(s, kind, year)); toast(a.pdfDeleted) } catch { toast(a.pdfFailed, 'error') } finally { setBusy(false); setAsk(null) }
+  }
+  return (
+    <>
+      <Modal title={a.pdfTitle(name)} onClose={onClose} busy={busy} size="lg">
+        <p className="mb-3 text-sm text-ink-60">{a.pdfLead}</p>
+        <ul className="divide-y divide-line rounded-lg border border-line" data-testid="pdf-list">
+          {kinds.map(({ kind, label: l, doc: d }) => (
+            <li key={kind} data-kind={kind} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-sm">
+              <span className="min-w-0"><span className="font-medium text-ink">{l} {pdfPeriod(s, kind, year)}</span><span className="block truncate text-xs text-ink-60">{d ? String(d.pdfFileName || 'PDF') : a.pdfNone}</span></span>
+              <span className="flex flex-wrap items-center gap-2">
+                {d && <Button size="sm" icon="eye" aria-label={a.pdfViewFor(l)} disabled={busy} onClick={() => view(d)}>{a.pdfView}</Button>}
+                <label className={`inline-flex h-8 cursor-pointer items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink hover:border-nw-blue-25 hover:text-nw-blue focus-within:outline-2 focus-within:outline-nw-blue ${busy ? 'pointer-events-none opacity-45' : ''}`}>
+                  {d ? a.pdfReplace(l) : a.pdfUpload(l)}
+                  <input type="file" accept="application/pdf,.pdf" className="sr-only" disabled={busy} onChange={(e) => { pick(kind, !!d, e.target.files?.[0]); e.target.value = '' }} />
+                </label>
+                {d && <Button size="sm" variant="danger" icon="trash" aria-label={a.pdfDeleteFor(l)} disabled={busy} onClick={() => setAsk({ kind })}>{a.pdfDelete}</Button>}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-4 flex justify-end"><Button onClick={onClose} disabled={busy}>{a.pdfClose}</Button></div>
+      </Modal>
+      {ask && (ask.file
+        ? <Modal title={a.pdfReplaceTitle(label(ask.kind), pdfPeriod(s, ask.kind, year))} onClose={() => setAsk(null)} busy={busy}><p className="text-sm text-ink">{a.pdfReplaceText}</p><DialogButtons danger okLabel={a.pdfReplaceOk} okDisabled={busy} onOk={() => { const { kind, file } = ask; setAsk(null); void upload(kind, file!) }} onCancel={() => setAsk(null)} /></Modal>
+        : <Modal title={a.pdfDeleteTitle(label(ask.kind), name)} onClose={() => setAsk(null)} busy={busy}><p className="text-sm text-ink">{a.pdfDeleteText}</p><DialogButtons danger okLabel={a.pdfDeleteOk} okDisabled={busy} onOk={() => remove(ask.kind)} onCancel={() => setAsk(null)} /></Modal>)}
     </>
   )
 }

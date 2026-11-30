@@ -22,7 +22,7 @@ nicht gebaut.
 | 11 | Team | Termin planen, Gespräch geführt, Zielgespräch geführt | fertig | je Jahr; ein Haken aus einem anderen Jahr bleibt erhalten |
 | 12 | Team | Mit Führungskraft teilen | fertig | teilen und beenden durch die eigene Führungskraft; die geteilte Führungskraft kann sich selbst austragen (Vorgabe vom 29.11.2026; der Regel-Vorschlag erlaubt genau das Entfernen der eigenen Adresse) |
 | neu | HR | Berichtslinien: Mitarbeiter neu zuordnen, mit Verlauf | fertig | Vorgabe vom 29.11.2026; `/hr/zuordnung`; schreibt nur den Mitarbeiter-Eintrag, siehe „Erweiterung des Datenmodells“ |
-| 13 | Team | PDF hochladen, ansehen, ersetzen, löschen | offen | Status „Als PDF“ wird gezeigt |
+| 13 | Team | PDF hochladen, ansehen, ersetzen, löschen | fertig | Menü „PDF-Unterlagen“; gleiche Unterlage, gleiche Kennung. Der Dateispeicher wird nur mit echten Daten benutzt; im Teststand liegen kleine Dateien wie bisher direkt in der Unterlage |
 | 14 | Team | E-Mail ergänzen | fertig | |
 | 15 | Team | Mitarbeiter entfernen (Papierkorb) | fertig | Name eintippen, Sicherungsdatei, erst Papierkorb, dann löschen; strenger als bisher: ohne Papierkorb wird nichts gelöscht |
 | 16 | Team | Mit Mitarbeiter teilen (Freigabe der Beurteilung) | teilweise | einzeln freigeben und zurücknehmen ja; Sammel-Freigabe durch HR fehlt |

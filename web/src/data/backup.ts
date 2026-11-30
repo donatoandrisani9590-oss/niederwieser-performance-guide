@@ -24,7 +24,8 @@ export async function buildBackup(user: { email?: string | null }): Promise<Back
   }
   // Weitere Bereiche: Lässt sich einer nicht lesen, entsteht die Sicherung trotzdem und nennt ihn
   const incomplete: string[] = []
-  for (const name of ['registeredUsers', 'salaryReviewHistory', 'auditLog', 'trash']) {
+  // managerNotes und cycleLocks: neue Sammlungen der neuen App (interne Notizen, abgeschlossene Jahre)
+  for (const name of ['registeredUsers', 'salaryReviewHistory', 'auditLog', 'trash', 'managerNotes', 'cycleLocks']) {
     try { data[name] = await all(name) } catch { data[name] = null; incomplete.push(name) }
   }
   for (const entry of data.trash || []) {

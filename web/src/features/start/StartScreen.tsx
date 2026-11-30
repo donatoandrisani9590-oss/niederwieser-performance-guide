@@ -10,6 +10,7 @@ import { useTeam } from '@/data/team'
 import { isSubmitted, myAreaYears } from '@/domain/myArea'
 import { currentCycleYear, memberStatus } from '@/domain/placement'
 import { openSteps } from '@/domain/teamView'
+import { dueFollowUps } from '@/domain/progress'
 import { YearCycle } from '@/features/common/YearCycle'
 import { entriesFor } from '@/features/shell/nav'
 import { useTexts } from '@/i18n'
@@ -26,6 +27,8 @@ export function StartScreen() {
   const area = useMyArea(user)
   const year = currentCycleYear(), nextYear = String(Number(year) + 1)
   const steps = openSteps(team.members.map((m) => ({ who: m.name || '–', status: memberStatus(m, year, team.appraisals) })))
+  // Fällige Wiedervorlagen zu Entwicklungsmaßnahmen (eigene Zeile je Mitarbeiter, führt zum Zwischenstand)
+  const followUps = dueFollowUps(team.members, team.appraisals).slice(0, 5)
   const stepIcon: Record<(typeof steps)[number]['step'], IconName> = { self: 'send', reviewStart: 'pencil', reviewFinish: 'check-circle', meeting: 'calendar', goalsStart: 'file-text', goalsFinish: 'check-circle' }
   // Die eigene Selbstreflexion steht an, solange sie nicht abgeschickt ist
   const mySelf = myAreaYears(area.docs, year).find((y) => y.year === year)?.self || null
@@ -67,7 +70,7 @@ export function StartScreen() {
           <div aria-busy="true" className="space-y-2 p-4"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
         ) : !selfDue && team.members.length === 0 ? (
           <EmptyState icon="check-circle" title={<span className="font-semibold text-ink">{t.start.nowEmpty}</span>} hint={t.start.nowEmptyHint} />
-        ) : !selfDue && steps.length === 0 ? (
+        ) : !selfDue && steps.length === 0 && followUps.length === 0 ? (
           <EmptyState icon="check-circle" title={<span className="font-semibold text-ink">{t.start.nowDone(year)}</span>} hint={t.start.nowDoneHint} />
         ) : (
           <ul data-testid="now-list">
@@ -93,6 +96,19 @@ export function StartScreen() {
                     <span className="block truncate text-sm text-ink-60">{names(g.who)}</span>
                   </span>
                   <span className="hidden shrink-0 text-sm font-medium text-nw-blue sm:inline">{t.start.toTeam}</span>
+                  <Icon name="chevron-right" size={16} className="shrink-0 text-ink-60 transition-transform duration-150 group-hover:translate-x-0.5" />
+                </Link>
+              </li>
+            ))}
+            {followUps.map((x) => (
+              <li key={x.member.id} className="border-b border-line last:border-0" data-testid="followup-task">
+                <Link href={`/team/zwischenstand?m=${encodeURIComponent(x.member.id)}`} className="group flex items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-nw-blue-06/60">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-nw-blue-06 text-nw-blue"><Icon name="history" size={18} /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold text-ink">{t.progress.followUps(x.measures.length)}: {x.member.name || '–'}</span>
+                    <span className="block truncate text-sm text-ink-60">{x.measures.join(', ')}</span>
+                  </span>
+                  <span className="hidden shrink-0 text-sm font-medium text-nw-blue sm:inline">{t.progress.open}</span>
                   <Icon name="chevron-right" size={16} className="shrink-0 text-ink-60 transition-transform duration-150 group-hover:translate-x-0.5" />
                 </Link>
               </li>

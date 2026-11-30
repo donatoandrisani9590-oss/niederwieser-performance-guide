@@ -2,7 +2,7 @@ process.env.TZ = 'Europe/Rome'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { AppraisalDoc } from './placement.ts'
-import { docRows, managerRows, versionOverview, versionsOf, shareCandidates } from './hrView.ts'
+import { docRows, dueDates, managerRows, reminderText, versionOverview, versionsOf, shareCandidates } from './hrView.ts'
 
 const d = (id: string, employeeId: string, userId: string, type: string, status: string, period: string, extra: Record<string, unknown> = {}): AppraisalDoc =>
   ({ id, employeeId, userId, type, status, period, createdAt: '2026-11-10T09:00:00.000Z', ...extra })
@@ -47,4 +47,23 @@ test('Sammel-Freigabe: nur abgeschlossene Beurteilungen des Jahres mit E-Mail; G
   ]
   const c = shareCandidates(docs, members, '2026')
   assert.deepEqual([c.ready.map((x) => x.a.id), c.noEmail, c.revoked, c.shared], [['r1'], 1, 1, 1])
+})
+
+test('Fristen und Überfälliges: erst nach der Frist, nur was nicht abgeschlossen vorliegt', () => {
+  assert.deepEqual(dueDates('2026'), { self: '2026-11-30', review: '2027-01-31', goals: '2027-02-28' })
+  assert.equal(dueDates('2027').goals, '2028-02-29') // Schaltjahr
+  const members = [{ id: 'a1', name: 'Clara', userId: 'A', ownerEmail: 'Anna@X' }, { id: 'a2', name: 'David', userId: 'A' }]
+  const docs = [d('s1', 'a1', 'A', 'self_assessment', 'completed', '2026'), d('r2', 'a2', 'A', 'review', 'draft', '2026'), d('g1', 'a1', 'A', 'goals', 'completed', '2027')]
+  const at = (day: string) => managerRows(members, docs, [], '2026', '–', new Date(day + 'T12:00:00'))[0]
+  assert.deepEqual(at('2026-11-30').overdue, []) // am letzten Tag der Frist noch nicht überfällig
+  assert.deepEqual(at('2026-12-01').overdue, [{ step: 'self', due: '2026-11-30', names: ['David'] }])
+  assert.deepEqual(at('2027-03-01').overdue, [
+    { step: 'self', due: '2026-11-30', names: ['David'] }, { step: 'review', due: '2027-01-31', names: ['Clara', 'David'] }, { step: 'goals', due: '2027-02-28', names: ['David'] },
+  ])
+  assert.equal(at('2027-03-01').email, 'anna@x')
+})
+test('Erinnerungstext: Anrede, je Schritt die Namen und die Frist', () => {
+  const text = reminderText('Anna Testleiterin', [{ step: 'self', due: '2026-11-30', names: ['David'] }, { step: 'review', due: '2027-01-31', names: ['Clara', 'David'] }],
+    { hello: (n: string) => `Hallo ${n},`, intro: 'offen:', line: (s: string, due: string, names: string) => `- ${s} (bis ${due}): ${names}`, steps: { self: 'Selbstreflexion', review: 'Beurteilung', goals: 'Ziele' }, bye: 'Danke' }, (x: string) => x.split('-').reverse().join('.'))
+  assert.equal(text, 'Hallo Anna,\n\noffen:\n- Selbstreflexion (bis 30.11.2026): David\n- Beurteilung (bis 31.01.2027): Clara, David\n\nDanke')
 })

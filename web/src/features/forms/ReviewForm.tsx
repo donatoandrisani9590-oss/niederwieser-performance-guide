@@ -6,6 +6,10 @@ import { bonusPayout } from '@/domain/gps'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { goalRows } from '@/domain/progress'
+import { canWriteYear } from '@/domain/notes'
+import { useClosedYears } from '@/data/notes'
+import { InternalNote } from './InternalNote'
 import { useAuth } from '@/features/auth/auth'
 import { formTexts } from '@/content/formTexts'
 import { saveDocument } from '@/data/documents'
@@ -78,6 +82,10 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const check = completionCheck('review', s.goals, s.devPlan)
   const history = Array.isArray(ctx.existing?.versionHistory) ? ctx.existing.versionHistory.length : 0
 
+  // Vorschlag der Zielerreichung aus dem letzten gemessenen Zwischenstand (nur messbare Ziele; nur solange der
+  // Bogen einen anderen Wert trägt). Übernommen wird erst auf Knopfdruck.
+  const suggestions = goalRows(linked?.agreement).filter((row) => row.measure && row.pct !== null && s.goals.some((g) => String(g.name || '').trim() === row.name && Number(g.achievement) !== row.pct))
+    .map((row) => ({ name: row.name, pct: row.pct!, at: row.history.find((c) => c.value !== undefined)!.at }))
   const takeGoals = () => {
     setAsk(null)
     const rows = agreementGoalsAsRows(linked?.agreement, s.goals)
@@ -87,10 +95,13 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   }
 
   // HR ändert eine abgeschlossene Beurteilung einer anderen Führungskraft: Bei inhaltlicher Änderung ist eine Begründung Pflicht
+  // Abgeschlossenes Jahr: ansehen ja, ändern nur HR
+  const locked = !canWriteYear(year, useClosedYears(user?.uid).years, roles.includes('hr'))
   const hrEdit = roles.includes('hr') && !!ctx.existing && ctx.existing.status === 'completed' && ctx.existing.userId !== user?.uid
   const [reasonFor, setReasonFor] = useState<DocStatus | null>(null)
   const [reason, setReason] = useState('')
   async function save(status: DocStatus, why?: string) {
+    if (locked) { useUiStore.getState().showToast(f.locked.blocked(year), 'error'); return }
     if (!user) return
     setAsk(null)
     if (hrEdit && !why && reviewContentChanged(ctx.existing!, buildReviewDoc(ctx, s, status))) { setReason(''); setReasonFor(status); return }
@@ -180,6 +191,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   return (
     <>
       <PageHeader title={f.reviewTitle(year)} meta={<><span className="font-medium text-ink">{who}</span>{ctx.employee.position && <><span aria-hidden>·</span><span>{ctx.employee.position}</span></>}</>} actions={<StatusChip status={ctx.existing?.status as string | undefined} />} />
+      {locked && <div role="status" data-testid="year-locked" className="mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-white px-3 py-2.5 text-sm text-ink"><Icon name="lock" size={16} className="mt-0.5 shrink-0" /><span><span className="font-semibold">{f.locked.title(year)}.</span> {f.locked.text}</span></div>}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
         <div className="min-w-0">
@@ -209,6 +221,16 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
               </div>
             )}
             <GoalsEditor goals={s.goals} onChange={(goals) => change({ goals })} withAchievement />
+            {suggestions.length > 0 && (
+              <ul className="mt-3 space-y-2" data-testid="goal-suggestions">
+                {suggestions.map((x) => (
+                  <li key={x.name} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2 text-sm text-ink">
+                    <span><span className="font-medium">{x.name}:</span> {t.progress.suggest(x.pct, day(x.at))}</span>
+                    <Button size="sm" aria-label={`${t.progress.suggestTake}: ${x.name}`} onClick={() => change({ goals: s.goals.map((g) => (String(g.name || '').trim() === x.name ? { ...g, achievement: x.pct } : g)) })}>{t.progress.suggestTake}</Button>
+                  </li>
+                ))}
+              </ul>
+            )}
             {bonus.planned > 0 && s.goals.length > 0 && (
               <div className="mt-4 rounded-lg border border-line p-3" data-testid="bonus-calc">
                 <h3 className="mb-2 text-sm font-semibold text-nw-blue">{f.bonusCalc.title}</h3>
@@ -296,6 +318,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
               </div>
             </div>
           </Section>
+          <InternalNote appraisalId={ctx.appraisalId} employeeId={String(ctx.employee.id || '')} saved={!!ctx.existing} />
         </div>
 
         <aside className="hidden lg:sticky lg:top-6 lg:block lg:self-start">{result}</aside>

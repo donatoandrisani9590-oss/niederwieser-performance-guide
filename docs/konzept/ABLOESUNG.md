@@ -33,7 +33,8 @@ geschrieben wird. Ein Browser-Test belegt: Mit Sperre ändert sich in keiner Sam
 
 ### Stufe 2: Pilot
 
-1. Datenbankregeln einspielen (`tests/rules/vorschlag.rules`, Stufe 1b mit Austragen-Regel). Sie gelten für beide Apps;
+1. Datenbankregeln einspielen (`tests/rules/vorschlag.rules`, Stufe 1b mit Austragen-Regel und den Abschnitten
+   `managerNotes` und `cycleLocks`). Sie gelten für beide Apps;
    alle Tests beider Apps laufen unter diesen Regeln.
 2. Vorher eine Sicherung ziehen (bisherige App oder neue App, HR → Sicherung).
 3. `NEXT_PUBLIC_NW_WRITE=on` setzen und neu ausrollen.
@@ -74,6 +75,8 @@ Die neue App hat eine Server-Adresse (`/api/konten`) für Aktionen, die der Brow
 - Strenger: Entfernen und Löschen nur über den Papierkorb; gesammeltes Wiederherstellen überschreibt nichts Neueres.
 - Neu: Berichtslinien mit Verlauf (`managerHistory`), Austragen der geteilten Führungskraft, Begründungspflicht bei
   HR-Änderungen, Jahreswahl in den Auswertungen.
+- Neu seit 30.11.2026 (neue Felder und Sammlungen, siehe `NEXT-APP-STAND.md`): Zwischenstand je Ziel, messbare Ziele,
+  Status der Entwicklungsmaßnahmen, interne Notiz, Jahr abschließen, überfällige Schritte mit Erinnerung.
 - Entfallen (entschieden): HR-Werkzeuge „Versionshistorie für alle anlegen“ und „Zuordnung reparieren“; Ausnahmen für
   Konten ohne Firmen-Adresse. Zurückgestellt: HR-Copilot.
 - Die bisherige App gleicht beim Öffnen durch HR die Kennung der Führungskraft in Unterlagen an den aktuellen Besitzer

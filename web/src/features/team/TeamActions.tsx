@@ -65,7 +65,7 @@ export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatu
   const t = useTexts()
   const a = t.teamActions
   const { user } = useAuth()
-  const [dialog, setDialog] = useState<null | 'schedule' | 'email' | 'share' | 'unshare' | 'shareMgr' | 'remove' | 'leave' | 'pdf'>(null)
+  const [dialog, setDialog] = useState<null | 'schedule' | 'email' | 'share' | 'unshare' | 'shareMgr' | 'remove' | 'leave' | 'pdf' | 'invite'>(null)
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
   const name = String(m.name || '')
@@ -86,7 +86,8 @@ export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatu
   ]
   // Einladung: der persönliche Link zur Selbstreflexion (ohne Konto)
   if (m.accessCode && m.accessCode !== 'pending') {
-    items.push({ label: a.copyLink, icon: 'copy', separatorBefore: true, onSelect: () => {
+    items.push({ label: a.invite, icon: 'send', separatorBefore: true, onSelect: () => setDialog('invite') })
+    items.push({ label: a.copyLink, icon: 'copy', onSelect: () => {
       const link = `${window.location.origin}/s?accessCode=${encodeURIComponent(String(m.accessCode))}`
       navigator.clipboard.writeText(link).then(() => toast(a.linkCopied(name)), () => toast(a.linkFailed(link), 'info'))
     } })
@@ -184,6 +185,24 @@ export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatu
             onCancel={() => setDialog(null)} />
         </Modal>
       )}
+      {dialog === 'invite' && (() => {
+        const link = `${window.location.origin}/s?accessCode=${encodeURIComponent(String(m.accessCode))}`
+        const subject = a.inviteSubject, body = a.inviteBody(name, link), mailTo = String(m.email || '')
+        const q = `subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+        return (
+          <Modal title={a.inviteTitle(name)} onClose={() => setDialog(null)} size="lg">
+            <p className="text-sm text-ink">{a.inviteLead}</p>
+            <p className="mt-2 text-sm text-ink-60" data-testid="invite-to">{mailTo ? a.inviteTo(mailTo) : a.inviteNoMail}</p>
+            <label htmlFor={`inv-${m.id}`} className="dlg-label mt-3">{a.inviteTextLabel}</label>
+            <textarea id={`inv-${m.id}`} readOnly rows={9} className="dlg-input w-full font-sans text-sm" value={`${subject}\n\n${body}`} />
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <Button icon="copy" onClick={() => navigator.clipboard.writeText(`${subject}\n\n${body}`).then(() => toast(a.inviteCopied), () => toast(a.linkFailed(link), 'info'))}>{a.inviteCopy}</Button>
+              <a data-testid="invite-mailto" href={`mailto:${encodeURIComponent(mailTo).replace(/%40/g, '@')}?${q}`} className="inline-flex h-9 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink hover:border-nw-blue-25 hover:text-nw-blue">{a.inviteMailApp}</a>
+              <Button variant="primary" icon="send" onClick={() => { if (window.open(`https://outlook.office.com/mail/deeplink/compose?to=${encodeURIComponent(mailTo)}&${q}`, '_blank', 'noopener') === null) toast(a.invitePopup, 'info') }}>{a.inviteOutlook}</Button>
+            </div>
+          </Modal>
+        )
+      })()}
       {dialog === 'pdf' && <PdfDialog m={m} s={s} year={year} onClose={() => setDialog(null)} />}
       {dialog === 'leave' && user?.email && (
         <Modal title={a.leaveTitle(name)} onClose={() => setDialog(null)} busy={busy}>

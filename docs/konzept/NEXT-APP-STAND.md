@@ -17,7 +17,7 @@ nicht gebaut.
 | 6 | Team | Mitarbeiter anlegen | fertig | mit Nachfrage bei gleichem Namen |
 | 7 | Team | Status je Jahr, Jahreswähler | fertig | gleiche Zuordnung, mit der Sicherung verglichen |
 | 8 | Team | Kartenansicht | fertig | am Handy automatisch |
-| 9 | Team | Selbstreflexion einladen (Link, Versand, Erinnern) | teilweise | Link kopieren ja; Versand-Dialog und Erinnern fehlen |
+| 9 | Team | Selbstreflexion einladen (Link, Versand, Erinnern) | fertig | Link kopieren; „Einladung senden“ mit fertigem Text für Outlook, Mail-Programm oder zum Kopieren (dient auch als Erinnerung). Die App verschickt wie bisher nichts selbst |
 | 10 | Team | Selbstreflexion ansehen, PDF | fertig | Druck über den Browser |
 | 11 | Team | Termin planen, Gespräch geführt, Zielgespräch geführt | fertig | je Jahr; ein Haken aus einem anderen Jahr bleibt erhalten |
 | 12 | Team | Mit Führungskraft teilen | fertig | teilen und beenden durch die eigene Führungskraft; die geteilte Führungskraft kann sich selbst austragen (Vorgabe vom 29.11.2026; der Regel-Vorschlag erlaubt genau das Entfernen der eigenen Adresse) |
@@ -32,7 +32,7 @@ nicht gebaut.
 | 20 | Zielvereinbarung | Ziele, Entwicklungsziele, Bonus, Entwurf/Abschließen | teilweise | SMART-Hinweise und Übernahme von Maßnahmen aus der Beurteilung fehlen |
 | 21 | Selbstreflexion | eigener Bogen, Auto-Save, Abschicken | fertig | in „Mein Bereich“, mit Übernahme der vereinbarten Ziele |
 | 22 | Mitarbeiter-Link | Bogen ohne Konto über Zugangscode | teilweise | Bogen, Auto-Save und Abschicken ja; Adresse ist `/s?accessCode=…`, alte Links (`/?accessCode=…`) werden nicht umgeleitet (Entscheidung vom 29.11.2026: für 2026 ist nichts versendet, 2025 ist abgeschlossen); Willkommensseite fehlt |
-| 23 | Wartende Selbstreflexionen | Übernahme über die Adresse der Führungskraft | offen | Abschicken an eine Adresse ist fertig, das Übernehmen fehlt |
+| 23 | Wartende Selbstreflexionen | Übernahme über die Adresse der Führungskraft | fertig | Hinweis auf der Startseite; Übernahme legt den Mitarbeiter an (oder nutzt den vorhandenen) und ordnet die Unterlage zu |
 | 24 | Kalibrierung | Kennzahlen, Heatmap, Warnungen | teilweise | Kennzahlen, Verteilung, Stufen je Kompetenz und Hinweise ja; Sortierung und Peer-Learning fehlen |
 | 25 | HR | Übersicht: Jahresfilter, Liste mit Suche/Filter, Ansehen, Bearbeiten | teilweise | Stand je Führungskraft und Liste ja; Kennzahlen, Löschen, CSV und Drucken fehlen |
 | 26 | HR | Auswertungen (Normalverteilung, Rater-Bias, Kompetenz-Radar) | teilweise | `/hr/auswertungen`: gleiche Rechnung (gegen die bisherige App geprüft), neu mit Jahreswahl. Es fehlen: Einzelauswahl der Unterlagen in der Verteilung, Mitarbeiter-Auswahl und Detailtabelle im Rater-Bias, Begründungs-Tabelle je Kompetenz im Radar |

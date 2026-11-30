@@ -8,7 +8,7 @@
 import * as fs from 'firebase/firestore'
 import * as au from 'firebase/auth'
 import * as st from 'firebase/storage'
-import { IS_LIVE } from './firebase'
+import { IS_LIVE, firebase } from './firebase'
 
 export class ReadOnlyError extends Error {
   code = 'nw/read-only'
@@ -35,3 +35,16 @@ export const signInAnonymously = guardAsync(au.signInAnonymously) as typeof au.s
 // Dateispeicher
 export const uploadBytes = guardAsync(st.uploadBytes) as typeof st.uploadBytes
 export const deleteObject = guardAsync(st.deleteObject) as typeof st.deleteObject
+
+// Server-Teil: Aktionen, die der Server prüft und ausführt (z. B. Konto löschen). Gleiche Sperre wie oben.
+export class ServerError extends Error { constructor(public code: string, public status: number) { super(code) } }
+const withToken = async (path: string, init: RequestInit) => {
+  const user = firebase().auth.currentUser
+  if (!user) throw new ServerError('nw/not-signed-in', 401)
+  const res = await fetch(path, { ...init, cache: 'no-store', headers: { ...(init.headers || {}), authorization: 'Bearer ' + (await user.getIdToken()) } })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new ServerError(String(data.code || 'nw/failed'), res.status)
+  return data as Record<string, unknown>
+}
+export const serverGet = (path: string) => withToken(path, { method: 'GET' })
+export const serverPost = guardAsync((path: string, body: unknown) => withToken(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }))

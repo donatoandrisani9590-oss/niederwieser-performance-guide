@@ -358,6 +358,8 @@ export const en: Texts = {
     },
     users: {
       title: 'Users', open: 'Users', lead: 'All registered accounts. Locking signs out and blocks sign-in; all data is kept.',
+      del: 'Delete account', delTitle: (n: string) => `Delete the account of ${n}?`, delText: (n: string) => `The sign-in account of ${n} is deleted permanently and cannot be restored. All documents stay unchanged. The entry stays in this list as “Locked”.`, delLabel: (m: string) => `Type the address to confirm: ${m}`, delOk: 'Delete permanently', delDone: 'Account deleted', delFailed: 'The account could not be deleted. Nothing was changed, or the account is only locked.',
+      delBlocked: (n: string, c: number) => `${n} still manages ${c} employees. Assign them to another manager first; then the account can be deleted.`, delToReassign: 'To reporting lines',
       search: 'Name or e-mail', filter: 'Selection', filters: { all: (n: number) => `All (${n})`, team: (n: number) => `With team (${n})`, noteam: (n: number) => `Without team (${n})`, disabled: (n: number) => `Locked (${n})` },
       cols: { name: 'Name', email: 'E-mail', role: 'Role', team: 'Team', registered: 'Registered', status: 'Status' }, roles: { hr: 'HR', manager: 'Manager', none: 'Account without team' },
       active: 'Active', locked: 'Locked', empty: 'No account found.', menu: (n: string) => `Actions for ${n}`,

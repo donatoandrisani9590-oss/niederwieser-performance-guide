@@ -358,6 +358,8 @@ export const it: Texts = {
     },
     users: {
       title: 'Utenti', open: 'Utenti', lead: 'Tutti gli account registrati. Il blocco disconnette e impedisce l’accesso; tutti i dati restano.',
+      del: 'Elimina account', delTitle: (n: string) => `Eliminare l’account di ${n}?`, delText: (n: string) => `L’account di accesso di ${n} viene eliminato definitivamente e non può essere ripristinato. Tutti i documenti restano invariati. La voce resta in questo elenco come «Bloccato».`, delLabel: (m: string) => `Per conferma digita l’indirizzo: ${m}`, delOk: 'Elimina definitivamente', delDone: 'Account eliminato', delFailed: 'Non è stato possibile eliminare l’account. Non è stato modificato nulla oppure l’account è solo bloccato.',
+      delBlocked: (n: string, c: number) => `${n} guida ancora ${c} collaboratori. Assegnali prima a un altro responsabile; poi l’account può essere eliminato.`, delToReassign: 'Alle linee di riporto',
       search: 'Nome o e-mail', filter: 'Selezione', filters: { all: (n: number) => `Tutti (${n})`, team: (n: number) => `Con team (${n})`, noteam: (n: number) => `Senza team (${n})`, disabled: (n: number) => `Bloccati (${n})` },
       cols: { name: 'Nome', email: 'E-mail', role: 'Ruolo', team: 'Team', registered: 'Registrato', status: 'Stato' }, roles: { hr: 'HR', manager: 'Responsabile', none: 'Account senza team' },
       active: 'Attivo', locked: 'Bloccato', empty: 'Nessun account trovato.', menu: (n: string) => `Azioni per ${n}`,

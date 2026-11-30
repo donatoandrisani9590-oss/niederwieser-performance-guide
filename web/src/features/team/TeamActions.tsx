@@ -1,5 +1,6 @@
 'use client'
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { useAuth } from '@/features/auth/auth'
 import type { TeamMember } from '@/data/team'
 import { addMember, clearSchedule, removeMember, saveMemberEmail, setMeeting, setSchedule, shareReview, shareWithManager, unshareManager } from '@/data/members'
@@ -63,6 +64,7 @@ export function AddMember({ existing = [] }: { existing?: { id: string; name?: u
 
 export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatus; year: string; docs: AppraisalDoc[] }) {
   const t = useTexts()
+  const router = useRouter()
   const a = t.teamActions
   const { user } = useAuth()
   const [dialog, setDialog] = useState<null | 'schedule' | 'email' | 'share' | 'unshare' | 'shareMgr' | 'remove' | 'leave' | 'pdf' | 'invite'>(null)
@@ -100,7 +102,8 @@ export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatu
       : { label: a.share, icon: 'eye', separatorBefore: true, disabled: !ready || !String(m.email || '').trim(), title: !ready ? a.shareNeedsDone : !String(m.email || '').trim() ? a.shareNeedsEmail(name) : undefined, onSelect: () => setDialog('share') })
   }
 
-  items.push({ label: a.pdf, icon: 'upload', separatorBefore: true, onSelect: () => setDialog('pdf') })
+  items.push({ label: t.progress.open, icon: 'sliders', separatorBefore: true, onSelect: () => router.push(`/team/zwischenstand?m=${encodeURIComponent(m.id)}`) })
+  items.push({ label: a.pdf, icon: 'upload', onSelect: () => setDialog('pdf') })
 
   // Mit einer zweiten Führungskraft teilen (nur die eigene Führungskraft), geteilte Person aus der Ansicht nehmen, entfernen
   const sharedList = (Array.isArray(m.sharedWith) ? m.sharedWith : []) as string[]

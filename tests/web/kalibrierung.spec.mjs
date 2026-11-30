@@ -32,3 +32,17 @@ test('Kennzahlen, Verteilung, Stufen je Kompetenz und Hinweise für das gewählt
   expect(guard.errors).toEqual([]);
   void YEAR;
 });
+
+test('Kalibrierung: Tabelle lässt sich sortieren', async ({ page }) => {
+  await login(page, USERS.managerA);
+  await page.goto('/team/kalibrierung');
+  const names = () => page.getByTestId('cal-heat').locator('tbody th').allInnerTexts();
+  await expect(page.getByTestId('cal-heat')).toBeVisible({ timeout: 15000 });
+  const byGps = await names();
+  await page.getByTestId('cal-heat').getByRole('button', { name: 'Nach Mitarbeiter sortieren' }).click();
+  const desc = await names();
+  expect(desc).toEqual([...desc].sort((a, b) => b.localeCompare(a, 'de')));
+  await page.getByTestId('cal-heat').getByRole('button', { name: 'Nach Mitarbeiter sortieren' }).click();
+  expect(await names()).toEqual([...desc].reverse());
+  expect(byGps.length).toBe(desc.length);
+});

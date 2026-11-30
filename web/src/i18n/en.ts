@@ -391,7 +391,7 @@ export const en: Texts = {
       title: 'Analyses', open: 'Analyses', lead: 'Distribution of results, rating behaviour of managers and competency profiles. Read only.', allYears: 'All years',
       tabs: { dist: 'Distribution', bias: 'Rater bias', radar: 'Competency radar' }, tabLabel: 'Analysis', noData: 'No documents with a result.',
       dist: {
-        type: 'Basis', types: { review: 'Reviews', self: 'Self-reflections', all: 'All' }, chart: 'Distribution: actual vs. expected', row: (ist: string, n: number, soll: string) => `Actual ${ist} % (${n}) · Expected ${soll} %`,
+        includeAll: (n: number, all: number) => `Include all (${n} of ${all})`, type: 'Basis', types: { review: 'Reviews', self: 'Self-reflections', all: 'All' }, chart: 'Distribution: actual vs. expected', row: (ist: string, n: number, soll: string) => `Actual ${ist} % (${n}) · Expected ${soll} %`,
         grades: { 5: 'Grade 5 · Outstanding', 4: 'Grade 4 · Exceeds expectations', 3: 'Grade 3 · Meets expectations', 2: 'Grade 2 · Below expectations', 1: 'Grade 1 · Insufficient' } as Record<number, string>,
         findingsTitle: 'Findings', need: { 1: 'Low need for action', 2: 'Medium need for action', 3: 'High need for action' } as Record<number, string>, over: (d: string) => `+${d} points above expected`, under: (d: string) => `${d} points below expected (middle)`,
         findings: {
@@ -405,7 +405,7 @@ export const en: Texts = {
         summary: { count: 'Ratings', top: 'Grades 4 and 5', middle: 'Grade 3', bottom: 'Grades 1 and 2', avg: 'Ø GPS' }, note: 'There is no forced distribution. The expected values are a guide for discussion, not a target.',
       },
       bias: {
-        manager: 'Manager', all: 'All', company: 'Company', selection: 'Selection', count: (n: number) => (n === 1 ? '1 review' : `${n} reviews`), sigma: 'Spread', delta: 'Deviation',
+        allEmployees: 'All employees', top: 'Top 25 %', bottom: 'Bottom 25 %', none: 'None', noneHint: 'Without a selection all reviews are shown.', details: 'Reviews of the selection', manager: 'Manager', all: 'All', company: 'Company', selection: 'Selection', count: (n: number) => (n === 1 ? '1 review' : `${n} reviews`), sigma: 'Spread', delta: 'Deviation',
         listTitle: 'Rating behaviour by manager', types: { leniency: 'Leniency tendency', slight_leniency: 'Slightly lenient', neutral: 'Neutral', slight_strictness: 'Slightly strict', strictness: 'Strictness tendency' },
         flat: 'hardly any difference between the ratings', summary: { lenient: 'Lenient', neutral: 'Neutral', strict: 'Strict' }, legend: 'Lenient: from +0.5 · Neutral: within ±0.25 · Strict: from −0.5 against the company average',
         unknown: 'Not stated', note: 'A single review is enough for a classification. Always read the values together with the count.',
@@ -414,7 +414,7 @@ export const en: Texts = {
         pick: 'Select documents (2 to 5)', lead: 'Show leadership competencies', clear: 'Clear selection', need: (n: number) => `Please select at least 2 documents (${n} of 5 selected).`, avg: 'Ø', chart: 'Competency profiles compared', noName: 'No name',
         comp: { title: 'Composition', complementary: 'The profiles complement each other: each person has a different strength.', clone: 'Similar profiles: all have the same strength.', mixed: 'Mixed profiles.' },
         halo: { title: 'Uniformity of levels', halo_positive: 'Possible positive halo effect (consistently high, nearly equal levels)', halo_negative: 'Possible negative halo effect (consistently low, nearly equal levels)', uniform: 'Very uniform profile', differentiated: 'Differentiated profile' },
-        quality: { title: 'Justifications', green: 'OK', amber: 'Check', red: 'Act', chars: (n: number) => `${n} characters of justification`,
+        quality: { rowsTitle: 'Levels and justifications', missing: 'Justification missing', noComment: 'No justification', title: 'Justifications', green: 'OK', amber: 'Check', red: 'Act', chars: (n: number) => `${n} characters of justification`,
           issues: { extremes_unjustified: (n: number) => `${n} levels other than 3, but the justification is missing.`, extremes_brief: (n: number, len: number, min: number) => `${n} levels other than 3, justification too short (${len} of ${min} characters).`, extremes_justified: (n: number) => `${n} levels other than 3, sufficiently justified.`, top_performer_docs: (g: string) => `Very good result (GPS ${g}): more text recommended.`, low_performer_docs: (g: string) => `Weak result (GPS ${g}): detailed justification required.`, tone_negative_high: 'Inconsistent: high rating but critical tone in the text.', tone_positive_low: 'Inconsistent: low rating but positive tone in the text.', no_extremes: 'No levels other than 3.' } },
         table: 'Levels in detail', person: 'Person',
       },
@@ -454,7 +454,7 @@ export const en: Texts = {
     },
   },
   cal: {
-    title: 'Calibration', lead: 'Are the reviews in the team consistent? Key figures, distribution and notes for the selected year.', open: 'Calibration',
+    peer: { title: 'Peer learning', lead: 'Who can support whom? The largest differences per competency.', match: (mentor: string, a: number, mentee: string, b: number) => `${mentor} (level ${a}) can support ${mentee} (level ${b})`, note: 'Learning in tandem passes on knowledge and strengthens the team.' }, sortBy: (c: string) => `Sort by ${c}`, title: 'Calibration', lead: 'Are the reviews in the team consistent? Key figures, distribution and notes for the selected year.', open: 'Calibration',
     stats: { completed: 'Completed', drafts: 'Drafts', avg: 'Average GPS', spread: 'Spread', spreadHint: 'Standard deviation', was: 'Average WHAT', wie: 'Average HOW' },
     dist: 'Distribution of results', distRow: (level: number, name: string) => `Level ${level}: ${name}`, heat: 'Levels per competency', name: 'Employee', draft: 'Draft',
     warnTitle: 'Notes', none: 'No notes. The reviews are consistent.',

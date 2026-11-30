@@ -22,6 +22,13 @@ test('Auswertungen: Verteilung mit Hinweisen, Rater-Bias je Führungskraft, Rada
   await expect(dist.locator('li[data-finding="balanced"]')).toContainText('Ausgewogene Verteilung');
   expect(await axe(page)).toEqual([]);
 
+  // Einzelauswahl: eine Unterlage herausnehmen
+  await dist.getByLabel(/Alle einbeziehen/).uncheck();
+  await expect(dist.getByTestId('dist-pick').getByRole('checkbox')).toHaveCount(4);
+  await dist.getByTestId('dist-pick').getByRole('checkbox').first().uncheck();
+  await expect(dist.getByTestId('dist-summary')).toContainText('Bewertungen3');
+  await expect(dist.getByLabel(/Alle einbeziehen/)).toBeVisible();
+
   // Rater-Bias: Anna (3,9 · 3,4 · 3,2) und Bernd (3,8), Durchschnitt des Unternehmens 3,58
   await page.getByRole('group', { name: 'Auswertung' }).getByRole('button', { name: 'Rater-Bias' }).click();
   const bias = page.getByTestId('stats-bias');
@@ -37,6 +44,16 @@ test('Auswertungen: Verteilung mit Hinweisen, Rater-Bias je Führungskraft, Rada
   await expect(rows).toHaveCount(1);
   expect(await axe(page)).toEqual([]);
 
+  // Mitarbeiter-Auswahl mit Schnellwahl und Detailtabelle
+  await bias.getByLabel('Führungskraft').selectOption('all');
+  await bias.getByLabel('Alle Mitarbeiter').uncheck();
+  await expect(bias.getByTestId('bias-pick').getByRole('checkbox')).toHaveCount(3);
+  await bias.getByRole('button', { name: 'Obere 25 %' }).click();
+  await expect(bias.getByTestId('bias-pick').getByRole('checkbox', { checked: true })).toHaveCount(1);
+  expect(await bias.getByTestId('bias-details').locator('tbody tr').count()).toBeGreaterThan(0);
+  await bias.getByRole('button', { name: 'Keine' }).click();
+  await expect(bias.getByRole('status')).toHaveText('Ohne Auswahl werden alle Beurteilungen gezeigt.');
+
   // Radar: erst ab zwei gewählten Unterlagen
   await page.getByRole('group', { name: 'Auswertung' }).getByRole('button', { name: 'Kompetenz-Radar' }).click();
   const radar = page.getByTestId('stats-radar');
@@ -51,6 +68,8 @@ test('Auswertungen: Verteilung mit Hinweisen, Rater-Bias je Führungskraft, Rada
   await radar.getByLabel('Führungskompetenzen anzeigen').check();
   await expect(radar.getByTestId('radar-table').locator('thead th')).toHaveCount(13);
   await expect(radar.getByTestId('radar-quality').locator('> li')).toHaveCount(2);
+  await radar.getByTestId('radar-quality').locator('summary').first().click();
+  await expect(radar.getByTestId('radar-quality').locator('details').first().locator('li').first()).toBeVisible();
   expect(await axe(page)).toEqual([]);
   expect(await snapshot()).toBe(before);
   expect(guard.errors).toEqual([]);

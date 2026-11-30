@@ -390,7 +390,7 @@ export const de = {
       title: 'Auswertungen', open: 'Auswertungen', lead: 'Verteilung der Ergebnisse, Bewertungsverhalten der Führungskräfte und Kompetenzprofile. Nur lesen.', allYears: 'Alle Jahre',
       tabs: { dist: 'Verteilung', bias: 'Rater-Bias', radar: 'Kompetenz-Radar' }, tabLabel: 'Auswertung', noData: 'Keine Unterlagen mit Ergebnis vorhanden.',
       dist: {
-        type: 'Grundlage', types: { review: 'Beurteilungen', self: 'Selbstreflexionen', all: 'Alle' }, chart: 'Verteilung: IST gegen SOLL', row: (ist: string, n: number, soll: string) => `IST ${ist} % (${n}) · SOLL ${soll} %`,
+        includeAll: (n: number, all: number) => `Alle einbeziehen (${n} von ${all})`, type: 'Grundlage', types: { review: 'Beurteilungen', self: 'Selbstreflexionen', all: 'Alle' }, chart: 'Verteilung: IST gegen SOLL', row: (ist: string, n: number, soll: string) => `IST ${ist} % (${n}) · SOLL ${soll} %`,
         grades: { 5: 'Note 5 · Herausragend', 4: 'Note 4 · Übertrifft Erwartungen', 3: 'Note 3 · Erfüllt Erwartungen', 2: 'Note 2 · Unter Erwartungen', 1: 'Note 1 · Unzureichend' } as Record<number, string>,
         findingsTitle: 'Hinweise', need: { 1: 'Handlungsbedarf gering', 2: 'Handlungsbedarf mittel', 3: 'Handlungsbedarf hoch' } as Record<number, string>, over: (d: string) => `+${d} Punkte über SOLL`, under: (d: string) => `${d} Punkte unter SOLL (Mitte)`,
         findings: {
@@ -404,7 +404,7 @@ export const de = {
         summary: { count: 'Bewertungen', top: 'Noten 4 und 5', middle: 'Note 3', bottom: 'Noten 1 und 2', avg: 'Ø GPS' }, note: 'Es gibt keine erzwungene Verteilung. Die SOLL-Werte sind eine Orientierung für das Gespräch, kein Ziel.',
       },
       bias: {
-        manager: 'Führungskraft', all: 'Alle', company: 'Unternehmen', selection: 'Auswahl', count: (n: number) => (n === 1 ? '1 Beurteilung' : `${n} Beurteilungen`), sigma: 'Streuung', delta: 'Abweichung',
+        allEmployees: 'Alle Mitarbeiter', top: 'Obere 25 %', bottom: 'Untere 25 %', none: 'Keine', noneHint: 'Ohne Auswahl werden alle Beurteilungen gezeigt.', details: 'Beurteilungen der Auswahl', manager: 'Führungskraft', all: 'Alle', company: 'Unternehmen', selection: 'Auswahl', count: (n: number) => (n === 1 ? '1 Beurteilung' : `${n} Beurteilungen`), sigma: 'Streuung', delta: 'Abweichung',
         listTitle: 'Bewertungsverhalten nach Führungskraft', types: { leniency: 'Milde-Tendenz', slight_leniency: 'Leicht mild', neutral: 'Neutral', slight_strictness: 'Leicht streng', strictness: 'Strenge-Tendenz' },
         flat: 'kaum Unterschiede zwischen den Bewertungen', summary: { lenient: 'Mild', neutral: 'Neutral', strict: 'Streng' }, legend: 'Mild: ab +0,5 · Neutral: innerhalb ±0,25 · Streng: ab −0,5 gegenüber dem Durchschnitt des Unternehmens',
         unknown: 'Ohne Angabe', note: 'Schon eine einzige Beurteilung führt zu einer Einordnung. Lies die Werte deshalb immer zusammen mit der Anzahl.',
@@ -413,7 +413,7 @@ export const de = {
         pick: 'Unterlagen auswählen (2 bis 5)', lead: 'Führungskompetenzen anzeigen', clear: 'Auswahl löschen', need: (n: number) => `Bitte wähle mindestens 2 Unterlagen aus (${n} von 5 gewählt).`, avg: 'Ø', chart: 'Kompetenzprofile im Vergleich', noName: 'Ohne Namen',
         comp: { title: 'Zusammensetzung', complementary: 'Die Profile ergänzen sich: Jede Person hat eine andere Stärke.', clone: 'Ähnliche Profile: Alle haben dieselbe Stärke.', mixed: 'Gemischte Profile.' },
         halo: { title: 'Einheitlichkeit der Stufen', halo_positive: 'Verdacht auf positiven Halo-Effekt (durchgehend hohe, fast gleiche Stufen)', halo_negative: 'Verdacht auf negativen Halo-Effekt (durchgehend niedrige, fast gleiche Stufen)', uniform: 'Sehr einheitliches Profil', differentiated: 'Unterschiedenes Profil' },
-        quality: { title: 'Begründungen', green: 'In Ordnung', amber: 'Prüfen', red: 'Handeln', chars: (n: number) => `${n} Zeichen Begründung`,
+        quality: { rowsTitle: 'Stufen und Begründungen', missing: 'Begründung fehlt', noComment: 'Keine Begründung', title: 'Begründungen', green: 'In Ordnung', amber: 'Prüfen', red: 'Handeln', chars: (n: number) => `${n} Zeichen Begründung`,
           issues: { extremes_unjustified: (n: number) => `${n} Stufen ungleich 3, aber die Begründung fehlt.`, extremes_brief: (n: number, len: number, min: number) => `${n} Stufen ungleich 3, Begründung zu kurz (${len} von ${min} Zeichen).`, extremes_justified: (n: number) => `${n} Stufen ungleich 3, ausreichend begründet.`, top_performer_docs: (g: string) => `Sehr gutes Ergebnis (GPS ${g}): mehr Text empfohlen.`, low_performer_docs: (g: string) => `Schwaches Ergebnis (GPS ${g}): ausführliche Begründung erforderlich.`, tone_negative_high: 'Unstimmig: hohe Bewertung, aber kritischer Ton im Text.', tone_positive_low: 'Unstimmig: niedrige Bewertung, aber positiver Ton im Text.', no_extremes: 'Keine Stufen ungleich 3.' } },
         table: 'Stufen im Detail', person: 'Person',
       },
@@ -453,7 +453,7 @@ export const de = {
     },
   },
   cal: {
-    title: 'Kalibrierung', lead: 'Sind die Beurteilungen im Team stimmig? Kennzahlen, Verteilung und Hinweise für das gewählte Jahr.', open: 'Kalibrierung',
+    peer: { title: 'Peer-Learning', lead: 'Wer kann wen unterstützen? Die größten Unterschiede je Kompetenz.', match: (mentor: string, a: number, mentee: string, b: number) => `${mentor} (Stufe ${a}) kann ${mentee} (Stufe ${b}) unterstützen`, note: 'Lernen im Tandem gibt Wissen weiter und stärkt das Team.' }, sortBy: (c: string) => `Nach ${c} sortieren`, title: 'Kalibrierung', lead: 'Sind die Beurteilungen im Team stimmig? Kennzahlen, Verteilung und Hinweise für das gewählte Jahr.', open: 'Kalibrierung',
     stats: { completed: 'Abgeschlossen', drafts: 'Entwürfe', avg: 'GPS im Schnitt', spread: 'Streuung', spreadHint: 'Standardabweichung', was: 'WAS im Schnitt', wie: 'WIE im Schnitt' },
     dist: 'Verteilung der Ergebnisse', distRow: (level: number, name: string) => `Stufe ${level}: ${name}`, heat: 'Stufen je Kompetenz', name: 'Mitarbeiter', draft: 'Entwurf',
     warnTitle: 'Hinweise', none: 'Keine Hinweise. Die Beurteilungen sind stimmig.',

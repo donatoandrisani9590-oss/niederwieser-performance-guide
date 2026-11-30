@@ -3,7 +3,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@/features/auth/auth'
 import { useTeam } from '@/data/team'
-import { calibration } from '@/domain/calibration'
+import { calibration, peerMatches, sortRows, type CalSort } from '@/domain/calibration'
 import { CORE_IDS, LEAD_IDS } from '@/domain/gps'
 import { currentCycleYear, reviewYears } from '@/domain/placement'
 import { locale, useTexts } from '@/i18n'
@@ -25,6 +25,11 @@ export function CalibrationScreen() {
   const years = reviewYears(appraisals)
   const year = picked && years.includes(picked) ? picked : currentCycleYear()
   const cal = calibration(appraisals, year)
+  const [sort, setSort] = useState<CalSort>({ by: 'gps', dir: 'desc' })
+  const shown = sortRows(cal.rows, sort)
+  const peers = peerMatches(cal.rows)
+  const nameOfComp = (id: string) => { const i = (CORE_IDS as readonly string[]).indexOf(id), j = (LEAD_IDS as readonly string[]).indexOf(id); return i >= 0 ? t.gps.coreNames[i] : j >= 0 ? t.gps.leadNames[j] : id }
+  const sortBtn = (by: string, label: string, short: string) => <button type="button" title={c.sortBy(label)} aria-label={c.sortBy(label)} onClick={() => setSort({ by, dir: sort.by === by && sort.dir === 'desc' ? 'asc' : 'desc' })} className="inline-flex max-w-full items-center gap-0.5 rounded text-xs font-medium text-ink-60 hover:text-nw-blue focus-visible:outline-2 focus-visible:outline-nw-blue"><span className="truncate">{short}</span><span aria-hidden className="w-2">{sort.by === by ? (sort.dir === 'asc' ? '↑' : '↓') : ''}</span></button>
   const f = (n: number, digits = 1) => n.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })
   const withLead = cal.rows.some((r) => r.leader)
   const cols = [...CORE_IDS.map((id, i) => ({ id, name: t.gps.coreNames[i] })), ...(withLead ? LEAD_IDS.map((id, i) => ({ id, name: t.gps.leadNames[i] })) : [])]
@@ -70,19 +75,26 @@ export function CalibrationScreen() {
               </Pane>
             </div>
 
+            {peers.length > 0 && (
+              <Pane className="mb-5">
+                <PaneHeader title={c.peer.title} hint={c.peer.lead} />
+                <ul className="divide-y divide-line" data-testid="cal-peers">{peers.map((m) => <li key={m.compId} className="px-4 py-2.5 text-sm"><span className="font-medium text-nw-blue">{nameOfComp(m.compId)}:</span> <span className="text-ink">{c.peer.match(m.mentor.name, m.mentor.score, m.mentee.name, m.mentee.score)}</span></li>)}</ul>
+                <p className="border-t border-line px-4 py-2.5 text-xs text-ink-60">{c.peer.note}</p>
+              </Pane>
+            )}
             <Pane>
               <PaneHeader title={c.heat} hint={t.team.yearOf(year)} />
               <div className="overflow-x-auto">
                 <table className="w-full text-sm" data-testid="cal-heat">
                   <thead>
                     <tr className="border-b border-line text-left text-xs text-ink-60">
-                      <th scope="col" className="px-4 py-2.5 font-medium">{c.name}</th>
-                      <th scope="col" className="px-2 py-2.5 text-right font-medium">GPS</th>
-                      {cols.map((col) => <th key={col.id} scope="col" title={col.name} className="max-w-[7rem] px-2 py-2.5 text-center font-medium"><span className="block truncate">{col.name.split(/[ &]/)[0]}</span></th>)}
+                      <th scope="col" aria-sort={sort.by === 'name' ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'} className="px-4 py-2.5 font-medium">{sortBtn('name', c.name, c.name)}</th>
+                      <th scope="col" aria-sort={sort.by === 'gps' ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'} className="px-2 py-2.5 text-right font-medium">{sortBtn('gps', 'GPS', 'GPS')}</th>
+                      {cols.map((col) => <th key={col.id} scope="col" aria-sort={sort.by === col.id ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'} className="max-w-[7rem] px-2 py-2.5 text-center font-medium">{sortBtn(col.id, col.name, col.name.split(/[ &]/)[0])}</th>)}
                     </tr>
                   </thead>
                   <tbody>
-                    {cal.rows.map((r) => (
+                    {shown.map((r) => (
                       <tr key={r.id} data-review={r.id} className="border-b border-line last:border-0">
                         <th scope="row" className="px-4 py-2.5 text-left font-medium text-ink">{r.name}{r.status === 'draft' && <Tag tone="warn" className="ml-2">{c.draft}</Tag>}</th>
                         <td className="px-2 py-2.5 text-right font-semibold tnum text-nw-blue">{f(r.gps)}</td>

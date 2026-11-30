@@ -391,7 +391,7 @@ export const it: Texts = {
       title: 'Analisi', open: 'Analisi', lead: 'Distribuzione dei risultati, comportamento di valutazione dei responsabili e profili di competenza. Sola lettura.', allYears: 'Tutti gli anni',
       tabs: { dist: 'Distribuzione', bias: 'Bias del valutatore', radar: 'Radar competenze' }, tabLabel: 'Analisi', noData: 'Nessun documento con risultato.',
       dist: {
-        type: 'Base', types: { review: 'Valutazioni', self: 'Autoriflessioni', all: 'Tutti' }, chart: 'Distribuzione: effettivo e atteso', row: (ist: string, n: number, soll: string) => `Effettivo ${ist} % (${n}) · Atteso ${soll} %`,
+        includeAll: (n: number, all: number) => `Includi tutti (${n} di ${all})`, type: 'Base', types: { review: 'Valutazioni', self: 'Autoriflessioni', all: 'Tutti' }, chart: 'Distribuzione: effettivo e atteso', row: (ist: string, n: number, soll: string) => `Effettivo ${ist} % (${n}) · Atteso ${soll} %`,
         grades: { 5: 'Voto 5 · Eccezionale', 4: 'Voto 4 · Supera le aspettative', 3: 'Voto 3 · Soddisfa le aspettative', 2: 'Voto 2 · Sotto le aspettative', 1: 'Voto 1 · Insufficiente' } as Record<number, string>,
         findingsTitle: 'Indicazioni', need: { 1: 'Necessità di intervento bassa', 2: 'Necessità di intervento media', 3: 'Necessità di intervento alta' } as Record<number, string>, over: (d: string) => `+${d} punti sopra l’atteso`, under: (d: string) => `${d} punti sotto l’atteso (centro)`,
         findings: {
@@ -405,7 +405,7 @@ export const it: Texts = {
         summary: { count: 'Valutazioni', top: 'Voti 4 e 5', middle: 'Voto 3', bottom: 'Voti 1 e 2', avg: 'Ø GPS' }, note: 'Non esiste una distribuzione forzata. I valori attesi sono un orientamento per il confronto, non un obiettivo.',
       },
       bias: {
-        manager: 'Responsabile', all: 'Tutti', company: 'Azienda', selection: 'Selezione', count: (n: number) => (n === 1 ? '1 valutazione' : `${n} valutazioni`), sigma: 'Dispersione', delta: 'Scostamento',
+        allEmployees: 'Tutti i collaboratori', top: '25 % superiore', bottom: '25 % inferiore', none: 'Nessuno', noneHint: 'Senza selezione vengono mostrate tutte le valutazioni.', details: 'Valutazioni della selezione', manager: 'Responsabile', all: 'Tutti', company: 'Azienda', selection: 'Selezione', count: (n: number) => (n === 1 ? '1 valutazione' : `${n} valutazioni`), sigma: 'Dispersione', delta: 'Scostamento',
         listTitle: 'Comportamento di valutazione per responsabile', types: { leniency: 'Tendenza all’indulgenza', slight_leniency: 'Leggermente indulgente', neutral: 'Neutro', slight_strictness: 'Leggermente severo', strictness: 'Tendenza alla severità' },
         flat: 'quasi nessuna differenza tra le valutazioni', summary: { lenient: 'Indulgente', neutral: 'Neutro', strict: 'Severo' }, legend: 'Indulgente: da +0,5 · Neutro: entro ±0,25 · Severo: da −0,5 rispetto alla media aziendale',
         unknown: 'Senza indicazione', note: 'Basta una sola valutazione per una classificazione. Leggi quindi i valori sempre insieme al numero.',
@@ -414,7 +414,7 @@ export const it: Texts = {
         pick: 'Seleziona i documenti (da 2 a 5)', lead: 'Mostra competenze di leadership', clear: 'Cancella selezione', need: (n: number) => `Seleziona almeno 2 documenti (${n} di 5 selezionati).`, avg: 'Ø', chart: 'Profili di competenza a confronto', noName: 'Senza nome',
         comp: { title: 'Composizione', complementary: 'I profili si completano: ogni persona ha un punto di forza diverso.', clone: 'Profili simili: tutti hanno lo stesso punto di forza.', mixed: 'Profili misti.' },
         halo: { title: 'Uniformità dei livelli', halo_positive: 'Sospetto effetto alone positivo (livelli alti e quasi uguali)', halo_negative: 'Sospetto effetto alone negativo (livelli bassi e quasi uguali)', uniform: 'Profilo molto uniforme', differentiated: 'Profilo differenziato' },
-        quality: { title: 'Motivazioni', green: 'A posto', amber: 'Da verificare', red: 'Intervenire', chars: (n: number) => `${n} caratteri di motivazione`,
+        quality: { rowsTitle: 'Livelli e motivazioni', missing: 'Motivazione mancante', noComment: 'Nessuna motivazione', title: 'Motivazioni', green: 'A posto', amber: 'Da verificare', red: 'Intervenire', chars: (n: number) => `${n} caratteri di motivazione`,
           issues: { extremes_unjustified: (n: number) => `${n} livelli diversi da 3, ma manca la motivazione.`, extremes_brief: (n: number, len: number, min: number) => `${n} livelli diversi da 3, motivazione troppo breve (${len} di ${min} caratteri).`, extremes_justified: (n: number) => `${n} livelli diversi da 3, motivati a sufficienza.`, top_performer_docs: (g: string) => `Risultato molto buono (GPS ${g}): si consiglia più testo.`, low_performer_docs: (g: string) => `Risultato debole (GPS ${g}): serve una motivazione dettagliata.`, tone_negative_high: 'Incoerenza: valutazione alta, ma tono critico nel testo.', tone_positive_low: 'Incoerenza: valutazione bassa, ma tono positivo nel testo.', no_extremes: 'Nessun livello diverso da 3.' } },
         table: 'Livelli in dettaglio', person: 'Persona',
       },
@@ -454,7 +454,7 @@ export const it: Texts = {
     },
   },
   cal: {
-    title: 'Calibrazione', lead: 'Le valutazioni del team sono coerenti? Indicatori, distribuzione e note per l’anno scelto.', open: 'Calibrazione',
+    peer: { title: 'Peer learning', lead: 'Chi può sostenere chi? Le differenze maggiori per competenza.', match: (mentor: string, a: number, mentee: string, b: number) => `${mentor} (livello ${a}) può sostenere ${mentee} (livello ${b})`, note: 'L’apprendimento in tandem trasferisce conoscenze e rafforza il team.' }, sortBy: (c: string) => `Ordina per ${c}`, title: 'Calibrazione', lead: 'Le valutazioni del team sono coerenti? Indicatori, distribuzione e note per l’anno scelto.', open: 'Calibrazione',
     stats: { completed: 'Concluse', drafts: 'Bozze', avg: 'GPS medio', spread: 'Dispersione', spreadHint: 'Deviazione standard', was: 'COSA medio', wie: 'COME medio' },
     dist: 'Distribuzione dei risultati', distRow: (level: number, name: string) => `Livello ${level}: ${name}`, heat: 'Livelli per competenza', name: 'Collaboratore', draft: 'Bozza',
     warnTitle: 'Note', none: 'Nessuna nota. Le valutazioni sono coerenti.',

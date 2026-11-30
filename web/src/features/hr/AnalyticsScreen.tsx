@@ -3,8 +3,8 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@/features/auth/auth'
 import { useHrData } from '@/data/hr'
-import { distribution, radar, raterBias, toggleRadarSelection, RADAR_MAX, UNKNOWN_MANAGER, type BiasType, type DistributionType, type QualityIssue } from '@/domain/analytics'
-import { CORE_IDS } from '@/domain/gps'
+import { distribution, quartileEmployees, radar, raterBias, toggleRadarSelection, RADAR_MAX, UNKNOWN_MANAGER, type BiasType, type DistributionType, type QualityIssue } from '@/domain/analytics'
+import { CORE_IDS, LEAD_IDS } from '@/domain/gps'
 import { reviewYears, type AppraisalDoc } from '@/domain/placement'
 import { locale, useTexts } from '@/i18n'
 import { Chip } from '@/ui/components/Badge'
@@ -53,11 +53,21 @@ function Distribution({ docs, year }: { docs: AppraisalDoc[]; year: string }) {
   const d = t.hr.stats.dist
   const num = useNum()
   const [type, setType] = useState<DistributionType>('review')
-  const r = distribution(docs, { type, year })
+  // Einzelauswahl: null = alle einbeziehen
+  const [sel, setSel] = useState<string[] | null>(null)
+  const r = distribution(docs, { type, year, selectedIds: sel })
+  const nameOf = (a: AppraisalDoc) => String(a.employeeName || (a.formData as Record<string, unknown> | undefined)?.employee || '–')
   const tone = { warning: 'warn', success: 'ok', info: 'neutral' } as const
   return (
     <div className="space-y-5" data-testid="stats-dist">
-      <div><Segmented ariaLabel={d.type} value={type} onChange={setType} options={(['review', 'self', 'all'] as const).map((k) => ({ value: k, label: d.types[k] }))} /></div>
+      <div className="flex flex-wrap items-center gap-4"><Segmented ariaLabel={d.type} value={type} onChange={(v) => { setType(v); setSel(null) }} options={(['review', 'self', 'all'] as const).map((k) => ({ value: k, label: d.types[k] }))} />
+        <label className="flex items-center gap-2 text-sm text-ink"><input type="checkbox" className="h-4 w-4 accent-nw-blue" checked={sel === null} onChange={(e) => setSel(e.target.checked ? null : r.candidates.map((a) => a.id))} />{d.includeAll(r.selected.length, r.candidates.length)}</label>
+      </div>
+      {sel !== null && (
+        <Pane><ul className="grid max-h-56 gap-1 overflow-y-auto p-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="dist-pick">
+          {r.candidates.map((a) => <li key={a.id}><label className="flex items-center gap-2 rounded px-2 py-1 text-sm text-ink"><input type="checkbox" className="h-4 w-4 accent-nw-blue" checked={sel.includes(a.id)} onChange={(e) => setSel(e.target.checked ? [...sel, a.id] : sel.filter((x) => x !== a.id))} /><span className="min-w-0 flex-1 truncate">{nameOf(a)}</span><span className="tnum text-ink-60">{num(Number(a.gpsScore) || 0, 2)}</span></label></li>)}
+        </ul></Pane>
+      )}
       {r.selected.length === 0 ? <Pane><EmptyState icon="table" title={t.hr.stats.noData} /></Pane> : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-5" data-testid="dist-summary">
@@ -106,7 +116,9 @@ function Bias({ docs, year }: { docs: AppraisalDoc[]; year: string }) {
   const [manager, setManager] = useState('all')
   const base = raterBias(docs, { year })
   const pickedManager = manager !== 'all' && base.managers.includes(manager) ? manager : 'all'
-  const r = pickedManager === 'all' ? base : raterBias(docs, { year, manager: pickedManager })
+  // Mitarbeiter-Auswahl: null = alle
+  const [emps, setEmps] = useState<string[] | null>(null)
+  const r = pickedManager === 'all' && emps === null ? base : raterBias(docs, { year, manager: pickedManager, employees: emps })
   const label = (m: string) => (m === UNKNOWN_MANAGER ? b.unknown : m)
   const tone: Record<BiasType, 'warn' | 'neutral' | 'brand'> = { leniency: 'warn', slight_leniency: 'neutral', neutral: 'brand', slight_strictness: 'neutral', strictness: 'warn' }
   const signed = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '±') + num(Math.abs(n), 2)
@@ -115,6 +127,16 @@ function Bias({ docs, year }: { docs: AppraisalDoc[]; year: string }) {
   return (
     <div className="space-y-5" data-testid="stats-bias">
       <div><label htmlFor="bias-manager" className="dlg-label">{b.manager}</label><select id="bias-manager" className={select} value={pickedManager} onChange={(e) => setManager(e.target.value)}><option value="all">{b.all}</option>{base.managers.map((m) => <option key={m} value={m}>{label(m)}</option>)}</select></div>
+      <label className="flex items-center gap-2 text-sm text-ink"><input type="checkbox" className="h-4 w-4 accent-nw-blue" checked={emps === null} onChange={(e) => setEmps(e.target.checked ? null : base.employees)} />{b.allEmployees}</label>
+      {emps !== null && (
+        <Pane>
+          <div className="flex flex-wrap gap-2 border-b border-line px-3 py-2"><Button size="sm" onClick={() => setEmps(quartileEmployees(docs, 'top', year))}>{b.top}</Button><Button size="sm" onClick={() => setEmps(quartileEmployees(docs, 'bottom', year))}>{b.bottom}</Button><Button size="sm" variant="ghost" onClick={() => setEmps([])}>{b.none}</Button></div>
+          <ul className="grid max-h-56 gap-1 overflow-y-auto p-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="bias-pick">
+            {base.employeeOptions.map((o) => <li key={o.name}><label className="flex items-center gap-2 rounded px-2 py-1 text-sm text-ink"><input type="checkbox" className="h-4 w-4 accent-nw-blue" checked={emps.includes(o.name)} onChange={(e) => setEmps(e.target.checked ? [...emps, o.name] : emps.filter((x) => x !== o.name))} /><span className="min-w-0 flex-1 truncate">{o.name}</span><span className="tnum text-ink-60">{num(o.avgGps, 2)}</span></label></li>)}
+          </ul>
+          {emps.length === 0 && <p role="status" className="px-3 pb-3 text-sm text-ink-60">{b.noneHint}</p>}
+        </Pane>
+      )}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="bias-bench">
         <StatCard label={`${b.company} · Ø GPS`} value={num(r.companyAvg, 2)} sub={`${b.count(r.reviews.length)} · ${b.sigma} ${num(r.companyStdDev, 2)}`} />
         <StatCard label={`${b.selection} · Ø GPS`} value={num(r.selectionAvg, 2)} sub={`${b.count(r.selected.length)} · ${b.delta} ${signed(r.selectionDelta)}`} />
@@ -139,6 +161,17 @@ function Bias({ docs, year }: { docs: AppraisalDoc[]; year: string }) {
           </table>
         </div>
       </Pane>
+      {emps !== null && emps.length > 0 && (
+        <Pane>
+          <PaneHeader title={b.details} />
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm" data-testid="bias-details">
+              <thead><tr className="border-b border-line text-left text-xs text-ink-60"><th scope="col" className="px-4 py-2.5 font-medium">{t.hr.docs.cols.employee}</th><th scope="col" className="px-3 py-2.5 font-medium">{b.manager}</th><th scope="col" className="px-3 py-2.5 text-right font-medium">GPS</th><th scope="col" className="px-4 py-2.5 text-right font-medium">{b.delta}</th></tr></thead>
+              <tbody>{r.details.map((x) => <tr key={x.id} className="border-b border-line last:border-0"><th scope="row" className="px-4 py-2 text-left font-medium text-ink">{x.employee}</th><td className="px-3 py-2 text-ink-60">{x.manager || '–'}</td><td className="px-3 py-2 text-right tnum text-ink">{num(x.gps, 2)}</td><td className={`px-4 py-2 text-right tnum ${x.tendency === 'avg' ? 'text-ink-60' : 'font-semibold text-ink'}`}>{signed(x.diff)}</td></tr>)}</tbody>
+            </table>
+          </div>
+        </Pane>
+      )}
       <p className="text-sm text-ink-60">{b.legend}. {b.note}</p>
     </div>
   )
@@ -151,7 +184,7 @@ function Radar({ docs, year }: { docs: AppraisalDoc[]; year: string }) {
   const [ids, setIds] = useState<string[]>([])
   const [lead, setLead] = useState(false)
   const r = radar(docs, ids, { showLeadership: lead, year })
-  const names = (id: string) => { const i = (CORE_IDS as readonly string[]).indexOf(id); return i >= 0 ? t.gps.coreNames[i] : t.gps.leadNames[r.axes.indexOf(id) - CORE_IDS.length] || id }
+  const names = (id: string) => { const i = (CORE_IDS as readonly string[]).indexOf(id), j = (LEAD_IDS as readonly string[]).indexOf(id); return i >= 0 ? t.gps.coreNames[i] : j >= 0 ? t.gps.leadNames[j] : id }
   const who = (p: { employee: string | null }) => p.employee || x.noName
   if (r.candidates.length === 0) return <Pane><EmptyState icon="table" title={t.hr.stats.noData} /></Pane>
   const size = 360, c = size / 2, R = 130, n = r.axes.length
@@ -206,6 +239,11 @@ function Radar({ docs, year }: { docs: AppraisalDoc[]; year: string }) {
                 <li key={p.id} className="px-4 py-3">
                   <div className="flex flex-wrap items-center gap-2"><span className="font-medium text-ink">{who(p)}</span><Chip tone={qTone[p.quality.status]}>{x.quality[p.quality.status]}</Chip><span className="text-xs tnum text-ink-60">{x.quality.chars(p.quality.commentLength)}</span></div>
                   <ul className="mt-1 list-disc pl-5 text-sm text-ink">{p.quality.issues.map((q, i) => <li key={i}>{issue(q)}</li>)}</ul>
+                  {p.quality.rows.length > 0 && (
+                    <details className="mt-2 text-sm"><summary className="cursor-pointer text-ink-60">{x.quality.rowsTitle}</summary>
+                      <ul className="mt-1 divide-y divide-line rounded-lg border border-line">{p.quality.rows.map((row) => <li key={row.id} className="px-3 py-1.5"><span className="flex justify-between gap-2"><span className="text-ink">{names(row.id)}</span><span className="font-semibold tnum text-nw-blue">{row.score}</span></span><span className={`block text-xs ${row.needsJustification ? 'font-medium text-danger' : 'text-ink-60'}`}>{row.comment || (row.needsJustification ? x.quality.missing : x.quality.noComment)}</span></li>)}</ul>
+                    </details>
+                  )}
                 </li>
               ))}
             </ul>

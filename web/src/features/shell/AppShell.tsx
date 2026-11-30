@@ -87,7 +87,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const nav = (
     <>
-    <CommandSearch />
+    {/* Suche und Sprachwahl oben in einer Zeile: sofort sichtbar, ohne zusätzliche Höhe */}
+    <div className="mb-3 flex items-center gap-2"><CommandSearch /><LangSwitch /></div>
     <nav aria-label={t.nav.label} className="flex flex-col gap-0.5">
       {entries.map((e) => {
         const on = active?.href === e.href
@@ -122,7 +123,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="truncate text-xs text-ink-60">{role}</div>
         </div>
       </div>
-      <div className="mt-2 px-1"><LangSwitch /></div>
       <button type="button" onClick={() => signOut()}
         className="mt-2 flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-ink-60 transition-colors duration-150 hover:bg-nw-grey-40/60 hover:text-ink">
         <Icon name="log-out" size={16} className="shrink-0" />{t.nav.signOut}
@@ -149,6 +149,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </button>
         <span className="min-w-0 flex-1 truncate text-sm font-semibold text-nw-blue">{active?.label || t.app.name}</span>
         <CommandSearch compact />
+        <LangSwitch />
         {!IS_LIVE && <Tag tone="warn">{t.app.testData}</Tag>}{IS_LIVE && readOnly && <Tag tone="warn">{t.common.readOnly.tag}</Tag>}
       </header>
       {open && (

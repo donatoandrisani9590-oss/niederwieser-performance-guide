@@ -170,7 +170,20 @@ test('Wissen: Stufen, Kompetenzen und Ablauf sind erreichbar, benannt und erklä
 
 test('Sprache: Italienisch und Englisch auf allen Seiten, die Wahl bleibt gemerkt, Zahlen im Format der Sprache', async ({ page, guard }) => {
   await page.goto('/anmelden');
-  await page.getByRole('group', { name: 'Sprache' }).getByRole('button', { name: 'IT' }).click();
+  // Sprachwahl oben: Knopf mit Flagge und Kürzel, aufgeklappt die drei Sprachen mit Flagge und Namen
+  // (Wunsch vom 30.11.2026: prominenter und selbsterklärend; vorher drei Kürzel-Knöpfe unten links)
+  const sw = page.getByTestId('lang-switch').filter({ visible: true }).first();
+  await expect(sw.getByRole('button', { name: 'Sprache: Deutsch' })).toHaveText('DE');
+  await expect(sw.locator('img[src="/flags/de.svg"]')).toBeVisible();
+  await sw.getByRole('button', { name: 'Sprache: Deutsch' }).click();
+  await expect(sw.getByRole('menuitemradio')).toHaveText(['Deutsch', 'Italiano', 'English']);
+  await expect(sw.getByRole('menuitemradio', { name: 'Deutsch' })).toHaveAttribute('aria-checked', 'true');
+  expect(await axe(page)).toEqual([]);
+  await page.keyboard.press('Escape'); // Esc schließt, ohne zu ändern
+  await expect(sw.getByRole('menu')).toHaveCount(0);
+  await sw.getByRole('button', { name: 'Sprache: Deutsch' }).click();
+  await sw.getByRole('menuitemradio', { name: 'Italiano' }).click();
+  await expect(sw.getByRole('button', { name: 'Lingua: Italiano' })).toHaveText('IT');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Accedi');
   await expect(page.locator('html')).toHaveAttribute('lang', 'it');
   await page.getByLabel('Indirizzo e-mail').fill(USERS.managerA.email);
@@ -198,7 +211,11 @@ test('Sprache: Italienisch und Englisch auf allen Seiten, die Wahl bleibt gemerk
   await expect(page.getByTestId('comp-detail').locator('li[data-level="3"]')).toContainText('Livello 3');
 
   // Englisch: Dezimalpunkt statt Komma
-  await page.getByRole('group', { name: 'Lingua' }).getByRole('button', { name: 'EN' }).click();
+  // angemeldet sitzt die Sprachwahl oben in der Seitenleiste, in einer Zeile mit der Suche
+  const top = page.getByTestId('lang-switch').filter({ visible: true }).first();
+  expect((await top.boundingBox()).y).toBeLessThan(200);
+  await top.getByRole('button', { name: 'Lingua: Italiano' }).click();
+  await top.getByRole('menuitemradio', { name: 'English' }).click();
   await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link')).toHaveText(['Home', 'My area', 'My team', 'Goal dashboard', 'Guide']);
   await expect(page.getByTestId('comp-detail').getByRole('heading', { level: 2 })).toHaveText('Technical Expertise & Application');
   await page.goto('/wissen/gps');

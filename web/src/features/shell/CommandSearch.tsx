@@ -101,7 +101,7 @@ export function CommandSearch({ compact = false }: { compact?: boolean }) {
     <>
       {compact
         ? <button type="button" onClick={() => setOpen(true)} aria-label={s.title} className="grid h-10 w-10 place-items-center rounded-lg text-ink-60 hover:bg-nw-grey-40/60 hover:text-ink"><Icon name="search" size={18} /></button>
-        : <button type="button" onClick={() => setOpen(true)} data-testid="search-open" className="mb-3 flex h-9 w-full items-center gap-2.5 rounded-lg border border-line bg-white px-2.5 text-left text-sm text-ink-60 transition-colors duration-150 hover:border-nw-blue-25 hover:text-ink"><Icon name="search" size={16} className="shrink-0" /><span className="flex-1">{s.title}</span><kbd className="rounded-sm border border-line px-1 font-sans text-2xs text-ink-60">{s.shortcut}</kbd></button>}
+        : <button type="button" onClick={() => setOpen(true)} data-testid="search-open" title={`${s.title} (${s.shortcut})`} aria-keyshortcuts="Control+K" className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border border-line bg-white px-2.5 text-left text-sm text-ink-60 transition-colors duration-150 hover:border-nw-blue-25 hover:text-ink"><Icon name="search" size={16} className="shrink-0" /><span className="min-w-0 flex-1 truncate">{s.title}</span></button>}
       {open && <SearchDialog onClose={() => setOpen(false)} />}
     </>
   )

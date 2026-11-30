@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkinUpdate, checkinsOf, goalMeasuresOf, goalRows, measureRows, measureStatusUpdate, measureUpdate, parseNumber, progressPct, suggestedAchievement } from './progress.ts'
+import { dueFollowUps, checkinUpdate, checkinsOf, goalMeasuresOf, goalRows, measureRows, measureStatusUpdate, measureUpdate, parseNumber, progressPct, suggestedAchievement } from './progress.ts'
 
 const NOW = new Date('2026-06-15T10:00:00.000Z')
 const who = { uid: 'u1', email: 'fk@x' }
@@ -61,4 +61,15 @@ test('Entwicklungsmaßnahmen: ohne Eintrag offen; Status schreibt nur measureSta
   assert.equal(measureRows(done, new Date(2026, 6, 1))[0].due, false)
   assert.equal((measureStatusUpdate(review, '203', { state: 'open', followUp: 'bald', note: '' }, 'fk@x', NOW).measureStatus['203'] as { followUp: string }).followUp, '')
   assert.equal(JSON.stringify(review), before)
+})
+
+test('Fällige Wiedervorlagen je Mitarbeiter: nur aus der letzten abgeschlossenen Beurteilung', () => {
+  const plan = [{ id: 1, measure: 'Schulung' }, { id: 2, measure: 'Mentoring' }]
+  const docs = [
+    { id: 'alt', type: 'review', status: 'completed', employeeId: 'a', createdAt: '2025-11-01', devPlan: plan, measureStatus: { '1': { state: 'open', followUp: '2026-01-01' } } },
+    { id: 'neu', type: 'review', status: 'completed', employeeId: 'a', createdAt: '2026-11-01', devPlan: plan, measureStatus: { '2': { state: 'in_progress', followUp: '2026-06-01' }, '1': { state: 'done', followUp: '2026-06-01' } } },
+    { id: 'entwurf', type: 'review', status: 'draft', employeeId: 'b', createdAt: '2026-11-01', devPlan: plan, measureStatus: { '1': { state: 'open', followUp: '2026-01-01' } } },
+  ]
+  assert.deepEqual(dueFollowUps([{ id: 'a' }, { id: 'b' }], docs, NOW), [{ member: { id: 'a' }, measures: ['Mentoring'] }])
+  assert.deepEqual(dueFollowUps([{ id: 'a' }], docs, new Date(2026, 4, 1)), [])
 })

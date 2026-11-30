@@ -105,3 +105,11 @@ export function measureRows(review: AppraisalDoc | null | undefined, now = new D
 export function measureStatusUpdate(review: AppraisalDoc, key: string, v: { state: MeasureState; followUp: string; note: string }, by: string, now = new Date()): { measureStatus: Record<string, unknown> } {
   return { measureStatus: { ...obj(review.measureStatus), [key]: { state: v.state, followUp: DAY.test(v.followUp) ? v.followUp : '', note: v.note.trim().slice(0, 1000), at: now.toISOString(), by } } }
 }
+
+/** Fällige Wiedervorlagen je Mitarbeiter (aus der jeweils letzten abgeschlossenen Beurteilung). */
+export function dueFollowUps<M extends { id: string }>(members: M[], docs: AppraisalDoc[], now = new Date()): { member: M; measures: string[] }[] {
+  return members.map((member) => {
+    const review = docs.filter((d) => d.employeeId === member.id && d.type === 'review' && d.status === 'completed').sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))[0]
+    return { member, measures: measureRows(review, now).filter((r) => r.due).map((r) => r.measure) }
+  }).filter((x) => x.measures.length > 0)
+}

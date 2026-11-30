@@ -117,6 +117,15 @@ test('Mehrere Jahre wählbar; Entwicklungsmaßnahmen: Status und Wiedervorlage, 
   expect(without(after)).toEqual(before);
   expect(after.measureStatus['1']).toMatchObject({ state: 'in_progress', followUp: '2026-01-15', note: 'Termin angefragt', by: USERS.managerA.email });
   expect(await others(['ap-clara-review'])).toBe(rest);
+
+  // Die fällige Wiedervorlage steht auf der Startseite unter „Jetzt dran“ und führt zurück zum Zwischenstand
+  await nav(page).getByRole('link', { name: 'Start', exact: true }).click();
+  const task = page.getByTestId('followup-task');
+  await expect(task).toHaveCount(1, { timeout: 15000 });
+  await expect(task).toContainText('1 Wiedervorlage fällig: Clara Beispiel');
+  await expect(task).toContainText('Schulung SAP MM');
+  await task.getByRole('link').click();
+  await expect(page).toHaveURL(/\/team\/zwischenstand\?m=tm-clara$/);
 });
 
 test('Fremdes Team: kein Zugriff; Leseprobe: Eintragen ist gesperrt', async ({ page }) => {

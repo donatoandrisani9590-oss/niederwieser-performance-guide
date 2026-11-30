@@ -187,6 +187,7 @@ export const de = {
     readOnly: 'Hier siehst du den Stand. Die Selbstreflexion füllst du hier aus. Im Einzelnen ansehen kannst du ältere Unterlagen vorerst in der bisherigen App; beide zeigen dieselben Daten.',
   },
   form: {
+    measures: { title: 'Maßnahmen aus der letzten Beurteilung', text: 'Diese Maßnahmen wurden in der letzten Beurteilung vereinbart. Du kannst sie als Entwicklungsziele übernehmen.', take: 'Alle übernehmen', done: (n: number) => (n === 1 ? '1 Maßnahme übernommen' : `${n} Maßnahmen übernommen`), responsible: 'Verantwortlich', until: 'bis' },
     smart: { specific: 'Ziel konkretisieren', measurable: 'Kennzahl ergänzen', relevant: 'Gewichtung setzen', timeBound: 'Termin angeben', lead: 'Tipp:' },
     bonusCalc: { title: 'Bonus-Berechnung', goal: 'Ziel', weight: 'Gewicht', share: 'Anteil', achieved: 'Erreicht', payout: 'Auszahlung', planned: 'Geplant', total: 'Tatsächliche Auszahlung', at100: 'Bonus bei 100 %', note: 'Je Ziel wird höchstens der volle Anteil ausgezahlt.' },
     wishes: { label: 'Wünsche für das kommende Jahr', fromSelf: 'Aus der Selbstreflexion', take: 'Übernehmen' }, deviation: (n: number) => `Weicht um ${n} Stufen von der Selbsteinschätzung ab. Sprecht im Gespräch darüber.`,

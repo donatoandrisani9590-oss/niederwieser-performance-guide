@@ -188,6 +188,7 @@ export const en: Texts = {
     readOnly: 'This shows the status. You fill in the self-reflection here. For now you open older documents in the current app; both show the same data.',
   },
   form: {
+    measures: { title: 'Measures from the last review', text: 'These measures were agreed in the last review. You can take them over as development goals.', take: 'Take over all', done: (n: number) => (n === 1 ? '1 measure taken over' : `${n} measures taken over`), responsible: 'Responsible', until: 'by' },
     smart: { specific: 'Make the goal specific', measurable: 'Add a metric', relevant: 'Set a weight', timeBound: 'Add a deadline', lead: 'Tip:' },
     bonusCalc: { title: 'Bonus calculation', goal: 'Goal', weight: 'Weight', share: 'Share', achieved: 'Achieved', payout: 'Payout', planned: 'Planned', total: 'Actual payout', at100: 'Bonus at 100 %', note: 'At most the full share is paid per goal.' },
     wishes: { label: 'Wishes for the coming year', fromSelf: 'From the self-reflection', take: 'Take over' }, deviation: (n: number) => `Differs by ${n} levels from the self-assessment. Talk about it in the meeting.`,

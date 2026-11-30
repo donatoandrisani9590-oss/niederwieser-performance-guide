@@ -267,3 +267,13 @@ export function scheduleFromForm(doc: AppraisalDoc, stored: AppraisalDoc | null,
   const d = new Date(date.includes('T') || date.includes(' ') ? date : date + 'T10:00:00')
   return isNaN(d.getTime()) ? null : d.toISOString()
 }
+
+/** Die letzte Beurteilung eines Mitarbeiters (Typ „review“, zuletzt angelegt), wie die bisherige Zielvereinbarung sie sucht. */
+export function latestReview(docs: AppraisalDoc[]): AppraisalDoc | null {
+  return docs.filter((a) => a.type === 'review').sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))[0] || null
+}
+export const measuresOf = (review: AppraisalDoc | null): DevMeasure[] => (Array.isArray(review?.devPlan) ? (review.devPlan as DevMeasure[]) : []).filter((d) => d && d.measure)
+/** Maßnahmen als Entwicklungsziele übernehmen: leere Zeilen fallen weg, die neuen kommen dahinter. */
+export function devGoalsFromMeasures(current: DevGoal[], measures: DevMeasure[], now = Date.now()): DevGoal[] {
+  return [...current.filter((g) => g.name), ...measures.map((d, idx) => ({ id: now + idx, name: d.measure, target: '', deadline: d.deadline || '', category: 'skill' }))]
+}

@@ -46,3 +46,14 @@ test('Beurteilung: Bonus-Berechnung, Wünsche aus der Selbstreflexion übernehme
   await expect.poll(async () => (await readDoc('teamAppraisals/ap-clara-review')).formData.wishesNextYear, { timeout: 10000 }).toBe('Mehr Projektarbeit');
   expect((await readDoc('teamAppraisals/ap-clara-review')).formData.plannedBonus).toBe('5000');
 });
+
+test('Zielvereinbarung: Maßnahmen aus der letzten Beurteilung als Entwicklungsziele übernehmen', async ({ page }) => {
+  await login(page, USERS.managerA);
+  await page.goto(`/team/ziele?m=tm-clara&jahr=${NEXT_YEAR}`);
+  const box = page.getByTestId('take-measures');
+  await expect(box).toContainText('Schulung SAP MM · Verantwortlich: HR', { timeout: 15000 });
+  await box.getByRole('button', { name: 'Alle übernehmen' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '1 Maßnahme übernommen' })).toBeVisible();
+  const dev = page.getByTestId('sec-dev');
+  await expect(dev.locator('input').first()).toHaveValue('Schulung SAP MM');
+});

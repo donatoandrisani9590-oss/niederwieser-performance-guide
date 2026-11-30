@@ -9,8 +9,7 @@ import type { AppraisalDoc } from './placement.ts'
 import { CORE_IDS, LEAD_IDS } from './gps.ts'
 import {
   agreementGoalsAsRows, buildGoalsDoc, buildReviewDoc, completionCheck, displayNameOf, goalsStateFrom, nextVersionHistory, reviewStateFrom,
-  scheduleFromForm, withSaveMeta, type FormContext,
-} from './documents.ts'
+  scheduleFromForm, withSaveMeta, type FormContext, devGoalsFromMeasures, latestReview, measuresOf } from './documents.ts'
 
 const NOW = new Date('2026-11-29T10:00:00.000Z')
 const member = { id: 'm1', name: 'Clara Beispiel', position: 'Einkauf' }
@@ -137,4 +136,15 @@ test('Sicherung: jede Zielvereinbarung und Beurteilung öffnen und unverändert 
   }
   console.log(`Sicherung: ${goals} Zielvereinbarungen und ${reviews} Beurteilungen geöffnet und neu gebaut; Inhalt verändert: ${content}; GPS anders berechnet als gespeichert: ${score} von ${scoreDone} abgeschlossenen`)
   assert.equal(content, 0)
+})
+
+test('Maßnahmen aus der letzten Beurteilung als Entwicklungsziele', () => {
+  const docs = [{ id: 'a', type: 'review', createdAt: '2025-01-01', devPlan: [{ id: 1, measure: 'alt', responsible: '', deadline: '' }] }, { id: 'b', type: 'review', createdAt: '2026-01-01', devPlan: [{ id: 1, measure: 'Schulung', responsible: 'HR', deadline: '2026-03-31' }, { id: 2, measure: '', responsible: '', deadline: '' }] }, { id: 'c', type: 'goals', createdAt: '2027-01-01' }]
+  const r = latestReview(docs)
+  assert.equal(r?.id, 'b')
+  assert.deepEqual(measuresOf(r).map((d) => d.measure), ['Schulung'])
+  assert.deepEqual(devGoalsFromMeasures([{ id: 301, name: '', target: '', deadline: '', category: 'skill' }, { id: 5, name: 'Bleibt', target: 't', deadline: '', category: 'leadership' }], measuresOf(r), 1000),
+    [{ id: 5, name: 'Bleibt', target: 't', deadline: '', category: 'leadership' }, { id: 1000, name: 'Schulung', target: '', deadline: '2026-03-31', category: 'skill' }])
+  assert.equal(latestReview([]), null)
+  assert.deepEqual(measuresOf(null), [])
 })

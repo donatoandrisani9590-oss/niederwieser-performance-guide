@@ -369,7 +369,7 @@ export const de = {
     errorTitle: 'Die Daten konnten nicht geladen werden', errorHint: 'Prüfe deine Verbindung und lade die Seite neu.',
     process: {
       overdue: { col: 'Überfällig', none: 'Nichts überfällig', item: (s: string, n: number) => `${s}: ${n}`, since: (d: string) => `Frist ${d}`, steps: { self: 'Selbstreflexion', review: 'Beurteilung', goals: 'Zielvereinbarung' },
-        remind: 'Erinnern', remindFor: (n: string) => `${n} erinnern`, title: (n: string) => `Erinnerung an ${n}`, lead: 'Die App verschickt nichts selbst. Kopiere den Text oder öffne ihn in deinem Mail-Programm.', to: (m: string) => `An: ${m}`, noMail: 'Zu dieser Führungskraft ist keine E-Mail-Adresse bekannt.',
+        remind: 'Erinnern', remindFor: (n: string) => `${n} erinnern`, title: (n: string) => `Erinnerung an ${n}`, lead: 'Die App verschickt nichts selbst. Öffne die Erinnerung als Entwurf in Outlook, prüfe sie und sende sie von dort.', to: (m: string) => `An: ${m}`, noMail: 'Zu dieser Führungskraft ist keine E-Mail-Adresse bekannt.',
         subject: (y: string) => `Performance Manager ${y}: offene Schritte in deinem Team`, hello: (n: string) => `Hallo ${n},`, intro: 'für diese Mitarbeiter ist ein Schritt überfällig:', line: (s: string, d: string, names: string) => `- ${s} (Frist ${d}): ${names}`, bye: 'Bitte hole das in den nächsten Tagen nach. Danke!',
         textLabel: 'Text der Erinnerung', copy: 'Text kopieren', copied: 'Text kopiert', copyFailed: 'Kopieren nicht möglich. Bitte markiere den Text und kopiere ihn von Hand.', mailApp: 'Im Mail-Programm öffnen' },
       title: 'Stand je Führungskraft', summary: (d: number, n: number) => `${d} von ${n} Beurteilungen sind abgeschlossen. Oben steht, wo am meisten offen ist.`,

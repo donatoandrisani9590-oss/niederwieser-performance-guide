@@ -370,7 +370,7 @@ export const en: Texts = {
     errorTitle: 'The data could not be loaded', errorHint: 'Check your connection and reload the page.',
     process: {
       overdue: { col: 'Overdue', none: 'Nothing overdue', item: (s: string, n: number) => `${s}: ${n}`, since: (d: string) => `Due ${d}`, steps: { self: 'Self-reflection', review: 'Appraisal', goals: 'Goal agreement' },
-        remind: 'Remind', remindFor: (n: string) => `Remind ${n}`, title: (n: string) => `Reminder for ${n}`, lead: 'The app does not send anything itself. Copy the text or open it in your mail program.', to: (m: string) => `To: ${m}`, noMail: 'No e-mail address is known for this manager.',
+        remind: 'Remind', remindFor: (n: string) => `Remind ${n}`, title: (n: string) => `Reminder for ${n}`, lead: 'The app does not send anything itself. Open the reminder as a draft in Outlook, check it and send it from there.', to: (m: string) => `To: ${m}`, noMail: 'No e-mail address is known for this manager.',
         subject: (y: string) => `Performance Manager ${y}: open steps in your team`, hello: (n: string) => `Hello ${n},`, intro: 'a step is overdue for these employees:', line: (s: string, d: string, names: string) => `- ${s} (due ${d}): ${names}`, bye: 'Please catch up in the next few days. Thank you!',
         textLabel: 'Reminder text', copy: 'Copy text', copied: 'Text copied', copyFailed: 'Copying is not possible. Please select the text and copy it by hand.', mailApp: 'Open in mail program' },
       title: 'Status by manager', summary: (d: number, n: number) => `${d} of ${n} reviews are completed. Most open items first.`,

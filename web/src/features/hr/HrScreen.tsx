@@ -90,6 +90,7 @@ export function HrScreen() {
   const q = search.trim().toLowerCase()
   const isDone = (s: unknown) => s !== 'draft'
   const docs = all.filter((r) => (kind === 'all' || r.kind === kind) && (status === 'all' || (status === 'done') === isDone(r.doc.status)) && (!q || r.employee.toLowerCase().includes(q) || r.manager.toLowerCase().includes(q)))
+  // Erinnerung: wie die Einladung als fertiger Entwurf in Outlook (Entscheidung vom 30.11.2026: kein eigener Mail-Dienst)
   // Fristen sind reine Kalendertage (JJJJ-MM-TT), unabhängig von der Zeitzone
   const dueDay = (isoDay: string) => { const [y, m, d] = isoDay.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
   const day = (raw: unknown) => { const d = new Date(String(raw || '')); return isNaN(d.getTime()) ? '' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
@@ -257,7 +258,8 @@ export function HrScreen() {
             <div className="mt-4 flex flex-wrap justify-end gap-2">
               <Button icon="copy" onClick={copy}>{o.copy}</Button>
               {remind.email && <a data-testid="remind-mailto" href={`mailto:${encodeURIComponent(remind.email).replace(/%40/g, '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`} className="inline-flex h-9 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink hover:border-nw-blue-25 hover:text-nw-blue">{o.mailApp}</a>}
-              <Button variant="primary" onClick={() => setRemind(null)}>{t.form.close}</Button>
+              <Button onClick={() => setRemind(null)}>{t.form.close}</Button>
+              {remind.email && <Button variant="primary" icon="send" data-testid="remind-outlook" onClick={() => { if (window.open(`https://outlook.office.com/mail/deeplink/compose?to=${encodeURIComponent(remind.email)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`, '_blank', 'noopener') === null) useUiStore.getState().showToast(t.teamActions.invitePopup, 'info') }}>{t.teamActions.inviteOutlook}</Button>}
             </div>
           </Modal>
         )

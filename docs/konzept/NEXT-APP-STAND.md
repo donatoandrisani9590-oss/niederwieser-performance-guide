@@ -11,7 +11,7 @@ nicht gebaut.
 |---|---|---|---|---|
 | 1 | Rahmen | Seitenleiste, Handy-Menü, Sprache DE/IT/EN | fertig | Wegweiser statt „Zurück/Start“ |
 | 2 | Rahmen | Fehlerseite, Meldungen, einheitlicher Dialog | fertig | mit Hinweis bei fehlender Internetverbindung |
-| 3 | Rahmen | HR-Copilot | zurückgestellt | Entscheidung des Auftraggebers vom 29.11.2026: später, nicht jetzt |
+| 3 | Rahmen | HR-Copilot | entfällt | Entscheidung des Auftraggebers vom 30.11.2026: kein HR-Copilot. Fachbegriffe und Anker findet die Suche (Strg K) und der Bereich Wissen |
 | 4 | Anmeldung | Anmelden, Passwort vergessen, Abmelden, Sitzung bleibt | fertig | Registrieren mit Firmen-Adresse und E-Mail-Bestätigung; gesperrte Konten werden abgemeldet. Ausnahmen für fremde Adressen gibt es nicht (Entscheidung vom 30.11.2026) |
 | 5 | Start | Stand des Jahres, offene Punkte mit Direktaktion | fertig | „Jetzt dran“ führt zum Team bzw. zur Selbstreflexion |
 | 6 | Team | Mitarbeiter anlegen | fertig | mit Nachfrage bei gleichem Namen |
@@ -45,7 +45,7 @@ nicht gebaut.
 | 34 | Daten | Zyklus Juli–Juni, alte Daten laden unverändert | fertig | Zwillings-Prüfung und Rundlauf über die Sicherung |
 | 35 | Sicherheit | Regeln, Maskierung | fertig | Regeln sind dieselben; dazu die Schreibsperre der Leseprobe (`web/src/data/write.ts`) |
 | neu | Server-Teil | Konto löschen durch HR | fertig (Teststand) | Etappe 4. `/hr/benutzer` → „Konto löschen“. Der Server prüft selbst: nur HR, nie das eigene oder ein HR-Konto, kein Konto mit eigenem Team (erst neu zuordnen). Gelöscht wird nur das Anmelde-Konto; der Eintrag bleibt gesperrt stehen, alle Unterlagen bleiben. Mit echten Daten erst aktiv, wenn der Dienst-Schlüssel (`NW_SERVICE_ACCOUNT`) hinterlegt und das Schreiben eingeschaltet ist; bis dahin fehlt der Menüpunkt |
-| offen | Server-Teil | Einladungen und Erinnerungen als E-Mail aus der App | offen | braucht die Entscheidung für einen Mail-Dienst |
+| entfällt | E-Mail | Versand durch die App | entschieden | Entscheidung vom 30.11.2026: kein eigener Mail-Dienst. Einladung und Erinnerung öffnen Outlook mit fertigem Entwurf (dazu Mail-Programm und Kopieren); gesendet wird von der Person selbst |
 | neu | HR | Überfällige Schritte je Führungskraft, Erinnerung | fertig | Fristen: Selbstreflexion 30.11., Beurteilung 31.01., Zielvereinbarung Ende Februar. Erinnerung als fertiger Text (Mail-Programm oder Kopieren); keine neuen Felder |
 | neu | Ziele | Zwischenstand je Ziel, messbare Ziele | fertig | `/team/zwischenstand`: Ampel, Wert, Notiz, Verlauf; Messgröße mit Start und Ziel; Vorschlag der Zielerreichung in der Beurteilung; Ampel in „Mein Bereich“. Neue Felder, siehe unten |
 | neu | Entwicklung | Status je Entwicklungsmaßnahme mit Wiedervorlage | fertig | auf derselben Seite; fällige Wiedervorlagen stehen auf der Startseite. Neues Feld, siehe unten |
@@ -81,6 +81,12 @@ und neue Führungskraft (Kennung, Adresse, Name), wer geändert hat, Grund, ob d
 Zu wissen: Die bisherige App gleicht, sobald HR sie öffnet, die Kennung der Führungskraft in den Unterlagen an den
 aktuellen Besitzer an (vorhandene stille Korrektur, der alte Wert wird dabei vermerkt). Der Name der Führungskraft,
 die eine Beurteilung geführt hat, bleibt in der Unterlage stehen.
+
+## Weitere Entscheidungen vom 30.11.2026
+
+7. Kein eigener E-Mail-Dienst. Wo die App eine Nachricht vorbereitet, öffnet sich Outlook mit fertigem Entwurf.
+8. Kein HR-Copilot.
+9. Neue Felder und Sammlungen dürfen ohne Rückfrage ergänzt werden, solange bestehende Daten unberührt bleiben.
 
 ## Erweiterungen vom 30.11.2026 (Ausbau, freigegeben: „du kannst ruhig die neuen Datenfelder bauen“)
 

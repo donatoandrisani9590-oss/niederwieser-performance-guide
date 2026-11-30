@@ -95,7 +95,7 @@ export function BackupScreen() {
                     <Button variant="danger" disabled={list.length === 0} onClick={() => { setWithNewer(false); setAll(true) }}>{h.all(list.length)}</Button>
                   </div>
                   {shown.length === 0 ? <EmptyState icon="search" title={h.none} /> : (
-                    <div className="overflow-x-auto">
+                    <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
                       <table className="w-full text-sm" data-testid="backup-table">
                         <tbody>
                           {shown.slice(0, 50).map((a) => {

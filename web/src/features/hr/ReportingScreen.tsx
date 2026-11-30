@@ -61,7 +61,7 @@ export function ReportingScreen() {
           <Pane>
             <div className="border-b border-line p-4"><label htmlFor="lines-search" className="dlg-label">{h.search}</label><input id="lines-search" type="search" className="dlg-input w-full max-w-sm" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
             {rows.length === 0 ? <EmptyState icon="search" title={h.empty} /> : (
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
                 <table className="w-full text-sm" data-testid="lines-table">
                   <thead>
                     <tr className="border-b border-line text-left text-xs text-ink-60">

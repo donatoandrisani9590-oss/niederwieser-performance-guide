@@ -146,7 +146,7 @@ export function SalaryScreen() {
           {isHr && <Button icon="download" disabled={hr.loading} onClick={doImport}>{s.import}</Button>}
         </div>
         {rows.length === 0 ? <EmptyState icon="table" title={data.rows.length === 0 ? s.empty : filter ? s.emptyFiltered : s.nothingAssigned} hint={data.rows.length === 0 && isHr ? s.emptyHint : undefined} /> : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
             <table className="w-full text-sm" data-testid="salary-table">
               <thead>
                 <tr className="border-b border-line text-left text-xs text-ink-60">

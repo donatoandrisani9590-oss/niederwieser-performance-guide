@@ -123,7 +123,7 @@ export function HrScreen() {
             <Pane className="mb-5">
               <PaneHeader title={h.process.title} hint={t.team.yearOf(year)} />
               <p className="px-4 pt-3 text-sm text-ink-60" data-testid="hr-summary">{h.process.summary(total.review, total.n)}</p>
-              <div className="overflow-x-auto p-4 pt-2">
+              <div className="overflow-x-auto p-4 pt-2 focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
                 <table className="w-full text-sm" data-testid="hr-process">
                   <thead>
                     <tr className="border-b border-line text-left text-xs text-ink-60">
@@ -164,7 +164,7 @@ export function HrScreen() {
                 <div className="no-print flex gap-2"><Button size="sm" icon="download" disabled={docs.length === 0} onClick={exportCsv}>{h.more.csv}</Button><Button size="sm" onClick={() => window.print()}>{h.more.print}</Button></div>
               </div>
               {docs.length === 0 ? <EmptyState icon="search" title={h.docs.empty} /> : (
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
                   <table className="w-full text-sm" data-testid="hr-docs">
                     <thead>
                       <tr className="border-b border-line text-left text-xs text-ink-60">

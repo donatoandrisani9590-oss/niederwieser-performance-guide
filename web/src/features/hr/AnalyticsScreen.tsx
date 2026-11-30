@@ -144,7 +144,7 @@ function Bias({ docs, year }: { docs: AppraisalDoc[]; year: string }) {
       </div>
       <Pane>
         <PaneHeader title={b.listTitle} />
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
           <table className="w-full text-sm" data-testid="bias-table">
             <thead><tr className="border-b border-line text-left text-xs text-ink-60"><th scope="col" className="px-4 py-2.5 font-medium">{b.manager}</th><th scope="col" className="px-3 py-2.5 text-right font-medium">Ø GPS</th><th scope="col" className="px-3 py-2.5 text-right font-medium">{b.delta}</th><th scope="col" className="px-3 py-2.5 text-right font-medium">{b.sigma}</th><th scope="col" className="px-4 py-2.5 font-medium">{t.hr.docs.cols.status}</th></tr></thead>
             <tbody>
@@ -164,7 +164,7 @@ function Bias({ docs, year }: { docs: AppraisalDoc[]; year: string }) {
       {emps !== null && emps.length > 0 && (
         <Pane>
           <PaneHeader title={b.details} />
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
             <table className="w-full text-sm" data-testid="bias-details">
               <thead><tr className="border-b border-line text-left text-xs text-ink-60"><th scope="col" className="px-4 py-2.5 font-medium">{t.hr.docs.cols.employee}</th><th scope="col" className="px-3 py-2.5 font-medium">{b.manager}</th><th scope="col" className="px-3 py-2.5 text-right font-medium">GPS</th><th scope="col" className="px-4 py-2.5 text-right font-medium">{b.delta}</th></tr></thead>
               <tbody>{r.details.map((x) => <tr key={x.id} className="border-b border-line last:border-0"><th scope="row" className="px-4 py-2 text-left font-medium text-ink">{x.employee}</th><td className="px-3 py-2 text-ink-60">{x.manager || '–'}</td><td className="px-3 py-2 text-right tnum text-ink">{num(x.gps, 2)}</td><td className={`px-4 py-2 text-right tnum ${x.tendency === 'avg' ? 'text-ink-60' : 'font-semibold text-ink'}`}>{signed(x.diff)}</td></tr>)}</tbody>

@@ -51,7 +51,7 @@ export function TrashScreen() {
         : entries.length === 0 ? <Pane><div data-testid="trash-empty"><EmptyState icon="trash" title={h.empty} /></div></Pane>
         : (
           <Pane>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
               <table className="w-full text-sm" data-testid="trash-table">
                 <thead>
                   <tr className="border-b border-line text-left text-xs text-ink-60">

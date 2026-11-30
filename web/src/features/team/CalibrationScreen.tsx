@@ -84,7 +84,7 @@ export function CalibrationScreen() {
             )}
             <Pane>
               <PaneHeader title={c.heat} hint={t.team.yearOf(year)} />
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
                 <table className="w-full text-sm" data-testid="cal-heat">
                   <thead>
                     <tr className="border-b border-line text-left text-xs text-ink-60">

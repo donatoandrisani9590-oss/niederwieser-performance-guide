@@ -137,7 +137,7 @@ export function TeamScreen() {
 
         {/* Ab Tablet: Tabelle */}
         <Pane className="hidden md:block">
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
             <table className="w-full text-sm" data-testid="team-table">
               <caption className="sr-only">{t.caption(year)}</caption>
               <thead>

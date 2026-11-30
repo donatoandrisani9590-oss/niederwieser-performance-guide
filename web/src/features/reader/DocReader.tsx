@@ -88,7 +88,7 @@ export function DocReader({ doc, kind, year, title, onBack, extra }: { doc: Appr
 
       {goals.length > 0 && (
         <Block title={f.sections.goals}>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
             <table className="w-full" data-testid="reader-goals">
               <thead>
                 <tr className="border-b border-line text-left text-xs text-ink-60">

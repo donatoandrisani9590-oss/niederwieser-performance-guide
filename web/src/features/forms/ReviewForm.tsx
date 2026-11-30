@@ -212,7 +212,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
             {bonus.planned > 0 && s.goals.length > 0 && (
               <div className="mt-4 rounded-lg border border-line p-3" data-testid="bonus-calc">
                 <h3 className="mb-2 text-sm font-semibold text-nw-blue">{f.bonusCalc.title}</h3>
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
                   <table className="w-full text-sm">
                     <thead><tr className="border-b border-line text-left text-xs text-ink-60"><th scope="col" className="py-1.5 pr-2 font-medium">{f.bonusCalc.goal}</th><th scope="col" className="px-2 py-1.5 text-right font-medium">{f.bonusCalc.weight}</th><th scope="col" className="px-2 py-1.5 text-right font-medium">{f.bonusCalc.share}</th><th scope="col" className="px-2 py-1.5 text-right font-medium">{f.bonusCalc.achieved}</th><th scope="col" className="py-1.5 pl-2 text-right font-medium">{f.bonusCalc.payout}</th></tr></thead>
                     <tbody>{bonus.rows.map((b, i) => <tr key={i} className="border-b border-line last:border-0"><th scope="row" className="py-1.5 pr-2 text-left font-normal text-ink">{b.name || f.goal.n(i + 1)}</th><td className="px-2 py-1.5 text-right tnum text-ink-60">{b.weight} %</td><td className="px-2 py-1.5 text-right tnum text-ink-60">{eur(b.share)}</td><td className="px-2 py-1.5 text-right tnum text-ink-60">{b.achievement} %</td><td className="py-1.5 pl-2 text-right font-semibold tnum text-ink">{eur(b.payout)}</td></tr>)}</tbody>

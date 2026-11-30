@@ -45,7 +45,7 @@ export function GpsExplainer() {
             <PaneHeader title={t.step1} />
             <div className="space-y-3 p-4">
               <p className="text-sm text-ink-60">{t.step1Text}</p>
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
                 <table className="w-full text-sm" data-testid="gps-goals">
                   <thead>
                     <tr className="border-b border-line text-left text-xs text-ink-60">

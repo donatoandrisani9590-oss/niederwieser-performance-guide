@@ -12,7 +12,7 @@ export function CycleScreen() {
       <div className="mb-5"><YearCycle /></div>
       <Pane className="mb-5">
         <PaneHeader title={t.tableTitle} />
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
           <table className="w-full text-sm" data-testid="cycle-table">
             <thead>
               <tr className="border-b border-line text-left text-xs text-ink-60">

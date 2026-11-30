@@ -74,14 +74,14 @@ export function AccessScreen() {
           <Pane>
             <div className="flex flex-wrap items-end gap-3 border-b border-line p-4">
               <div className="min-w-[200px] flex-1"><label htmlFor="access-search" className="dlg-label">{h.search}</label><input id="access-search" type="search" className="dlg-input w-full" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
-              <Segmented ariaLabel={h.filter} value={filter} onChange={setFilter} options={FILTERS.map((k) => ({ value: k, label: h.filters[k](rows.filter((r) => accessMatches(r, k)).length) }))} />
+              <div className="max-w-full overflow-x-auto"><Segmented ariaLabel={h.filter} value={filter} onChange={setFilter} options={FILTERS.map((k) => ({ value: k, label: h.filters[k](rows.filter((r) => accessMatches(r, k)).length) }))} /></div>
             </div>
             <div className="flex flex-wrap justify-end gap-2 border-b border-line px-4 py-3" data-testid="access-bulk">
               <Button disabled={ready.length === 0} onClick={() => setRun({ kind: 'create', rows: ready })}>{h.createAll(ready.length)}</Button>
               <Button variant="primary" disabled={invitable.length === 0} onClick={() => setRun({ kind: 'invite', rows: invitable })}>{h.inviteAll(invitable.length)}</Button>
             </div>
             {shown.length === 0 ? <EmptyState icon="search" title={h.empty} /> : (
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
                 <table className="w-full text-sm" data-testid="access-table">
                   <thead><tr className="border-b border-line text-left text-xs text-ink-60"><th scope="col" className="px-4 py-2.5 font-medium">{h.cols.employee}</th><th scope="col" className="px-3 py-2.5 font-medium">{h.cols.email}</th><th scope="col" className="px-3 py-2.5 font-medium">{h.cols.state}</th><th scope="col" className="px-4 py-2.5"><span className="sr-only">{t.team.cols.actions}</span></th></tr></thead>
                   <tbody>

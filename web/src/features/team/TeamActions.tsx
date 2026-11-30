@@ -138,7 +138,7 @@ export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatu
 
   return (
     <>
-      <Menu items={items} trigger={<Button variant="ghost" size="sm" icon="more" iconOnly aria-label={a.menu(name)} title={a.menu(name)} />} />
+      <Menu items={items} trigger={<Button size="sm" iconRight="chevron-down" aria-label={a.menu(name)} title={a.menu(name)}>{t.team.cols.actions}</Button>} />
       {dialog === 'schedule' && (
         <Modal title={a.scheduleTitle(name)} onClose={() => setDialog(null)} busy={busy}>
           <label htmlFor={`sched-${m.id}`} className="dlg-label">{a.scheduleLabel}</label>

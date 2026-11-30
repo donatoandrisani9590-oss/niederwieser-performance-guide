@@ -100,7 +100,7 @@ export function UsersScreen() {
                         <td className="px-3 py-2.5 text-right tnum text-ink">{r.team || ''}</td>
                         <td className="px-3 py-2.5 tnum text-ink-60">{day(r.u.createdAt)}</td>
                         <td className="px-3 py-2.5" data-col="status">{r.disabled ? <Chip tone="danger" icon="lock">{h.locked}</Chip> : <Chip tone="ok" icon="check">{h.active}</Chip>}</td>
-                        <td className="px-4 py-1.5 text-right"><Menu items={items(r)} trigger={<Button variant="ghost" size="sm" icon="more" iconOnly aria-label={h.menu(r.name)} title={h.menu(r.name)} />} /></td>
+                        <td className="px-4 py-1.5 text-right"><Menu items={items(r)} trigger={<Button size="sm" iconRight="chevron-down" aria-label={h.menu(r.name)} title={h.menu(r.name)}>{t.team.cols.actions}</Button>} /></td>
                       </tr>
                     ))}
                   </tbody>

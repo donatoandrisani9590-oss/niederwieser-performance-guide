@@ -122,6 +122,7 @@ export function HrScreen() {
               <Link href="/hr/versionen" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{h.versions.open}</Link>
               <Link href="/hr/sicherung" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{h.backupPage.open}</Link>
               <Link href="/hr/papierkorb" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{h.trash.open}</Link>
+              <Link href="/hr/protokoll" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{h.audit.open}</Link>
               <Button size="sm" icon="download" loading={backing} disabled={backing} onClick={backup}>{h.backup}</Button>
             </div>
             <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="hr-kpis">

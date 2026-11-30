@@ -160,6 +160,7 @@ test('HR: überfällige Schritte je Führungskraft und Erinnerung als fertiger T
   const draft = new URL((await popup).url());
   expect([draft.origin + draft.pathname, draft.searchParams.get('to'), draft.searchParams.get('subject')]).toEqual(['https://outlook.office.com/mail/deeplink/compose', USERS.managerA.email, `Performance Manager ${PREV_YEAR}: offene Schritte in deinem Team`]);
   expect(draft.searchParams.get('body')).toContain('Hallo Anna,');
+  await expect(page.getByText('Der Browser hat das neue Fenster blockiert')).toHaveCount(0); // geöffnet heißt: keine Fehlmeldung
   expect(await dialog.getByTestId('remind-mailto').getAttribute('href')).toMatch(new RegExp('^mailto:' + USERS.managerA.email.replace('.', '\\.') + '\\?subject=Performance%20Manager'));
   expect(await axe(page)).toEqual([]);
   await dialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();

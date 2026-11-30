@@ -269,6 +269,7 @@ export const en: Texts = {
     selfOf: (name: string, y: string) => `Self-reflection ${y} of ${name}`, noSelf: 'There is no digital self-reflection for this year.', draftNote: 'Draft: not submitted yet.',
   },
   teamActions: {
+    bulk: { open: (n: number) => `Prepare invitations (${n})`, title: 'Invitations to the self-reflection', lead: 'The self-reflection is still missing for these employees. Each invitation opens as a ready draft in Outlook, with the personal link. You send it yourself.', opened: 'Opened', copyFor: (n: string) => `Copy text for ${n}`, outlookFor: (n: string) => `Open in Outlook for ${n}`, copyFailed: 'Copying is not possible.', progress: (x: number, n: number) => `${x} of ${n} opened` },
     invite: 'Send invitation', inviteTitle: (n: string) => `Send invitation to ${n}`, inviteLead: 'The invitation is ready: subject and text with the personal link. The app sends nothing itself; you review and send it in your mail app.', inviteTo: (m: string) => `To: ${m}`, inviteNoMail: 'No e-mail address is stored for this person. Enter the recipient in the e-mail yourself.',
     inviteOutlook: 'Open in Outlook', inviteCopy: 'Copy text', inviteMailApp: 'Mail app', inviteCopied: 'Invitation copied. Paste it into an e-mail or chat.', invitePopup: 'The browser blocked the new window. Please allow pop-ups for this page.', inviteTextLabel: 'Invitation text',
     inviteSubject: 'Annual Review Preparation – Self-Reflection',

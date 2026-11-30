@@ -269,6 +269,7 @@ export const it: Texts = {
     selfOf: (name: string, y: string) => `Autovalutazione ${y} di ${name}`, noSelf: 'Per quest’anno non c’è un’autovalutazione digitale.', draftNote: 'Bozza: non ancora inviata.',
   },
   teamActions: {
+    bulk: { open: (n: number) => `Prepara inviti (${n})`, title: 'Inviti all’autoriflessione', lead: 'Per questi collaboratori manca ancora l’autoriflessione. Ogni invito si apre come bozza pronta in Outlook, con il link personale. L’invio lo fai tu.', opened: 'Aperto', copyFor: (n: string) => `Copia testo per ${n}`, outlookFor: (n: string) => `Apri in Outlook per ${n}`, copyFailed: 'Impossibile copiare.', progress: (x: number, n: number) => `${x} di ${n} aperti` },
     invite: 'Invia invito', inviteTitle: (n: string) => `Invia invito a ${n}`, inviteLead: 'L’invito è pronto: oggetto e testo con il link personale. L’app non invia nulla; controlli e invii dal tuo programma di posta.', inviteTo: (m: string) => `A: ${m}`, inviteNoMail: 'Nessun indirizzo e-mail salvato per questa persona. Inserisci il destinatario nella mail.',
     inviteOutlook: 'Apri in Outlook', inviteCopy: 'Copia testo', inviteMailApp: 'Programma di posta', inviteCopied: 'Invito copiato. Incollalo in una e-mail o chat.', invitePopup: 'Il browser ha bloccato la nuova finestra. Consenti i pop-up per questa pagina.', inviteTextLabel: 'Testo dell’invito',
     inviteSubject: 'Preparazione colloquio annuale – Autovalutazione',

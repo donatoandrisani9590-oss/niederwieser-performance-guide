@@ -13,6 +13,7 @@ import { setYearClosed, useClosedYears } from '@/data/notes'
 import { hrCsv, hrKpis } from '@/domain/hrCsv'
 import { StatCard } from '@/ui/components/Layout'
 import { useLang } from '@/i18n'
+import { openOutlookDraft } from '@/features/common/outlook'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { currentCycleYear, reviewYears } from '@/domain/placement'
 import { locale, useTexts } from '@/i18n'
@@ -259,7 +260,7 @@ export function HrScreen() {
               <Button icon="copy" onClick={copy}>{o.copy}</Button>
               {remind.email && <a data-testid="remind-mailto" href={`mailto:${encodeURIComponent(remind.email).replace(/%40/g, '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`} className="inline-flex h-9 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink hover:border-nw-blue-25 hover:text-nw-blue">{o.mailApp}</a>}
               <Button onClick={() => setRemind(null)}>{t.form.close}</Button>
-              {remind.email && <Button variant="primary" icon="send" data-testid="remind-outlook" onClick={() => { if (window.open(`https://outlook.office.com/mail/deeplink/compose?to=${encodeURIComponent(remind.email)}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`, '_blank', 'noopener') === null) useUiStore.getState().showToast(t.teamActions.invitePopup, 'info') }}>{t.teamActions.inviteOutlook}</Button>}
+              {remind.email && <Button variant="primary" icon="send" data-testid="remind-outlook" onClick={() => { if (!openOutlookDraft(remind.email, subject, body)) useUiStore.getState().showToast(t.teamActions.invitePopup, 'info') }}>{t.teamActions.inviteOutlook}</Button>}
             </div>
           </Modal>
         )

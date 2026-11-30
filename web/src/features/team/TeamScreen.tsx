@@ -4,14 +4,14 @@ import Link from 'next/link'
 import { useAuth } from '@/features/auth/auth'
 import { useTeam, type TeamMember } from '@/data/team'
 import { currentCycleYear, memberStatus, reviewYears, type AppraisalDoc, type MemberStatus } from '@/domain/placement'
-import { cellState, nextStep, storedGps, teamStats } from '@/domain/teamView'
+import { cellState, inviteCandidates, nextStep, storedGps, teamStats } from '@/domain/teamView'
 import { locale, useTexts } from '@/i18n'
 import type { Texts } from '@/i18n/de'
 import { Chip, Tag, type Tone } from '@/ui/components/Badge'
 import type { IconName } from '@/ui/components/Icon'
 import { EmptyState, PageHeader, Pane, Skeleton, StatCard } from '@/ui/components/Layout'
 import { Segmented } from '@/ui/components/Tabs'
-import { AddMember, RowActions } from './TeamActions'
+import { AddMember, BulkInvite, RowActions } from './TeamActions'
 
 // Mein Team: Wer ist wie weit? Je Mitarbeiter und Jahr dieselben Plätze wie in der bisherigen App
 // (src/domain/placement.ts). In dieser Etappe nur lesen.
@@ -194,6 +194,7 @@ export function TeamScreen() {
       {!loading && !error && members.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center justify-end gap-2" data-testid="team-tools">
           <Link href="/team/kalibrierung" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{all.cal.open}</Link>
+          <BulkInvite people={inviteCandidates(rows)} />
           <AddMember existing={members} />
         </div>
       )}

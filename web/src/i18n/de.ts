@@ -268,6 +268,7 @@ export const de = {
     selfOf: (name: string, y: string) => `Selbstreflexion ${y} von ${name}`, noSelf: 'Für dieses Jahr liegt keine digitale Selbstreflexion vor.', draftNote: 'Entwurf: noch nicht abgeschickt.',
   },
   teamActions: {
+    bulk: { open: (n: number) => `Einladungen vorbereiten (${n})`, title: 'Einladungen zur Selbstreflexion', lead: 'Für diese Mitarbeiter fehlt die Selbstreflexion noch. Jede Einladung öffnet sich als fertiger Entwurf in Outlook, mit dem persönlichen Link. Gesendet wird von dir.', opened: 'Geöffnet', copyFor: (n: string) => `Text kopieren für ${n}`, outlookFor: (n: string) => `In Outlook öffnen für ${n}`, copyFailed: 'Kopieren nicht möglich.', progress: (x: number, n: number) => `${x} von ${n} geöffnet` },
     invite: 'Einladung senden', inviteTitle: (n: string) => `Einladung an ${n} senden`, inviteLead: 'Die Einladung ist fertig vorbereitet: Betreff und Text mit dem persönlichen Link. Die App verschickt nichts selbst; geprüft und gesendet wird in deinem Mail-Programm.', inviteTo: (m: string) => `An: ${m}`, inviteNoMail: 'Für diese Person ist keine E-Mail-Adresse hinterlegt. Trag den Empfänger in der E-Mail selbst ein.',
     inviteOutlook: 'In Outlook öffnen', inviteCopy: 'Text kopieren', inviteMailApp: 'Mail-Programm', inviteCopied: 'Einladung kopiert. Füge sie in eine E-Mail oder einen Chat ein.', invitePopup: 'Der Browser hat das neue Fenster blockiert. Bitte erlaube Pop-ups für diese Seite.', inviteTextLabel: 'Text der Einladung',
     inviteSubject: 'Vorbereitung Jahresgespräch – Selbstreflexion',

@@ -53,3 +53,12 @@ export const STEP_ORDER: Exclude<NextStep, 'done'>[] = ['self', 'reviewStart', '
 export function openSteps<T>(rows: { who: T; status: MemberStatus }[]): { step: Exclude<NextStep, 'done'>; who: T[] }[] {
   return STEP_ORDER.map((step) => ({ step, who: rows.filter((r) => nextStep(r.status) === step).map((r) => r.who) })).filter((g) => g.who.length > 0)
 }
+
+/**
+ * Sammel-Einladung: Mitarbeiter, deren Selbstreflexion für das Jahr noch aussteht (nichts begonnen, Beurteilung nicht
+ * fertig) und die einen persönlichen Link haben. Geteilte Mitarbeiter lädt die eigene Führungskraft ein.
+ */
+export function inviteCandidates<M extends { name?: unknown; email?: unknown; accessCode?: unknown; shared?: boolean }>(rows: { m: M; s: MemberStatus }[]): M[] {
+  return rows.filter(({ m, s }) => !m.shared && nextStep(s) === 'self' && !!m.accessCode && m.accessCode !== 'pending').map(({ m }) => m)
+    .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'de'))
+}

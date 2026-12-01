@@ -36,8 +36,9 @@ export async function signIn(page, user) {
 }
 export async function signOut(page) {
   const b = page.getByRole('button', { name: 'Abmelden' }).filter({ visible: true }).first();
-  if (await b.count()) { await b.click(); await expect(page).toHaveURL(/\/anmelden$/, { timeout: 15000 }); }
-  else { await page.context().clearCookies(); await page.evaluate(() => indexedDB.databases().then((d) => Promise.all(d.map((x) => indexedDB.deleteDatabase(x.name))))); await page.goto('/anmelden'); }
+  const viaButton = async () => { await b.click({ timeout: 4000 }); const d = page.getByRole('dialog'); await page.waitForTimeout(400); if (await d.count()) await d.getByRole('button').last().click().catch(() => {}); await expect(page).toHaveURL(/\/anmelden$/, { timeout: 10000 }); };
+  try { if (!(await b.count())) throw new Error('kein Knopf'); await viaButton(); }
+  catch { await page.goto('/wissen').catch(() => {}); await page.evaluate(() => indexedDB.databases().then((d) => Promise.all(d.map((x) => new Promise((r) => { const q = indexedDB.deleteDatabase(x.name); q.onsuccess = q.onerror = q.onblocked = r; }))))).catch(() => {}); await page.goto('/anmelden'); await page.waitForTimeout(800); }
 }
 
 /** Sammelt Konsolenfehler und fehlgeschlagene Anfragen; watch.take() liefert und leert sie. */

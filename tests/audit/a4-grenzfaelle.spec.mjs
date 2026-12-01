@@ -11,8 +11,9 @@ const toasts = async (page) => (await page.locator('[role="status"]:visible, [ro
 test('A4 Grenzfälle', async ({ page, context }) => {
   await seed(); await personas();
   const w = watch(page); let n = 0;
+  const FROM = Number(process.env.AUDIT_FROM || 1);
   const step = async (area, name, fn) => {
-    n++;
+    n++; if (n < FROM) return;
     try { const detail = await fn(); const x = w.take(); note('a4', { n, area, step: name, result: x.errors.length ? 'PARTIAL' : 'PASS', detail: detail || '', errors: x.errors, failed: x.failed }); }
     catch (e) { const x = w.take(); await shot(page, 'a4-' + String(n).padStart(2, '0')); note('a4', { n, area, step: name, result: 'FAIL', detail: String(e.message || e).split('\n').slice(0, 6).join(' | ').slice(0, 500), errors: x.errors, failed: x.failed }); }
   };
@@ -100,8 +101,10 @@ test('A4 Grenzfälle', async ({ page, context }) => {
     await expect(page.getByTestId('goal-rows').locator('> li').nth(0).getByLabel('Ziel', { exact: true })).toHaveValue('Nicht verlieren');
   });
   await step('Zielvereinbarung', 'Seite neu laden mit ungespeicherten Eingaben: Browser fragt nach', async () => {
-    let asked = false; page.once('dialog', (d) => { asked = true; d.dismiss().catch(() => {}); });
-    await page.reload().catch(() => {}); await page.waitForTimeout(1500);
+    await page.goto(`/team/ziele?m=tm-david&jahr=${NEXT_YEAR}`); await expect(page.getByTestId('goal-rows')).toBeVisible({ timeout: 20000 });
+    await page.getByTestId('goal-rows').locator('> li').nth(0).getByLabel('Ziel', { exact: true }).fill('Nicht verlieren');
+    let asked = false; page.once('dialog', (d) => { asked = true; d.accept().catch(() => {}); });
+    await page.reload({ timeout: 6000 }).catch(() => {}); await page.waitForTimeout(2500);
     return asked ? 'Browser hat nachgefragt' : 'KEINE Nachfrage; Eingaben nach dem Laden: „' + (await page.getByTestId('goal-rows').locator('> li').nth(0).getByLabel('Ziel', { exact: true }).inputValue().catch(() => '?')) + '“';
   });
 

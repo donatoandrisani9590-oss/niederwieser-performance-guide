@@ -66,7 +66,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     fetchMemberDocs(initial.employee.id).then((docs) => {
       if (!alive) return
       const st = memberStatus(initial.employee, year, docs)
-      setLinked({ agreement: st.goalsForReview, self: st.selfDigital, prev: memberStatus(initial.employee, String(Number(year) - 1), docs).reviewDigital })
+      setLinked({ agreement: st.goalsForReview, self: st.selfDigital, prev: [memberStatus(initial.employee, String(Number(year) - 1), docs).reviewDigital].find((d) => d?.status === 'completed') })
     }).catch(() => { if (alive) setLinked({}) })
     return () => { alive = false }
   }, [initial.employee, year])
@@ -158,7 +158,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
         const lastNote = prev ? String(map(key === 'core' ? prev.coreComments : prev.leaderComments)[c.id] || '').trim() : ''
         return (
           <li key={c.id} data-comp={c.id} className="py-4 first:pt-0 last:pb-0">
-            <CompetencyRating group={key} index={i} name={names[i]} anchors={labels.anchors[c.id as keyof typeof labels.anchors]} value={c.rating} onChange={(n) => rate(key, i, { rating: n })}
+            <CompetencyRating group={key} compId={c.id} name={names[i]} anchors={labels.anchors[c.id as keyof typeof labels.anchors]} value={c.rating} onChange={(n) => rate(key, i, { rating: n })}
               pickerLabel={r.rating(names[i])} self={self} last={last} lastLabel={t.form.lastYear.marker} />
             {self > 0 && selfNote && (
               <p className="mt-2 inline-flex flex-wrap items-center gap-2 text-sm text-ink-60" data-testid="self-rating">

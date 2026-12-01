@@ -39,4 +39,4 @@ html { color-scheme: light only; }
 .overflow-x-auto { position: relative; }
 
 /* Selbstreflexion neben dem Bogen: Am großen Bildschirm macht der Inhalt Platz für die Leiste */
-@media (min-width: 1024px) { body.nw-peek main { padding-right: 416px; } }
+@media (min-width: 1280px) { body.nw-peek main { padding-right: 416px; } }

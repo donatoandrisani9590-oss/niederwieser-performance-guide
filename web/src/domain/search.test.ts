@@ -47,3 +47,16 @@ test('Suche: mehrere Wörter, Umlaute, Tippfehler, Suchwörter; Unterlagen einer
   assert.deepEqual(matchRanges('Jörg Müller', 'mull jo'), [[0, 2], [5, 9]])
   assert.deepEqual(matchRanges('Clara Beispiel · Beurteilung 2026', 'beurt clara'), [[0, 5], [17, 22]])
 })
+
+test('Suche: Markierung auch bei ae/oe/ue; Tippfehler erst ab fünf Buchstaben und nicht gegen Erklärtexte', () => {
+  assert.deepEqual(matchRanges('Hans Mueller', 'mueller'), [[5, 12]])
+  assert.deepEqual(matchRanges('Anna Bauer', 'bauer'), [[5, 10]])
+  assert.deepEqual(matchRanges('Jörg Müller', 'mueller'), [[5, 11]])
+  const list: SearchItem[] = [
+    { kind: 'person', label: 'Hans Maier', hint: 'Lager', href: '/p1' },
+    { kind: 'term', label: 'Kalibrierung', hint: 'Abgleich der Maßstäbe aus dem Haus', href: '/t1' },
+  ]
+  assert.deepEqual(searchItems(list, 'haus').map((i) => i.href), ['/t1']) // steht im Erklärtext; „Hans“ ist kein Treffer
+  assert.deepEqual(searchItems(list, 'eder').map((i) => i.href), [])
+  assert.deepEqual(searchItems(list, 'maire').map((i) => i.href), ['/p1'])
+})

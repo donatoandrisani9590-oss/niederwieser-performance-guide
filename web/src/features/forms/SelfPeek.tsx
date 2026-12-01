@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { formTexts } from '@/content/formTexts'
 import type { AppraisalDoc } from '@/domain/placement'
 import { locale, useLang, useTexts } from '@/i18n'
@@ -33,16 +33,20 @@ export function SelfPeek({ doc, name, ratings, onClose }: { doc: AppraisalDoc; n
   const hasStrengths = !!(str(fd.strengths1) || str(fd.strengths2) || str(fd.development1) || str(fd.development2))
   const hasCareer = career.length > 0 || !!str(fd.careerComment) || !!str(fd.wishesNextYear)
   const hasFeedback = questions.length > 0 || Number(fd.feedbackQ7) > 0 || !!str(fd.feedbackManager)
+  // Fokus in die Leiste: Am Handy verdeckt sie den Bogen, dort darf der Fokus nicht dahinter bleiben
+  const closeRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => { closeRef.current?.focus() }, [])
   // Am großen Bildschirm rückt der Bogen zur Seite, damit die Leiste nichts verdeckt
   useEffect(() => { document.body.classList.add('nw-peek'); return () => document.body.classList.remove('nw-peek') }, [])
   useEffect(() => {
-    const onKey = (ev: KeyboardEvent) => { if (ev.key === 'Escape') onClose() }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
+    // am Fenster, nicht am Dokument: Ein Esc, das ein Dialog oder Menü schon verbraucht hat, schließt die Leiste nicht mit
+    const onKey = (ev: KeyboardEvent) => { if (ev.key === 'Escape' && !ev.defaultPrevented) onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
   return (
-    <aside aria-label={p.title} data-testid="self-peek"
+    <aside aria-label={p.lead(name)} data-testid="self-peek"
       className="no-print fixed inset-y-0 right-0 z-30 flex w-[min(400px,100vw)] animate-fade-in flex-col border-l border-line bg-white shadow-sheet">
       <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5">
         <div className="min-w-0">
@@ -50,9 +54,9 @@ export function SelfPeek({ doc, name, ratings, onClose }: { doc: AppraisalDoc; n
           <p className="mt-0.5 text-xs text-ink-60">{p.lead(name)}</p>
           <div className="mt-2">{doc.status === 'draft' ? <Chip tone="warn" icon="pencil">{p.draft}</Chip> : day(doc.submittedAt || doc.updatedAt || doc.createdAt) ? <Chip tone="ok" icon="check">{p.sent(day(doc.submittedAt || doc.updatedAt || doc.createdAt))}</Chip> : null}</div>
         </div>
-        <Button variant="ghost" size="sm" icon="x" iconOnly aria-label={p.close} title={p.close} onClick={onClose} />
+        <Button ref={closeRef} variant="ghost" size="sm" icon="x" iconOnly aria-label={p.close} title={p.close} onClick={onClose} />
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
+      <div role="region" aria-label={p.title} className="min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
         {goals.length > 0 && (
           <Part title={p.goals}>
             <ul className="grid gap-1.5">

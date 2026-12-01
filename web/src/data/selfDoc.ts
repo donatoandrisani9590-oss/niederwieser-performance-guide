@@ -7,7 +7,7 @@ import { collection, doc, getDocsFromServer, limit, query, where, type QueryCons
 import { firebase } from './firebase'
 import { nameKey } from '@/domain/myArea'
 import { currentCycleYear, docYear, selfCycleYear, type AppraisalDoc, type MemberDoc } from '@/domain/placement'
-import { agreedGoals, currentSelfDoc } from '@/domain/selfDoc'
+import { agreedGoals, currentSelfDoc, isSelfSubmitted } from '@/domain/selfDoc'
 
 export interface SelfContext { mode: 'member' | 'standalone'; member: MemberDoc | null; existing: AppraisalDoc | null; agreed: { name: string; weight: number; target: string }[]; /** Name der Führungskraft aus der letzten Zielvereinbarung (nur zum Vorbelegen eines neuen Bogens) */ managerName?: string; /** Selbstreflexion des Vorjahres (nur zum Nachlesen) */ previous?: AppraisalDoc | null; /** Entwicklungsziele aus der Zielvereinbarung dieses Jahres (nur zum Nachlesen) */ devGoals?: { name: string; target: string; deadline: string }[] }
 
@@ -25,11 +25,11 @@ export async function loadSelfContext(user: User): Promise<SelfContext> {
         get('teamAppraisals', mine, where('type', 'in', ['self_assessment', 'self'])),
         get('teamAppraisals', mine, where('type', '==', 'goals'), where('status', '==', 'completed')),
       ])
-      const latest = [...goals].sort((x, y) => String(y.updatedAt || y.createdAt || '').localeCompare(String(x.updatedAt || x.createdAt || '')))[0]
-      const managerName = String(((latest?.formData || {}) as Record<string, unknown>).manager || latest?.managerName || '').trim()
       const year = currentCycleYear(), lastYear = String(Number(year) - 1)
-      const previous = self.filter((d) => selfCycleYear(d) === lastYear).sort((x, y) => String(y.updatedAt || y.createdAt || '').localeCompare(String(x.updatedAt || x.createdAt || '')))[0] || null
+      const previous = self.filter((d) => isSelfSubmitted(d) && selfCycleYear(d) === lastYear).sort((x, y) => String(y.updatedAt || y.createdAt || '').localeCompare(String(x.updatedAt || x.createdAt || '')))[0] || null
       const agreement = goals.filter((d) => docYear(d) === year).sort((x, y) => String(y.updatedAt || y.createdAt || '').localeCompare(String(x.updatedAt || x.createdAt || '')))[0]
+      // Führungskraft nur aus der Vereinbarung dieses Jahres (nach einem Wechsel stünde sonst die frühere im Bogen)
+      const managerName = String(((agreement?.formData || {}) as Record<string, unknown>).manager || agreement?.managerName || '').trim()
       const devGoals = ((agreement && Array.isArray(agreement.devGoals) ? agreement.devGoals : []) as Record<string, unknown>[]).filter((d) => d && String(d.name || '').trim()).map((d) => ({ name: String(d.name).trim(), target: String(d.target || '').trim(), deadline: String(d.deadline || '') }))
       return { mode: 'member', member, existing: currentSelfDoc(self, ['self_assessment', 'self']), agreed: agreedGoals(goals), managerName, previous, devGoals }
     }

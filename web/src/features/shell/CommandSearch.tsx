@@ -41,7 +41,8 @@ const KEYWORDS: Record<string, string> = {
   '/wissen/glossar': 'begriffe lexikon abkürzung',
 }
 // Zuletzt über die Suche geöffnet (nur für diese Sitzung im Speicher, nichts wird abgelegt)
-const useRecent = create<{ items: SearchItem[]; add: (i: SearchItem) => void }>((put) => ({ items: [], add: (i) => put((st) => ({ items: [i, ...st.items.filter((x) => x.href !== i.href)].slice(0, 4) })) }))
+// Je Konto: Nach einem Kontowechsel im selben Fenster sieht niemand die Liste der Person davor
+const useRecent = create<{ uid: string; items: SearchItem[]; add: (uid: string, i: SearchItem) => void }>((put) => ({ uid: '', items: [], add: (uid, i) => put((st) => ({ uid, items: [i, ...(st.uid === uid ? st.items : []).filter((x) => x.href !== i.href)].slice(0, 4) })) }))
 
 function Marked({ text, query }: { text: string; query: string }) {
   const ranges = matchRanges(text, query)
@@ -65,7 +66,8 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
   const [everyone, setEveryone] = useState<{ members: MemberDoc[]; docs: AppraisalDoc[] } | null>(null)
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
-  const recent = useRecent()
+  const recentStore = useRecent()
+  const recent = { items: recentStore.uid === (user?.uid || '') ? recentStore.items : [] }
 
   useEffect(() => {
     if (!isHr) return
@@ -110,7 +112,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
   // Ohne Eingabe: zuerst, was zuletzt über die Suche geöffnet wurde, dann die Seiten
   const results = typed ? found : [...recent.items, ...found.filter((f) => !recent.items.some((r) => r.href === f.href))].slice(0, 10)
   const active = Math.min(index, Math.max(0, results.length - 1))
-  const go = (item: SearchItem | undefined) => { if (!item) return; recent.add(item); onClose(); router.push(item.href) }
+  const go = (item: SearchItem | undefined) => { if (!item) return; recentStore.add(user?.uid || '', item); onClose(); router.push(item.href) }
   const sub2 = (r: SearchItem) => (r.kind === 'person' ? r.hint || s.kinds.person : r.kind === 'action' ? r.hint || s.kinds.action : r.kind === 'term' && r.hint === s.competency ? s.competency : s.kinds[r.kind])
 
   return (

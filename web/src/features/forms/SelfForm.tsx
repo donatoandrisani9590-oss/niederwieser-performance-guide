@@ -1,5 +1,4 @@
 'use client'
-import { displayNameOf } from '@/domain/documents'
 import { CompetencyRating } from './LevelGuide'
 import { LastYear } from './LastYear'
 import { useEffect, useRef, useState } from 'react'
@@ -52,7 +51,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
     if (ctx.existing) return st
     // Vereinbarte Ziele stehen gleich im Bogen; einzuschätzen bleibt nur die Erreichung
     const goals = ctx.agreed.length > 0 ? takeAgreedGoals([], ctx.agreed, false) : st.goals
-    return { ...st, goals, formData: { ...st.formData, employee: st.formData.employee || (guest ? '' : displayNameOf(user)), manager: st.formData.manager || ctx.managerName || '' } }
+    return { ...st, goals, formData: { ...st.formData, employee: st.formData.employee || (guest ? '' : String(user.displayName || '').trim()), manager: st.formData.manager || ctx.managerName || '' } }
   })
   const [docId, setDocId] = useState<string | null>(ctx.existing?.id || null)
   const [status, setStatus] = useState<string | undefined>(ctx.existing?.status as string | undefined)
@@ -131,7 +130,10 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
   }
   const foreign = foreignGoals(s.noGoals ? [] : s.goals, ctx.agreed)
   const open = selfOpenPoints(s)
-  const openList = [open.goals && sf.check.goals, open.noComment > 0 && sf.check.noComment(open.noComment, s.core.length), open.strengths && sf.check.strengths, open.development && sf.check.development,
+  // Vorbelegte Ziele, bei denen noch keine Erreichung eingetragen ist, zählen als offen (sonst ginge 0 % unbemerkt mit)
+  const named = s.goals.filter((g) => String(g.name || '').trim())
+  const goalsUnrated = !s.noGoals && named.length > 0 && named.every((g) => !(Number(g.achievement) > 0))
+  const openList = [(open.goals || goalsUnrated) && sf.check.goals, open.noComment > 0 && sf.check.noComment(open.noComment, s.core.length), open.strengths && sf.check.strengths, open.development && sf.check.development,
     open.measures && sf.check.measures, open.wishes && sf.check.wishes, open.feedback && sf.check.feedback].filter((x): x is string => !!x)
 
   // Vorjahr: die eigene Selbstreflexion des Jahres davor, nur zum Nachlesen
@@ -143,7 +145,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
     <ol className="divide-y divide-line" data-testid={`self-${key}`}>
       {s[key].map((c, i) => (
         <li key={c.id} data-comp={c.id} className="py-4 first:pt-0 last:pb-0">
-          <CompetencyRating group={key} index={i} name={display[i] || c.name} anchors={labels.anchors[c.id as keyof typeof labels.anchors]} value={c.rating} onChange={(n) => rate(key, i, { rating: n })} pickerLabel={sf.fields.rating(display[i] || c.name)}
+          <CompetencyRating group={key} compId={c.id} name={display[i] || c.name} anchors={labels.anchors[c.id as keyof typeof labels.anchors]} value={c.rating} onChange={(n) => rate(key, i, { rating: n })} pickerLabel={sf.fields.rating(display[i] || c.name)}
             last={prev ? Number(prevMap(key === 'core' ? prev.selfCoreScores : prev.selfLeaderScores)[c.id]) || 0 : 0} lastLabel={f.lastYear.marker} />
           {prev && String(prevMap(key === 'core' ? prev.selfCoreComments : prev.selfLeaderComments)[c.id] || '').trim() && <LastYear label={prevTag} text={prevMap(key === 'core' ? prev.selfCoreComments : prev.selfLeaderComments)[c.id]} testid="last-comp" />}
           <Field className="mt-2" label={sf.fields.comment} optional={f.fields.optional} rows={2} value={c.comment || ''} onChange={(v) => rate(key, i, { comment: v })} />

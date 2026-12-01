@@ -30,18 +30,19 @@ function near(a: string, b: string, max: number): boolean {
 }
 
 /** Rang eines Suchworts in einem Eintrag: 0 Beginn der Bezeichnung … 5 Tippfehler; -1 kein Treffer. */
-function tokenRank(token: string, label: string, labelWords: string[], extra: string, extraWords: string[], first: boolean): number {
+function tokenRank(token: string, label: string, labelWords: string[], extra: string, keyWords: string[], first: boolean): number {
   if (first && label.startsWith(token)) return 0
   if (labelWords.some((w) => w.startsWith(token))) return 1
   if (label.includes(token)) return 2
   if (extra.includes(token)) return 3
   // Zahlen (Jahre) müssen genau stimmen
-  const max = /[0-9]/.test(token) ? 0 : token.length >= 8 ? 2 : token.length >= 4 ? 1 : 0
+  const max = /[0-9]/.test(token) ? 0 : token.length >= 8 ? 2 : token.length >= 5 ? 1 : 0
   if (max === 0) return -1
   // Vertippt: gegen den gleich langen Anfang jedes Wortes (so findet „beurteilng“ auch „Beurteilung 2026“)
   const close = (w: string) => near(token, w.slice(0, token.length), max) || near(token, w.slice(0, token.length + 1), max)
   if (labelWords.some(close)) return 4
-  return extraWords.some(close) ? 5 : -1
+  // im Zusatz nur gegen die Suchwörter, nicht gegen Erklärtexte (sonst trifft fast jedes kurze Wort irgendetwas)
+  return keyWords.some(close) ? 5 : -1
 }
 
 /**
@@ -56,7 +57,7 @@ export function searchItems(items: SearchItem[], query: string, max = 8): Search
   const tokens = q.split(/\s+/).filter(Boolean)
   const rank = (i: SearchItem) => {
     const label = norm(i.label), extra = norm(`${i.hint} ${i.keywords || ''}`)
-    const lw = words(i.label), ew = words(`${i.hint} ${i.keywords || ''}`)
+    const lw = words(i.label), ew = words(i.keywords || '')
     // die ganze Eingabe am Beginn der Bezeichnung schlägt alles
     if (label.startsWith(q)) return 0
     let sum = 0
@@ -78,7 +79,11 @@ export function matchRanges(label: string, query: string): [number, number][] {
   // Zeichen für Zeichen normalisieren, damit die Stellen zur angezeigten Bezeichnung passen
   const map: number[] = []
   let flat = ''
-  for (let i = 0; i < label.length; i++) { const n = label[i].normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/ß/g, 'ss'); for (const ch of n) { flat += ch; map.push(i) } }
+  for (let i = 0; i < label.length; i++) {
+    const n = label[i].normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/ß/g, 'ss')
+    // wie norm(): ein „e“ nach a, o, u zählt nicht (Mueller = Muller), bleibt aber Teil der markierten Stelle
+    for (const ch of n) { if (ch === 'e' && /[aou]$/.test(flat)) continue; flat += ch; map.push(i) }
+  }
   const hits: [number, number][] = []
   for (const tok of tokens) {
     const at = flat.indexOf(tok)

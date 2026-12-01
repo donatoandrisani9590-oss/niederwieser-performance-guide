@@ -30,7 +30,7 @@ export function PersonFileScreen() {
   const cur = currentCycleYear()
   const history = managerHistory(member).slice().reverse()
   // Name der Führungskraft: aus der jüngsten Unterlage, die sie selbst angelegt hat (die Adresse steht dahinter)
-  const ownerName = docs.filter((d) => d.managerId === member.ownerId).sort((x, y) => String(y.updatedAt || y.createdAt || '').localeCompare(String(x.updatedAt || x.createdAt || '')))
+  const ownerName = docs.filter((d) => !!member.userId && d.managerId === member.userId).sort((x, y) => String(y.updatedAt || y.createdAt || '').localeCompare(String(x.updatedAt || x.createdAt || '')))
     .map((d) => String(((d.formData || {}) as Record<string, unknown>).manager || d.managerName || '').trim()).find(Boolean) || ''
   const sharedWith = (Array.isArray(member.sharedWith) ? (member.sharedWith as unknown[]) : []).map(String).filter(Boolean)
   const day = (raw: unknown) => { const d = new Date(String(raw || '')); return isNaN(d.getTime()) ? '' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }

@@ -3,6 +3,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react'
 import { create } from 'zustand'
 import type deContent from '@/content/competencies.de.json'
 import { useLang, useTexts, type Lang } from '@/i18n'
+import { CORE_IDS, LEAD_IDS } from '@/domain/gps'
 import { Chip } from '@/ui/components/Badge'
 import { Icon } from '@/ui/components/Icon'
 import { Segmented } from '@/ui/components/Tabs'
@@ -39,8 +40,8 @@ function examples(raw: string): { area: string; text: string }[] {
   })
 }
 
-export function CompetencyRating({ group, index, name, anchors, value, onChange, pickerLabel, self = 0, last = 0, lastLabel = '', children }: {
-  group: 'core' | 'lead'; index: number; name: string; anchors: readonly string[] | undefined
+export function CompetencyRating({ group, compId, name, anchors, value, onChange, pickerLabel, self = 0, last = 0, lastLabel = '', children }: {
+  group: 'core' | 'lead'; /** Kennung der Kompetenz (fach, komm, …): die Beschreibung hängt an ihr, nicht an der Position */ compId: string; name: string; anchors: readonly string[] | undefined
   value: number; onChange: (n: number) => void; pickerLabel: string
   /** Stufe aus der Selbstreflexion (nur in der Beurteilung) */
   self?: number
@@ -57,7 +58,8 @@ export function CompetencyRating({ group, index, name, anchors, value, onChange,
   const tipId = useId(), panelId = useId()
   // Führungskompetenzen gibt es nur im Leitfaden „Büro und Verwaltung“
   const source = group === 'lead' ? content?.standard.filter((c) => c.category === 'leadership') : content?.[set].filter((c) => c.category === 'core')
-  const comp = source?.[index]
+  const index = (group === 'lead' ? LEAD_IDS : CORE_IDS).indexOf(compId as never)
+  const comp = index >= 0 ? source?.[index] : undefined
   const short = (n: number) => anchors?.[n - 1] || ''
   const shown = peek || 0
 
@@ -83,7 +85,7 @@ export function CompetencyRating({ group, index, name, anchors, value, onChange,
                 onPointerEnter={(ev) => { if (ev.pointerType === 'mouse') setPeek(n) }}
                 onFocus={(ev) => { if (ev.currentTarget.matches(':focus-visible')) setPeek(n) }}
                 onBlur={() => setPeek(0)}
-                onKeyDown={(ev) => { if (ev.key === 'Escape') setPeek(0) }}
+                onKeyDown={(ev) => { if (ev.key === 'Escape' && peek) { ev.stopPropagation(); ev.preventDefault(); setPeek(0) } }}
                 className={`relative grid h-9 w-9 place-items-center rounded-full border text-sm font-semibold tnum transition-colors duration-150 ${value === n ? 'border-nw-blue bg-nw-blue text-white' : shown === n ? 'border-nw-blue bg-nw-blue-06 text-nw-blue' : 'border-line bg-white text-ink-60 hover:border-nw-blue-25 hover:text-nw-blue'}`}>
                 {n}
                 {self === n && <span aria-hidden className="absolute -bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-nw-green ring-2 ring-white" />}
@@ -128,9 +130,9 @@ export function CompetencyRating({ group, index, name, anchors, value, onChange,
               const ex = level?.example ? examples(level.example) : []
               return (
                 <li key={n} className={`rounded-lg border bg-white transition-colors duration-150 ${on ? 'border-nw-blue shadow-card' : 'border-line hover:border-nw-blue-25'}`}>
-                  <button type="button" aria-pressed={on} aria-label={g.choose(n)} onClick={() => onChange(n)} className="flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left">
+                  <button type="button" aria-pressed={on} aria-label={g.choose(n)} aria-describedby={`${panelId}-${n}`} onClick={() => onChange(n)} className="flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left">
                     <span className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full border text-sm font-semibold tnum ${on ? 'border-nw-blue bg-nw-blue text-white' : 'border-line text-ink-60'}`}>{n}</span>
-                    <span className="min-w-0 flex-1">
+                    <span className="min-w-0 flex-1" id={`${panelId}-${n}`}>
                       <span className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-semibold text-ink">{short(n) || g.level(n)}</span>
                         {on && <Chip tone="brand" icon="check">{g.chosen}</Chip>}

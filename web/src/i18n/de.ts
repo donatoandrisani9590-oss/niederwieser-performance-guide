@@ -506,7 +506,7 @@ export const de = {
     level1: (name: string, gps: string) => `${name}: GPS ${gps}, aber mindestens einmal Stufe 1. Entwicklungsbedarf?`,
     emptyTitle: 'Noch keine Beurteilung mit Ergebnis', emptyHint: 'Sobald eine Beurteilung gespeichert ist, erscheint sie hier.', toTeam: 'Zum Team',
   },
-  common: { readOnly: { tag: 'Leseprobe', banner: 'Leseprobe mit echten Daten: Du kannst alles ansehen. Gespeichert, gelöscht oder verschickt wird nichts.', blocked: 'Leseprobe: Diese Aktion ist gesperrt. Es wurde nichts gespeichert.' }, offline: { title: 'Keine Internetverbindung.', text: 'Lass dieses Fenster offen und speichere erst wieder, wenn dieser Hinweis verschwunden ist. Deine Eingaben bleiben bis dahin stehen.' }, loading: 'Lädt …', back: 'Zurück', open: 'Öffnen', oldApp: 'Zur bisherigen App' },
+  common: { notices: 'Meldungen', readOnly: { tag: 'Leseprobe', banner: 'Leseprobe mit echten Daten: Du kannst alles ansehen. Gespeichert, gelöscht oder verschickt wird nichts.', blocked: 'Leseprobe: Diese Aktion ist gesperrt. Es wurde nichts gespeichert.' }, offline: { title: 'Keine Internetverbindung.', text: 'Lass dieses Fenster offen und speichere erst wieder, wenn dieser Hinweis verschwunden ist. Deine Eingaben bleiben bis dahin stehen.' }, loading: 'Lädt …', back: 'Zurück', open: 'Öffnen', oldApp: 'Zur bisherigen App' },
 }
 
 export type Texts = typeof de

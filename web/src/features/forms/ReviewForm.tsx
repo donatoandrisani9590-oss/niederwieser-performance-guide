@@ -10,6 +10,7 @@ import { goalRows, measureRows } from '@/domain/progress'
 import { canWriteYear } from '@/domain/notes'
 import { useClosedYears } from '@/data/notes'
 import { InternalNote } from './InternalNote'
+import { FlowNumber } from '@/ui/components/FlowNumber'
 import { CompetencyRating } from './LevelGuide'
 import { LastYear } from './LastYear'
 import { SelfPeek, type PeekRating } from './SelfPeek'
@@ -180,11 +181,11 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       <div className="p-4" aria-live="polite">
         <div className="text-center">
           <div className="eyebrow">GPS</div>
-          <div className="mt-1 text-[44px] font-semibold leading-none tracking-[-.02em] tnum text-nw-blue" data-testid="review-gps">{fmt(scores.gps)}</div>
+          <div className="mt-1 text-[44px] font-semibold leading-none tracking-[-.02em] tnum text-nw-blue"><FlowNumber value={scores.gps} testid="review-gps" /></div>
         </div>
         <dl className="mt-4 space-y-2 border-t border-line pt-3 text-sm">
-          <div className="flex items-baseline justify-between gap-3"><dt className="text-ink-60">{t.gps.was}</dt><dd className="font-semibold tnum text-ink" data-testid="review-was">{fmt(scores.was)}</dd></div>
-          <div className="flex items-baseline justify-between gap-3"><dt className="text-ink-60">{t.gps.wie}</dt><dd className="font-semibold tnum text-ink" data-testid="review-wie">{fmt(scores.wieCore)}</dd></div>
+          <div className="flex items-baseline justify-between gap-3"><dt className="text-ink-60">{t.gps.was}</dt><dd className="font-semibold tnum text-ink"><FlowNumber value={scores.was} testid="review-was" /></dd></div>
+          <div className="flex items-baseline justify-between gap-3"><dt className="text-ink-60">{t.gps.wie}</dt><dd className="font-semibold tnum text-ink"><FlowNumber value={scores.wieCore} testid="review-wie" /></dd></div>
           {s.isLeader && <div className="flex items-baseline justify-between gap-3"><dt className="text-ink-60">{t.gps.wieLead}</dt><dd className="font-semibold tnum text-ink">{fmt(scores.wieLead)}</dd></div>}
         </dl>
         <Link href="/wissen/gps" className="mt-3 inline-flex items-center gap-1 rounded-sm text-sm font-medium text-nw-blue underline-offset-2 hover:underline">{t.knowledge.gps.title}<Icon name="arrow-right" size={14} /></Link>

@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { create } from 'zustand'
+import { Tooltip } from 'radix-ui'
 import type deContent from '@/content/competencies.de.json'
 import { useLang, useTexts, type Lang } from '@/i18n'
 import { CORE_IDS, LEAD_IDS } from '@/domain/gps'
@@ -53,15 +54,13 @@ export function CompetencyRating({ group, compId, name, anchors, value, onChange
   const g = all.form.levelGuide
   const content = useCompetencyContent()
   const { set, choose } = useGuideSet()
-  const [peek, setPeek] = useState(0)
   const [open, setOpen] = useState(false)
-  const tipId = useId(), panelId = useId()
+  const panelId = useId()
   // Führungskompetenzen gibt es nur im Leitfaden „Büro und Verwaltung“
   const source = group === 'lead' ? content?.standard.filter((c) => c.category === 'leadership') : content?.[set].filter((c) => c.category === 'core')
   const index = (group === 'lead' ? LEAD_IDS : CORE_IDS).indexOf(compId as never)
   const comp = index >= 0 ? source?.[index] : undefined
   const short = (n: number) => anchors?.[n - 1] || ''
-  const shown = peek || 0
 
   return (
     <>
@@ -77,37 +76,38 @@ export function CompetencyRating({ group, compId, name, anchors, value, onChange
           </div>
           <p className="mt-0.5 text-sm text-ink-60" data-testid="anchor">{short(value || 3)}</p>
         </div>
-        <div className="relative" onMouseLeave={() => setPeek(0)}>
-          <div role="group" aria-label={pickerLabel} className="inline-flex items-center gap-1">
-            {[1, 2, 3, 4, 5].map((n) => (
-              <button key={n} type="button" aria-pressed={value === n} aria-label={`${pickerLabel}: ${n}`} aria-describedby={shown === n ? tipId : undefined}
-                onClick={() => onChange(n)}
-                onPointerEnter={(ev) => { if (ev.pointerType === 'mouse') setPeek(n) }}
-                onFocus={(ev) => { if (ev.currentTarget.matches(':focus-visible')) setPeek(n) }}
-                onBlur={() => setPeek(0)}
-                onKeyDown={(ev) => { if (ev.key === 'Escape' && peek) { ev.stopPropagation(); ev.preventDefault(); setPeek(0) } }}
-                className={`relative grid h-9 w-9 place-items-center rounded-full border text-sm font-semibold tnum transition-colors duration-150 ${value === n ? 'border-nw-blue bg-nw-blue text-white' : shown === n ? 'border-nw-blue bg-nw-blue-06 text-nw-blue' : 'border-line bg-white text-ink-60 hover:border-nw-blue-25 hover:text-nw-blue'}`}>
-                {n}
-                {self === n && <span aria-hidden className="absolute -bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-nw-green ring-2 ring-white" />}
-                {last === n && <span aria-hidden className="absolute -top-1 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full border-2 border-nw-blue bg-white" />}
-              </button>
-            ))}
-          </div>
-          {shown > 0 && (
-            <div id={tipId} role="tooltip" data-testid="level-tip"
-              className="absolute right-0 top-full z-30 mt-2 w-[min(420px,calc(100vw-48px))] animate-fade-in rounded-card border border-line bg-white p-3.5 text-left shadow-float">
-              <div className="flex items-center gap-2">
-                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-nw-blue text-xs font-semibold tnum text-white">{shown}</span>
-                <span className="min-w-0 text-sm font-semibold text-nw-blue">{short(shown) || g.level(shown)}</span>
-              </div>
-              {comp?.levels[shown - 1]?.text && <p className="mt-2 text-xs leading-relaxed text-ink">{comp.levels[shown - 1].text}</p>}
-              <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-60">
-                {self === shown && <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-nw-green" />{g.self}</span>}
-                {last === shown && <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-2 w-2 rounded-full border-2 border-nw-blue bg-white" />{lastLabel}</span>}
-                <span>{value === shown ? g.chosen : g.hint}</span>
-              </p>
+        <div>
+          {/* Beschreibung je Stufe als Tooltip (Radix): bleibt im Bild, hält beim Hinüberfahren offen, Esc schließt */}
+          <Tooltip.Provider delayDuration={120} skipDelayDuration={400}>
+            <div role="group" aria-label={pickerLabel} className="inline-flex items-center gap-1">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <Tooltip.Root key={n}>
+                  <Tooltip.Trigger asChild>
+                    <button type="button" aria-pressed={value === n} aria-label={`${pickerLabel}: ${n}`} onClick={() => onChange(n)}
+                      className={`relative grid h-9 w-9 place-items-center rounded-full border text-sm font-semibold tnum transition-colors duration-150 ${value === n ? 'border-nw-blue bg-nw-blue text-white' : 'border-line bg-white text-ink-60 hover:border-nw-blue-25 hover:text-nw-blue data-[state=delayed-open]:border-nw-blue data-[state=delayed-open]:bg-nw-blue-06 data-[state=delayed-open]:text-nw-blue data-[state=instant-open]:border-nw-blue data-[state=instant-open]:bg-nw-blue-06 data-[state=instant-open]:text-nw-blue'}`}>
+                      {n}
+                      {self === n && <span aria-hidden className="absolute -bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-nw-green ring-2 ring-white" />}
+                      {last === n && <span aria-hidden className="absolute -top-1 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full border-2 border-nw-blue bg-white" />}
+                    </button>
+                  </Tooltip.Trigger>
+                  {/* ohne Portal: Die Beschreibung bleibt im Bogen bei ihrer Kompetenz (auch für Screenreader und Druck) */}
+                  <Tooltip.Content side="bottom" align="end" sideOffset={8} collisionPadding={12} data-testid="level-tip"
+                    className="z-30 w-[min(420px,calc(100vw-48px))] animate-fade-in rounded-card border border-line bg-white p-3.5 text-left shadow-float">
+                    <div className="flex items-center gap-2">
+                      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-nw-blue text-xs font-semibold tnum text-white">{n}</span>
+                      <span className="min-w-0 text-sm font-semibold text-nw-blue">{short(n) || g.level(n)}</span>
+                    </div>
+                    {comp?.levels[n - 1]?.text && <p className="mt-2 text-xs leading-relaxed text-ink">{comp.levels[n - 1].text}</p>}
+                    <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-60">
+                      {self === n && <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-nw-green" />{g.self}</span>}
+                      {last === n && <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-2 w-2 rounded-full border-2 border-nw-blue bg-white" />{lastLabel}</span>}
+                      <span>{value === n ? g.chosen : g.hint}</span>
+                    </p>
+                  </Tooltip.Content>
+                </Tooltip.Root>
+              ))}
             </div>
-          )}
+          </Tooltip.Provider>
           {(self > 0 || last > 0) && (
             <p className="mt-1.5 flex flex-wrap justify-end gap-x-3 gap-y-0.5 text-xs text-ink-60" data-testid="level-legend">
               {self > 0 && <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-nw-green" />{g.self}: {self}</span>}

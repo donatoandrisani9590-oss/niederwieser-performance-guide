@@ -1,5 +1,6 @@
 'use client'
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
+import { Drawer } from 'vaul'
 import { formTexts } from '@/content/formTexts'
 import type { AppraisalDoc } from '@/domain/placement'
 import { locale, useLang, useTexts } from '@/i18n'
@@ -10,6 +11,11 @@ import { Button } from '@/ui/components/Button'
 // dabei bedienbar (kein Dialog, der ihn sperrt). Geschrieben wird hier nichts.
 const str = (v: unknown) => String(v ?? '').trim()
 const obj = (v: unknown) => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {})
+
+// schmaler als die Desktop-Ansicht (unter 1024 px)
+const NARROW = '(max-width: 1023px)'
+const isNarrow = () => window.matchMedia(NARROW).matches
+const subscribeNarrow = (cb: () => void) => { const m = window.matchMedia(NARROW); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb) }
 
 export interface PeekRating { name: string; rating: number; comment: string; anchor: string }
 
@@ -45,17 +51,19 @@ export function SelfPeek({ doc, name, ratings, onClose }: { doc: AppraisalDoc; n
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  return (
-    <aside aria-label={p.lead(name)} data-testid="self-peek"
-      className="no-print fixed inset-y-0 right-0 z-30 flex w-[min(400px,100vw)] animate-fade-in flex-col border-l border-line bg-white shadow-sheet">
-      <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5">
-        <div className="min-w-0">
-          <h2 className="text-md font-semibold text-nw-blue">{p.title}</h2>
-          <p className="mt-0.5 text-xs text-ink-60">{p.lead(name)}</p>
-          <div className="mt-2">{doc.status === 'draft' ? <Chip tone="warn" icon="pencil">{p.draft}</Chip> : day(doc.submittedAt || doc.updatedAt || doc.createdAt) ? <Chip tone="ok" icon="check">{p.sent(day(doc.submittedAt || doc.updatedAt || doc.createdAt))}</Chip> : null}</div>
-        </div>
-        <Button ref={closeRef} variant="ghost" size="sm" icon="x" iconOnly aria-label={p.close} title={p.close} onClick={onClose} />
-      </header>
+  const narrow = useSyncExternalStore(subscribeNarrow, isNarrow, () => false)
+  const titleEl = <h2 className="text-md font-semibold text-nw-blue">{p.title}</h2>
+  const header = (
+    <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5">
+      <div className="min-w-0">
+        {narrow ? <Drawer.Title asChild>{titleEl}</Drawer.Title> : titleEl}
+        <p className="mt-0.5 text-xs text-ink-60">{p.lead(name)}</p>
+        <div className="mt-2">{doc.status === 'draft' ? <Chip tone="warn" icon="pencil">{p.draft}</Chip> : day(doc.submittedAt || doc.updatedAt || doc.createdAt) ? <Chip tone="ok" icon="check">{p.sent(day(doc.submittedAt || doc.updatedAt || doc.createdAt))}</Chip> : null}</div>
+      </div>
+      <Button ref={closeRef} variant="ghost" size="sm" icon="x" iconOnly aria-label={p.close} title={p.close} onClick={onClose} />
+    </header>
+  )
+  const body = (
       <div role="region" aria-label={p.title} className="min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
         {goals.length > 0 && (
           <Part title={p.goals}>
@@ -105,6 +113,28 @@ export function SelfPeek({ doc, name, ratings, onClose }: { doc: AppraisalDoc; n
         )}
         {goals.length === 0 && ratings.length === 0 && !hasStrengths && !hasCareer && !hasFeedback && <p className="px-4 py-6 text-sm text-ink-60">{p.empty}</p>}
       </div>
+  )
+
+  // Handy und Tablet: als Blatt von unten (Vaul). Fokus bleibt darin, Wischen nach unten schließt.
+  if (narrow) {
+    return (
+      <Drawer.Root open onOpenChange={(o) => { if (!o) onClose() }}>
+        <Drawer.Portal>
+          <Drawer.Overlay className="no-print fixed inset-0 z-30 bg-ink/30" />
+          <Drawer.Content data-testid="self-peek" aria-describedby={undefined} className="no-print fixed inset-x-0 bottom-0 z-30 flex max-h-[88vh] flex-col rounded-t-xl bg-white shadow-sheet outline-none">
+            <span aria-hidden className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-line" />
+            {header}
+            {body}
+          </Drawer.Content>
+        </Drawer.Portal>
+      </Drawer.Root>
+    )
+  }
+  return (
+    <aside aria-label={p.lead(name)} data-testid="self-peek"
+      className="no-print fixed inset-y-0 right-0 z-30 flex w-[min(400px,100vw)] animate-fade-in flex-col border-l border-line bg-white shadow-sheet">
+      {header}
+      {body}
     </aside>
   )
 }

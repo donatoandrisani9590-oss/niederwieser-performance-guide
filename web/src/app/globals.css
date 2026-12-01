@@ -18,15 +18,6 @@ html { color-scheme: light only; }
 /* Flächige Einblendungen dürfen nicht durch Abstands-Hilfen des Elterncontainers verrutschen */
 .fixed.inset-0 { margin: 0 !important; }
 
-/* Menü-Schublade am Handy */
-@theme {
-  --animate-drawer-in-left: drawer-in-left 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  @keyframes drawer-in-left {
-    from { opacity: 0; transform: translateX(-16px) }
-    to { opacity: 1; transform: translateX(0) }
-  }
-}
-
 /* Druck: nur der Inhalt, ohne Menü, Kopfzeile und Knöpfe */
 @media print {
   .no-print, [data-testid='form-bar'], [data-testid='skip-link'] { display: none !important; }

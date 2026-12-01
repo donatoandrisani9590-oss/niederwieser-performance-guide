@@ -23,7 +23,8 @@ test('Stufen erklärt: Beschreibung beim Überfahren und mit der Tastatur; alle 
   await expect(fach.getByTestId('level-tip')).toContainText('Verbesserungsbedarf');
   await expect(fach.getByTestId('level-tip')).toContainText('Klick wählt diese Stufe');
   await expect(fach.getByRole('button', { name: 'Stufe für Fachkompetenz & Anwendung: 4' })).toHaveAttribute('aria-pressed', 'true');
-  await page.mouse.move(0, 0);
+  // in mehreren Schritten wegfahren, wie eine echte Maus (die Beschreibung bleibt offen, solange man zu ihr hinüberfährt)
+  await page.mouse.move(5, 5, { steps: 8 });
   await expect(fach.getByTestId('level-tip')).toHaveCount(0);
   // Tastatur: Fokus zeigt dieselbe Beschreibung
   await fach.getByTestId('guide-toggle').focus();

@@ -1,5 +1,6 @@
 'use client'
 import { create } from 'zustand'
+import { pushToast } from '@/ui/components/Toast'
 
 // SHIM für das Übergabepaket — ersetzt n.Orgs `src/state/uiStore.ts`.
 //
@@ -51,6 +52,6 @@ export const useUiStore = create<UiState>((set, get) => ({
   },
   toast: null,
   // Neue Instanz-ID je Aufruf: dieselbe Meldung zweimal spielt sichtbar neu
-  showToast: (message, kind = 'info', action) => set({ toast: { id: ++toastSeq, message, kind, action } }),
+  showToast: (message, kind = 'info', action) => { pushToast(message, kind, action); set({ toast: { id: ++toastSeq, message, kind, action } }) },
   clearToast: () => set({ toast: null }),
 }))

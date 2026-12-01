@@ -1,5 +1,6 @@
 'use client'
 import { CompetencyRating } from './LevelGuide'
+import { FlowNumber } from '@/ui/components/FlowNumber'
 import { LastYear } from './LastYear'
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -30,7 +31,6 @@ import { Confirm, Field, FormNotice, GoalsEditor, LevelPicker, Section, StatusCh
 // Selbstreflexion in „Mein Bereich“. Speichert in derselben Form wie die bisherige App (src/domain/selfDoc.ts).
 // Entwürfe werden zusätzlich automatisch gespeichert; abgeschickt wird nur ausdrücklich.
 const AUTOSAVE_MS = 30_000
-const fmt = (n: number) => n.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const clock = () => new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
 const day = (raw: unknown) => { const d = new Date(String(raw || '')); return isNaN(d.getTime()) ? '' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
 
@@ -284,11 +284,11 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
             <div className="p-4" aria-live="polite">
               <div className="text-center">
                 <div className="eyebrow">GPS</div>
-                <div className="mt-1 text-[44px] font-semibold leading-none tracking-[-.02em] tnum text-nw-blue" data-testid="self-gps">{fmt(scores.gps)}</div>
+                <div className="mt-1 text-[44px] font-semibold leading-none tracking-[-.02em] tnum text-nw-blue"><FlowNumber value={scores.gps} testid="self-gps" /></div>
               </div>
               <dl className="mt-4 space-y-2 border-t border-line pt-3 text-sm">
-                <div className="flex items-baseline justify-between gap-3"><dt className="text-ink-60">{t.gps.was}</dt><dd className="font-semibold tnum text-ink">{fmt(scores.was)}</dd></div>
-                <div className="flex items-baseline justify-between gap-3"><dt className="text-ink-60">{t.gps.wie}</dt><dd className="font-semibold tnum text-ink">{fmt(scores.wieCore)}</dd></div>
+                <div className="flex items-baseline justify-between gap-3"><dt className="text-ink-60">{t.gps.was}</dt><dd className="font-semibold tnum text-ink"><FlowNumber value={scores.was} /></dd></div>
+                <div className="flex items-baseline justify-between gap-3"><dt className="text-ink-60">{t.gps.wie}</dt><dd className="font-semibold tnum text-ink"><FlowNumber value={scores.wieCore} /></dd></div>
               </dl>
             </div>
           </Pane>

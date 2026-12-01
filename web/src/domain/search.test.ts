@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { searchItems, type SearchItem } from './search.ts'
+import { matchRanges, searchItems, type SearchItem } from './search.ts'
 
 const items: SearchItem[] = [
   { kind: 'page', label: 'Mein Team', hint: 'Stand je Mitarbeiter', href: '/team' },
@@ -21,4 +21,29 @@ test('Suche: ohne Eingabe die Seiten; Beginn vor Wortbeginn vor Mitte vor Zusatz
   assert.deepEqual(hrefs('score'), ['/wissen/glossar?q=GPS'])
   assert.deepEqual(hrefs('xyz'), [])
   assert.equal(hrefs('a', 2).length, 2)
+})
+
+test('Suche: mehrere Wörter, Umlaute, Tippfehler, Suchwörter; Unterlagen einer Person als Sprungziel', () => {
+  const more: SearchItem[] = [
+    ...items,
+    { kind: 'person', label: 'Jörg Müller', hint: 'Lager', href: '/team/akte?m=3' },
+    { kind: 'action', label: 'Clara Beispiel · Beurteilung 2026', hint: 'Abgeschlossen', href: '/team/beurteilung?m=1&jahr=2026', keywords: 'bewertung gps' },
+    { kind: 'action', label: 'Clara Beispiel · Zielvereinbarung 2027', hint: 'Offen', href: '/team/ziele?m=1&jahr=2027' },
+    { kind: 'page', label: 'Gehaltsrunde', hint: '', href: '/gehalt', keywords: 'bonus erhöhung salary' },
+  ]
+  const h = (q: string) => searchItems(more, q, 10).map((i) => i.href)
+  assert.deepEqual(h('clara'), ['/team/akte?m=1', '/team/beurteilung?m=1&jahr=2026', '/team/ziele?m=1&jahr=2027']) // Person zuerst, dann ihre Unterlagen
+  assert.deepEqual(h('clara beurt'), ['/team/beurteilung?m=1&jahr=2026'])
+  assert.deepEqual(h('beurteilung clara'), ['/team/beurteilung?m=1&jahr=2026']) // Reihenfolge der Wörter egal
+  assert.deepEqual(h('clara 2027'), ['/team/ziele?m=1&jahr=2027'])
+  assert.deepEqual(h('clara bewertung'), ['/team/beurteilung?m=1&jahr=2026']) // über ein Suchwort
+  assert.deepEqual(h('mueller'), ['/team/akte?m=3'])
+  assert.deepEqual(h('muller jorg'), ['/team/akte?m=3'])
+  assert.deepEqual(h('beurteilng')[0], '/team/beurteilung?m=1&jahr=2026') // vertippt
+  assert.deepEqual(h('calra'), ['/team/akte?m=1', '/team/beurteilung?m=1&jahr=2026', '/team/ziele?m=1&jahr=2027']) // Buchstaben vertauscht
+  assert.deepEqual(h('bonus'), ['/gehalt'])
+  assert.deepEqual(h('salary'), ['/gehalt'])
+  assert.deepEqual(h('clara xyz'), [])
+  assert.deepEqual(matchRanges('Jörg Müller', 'mull jo'), [[0, 2], [5, 9]])
+  assert.deepEqual(matchRanges('Clara Beispiel · Beurteilung 2026', 'beurt clara'), [[0, 5], [17, 22]])
 })

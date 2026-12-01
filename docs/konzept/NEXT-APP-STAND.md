@@ -131,6 +131,17 @@ Alles ist ergänzend und optional. Geschrieben wird nur von der neuen App. Fehlt
 - **Selbstreflexion vorbelegt:** Name aus dem Konto, Führungskraft aus der letzten Zielvereinbarung, vereinbarte
   Ziele stehen bei einem neuen Bogen gleich drin. Gespeichert wird in derselben Form wie bisher.
 
+## Suche und Feinschliff (01.12.2026, nur Anzeige)
+
+- **Suche (Strg K):** Person eingeben, darunter stehen ihre Unterlagen als Sprungziel (Beurteilung, Selbstreflexion,
+  Zielvereinbarung je Jahr mit Stand, Zwischenstand). „clara beurteilung“ öffnet den Bogen direkt. Mehrere Wörter in
+  beliebiger Reihenfolge, Umlaute und ihre Umschrift, Tippfehler, andere Wörter für dieselbe Seite („bonus“ findet
+  die Gehaltsrunde), Kompetenzen. Ohne Eingabe: zuletzt Geöffnetes (nur im Speicher der Sitzung). HR sieht alle
+  Personen, eine Führungskraft ihr Team; die Sichtbarkeit folgt denselben Regeln wie die Seiten selbst.
+- **HR:** Werkzeuge in drei Gruppen (auswerten, Personen, Daten). **Akte:** Führungskraft mit Namen.
+- **Anmeldung, Seitenleiste, Start:** Sprachwahl sitzt oben rechts, Ablauf als Zeitleiste, Markierung der
+  aktiven Seite, Datum und Geschäftsjahr über der Begrüßung.
+
 ## Was die Prüfungen heute belegen
 
 - Gleicher Platz: 187 Unterlagen der Sicherung, 7.040 Felder der Team-Übersicht, 0 Abweichungen zur bisherigen App.

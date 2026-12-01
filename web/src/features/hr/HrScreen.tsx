@@ -1,4 +1,6 @@
 'use client'
+import { Icon } from '@/ui/components/Icon'
+import type { IconName } from '@/ui/components/Icon'
 import { useState } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@/features/auth/auth'
@@ -116,16 +118,28 @@ export function HrScreen() {
         : loading ? <div aria-busy="true" className="space-y-3"><Skeleton className="h-40 w-full" /><Skeleton className="h-64 w-full" /></div>
         : (
           <>
-            <div className="mb-4 flex flex-wrap items-center justify-end gap-2" data-testid="hr-tools">
-              <Link href="/hr/auswertungen" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{h.stats.open}</Link>
-              <Link href="/hr/zugaenge" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{h.access.open}</Link>
-              <Link href="/hr/benutzer" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{h.users.open}</Link>
-              <Link href="/hr/zuordnung" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{h.lines.open}</Link>
-              <Link href="/hr/versionen" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{h.versions.open}</Link>
-              <Link href="/hr/sicherung" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{h.backupPage.open}</Link>
-              <Link href="/hr/papierkorb" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{h.trash.open}</Link>
-              <Link href="/hr/protokoll" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{h.audit.open}</Link>
-              <Button size="sm" icon="download" loading={backing} disabled={backing} onClick={backup}>{h.backup}</Button>
+            {/* Werkzeuge in drei Gruppen statt einer Knopfreihe: auswerten, Personen, Daten */}
+            <div className="mb-5 grid gap-3 md:grid-cols-3" data-testid="hr-tools">
+              {([
+                [h.toolGroups.analyse, [['/hr/auswertungen', h.stats.open, 'sliders'], ['/hr/versionen', h.versions.open, 'history'], ['/hr/protokoll', h.audit.open, 'shield-check']]],
+                [h.toolGroups.people, [['/hr/benutzer', h.users.open, 'users'], ['/hr/zugaenge', h.access.open, 'user-plus'], ['/hr/zuordnung', h.lines.open, 'network']]],
+                [h.toolGroups.data, [['/hr/sicherung', h.backupPage.open, 'upload'], ['/hr/papierkorb', h.trash.open, 'trash']]],
+              ] as [string, [string, string, IconName][]][]).map(([title, links], g) => (
+                <div key={title} className="rounded-card border border-line bg-white p-2 shadow-card">
+                  <div className="eyebrow px-2 pb-1 pt-1.5">{title}</div>
+                  <ul>
+                    {links.map(([href, label, icon]) => (
+                      <li key={href}>
+                        <Link href={href} className="group flex h-9 items-center gap-2.5 rounded-lg px-2 text-sm font-medium text-ink transition-colors duration-150 hover:bg-nw-blue-06 hover:text-nw-blue">
+                          <Icon name={icon} size={16} className="shrink-0 text-ink-60 group-hover:text-nw-blue" /><span className="min-w-0 flex-1 truncate">{label}</span>
+                          <Icon name="chevron-right" size={14} className="shrink-0 text-ink-60 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none" />
+                        </Link>
+                      </li>
+                    ))}
+                    {g === 2 && <li className="px-1 pb-1 pt-1"><Button size="sm" icon="download" loading={backing} disabled={backing} onClick={backup}>{h.backup}</Button></li>}
+                  </ul>
+                </div>
+              ))}
             </div>
             <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="hr-kpis">
               <StatCard label={h.more.kpi.docs} value={kpi.docs} /><StatCard label={h.more.kpi.done} value={kpi.reviewsDone} /><StatCard label={h.more.kpi.drafts} value={kpi.drafts} tone={kpi.drafts ? 'warn' : 'neutral'} />

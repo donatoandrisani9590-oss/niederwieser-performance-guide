@@ -29,6 +29,9 @@ export function PersonFileScreen() {
   const years = personFile(member, docs)
   const cur = currentCycleYear()
   const history = managerHistory(member).slice().reverse()
+  // Name der Führungskraft: aus der jüngsten Unterlage, die sie selbst angelegt hat (die Adresse steht dahinter)
+  const ownerName = docs.filter((d) => d.managerId === member.ownerId).sort((x, y) => String(y.updatedAt || y.createdAt || '').localeCompare(String(x.updatedAt || x.createdAt || '')))
+    .map((d) => String(((d.formData || {}) as Record<string, unknown>).manager || d.managerName || '').trim()).find(Boolean) || ''
   const sharedWith = (Array.isArray(member.sharedWith) ? (member.sharedWith as unknown[]) : []).map(String).filter(Boolean)
   const day = (raw: unknown) => { const d = new Date(String(raw || '')); return isNaN(d.getTime()) ? '' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
   const state = (s: CellState, done: string) => <Chip tone={TONE[s]} icon={s === 'done' || s === 'pdf' ? 'check' : undefined}>{s === 'done' ? done : s === 'pdf' ? all.team.state.pdf : s === 'draft' ? all.team.state.draft : all.team.state.open}</Chip>
@@ -86,7 +89,7 @@ export function PersonFileScreen() {
       <Pane className="mb-5">
         <PaneHeader title={t.lineTitle} />
         <dl className="grid gap-x-6 gap-y-2 p-4 text-sm sm:grid-cols-[160px_minmax(0,1fr)]" data-testid="file-line">
-          <dt className="text-ink-60">{t.manager}</dt><dd className="text-ink">{String(member.ownerEmail || '–')}</dd>
+          <dt className="text-ink-60">{t.manager}</dt><dd className="text-ink">{ownerName ? <><span className="font-medium">{ownerName}</span>{member.ownerEmail ? <span className="text-ink-60"> · {String(member.ownerEmail)}</span> : null}</> : String(member.ownerEmail || '–')}</dd>
           {sharedWith.length > 0 && <><dt className="text-ink-60">{t.sharedWith}</dt><dd className="text-ink">{sharedWith.join(', ')}</dd></>}
           {history.length > 0 && (
             <><dt className="text-ink-60">{t.history}</dt>

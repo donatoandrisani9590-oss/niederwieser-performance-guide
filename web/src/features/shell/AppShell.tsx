@@ -94,7 +94,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         const on = active?.href === e.href
         return (
           <Link key={e.href} href={e.href} aria-current={on ? 'page' : undefined} onClick={guard(e.href)}
-            className={`flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors duration-150 ${on ? 'bg-nw-blue-06 font-semibold text-nw-blue' : 'text-ink-60 hover:bg-nw-grey-40/60 hover:text-ink'}`}>
+            className={`relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors duration-150 ${on ? 'bg-nw-blue-06 font-semibold text-nw-blue' : 'text-ink-60 hover:bg-nw-grey-40/60 hover:text-ink'}`}>
+            {on && <span aria-hidden className="absolute left-0 top-2 h-5 w-[3px] rounded-full bg-nw-blue" />}
             <Icon name={e.icon} size={16} className="shrink-0" />
             <span className="min-w-0 flex-1 truncate">{e.label}</span>
           </Link>

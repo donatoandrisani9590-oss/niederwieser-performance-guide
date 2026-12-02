@@ -191,6 +191,27 @@ Regeln für `appraisalAuthors` stehen in allen vier Fassungen (`vorschlag`, `vor
 lesen und schreiben nur die Führungskraft des Mitarbeiters, eine eingeladene Führungskraft und HR. Solange die
 eingespielten Regeln die Sammlung nicht kennen, speichert die Beurteilung wie bisher, nur die Vermerke fehlen.
 
+## Rundgang je Seite (02.12.2026, nur Anzeige)
+
+Auftrag: Beim ersten Besuch einer Seite sollen einzelne Stellen hervorgehoben und erklärt werden, für jede Seite und
+jede Rolle.
+
+- Jede der 27 Seiten der App und der Bogen hinter dem persönlichen Link haben einen Rundgang (28 insgesamt). Er beginnt
+  mit einer Einleitung (wofür ist die Seite da) und zeigt danach die Stellen der Seite, je eine Karte mit „Weiter“,
+  „Zurück“ und „Überspringen“. Der Rest der Seite ist solange abgedunkelt und gesperrt.
+- Je Rolle: Die Einleitung auf „Start“ und „Mein Bereich“ ist für Mitarbeiter, Führungskraft und HR verschieden
+  formuliert. Stellen, die es für ein Konto oder eine Bildschirmbreite nicht gibt, entfallen von selbst.
+- Erneut starten: „Rundgang zu dieser Seite“ im Menü unter dem Namen (beim persönlichen Link das Info-Symbol oben).
+- Bedienung: Pfeiltasten, Esc beendet, Fokus bleibt in der Karte; ohne Bewegung, wenn das Gerät das so wünscht.
+  Deutsch, Italienisch, Englisch.
+- Die Anmeldeseite hat keinen Rundgang.
+- **Keine Daten:** Es wird nichts in der Datenbank gelesen oder geschrieben. Was dazukommt: ein eigener Schlüssel im
+  Browser, `nw_web_tour_seen` (Liste der schon gesehenen Rundgänge). Geschrieben wird er nur im Browser der Person,
+  beim Beenden eines Rundgangs. Folge: Auf einem zweiten Gerät erscheint der Rundgang noch einmal.
+- Tests: `tests/web/rundgang.spec.mjs` (5). In automatisch gesteuerten Browsern startet der Rundgang nicht von selbst,
+  damit er nicht über den übrigen Tests liegt; der Test schaltet ihn ein.
+- Dateien: `web/src/features/tour/` (`tours.ts`: Seiten und Stellen, `Tour.tsx`: Anzeige), Texte in `web/src/i18n`.
+
 ## Was die Prüfungen heute belegen
 
 - Gleicher Platz: 187 Unterlagen der Sicherung, 7.040 Felder der Team-Übersicht, 0 Abweichungen zur bisherigen App.

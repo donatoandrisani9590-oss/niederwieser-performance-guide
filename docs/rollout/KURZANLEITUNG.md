@@ -2,6 +2,9 @@
 
 Adresse: `https://nw-performance-next.vercel.app` · Anmeldung mit Firmen-Adresse und Passwort.
 
+Beim ersten Besuch jeder Seite zeigt ein kurzer **Rundgang**, was wo zu finden ist. Er lässt sich überspringen und über
+„Rundgang zu dieser Seite“ im Menü jederzeit erneut starten.
+
 ## Mitarbeiter
 
 | Ich will … | So geht es |

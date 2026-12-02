@@ -185,3 +185,16 @@ Stand der Sicherung: 110 Einträge, alle mit Zugangscode, kein Code doppelt.
 4. Prüfen: einen Mitarbeiter-Link öffnen und einen Entwurf speichern; als Führungskraft das Team sehen.
 
 **Zurück:** Stufe 2 wieder einfügen und veröffentlichen.
+
+### Prüfläufe vom 02.12.2026 (Emulator, Testdaten)
+
+| Lauf | Ergebnis |
+|---|---|
+| Direkte Anfragen, Stufe 2 und Stufe 2b | alle Erwartungen erfüllt |
+| Bisherige App unter Stufe 2 | 172 bestanden, 2 übersprungen, 1 Ausfall (Zeitverhalten beim Anlegen; einzeln dreimal wiederholt: 3 von 3 bestanden) |
+| Neue App unter Stufe 2 | 102 bestanden, 1 übersprungen (unbestätigtes Konto, entfällt ab Stufe 1c) |
+| Neue App unter Stufe 2b | 102 bestanden, 1 übersprungen |
+| Bisherige App ohne Regeln (`npm test`) | 175 bestanden |
+
+`npm run test:web` läuft seit 02.12.2026 unter Stufe 2 (`npm run test:web:2b` unter Stufe 2b). Ohne Regeln schlagen drei
+Tests der neuen App fehl, die gerade prüfen, dass die Regeln etwas verbieten (interne Notiz, Jahressperre, Austragen).

@@ -28,6 +28,12 @@ export async function sendReset(r: UserRow, user: Who) {
 export const canDeleteAccounts = async () => { try { return (await serverGet('/api/konten')).state === 'ready' } catch { return false } }
 /** Löscht das Anmelde-Konto über den Server (prüft dort: nur HR, kein eigenes, kein HR-Konto, kein Konto mit Team). */
 export const deleteUserAccount = (r: UserRow) => serverPost('/api/konten', { uid: r.uid, entryId: String(r.u.id || r.uid) })
+/** Stand „Adresse bestätigt“ je Konto (über den Server; null, wenn er nicht bereit ist). */
+export async function loadVerified(): Promise<Record<string, boolean> | null> {
+  try { const r = await serverGet('/api/konten/bestaetigen'); return r.state === 'ready' ? Object.fromEntries((r.accounts as { uid: string; verified: boolean }[]).map((a) => [a.uid, a.verified])) : null } catch { return null }
+}
+/** HR trägt die Adressen als bestätigt ein (der Server prüft: nur HR, nur Firmen-Adressen). */
+export const confirmEmails = (uids: string[]): Promise<{ confirmed: string[]; skipped: { uid: string; code: string }[] }> => serverPost('/api/konten/bestaetigen', { uids }) as unknown as Promise<{ confirmed: string[]; skipped: { uid: string; code: string }[] }>
 export const logExport = (r: UserRow, user: Who, members: number, appraisals: number) => audit(user, 'user_exported', r, { members, appraisals })
 
 /** Nach der Anmeldung: Hat das Konto noch keinen Eintrag, wird er nachgetragen (wie bisher). Fehler stören die Anmeldung nicht. */

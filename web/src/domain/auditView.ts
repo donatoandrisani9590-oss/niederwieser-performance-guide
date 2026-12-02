@@ -2,7 +2,7 @@
 // geändert oder gelöscht (Regeln); unbekannte Aktionen werden mit ihrer Kennung angezeigt, nichts fällt weg.
 export const AUDIT_ACTIONS = [
   'review_changed_by_hr', 'share_with_employee', 'unshare_with_employee', 'member_reassigned', 'member_email_added', 'member_trashed', 'member_restored',
-  'appraisal_trashed', 'appraisal_restored', 'appraisal_restored_from_backup', 'trash_purged', 'user_disabled', 'user_enabled', 'user_renamed', 'user_exported', 'user_deleted',
+  'appraisal_trashed', 'appraisal_restored', 'appraisal_restored_from_backup', 'trash_purged', 'user_disabled', 'user_enabled', 'user_renamed', 'user_exported', 'user_deleted', 'email_confirmed_by_hr',
   'password_reset_sent', 'account_created', 'account_found', 'account_invited', 'year_closed', 'year_reopened',
   'appraisal_completed', 'appraisal_reopened', 'appraisal_changed_after_completion', 'member_added', 'meeting_done', 'meeting_undone',
 ] as const
@@ -12,7 +12,7 @@ const GROUP: Record<AuditAction, AuditGroup> = {
   review_changed_by_hr: 'docs', share_with_employee: 'docs', unshare_with_employee: 'docs', appraisal_trashed: 'docs', appraisal_restored: 'docs', appraisal_restored_from_backup: 'docs', trash_purged: 'docs', year_closed: 'docs', year_reopened: 'docs',
   appraisal_completed: 'docs', appraisal_reopened: 'docs', appraisal_changed_after_completion: 'docs', member_added: 'people', meeting_done: 'people', meeting_undone: 'people',
   member_reassigned: 'people', member_email_added: 'people', member_trashed: 'people', member_restored: 'people',
-  user_disabled: 'accounts', user_enabled: 'accounts', user_renamed: 'accounts', user_exported: 'accounts', user_deleted: 'accounts', password_reset_sent: 'accounts', account_created: 'accounts', account_found: 'accounts', account_invited: 'accounts',
+  user_disabled: 'accounts', user_enabled: 'accounts', user_renamed: 'accounts', user_exported: 'accounts', user_deleted: 'accounts', email_confirmed_by_hr: 'accounts', password_reset_sent: 'accounts', account_created: 'accounts', account_found: 'accounts', account_invited: 'accounts',
 }
 export interface AuditRow { id: string; at: string; by: string; action: string; known: boolean; group: AuditGroup; target: string; detail: string }
 

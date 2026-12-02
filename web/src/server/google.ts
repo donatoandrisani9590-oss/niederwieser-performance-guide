@@ -59,6 +59,20 @@ export async function accountOf(uid: string): Promise<{ uid: string; email: stri
   const u = data?.users?.[0]
   return u?.localId ? { uid: String(u.localId), email: String(u.email || '').toLowerCase() } : null
 }
+/** Alle Konten mit dem Stand „Adresse bestätigt“ (seitenweise, höchstens 5.000). */
+export async function listAccounts(): Promise<{ uid: string; email: string; verified: boolean }[]> {
+  const out: { uid: string; email: string; verified: boolean }[] = []
+  let page = ''
+  for (let i = 0; i < 5; i++) {
+    const data = await call(`${AUTH}/projects/${AUTH_PROJECT}/accounts:batchGet?maxResults=1000${page ? '&nextPageToken=' + encodeURIComponent(page) : ''}`, 'GET')
+    for (const u of data?.users || []) if (u?.localId) out.push({ uid: String(u.localId), email: String(u.email || '').toLowerCase(), verified: u.emailVerified === true })
+    page = String(data?.nextPageToken || '')
+    if (!page) break
+  }
+  return out
+}
+/** Trägt die Adresse des Kontos als bestätigt ein. Sonst ändert sich am Konto nichts. */
+export const markEmailVerified = (uid: string) => call(`${AUTH}/projects/${AUTH_PROJECT}/accounts:update`, 'POST', { localId: uid, emailVerified: true })
 export const deleteAccount = (uid: string) => call(`${AUTH}/projects/${AUTH_PROJECT}/accounts:delete`, 'POST', { localId: uid })
 
 /** Anzahl der Mitarbeiter-Einträge, die diesem Konto gehören (höchstens `limit` werden gezählt). */

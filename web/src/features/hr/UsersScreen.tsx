@@ -4,8 +4,9 @@ import Link from 'next/link'
 import { useAuth } from '@/features/auth/auth'
 import { downloadJson } from '@/data/backup'
 import { useHrData } from '@/data/hr'
-import { canDeleteAccounts, deleteUserAccount, logExport, renameUser, sendReset, setUserLocked } from '@/data/users'
+import { canDeleteAccounts, confirmEmails, deleteUserAccount, loadVerified, logExport, renameUser, sendReset, setUserLocked } from '@/data/users'
 import { isReadOnly } from '@/data/write'
+import { isCompanyEmail } from '@/domain/roles'
 import { canLock, cleanFullName, filterUsers, userCounts, userExport, userRows, type UserFilter, type UserRow } from '@/domain/users'
 import { locale, useTexts } from '@/i18n'
 import { Chip } from '@/ui/components/Badge'
@@ -30,6 +31,9 @@ export function UsersScreen() {
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<UserFilter>('all')
   const [ask, setAsk] = useState<{ kind: 'rename' | 'reset' | 'lock' | 'delete'; row: UserRow } | null>(null)
+  // Adresse bestätigt? Nur bekannt, wenn der Server-Teil bereit ist (sonst bleibt die Anzeige weg)
+  const [verified, setVerified] = useState<Record<string, boolean> | null>(null)
+  const [confirm, setConfirm] = useState<UserRow[] | null>(null)
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
   const [server, setServer] = useState(false)
@@ -37,6 +41,7 @@ export function UsersScreen() {
     if (!isHr || !user || isReadOnly()) return
     let on = true
     void canDeleteAccounts().then((ok) => { if (on) setServer(ok) })
+    void loadVerified().then((v) => { if (on) setVerified(v) })
     return () => { on = false }
   }, [isHr, user])
 
@@ -51,6 +56,17 @@ export function UsersScreen() {
     setBusy(true)
     try { await work(); toast(done); setAsk(null) } catch { toast(failed, 'error') } finally { setBusy(false) }
   }
+  const open = (r: UserRow) => !!verified && verified[r.uid] === false && isCompanyEmail(String(r.u.email || ''))
+  const openAll = all.filter(open)
+  const doConfirm = async () => {
+    if (!confirm) return
+    setBusy(true)
+    try {
+      const r = await confirmEmails(confirm.map((x) => x.uid))
+      setVerified((v) => ({ ...(v || {}), ...Object.fromEntries(r.confirmed.map((uid) => [uid, true])) }))
+      toast(h.verify.done(r.confirmed.length, r.skipped.length), r.confirmed.length ? 'success' : 'info'); setConfirm(null)
+    } catch { toast(h.verify.failed, 'error') } finally { setBusy(false) }
+  }
   const exportUser = (r: UserRow) => {
     if (!user) return
     const data = userExport(r, members, appraisals, user.email || '')
@@ -64,6 +80,7 @@ export function UsersScreen() {
       { label: h.reset, icon: 'send', disabled: !r.u.email, onSelect: () => setAsk({ kind: 'reset', row: r }) },
       { label: h.export, icon: 'download', onSelect: () => exportUser(r) },
     ]
+    if (open(r)) list.push({ label: h.verify.one, icon: 'shield-check', onSelect: () => setConfirm([r]) })
     if (r.disabled || canLock(r, user?.uid || '')) list.push({ label: r.disabled ? h.unlock : h.lock, icon: 'lock', danger: !r.disabled, separatorBefore: true, onSelect: () => setAsk({ kind: 'lock', row: r }) })
     if (server && canLock(r, user?.uid || '')) list.push({ label: h.del, icon: 'trash', danger: true, onSelect: () => { setValue(''); setAsk({ kind: 'delete', row: r }) } })
     return list
@@ -79,6 +96,7 @@ export function UsersScreen() {
           <Pane>
             <div className="flex flex-wrap items-end gap-3 border-b border-line p-4">
               <div className="min-w-[200px] flex-1"><label htmlFor="users-search" className="dlg-label">{h.search}</label><input id="users-search" type="search" className="dlg-input w-full" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+              {openAll.length > 0 && <Button icon="shield-check" data-testid="verify-all" onClick={() => setConfirm(openAll)}>{h.verify.all(openAll.length)}</Button>}
               <div className="max-w-full overflow-x-auto"><Segmented ariaLabel={h.filter} value={filter} onChange={setFilter} options={(['all', 'team', 'noteam', 'disabled'] as const).map((k) => ({ value: k, label: h.filters[k](counts[k]) }))} /></div>
             </div>
             {rows.length === 0 ? <EmptyState icon="search" title={h.empty} /> : (
@@ -99,7 +117,7 @@ export function UsersScreen() {
                         <td className="px-3 py-2.5 text-ink">{h.roles[r.role]}</td>
                         <td className="px-3 py-2.5 text-right tnum text-ink">{r.team || ''}</td>
                         <td className="px-3 py-2.5 tnum text-ink-60">{day(r.u.createdAt)}</td>
-                        <td className="px-3 py-2.5" data-col="status">{r.disabled ? <Chip tone="danger" icon="lock">{h.locked}</Chip> : <Chip tone="ok" icon="check">{h.active}</Chip>}</td>
+                        <td className="px-3 py-2.5" data-col="status"><span className="inline-flex flex-wrap items-center gap-1.5">{r.disabled ? <Chip tone="danger" icon="lock">{h.locked}</Chip> : <Chip tone="ok" icon="check">{h.active}</Chip>}{verified && verified[r.uid] !== undefined && (verified[r.uid] ? <Chip tone="ok" icon="shield-check">{h.verify.yes}</Chip> : <Chip tone="warn">{h.verify.no}</Chip>)}</span></td>
                         <td className="px-4 py-1.5 text-right"><Menu items={items(r)} trigger={<Button size="sm" iconRight="chevron-down" aria-label={h.menu(r.name)} title={h.menu(r.name)}>{t.team.cols.actions}</Button>} /></td>
                       </tr>
                     ))}
@@ -109,6 +127,17 @@ export function UsersScreen() {
             )}
           </Pane>
         )}
+      {confirm && (
+        <Modal title={h.verify.title(confirm.length)} onClose={() => setConfirm(null)} busy={busy}>
+          <div data-testid="verify-dialog">
+            <p className="text-sm text-ink">{h.verify.text}</p>
+            <p className="mt-3 text-sm font-medium text-ink">{h.verify.list(confirm.length)}</p>
+            <ul className="mt-1 max-h-40 list-disc space-y-0.5 overflow-y-auto pl-5 text-sm text-ink">{confirm.slice(0, 12).map((r) => <li key={r.uid}>{r.name} · {String(r.u.email || '')}</li>)}{confirm.length > 12 && <li>…</li>}</ul>
+            <p className="mt-3 text-sm text-ink-60">{h.verify.hint}</p>
+          </div>
+          <DialogButtons okLabel={h.verify.ok} okDisabled={busy} onOk={doConfirm} onCancel={() => setConfirm(null)} />
+        </Modal>
+      )}
       {ask?.kind === 'rename' && (
         <Modal title={h.rename} subtitle={String(ask.row.u.email || '')} onClose={() => setAsk(null)} busy={busy}>
           <label htmlFor="user-name" className="dlg-label">{h.renameLabel}</label>

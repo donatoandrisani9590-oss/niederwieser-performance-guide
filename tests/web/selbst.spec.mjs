@@ -1,7 +1,7 @@
 // Neue App, Etappe 2: Selbstreflexion in „Mein Bereich“. Gleiche Form wie in der bisherigen App;
 // die Führungskraft sieht sie in beiden Apps am selben Platz.
 import { test, expect, seed, USERS, nav, login, axe, readDoc, patchDoc, openOldApp, oldMemberRow } from './helpers.mjs';
-import { YEAR, listDocs, createUser } from '../e2e/seed.mjs';
+import { YEAR, PREV_YEAR, listDocs, createUser, setDoc } from '../e2e/seed.mjs';
 
 const PERSON = {
   david: { id: 'tm-david', email: 'test.d.muster@niederwiesergroup.com', password: 'Test-1234', name: 'David Muster' },
@@ -130,4 +130,62 @@ test('Ohne Mitarbeiter-Eintrag: die Adresse der Führungskraft ist Pflicht; die 
   const doc = await readDoc('teamAppraisals/' + created[0]);
   expect([doc.type, doc.status, doc.isStandalone, doc.pendingForEmail, doc.pendingStatus, doc.employeeName, doc.employeeId]).toEqual(['self_assessment_standalone', 'completed', true, USERS.managerA.email, 'pending_claim', 'Bernd Testmann', undefined]);
   expect(typeof doc.createdByUid).toBe('string');
+});
+
+// Vorjahr: die eigene abgeschickte Selbstreflexion des Jahres davor steht zum Nachlesen an den Feldern
+async function lastYearSelf(memberId, name) {
+  const draft = await readDoc('teamAppraisals/ap-david-self-draft');
+  const member = await readDoc('teamMembers/' + memberId);
+  await setDoc(`teamAppraisals/ap-${memberId}-self-prev`, {
+    ...draft, employeeId: memberId, employeeName: name, userId: member.userId, status: 'completed', isAutoSave: false, period: PREV_YEAR,
+    createdAt: `${PREV_YEAR}-11-10T10:00:00.000Z`, updatedAt: `${PREV_YEAR}-11-12T10:00:00.000Z`, submittedAt: `${PREV_YEAR}-11-12T10:00:00.000Z`,
+    goals: [{ id: 1, name: 'Rüstzeit senken', weight: 100, achievement: 90 }], careerChecks: [true, false, false, false],
+    selfCoreScores: { fach: 2, komm: 3, prob: 3, adapt: 3, orga: 3 }, selfCoreComments: { fach: 'Damals noch neu an der Anlage' },
+    formData: { employee: name, date: `${PREV_YEAR}-11-10`, strengths1: 'Sorgfalt', careerComment: 'Schichtleitung reizt mich', wishesNextYear: 'Schulung SPS', feedbackQ1: 'Gute Einarbeitung', feedbackManager: 'Mehr Rückmeldung' },
+  });
+}
+
+test('Vorjahr in der Selbstreflexion: eigene Eingaben des Vorjahres an den Feldern, abschaltbar, nichts wird übernommen', async ({ page, guard }) => {
+  await account(PERSON.david);
+  await lastYearSelf('tm-david', PERSON.david.name);
+  const before = await selfIds();
+  await openSelf(page, PERSON.david, 'Weiter ausfüllen');
+  const tag = `Selbstreflexion ${PREV_YEAR}`;
+  // der Bogen dieses Jahres bleibt der Entwurf dieses Jahres
+  await expect(page.getByTestId('sec-strengths').getByLabel(/Fachliche Stärken/)).toHaveValue('Planung');
+  await expect(page.getByTestId('last-goals')).toContainText(`${tag}: Ziele`);
+  await expect(page.getByTestId('last-goals')).toContainText('Rüstzeit senken · Erreichung 90 %');
+  const fach = page.getByTestId('self-core').locator('[data-comp="fach"]');
+  await expect(fach.getByTestId('last-comp')).toContainText('Damals noch neu an der Anlage');
+  await expect(fach.getByTestId('level-legend')).toContainText('Vorjahr: 2');
+  await expect(page.getByTestId('sec-strengths').getByTestId('last-year').first()).toContainText('Sorgfalt');
+  await expect(page.getByTestId('last-career')).toContainText('Schichtleitung reizt mich');
+  await expect(page.getByTestId('last-career-checks').getByRole('listitem')).toHaveCount(1);
+  await expect(page.getByTestId('sec-career').getByTestId('last-year')).toContainText('Schulung SPS');
+  await expect(page.getByTestId('last-feedback')).toHaveCount(2);
+  await expect(page.getByTestId('last-feedback').first()).toContainText('Gute Einarbeitung');
+  expect(await axe(page)).toEqual([]);
+
+  // abschalten blendet alles aus; der eigene Bogen bleibt unberührt und gilt nicht als geändert
+  await page.getByTestId('context-bar').getByText(`Vorjahr ${PREV_YEAR} einblenden`).click();
+  for (const id of ['last-goals', 'last-comp', 'last-career', 'last-career-checks', 'last-feedback', 'last-year']) await expect(page.getByTestId(id)).toHaveCount(0);
+  await expect(fach.getByTestId('level-legend')).toHaveCount(0);
+  await expect(page.getByTestId('self-state')).toHaveText('');
+  await page.getByTestId('context-bar').getByText(`Vorjahr ${PREV_YEAR} einblenden`).click();
+  await expect(page.getByTestId('last-goals')).toBeVisible();
+
+  // speichern ändert die Unterlage des Vorjahres nicht und legt nichts Neues an
+  const prevBefore = await readDoc('teamAppraisals/ap-tm-david-self-prev');
+  await page.getByRole('button', { name: 'Entwurf speichern' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Entwurf gespeichert' })).toBeVisible();
+  expect(await selfIds()).toEqual(before);
+  expect(await readDoc('teamAppraisals/ap-tm-david-self-prev')).toEqual(prevBefore);
+  expect((await readDoc('teamAppraisals/ap-david-self-draft')).formData.strengths1).toBe('Planung');
+});
+
+test('Ohne Selbstreflexion im Vorjahr gibt es keinen Schalter und keine Vorjahres-Hinweise', async ({ page }) => {
+  await account(PERSON.david);
+  await openSelf(page, PERSON.david, 'Weiter ausfüllen');
+  await expect(page.getByTestId('context-bar')).toHaveCount(0);
+  await expect(page.getByTestId('last-goals')).toHaveCount(0);
 });

@@ -296,3 +296,11 @@ In „Mein Bereich“ steht der Abschnitt „Mein Konto“.
   (ohne Inhalt). Schreibt die Person selbst, in `auditLog`.
 - Regeln: keine Änderung nötig. Den eigenen Konto-Eintrag darf jede Person schon heute ändern (außer den Sperrfeldern).
 - In der Leseprobe ist beides gesperrt, die Meldung sagt das.
+
+## Selbstreflexion: Vorjahr einblenden (02.12.2026)
+
+- In der Selbstreflexion steht die eigene, abgeschickte Selbstreflexion des Vorjahres zum Nachlesen an den Feldern:
+  Ziele mit Erreichung, Stufe und Kommentar je Kompetenz, Stärken, Entwicklungsfelder, Karriere, Wünsche, Feedback.
+- Ein Schalter „Vorjahr einblenden“ blendet alles aus. Er erscheint nur, wenn es eine Vorjahres-Unterlage gibt.
+- Gilt für Mitarbeiter mit Konto, über den Einladungs-Link und für Konten ohne Mitarbeiter-Eintrag.
+- Nur Anzeige. Kein neues Feld, keine neue Sammlung, nichts wird übernommen oder geschrieben.

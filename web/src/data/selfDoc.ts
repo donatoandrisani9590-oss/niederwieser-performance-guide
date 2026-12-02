@@ -12,6 +12,9 @@ import { agreedGoals, currentSelfDoc, isSelfSubmitted } from '@/domain/selfDoc'
 
 export interface SelfContext { mode: 'member' | 'standalone'; member: MemberDoc | null; existing: AppraisalDoc | null; agreed: { name: string; weight: number; target: string }[]; /** Name der Führungskraft aus der letzten Zielvereinbarung (nur zum Vorbelegen eines neuen Bogens) */ managerName?: string; /** Selbstreflexion des Vorjahres (nur zum Nachlesen) */ previous?: AppraisalDoc | null; /** Entwicklungsziele aus der Zielvereinbarung dieses Jahres (nur zum Nachlesen) */ devGoals?: { name: string; target: string; deadline: string }[] }
 
+/** Die abgeschickte Selbstreflexion des Vorjahres (die zuletzt geänderte, falls es mehrere gibt). Nur zum Nachlesen. */
+const previousSelf = (docs: AppraisalDoc[], lastYear: string) => docs.filter((d) => isSelfSubmitted(d) && selfCycleYear(d) === lastYear).sort((x, y) => String(y.updatedAt || y.createdAt || '').localeCompare(String(x.updatedAt || x.createdAt || '')))[0] || null
+
 export async function loadSelfContext(user: User): Promise<SelfContext> {
   const { db } = firebase()
   // nur vom Server: Ein veralteter Stand aus dem Zwischenspeicher würde beim Speichern ein Doppel erzeugen
@@ -27,7 +30,7 @@ export async function loadSelfContext(user: User): Promise<SelfContext> {
         get('teamAppraisals', mine, where('type', '==', 'goals'), where('status', '==', 'completed')),
       ])
       const year = currentCycleYear(), lastYear = String(Number(year) - 1)
-      const previous = self.filter((d) => isSelfSubmitted(d) && selfCycleYear(d) === lastYear).sort((x, y) => String(y.updatedAt || y.createdAt || '').localeCompare(String(x.updatedAt || x.createdAt || '')))[0] || null
+      const previous = previousSelf(self, lastYear)
       const agreement = goals.filter((d) => docYear(d) === year).sort((x, y) => String(y.updatedAt || y.createdAt || '').localeCompare(String(x.updatedAt || x.createdAt || '')))[0]
       // Führungskraft nur aus der Vereinbarung dieses Jahres (nach einem Wechsel stünde sonst die frühere im Bogen)
       const managerName = String(((agreement?.formData || {}) as Record<string, unknown>).manager || agreement?.managerName || '').trim()
@@ -36,7 +39,8 @@ export async function loadSelfContext(user: User): Promise<SelfContext> {
     }
   }
   const own = await get('teamAppraisals', where('createdByUid', '==', user.uid))
-  return { mode: 'standalone', member: null, existing: currentSelfDoc(own, ['self', 'self_assessment', 'self_assessment_standalone']), agreed: [] }
+  const kinds = ['self', 'self_assessment', 'self_assessment_standalone']
+  return { mode: 'standalone', member: null, existing: currentSelfDoc(own, kinds), agreed: [], previous: previousSelf(own.filter((d) => kinds.includes(String(d.type))), String(Number(currentCycleYear()) - 1)) }
 }
 
 /**
@@ -70,7 +74,7 @@ export async function loadGuestContext(code: string): Promise<{ user: User; ctx:
   // Die vereinbarten Ziele sind über den Link nur lesbar, wenn die Regeln es erlauben; sonst gibt es schlicht keinen Knopf
   let agreed: SelfContext['agreed'] = []
   try { agreed = agreedGoals(await get('teamAppraisals', where('employeeId', '==', member.id), where('type', '==', 'goals'), where('status', '==', 'completed'))) } catch { /* nicht lesbar */ }
-  return { user, ctx: { mode: 'member', member, existing: currentSelfDoc(self, ['self_assessment', 'self']), agreed } }
+  return { user, ctx: { mode: 'member', member, existing: currentSelfDoc(self, ['self_assessment', 'self']), agreed, previous: previousSelf(self, String(Number(currentCycleYear()) - 1)) } }
 }
 
 /** Schreibt die Selbstreflexion: bestehende Unterlage aktualisieren, sonst neu anlegen. Gibt die Kennung zurück. */

@@ -1,6 +1,6 @@
 // Neue App, Etappe 2: Selbstreflexion über den Mitarbeiter-Link (ohne Konto) und das Kopieren der Einladung.
 import { test, expect, seed, USERS, nav, login, axe, readDoc, openOldApp, oldMemberRow } from './helpers.mjs';
-import { YEAR, listDocs } from '../e2e/seed.mjs';
+import { YEAR, PREV_YEAR, listDocs, setDoc } from '../e2e/seed.mjs';
 
 test.beforeEach(async () => { await seed(); });
 const selfIds = async () => (await listDocs('teamAppraisals')).filter((d) => /^self/.test(d.fields.type?.stringValue || '')).map((d) => d.name.split('/').pop()).sort();
@@ -67,4 +67,25 @@ test('Einladung: die Führungskraft kopiert den persönlichen Link aus dem Menü
   await page.getByRole('menuitem', { name: 'Link zur Selbstreflexion kopieren' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Link kopiert' })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('http://127.0.0.1:5174/s?accessCode=CODE-tm-emil');
+});
+
+test('Mitarbeiter-Link: die eigene Selbstreflexion des Vorjahres steht zum Nachlesen an den Feldern und lässt sich ausblenden', async ({ page }) => {
+  const member = await readDoc('teamMembers/tm-emil');
+  await setDoc('teamAppraisals/ap-emil-self-prev', {
+    type: 'self_assessment', status: 'completed', isSelfAssessment: true, employeeId: 'tm-emil', employeeName: 'Emil Probe', userId: member.userId, period: PREV_YEAR,
+    createdAt: `${PREV_YEAR}-11-10T10:00:00.000Z`, updatedAt: `${PREV_YEAR}-11-12T10:00:00.000Z`, submittedAt: `${PREV_YEAR}-11-12T10:00:00.000Z`,
+    goals: [{ id: 1, name: 'Ausschuss halbieren', weight: 100, achievement: 80 }], selfCoreScores: { fach: 3, komm: 3, prob: 3, adapt: 3, orga: 3 }, selfCoreComments: { fach: 'Solide im Tagesgeschäft' },
+    formData: { employee: 'Emil Probe', date: `${PREV_YEAR}-11-10`, strengths1: 'Genauigkeit', wishesNextYear: 'Staplerschein' },
+  });
+  await page.goto('/s?accessCode=CODE-tm-emil');
+  await page.getByRole('button', { name: 'Selbstreflexion starten' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Selbstreflexion ${YEAR}`, { timeout: 15000 });
+  // der neue Bogen ist leer, das Vorjahr steht nur daneben
+  await expect(page.getByTestId('sec-strengths').getByLabel(/Fachliche Stärken/)).toHaveValue('');
+  await expect(page.getByTestId('last-goals')).toContainText('Ausschuss halbieren · Erreichung 80 %');
+  await expect(page.getByTestId('self-core').locator('[data-comp="fach"]').getByTestId('last-comp')).toContainText('Solide im Tagesgeschäft');
+  await expect(page.getByTestId('sec-strengths').getByTestId('last-year').first()).toContainText('Genauigkeit');
+  await page.getByTestId('context-bar').getByText(`Vorjahr ${PREV_YEAR} einblenden`).click();
+  await expect(page.getByTestId('last-goals')).toHaveCount(0);
+  await expect(page.getByTestId('last-comp')).toHaveCount(0);
 });

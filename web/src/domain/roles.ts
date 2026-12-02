@@ -7,3 +7,10 @@ export const isCompanyEmail = (email: string | null | undefined) =>
   ALLOWED_EMAIL_DOMAINS.includes((String(email || '').trim().toLowerCase().split('@')[1] || ''))
 
 export type Role = 'hr' | 'manager' | 'employee'
+
+/** Darf dieses Konto die Unterlagen des Mitarbeiters führen? Eigene Mitarbeiter, mit mir geteilte und, als HR, alle. */
+export function managesMember(member: { userId?: unknown; sharedWith?: unknown }, user: { uid: string; email?: string | null }, isHr: boolean): boolean {
+  if (isHr || member.userId === user.uid) return true
+  const mail = String(user.email || '').toLowerCase()
+  return !!mail && Array.isArray(member.sharedWith) && (member.sharedWith as unknown[]).map((x) => String(x).toLowerCase()).includes(mail)
+}

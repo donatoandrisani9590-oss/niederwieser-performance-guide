@@ -18,14 +18,37 @@ export async function fetchDocument(id: string): Promise<AppraisalDoc | null> {
   return snap.exists() ? ({ ...snap.data(), id: snap.id } as AppraisalDoc) : null
 }
 
-export async function saveDocument(built: AppraisalDoc, user: { uid: string; email?: string | null; displayName?: string | null }): Promise<AppraisalDoc> {
+/** Die Unterlage wurde seit dem Öffnen von jemand anderem geändert (zweites Fenster, zweite Person). */
+export class ChangedMeanwhile extends Error {
+  code = 'nw/changed'
+  constructor(public by: string, public at: string) { super('Unterlage inzwischen geändert') }
+}
+const audit = async (user: { uid: string; email?: string | null }, entry: Record<string, unknown>) => {
+  try { await addDoc(collection(firebase().db, 'auditLog'), { at: new Date().toISOString(), by: user.email || '', byUid: user.uid, ...entry }) } catch (err) { console.warn('Protokoll nicht gespeichert:', err) }
+}
+
+/**
+ * Speichert eine Unterlage. `opened` ist der Stand, den der Bogen beim Öffnen geladen hat (null bei einer neuen
+ * Unterlage): Hat sich die gespeicherte Unterlage seither geändert, wird nicht überschrieben, sondern
+ * `ChangedMeanwhile` gemeldet; erst mit `force` wird trotzdem gespeichert. Ohne `opened` gilt das alte Verhalten.
+ */
+export async function saveDocument(built: AppraisalDoc, user: { uid: string; email?: string | null; displayName?: string | null }, opts: { opened?: AppraisalDoc | null; force?: boolean; hrReason?: boolean } = {}): Promise<AppraisalDoc> {
   const { db } = firebase()
   const ref = doc(db, 'teamAppraisals', built.id)
   const snap = await getDoc(ref)
   const stored = snap.exists() ? ({ ...snap.data(), id: snap.id } as AppraisalDoc) : null
+  if (stored && opts.opened !== undefined && !opts.force) {
+    const then = String(opts.opened?.lastEditedAt || ''), now = String(stored.lastEditedAt || '')
+    if (now && now !== then) throw new ChangedMeanwhile(String(stored.lastEditedBy || ''), now)
+  }
   const saved = withSaveMeta(built, stored, user)
   if (stored) await setDoc(ref, saved, { merge: true })
   else await setDoc(ref, saved)
+
+  // Protokoll (neue Einträge, ändert keine Unterlage): Abschluss, zurück auf Entwurf, Änderung nach Abschluss
+  const was = stored?.status === 'completed', is = saved.status === 'completed'
+  const action = is && !was ? 'appraisal_completed' : was && !is ? 'appraisal_reopened' : was && is && !opts.hrReason ? 'appraisal_changed_after_completion' : ''
+  if (action) void audit(user, { action, target: saved.id, employeeId: saved.employeeId || '', employeeName: String(saved.employeeName || (saved.formData as Record<string, unknown> | undefined)?.employee || ''), docType: saved.type || 'review', year: String(saved.period || '') })
 
   // Termin nachziehen: Ein Fehler hier macht das Speichern der Unterlage nicht ungeschehen
   if (saved.employeeId) {

@@ -6,6 +6,9 @@
   --font-sans: 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
+/* Kein automatisches Umfärben durch den Browser im Dunkelmodus (sonst wird das NW-Blau lila) */
+html { color-scheme: light only; }
+
 @layer base {
   html, body { height: 100%; }
   /* Eingaben auf Touch-Geräten mindestens 16 px, sonst zoomt iOS beim Fokus */
@@ -14,15 +17,6 @@
 
 /* Flächige Einblendungen dürfen nicht durch Abstands-Hilfen des Elterncontainers verrutschen */
 .fixed.inset-0 { margin: 0 !important; }
-
-/* Menü-Schublade am Handy */
-@theme {
-  --animate-drawer-in-left: drawer-in-left 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  @keyframes drawer-in-left {
-    from { opacity: 0; transform: translateX(-16px) }
-    to { opacity: 1; transform: translateX(0) }
-  }
-}
 
 /* Druck: nur der Inhalt, ohne Menü, Kopfzeile und Knöpfe */
 @media print {
@@ -34,3 +28,6 @@
 /* Rollbereiche (breite Tabellen): Unsichtbare Screenreader-Texte (.sr-only, absolut positioniert) bleiben im Rollbereich.
    Ohne eigenen Bezugsrahmen ragen sie hinaus und machen am Handy die ganze Seite seitlich rollbar. */
 .overflow-x-auto { position: relative; }
+
+/* Selbstreflexion neben dem Bogen: Am großen Bildschirm macht der Inhalt Platz für die Leiste */
+@media (min-width: 1280px) { body.nw-peek main { padding-right: 416px; } }

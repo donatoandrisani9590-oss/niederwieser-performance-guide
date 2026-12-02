@@ -152,6 +152,15 @@ test('HR: überfällige Schritte je Führungskraft und Erinnerung als fertiger T
   expect(text).toContain('Hallo Anna,');
   expect(text).toMatch(new RegExp(`- Selbstreflexion \\(Frist 30\\.11\\.${PREV_YEAR}\\): .+`));
   expect(text).toMatch(new RegExp(`- Beurteilung \\(Frist 31\\.01\\.${YEAR}\\): .+`));
+  // Outlook öffnet sich mit fertigem Entwurf (kein eigener Mail-Dienst)
+  const popup = page.waitForEvent('popup');
+  await page.route('https://outlook.office.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<title>Outlook</title>' }));
+  await page.context().route('https://outlook.office.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<title>Outlook</title>' }));
+  await dialog.getByTestId('remind-outlook').click();
+  const draft = new URL((await popup).url());
+  expect([draft.origin + draft.pathname, draft.searchParams.get('to'), draft.searchParams.get('subject')]).toEqual(['https://outlook.office.com/mail/deeplink/compose', USERS.managerA.email, `Performance Manager ${PREV_YEAR}: offene Schritte in deinem Team`]);
+  expect(draft.searchParams.get('body')).toContain('Hallo Anna,');
+  await expect(page.getByText('Der Browser hat das neue Fenster blockiert')).toHaveCount(0); // geöffnet heißt: keine Fehlmeldung
   expect(await dialog.getByTestId('remind-mailto').getAttribute('href')).toMatch(new RegExp('^mailto:' + USERS.managerA.email.replace('.', '\\.') + '\\?subject=Performance%20Manager'));
   expect(await axe(page)).toEqual([]);
   await dialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();

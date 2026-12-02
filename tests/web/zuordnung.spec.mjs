@@ -73,7 +73,7 @@ test('HR ordnet neu zu: Besitzer wechselt, Verlauf entsteht, keine Unterlage än
   // Bernd sieht Emil als eigenen Mitarbeiter, mit denselben Ständen wie vorher Anna
   await openTeam(page, USERS.managerB);
   await expect(page.getByTestId('team-table').locator('tbody tr')).toHaveCount(2);
-  await expect(row(page, 'tm-emil').locator('th')).not.toContainText('Geteilt');
+  await expect(row(page, 'tm-emil').locator('th')).not.toHaveText(/Geteilt(?! mit)/); // gehört jetzt Bernd; „Geteilt mit 1“ nennt die frühere Führungskraft
   expect(await cells(page, 'tm-emil')).toEqual(emilBefore);
   await logout(page);
   // Anna hat weiter Einblick (geteilt), wie gewählt

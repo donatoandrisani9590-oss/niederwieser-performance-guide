@@ -181,6 +181,21 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Wer hat was eingetragen (neue Sammlung, neue App): Vermerke je Feld der Beurteilung. Lesen und schreiben nur
+    // die Führungskraft des Mitarbeiters, eine eingeladene Führungskraft und HR; die beurteilte Person nie.
+    match /appraisalAuthors/{appraisalId} {
+      function leads(employeeId) {
+        return isHRAdmin() ||
+          get(/databases/$(database)/documents/teamMembers/$(employeeId)).data.userId == request.auth.uid ||
+          (request.auth.token.email != null &&
+           request.auth.token.email.lower() in get(/databases/$(database)/documents/teamMembers/$(employeeId)).data.get('sharedWith', []));
+      }
+      allow read: if isAccount() && (resource == null || leads(resource.data.employeeId));
+      allow create: if isAccount() && request.resource.data.employeeId is string && leads(request.resource.data.employeeId);
+      allow update: if isAccount() && leads(resource.data.employeeId) && request.resource.data.employeeId == resource.data.employeeId;
+      allow delete: if false;
+    }
+
     match /appraisals/{appraisalId} {
       allow read, write: if isAccount();
     }

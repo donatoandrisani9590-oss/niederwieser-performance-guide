@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import '@fontsource-variable/inter'
 import './globals.css'
 import { Providers } from './providers'
@@ -9,6 +9,10 @@ export const metadata: Metadata = {
   description: 'Zielvereinbarung, Selbstreflexion und Beurteilung an einem Ort.',
   robots: { index: false, follow: false },
 }
+
+// Die App hat ein helles Erscheinungsbild in den Niederwieser-Farben. „only light“ verhindert, dass ein Browser im
+// Dunkelmodus die Seite selbst umfärbt: Dabei wurde das NW-Blau (auch im Logo) zu Lila.
+export const viewport: Viewport = { colorScheme: 'only light' }
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { deletionVerdict, serverState } from './accountRules.ts'
+import { confirmVerdict, deletionVerdict, serverState } from './accountRules.ts'
 
 const hr = { uid: 'u-hr', email: 'd.andrisani@niederwiesergroup.com' }
 const fk = { uid: 'u-fk', email: 'fk@niederwiesergroup.com' }
@@ -21,4 +21,14 @@ test('Löschen: nur HR, nicht das eigene, kein HR-Konto, kein Konto mit Team', (
   assert.equal(code(deletionVerdict(hr, { uid: 'zweit', email: 'D.Andrisani@niederwiesergroup.com' }, 0)), '409 nw/hr-account')
   assert.equal(code(deletionVerdict(hr, fk, 3)), '409 nw/has-team')
   assert.equal(code(deletionVerdict(hr, fk, 0)), 'ok')
+})
+
+test('Adresse bestätigen: nur HR, nur vorhandene Konten, nur Firmen-Adressen', () => {
+  const c = (v: ReturnType<typeof confirmVerdict>) => (v.ok ? 'ok' : v.status + ' ' + v.code)
+  assert.equal(c(confirmVerdict(null, fk)), '401 nw/not-signed-in')
+  assert.equal(c(confirmVerdict(fk, fk)), '403 nw/only-hr')
+  assert.equal(c(confirmVerdict(hr, null)), '404 nw/no-account')
+  assert.equal(c(confirmVerdict(hr, { uid: 'x', email: 'jemand@example.org' })), '409 nw/not-company')
+  assert.equal(c(confirmVerdict(hr, fk)), 'ok')
+  assert.equal(c(confirmVerdict(hr, hr)), 'ok') // HR bestätigt auch die eigene Adresse
 })

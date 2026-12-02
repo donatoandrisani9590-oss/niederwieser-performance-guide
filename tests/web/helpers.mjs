@@ -10,7 +10,11 @@ const axeSrc = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 
 export const test = base.extend({
   // Schutz: Die neue App darf im Test nie mit echten Servern sprechen
-  guard: [async ({ page }, use) => {
+  // Hinweis-Fenster „Als Entwurf gespeichert“: In den meisten Tests stört es nur den weiteren Ablauf und wird deshalb
+  // von selbst bestätigt. Tests, die das Fenster prüfen, setzen test.use({ draftInfo: 'keep' }).
+  draftInfo: ['dismiss', { option: true }],
+  guard: [async ({ page, draftInfo }, use) => {
+    if (draftInfo === 'dismiss') await page.addLocatorHandler(page.getByTestId('draft-info'), async (box) => { await box.getByRole('button').click(); });
     const real = [], errors = [];
     // nach Rechnername, nicht nach Adresse: Der Emulator führt „googleapis.com“ im Pfad
     await page.route((url) => /(^|\.)(googleapis\.com|firebaseio\.com|firebaseapp\.com|firebasestorage\.app)$/.test(url.hostname), (r) => { real.push(r.request().url()); return r.abort(); });

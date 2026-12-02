@@ -111,6 +111,9 @@ export async function seed() {
   await member('tm-emil', uidA, USERS.managerA.email, 'Emil Probe', 'Techniker');
   await member('tm-frieda', uidB, USERS.managerB.email, 'Frieda Geteilt', 'Controllerin', { sharedWith: [USERS.managerA.email] });
 
+  // Zugangs-Links (neue Sammlung, neue App): je Zugangscode ein Dokument, das auf den Eintrag zeigt
+  for (const [code, memberId] of [[ACCESS_CODE, 'tm-clara'], ['CODE-tm-david', 'tm-david'], ['CODE-tm-emil', 'tm-emil'], ['CODE-tm-frieda', 'tm-frieda']]) await setDoc(`accessLinks/${code}`, { memberId, createdAt: iso('2025-02-01') });
+
   const base = (id, emp, owner, type, status, extra) => setDoc(`teamAppraisals/${id}`, {
     id, type, status, period: YEAR, employeeId: emp.id, employeeName: emp.name, employeePosition: emp.position,
     position: emp.position, userId: owner, managerId: owner, managerName: 'Testleitung', createdAt: iso(`${YEAR}-11-01`),
@@ -133,6 +136,8 @@ export async function seed() {
   await base('ap-clara-self', clara, uidA, 'self_assessment', 'completed', {
     isSelfAssessment: true, selfCoreScores: CORE, selfCoreComments: { fach: 'Ich kenne mich gut aus' }, selfLeaderScores: null,
     selfLeaderComments: null, pendingForEmail: null, pendingStatus: null, submittedAt: iso(`${YEAR}-11-10`),
+    goals: [{ id: 1, name: 'Lieferantenbasis erweitern', weight: 100, achievement: 105 }],
+    formData: { employee: clara.name, strengths1: 'Verhandeln unter Zeitdruck', development1: 'Englisch in Verhandlungen', wishesNextYear: 'Mehr Verantwortung im Einkauf' },
   });
   await base('ap-david-draft', david, uidA, 'review', 'draft', {
     isManager: true, includeLeadership: true, noGoalsMode: false, isAutoSave: true,
@@ -170,7 +175,9 @@ export async function seed() {
     goals: [{ id: 1, name: 'Rahmenverträge neu verhandeln', weight: 100, achievement: 95 }],
     coreScores: CORE, wasScore: 95, wieCoreScore: 3.4, gpsScore: 3.2, finalGPS: 3.2,
     createdAt: iso(`${PREV_YEAR}-11-01`), updatedAt: iso(`${PREV_YEAR}-11-20`),
-    formData: { employee: clara.name, position: clara.position, manager: 'Anna Testleiterin', date: `${PREV_YEAR}-11-20` }, versionHistory: [],
+    coreComments: { fach: 'Kennt die Warengruppen sehr gut' }, careerChecks: [false, true],
+    devPlan: [{ id: 1, measure: 'Verhandlungstraining', responsible: 'Anna Testleiterin', deadline: `${YEAR}-06-30` }],
+    formData: { employee: clara.name, position: clara.position, manager: 'Anna Testleiterin', date: `${PREV_YEAR}-11-20`, strengths1: 'Marktkenntnis', wishesNextYear: 'Projektleitung übernehmen' }, versionHistory: [],
   });
   // David: Selbstreflexion ausgefüllt, aber nie abgeschickt (Entwurf per Auto-Save) – Fall aus den Echtdaten
   await base('ap-david-self-draft', david, uidA, 'self_assessment', 'draft', {

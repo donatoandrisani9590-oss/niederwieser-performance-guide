@@ -7,14 +7,14 @@ import { devGoalsFromMeasures, latestReview, measuresOf, type DevMeasure } from 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/features/auth/auth'
-import { saveDocument } from '@/data/documents'
+import { ChangedMeanwhile, saveDocument } from '@/data/documents'
 import { buildGoalsDoc, completionCheck, goalsStateFrom, type DevGoal, type DocStatus, type FormContext, type GoalsState } from '@/domain/documents'
 import { docYear } from '@/domain/placement'
 import { locale, useTexts } from '@/i18n'
 import { Button } from '@/ui/components/Button'
 import { PageHeader, Skeleton } from '@/ui/components/Layout'
 import { useUiStore } from '@/state/uiStore'
-import { Confirm, Field, FormBar, FormNotice, GoalsEditor, Section, StatusChip, gapTexts, useDirtyGuard } from './parts'
+import { Confirm, Field, FormBar, FormNotice, GoalsEditor, Section, StatusChip, gapTexts, useDirtyGuard, StepFlow } from './parts'
 import { useFormContext } from './useFormContext'
 
 // Zielvereinbarung: Gesprächsdaten, Ziele mit Gewichten, Entwicklungsziele. Speichert in derselben Form wie die
@@ -50,13 +50,14 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const check = completionCheck('goals', s.goals, s.devGoals)
 
   const locked = !canWriteYear(year, useClosedYears(user?.uid).years, roles.includes('hr'))
-  async function save(status: DocStatus) {
+  const [conflict, setConflict] = useState<{ status: DocStatus; by: string; at: string } | null>(null)
+  async function save(status: DocStatus, force = false) {
     if (locked) { useUiStore.getState().showToast(f.locked.blocked(year), 'error'); return }
     if (!user) return
-    setAsk(null)
+    setAsk(null); setConflict(null)
     setSaving(true)
     try {
-      const saved = await saveDocument(buildGoalsDoc(ctx, s, status), user)
+      const saved = await saveDocument(buildGoalsDoc(ctx, s, status), user, { opened: ctx.existing, force })
       setDirty(false)
       if (status === 'draft') {
         setCtx({ ...ctx, appraisalId: saved.id, existing: saved })
@@ -66,6 +67,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
         router.push('/team')
       }
     } catch (err) {
+      if (err instanceof ChangedMeanwhile) { setConflict({ status, by: err.by, at: new Date(err.at).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) }); return }
       const code = (err as { code?: string }).code
       useUiStore.getState().showToast(code === 'permission-denied' ? f.denied : code === 'unavailable' || (typeof navigator !== 'undefined' && navigator.onLine === false) ? f.offline : f.notSaved, 'error')
     } finally { setSaving(false) }
@@ -80,6 +82,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       <PageHeader title={f.goalsTitle(year)} meta={<><span className="font-medium text-ink">{who}</span>{ctx.employee.position && <><span aria-hidden>·</span><span>{ctx.employee.position}</span></>}</>} actions={<StatusChip status={ctx.existing?.status as string | undefined} />} />
       {locked && <div role="status" data-testid="year-locked" className="mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-white px-3 py-2.5 text-sm text-ink"><Icon name="lock" size={16} className="mt-0.5 shrink-0" /><span><span className="font-semibold">{f.locked.title(year)}.</span> {f.locked.text}</span></div>}
 
+      <StepFlow steps={[f.sections.talk, f.sections.goals, f.sections.devGoals]}>
       <Section n={1} title={f.sections.talk} testid="sec-talk">
         <div className="grid gap-3 md:grid-cols-2">
           <Field label={f.fields.employee} value={s.formData.employee} onChange={(v) => fd({ employee: v })} />
@@ -125,11 +128,13 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
         </ol>
         <div className="mt-3"><Button icon="plus" onClick={() => change({ devGoals: [...s.devGoals, { id: Date.now(), name: '', target: '', deadline: '', category: 'skill' }] })}>{f.dev.add}</Button></div>
       </Section>
+      </StepFlow>
 
       <FormBar dirty={dirty} saving={saving} onDraft={onDraft} onComplete={onComplete} onClose={onClose} />
 
       {ask === 'blocked' && <Confirm title={f.check.blockedTitle} text={f.check.blockedText(check.blockedTotal ?? 0)} note={f.check.blockedNote} okLabel={f.check.understood} cancelLabel={f.check.keep} onOk={() => setAsk(null)} onCancel={() => setAsk(null)} />}
       {ask === 'complete' && (() => { const gaps = gapTexts(check, f.check); return <Confirm title={f.check.title(f.goalsName)} text={gaps.length ? f.check.open : undefined} items={gaps} okLabel={gaps.length ? f.check.anyway : f.complete} cancelLabel={f.check.keep} onOk={() => save('completed')} onCancel={() => setAsk(null)} /> })()}
+      {conflict && <Confirm danger title={f.conflict.title} text={f.conflict.text(conflict.by, conflict.at)} okLabel={f.conflict.ok} cancelLabel={f.conflict.cancel} onOk={() => save(conflict.status, true)} onCancel={() => setConflict(null)} />}
       {ask === 'reopen' && <Confirm danger title={f.reopen.title} text={f.reopen.text} okLabel={f.reopen.ok} onOk={() => save('draft')} onCancel={() => setAsk(null)} />}
       {ask === 'leave' && <Confirm danger title={f.leave.title} text={f.leave.text} okLabel={f.leave.ok} cancelLabel={f.leave.keep} onOk={() => { setDirty(false); router.push('/team') }} onCancel={() => setAsk(null)} />}
     </>

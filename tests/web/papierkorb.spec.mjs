@@ -15,6 +15,8 @@ async function removeDavid(page) {
   await page.getByRole('dialog').getByLabel(/Zum Bestätigen den Namen eintippen/).fill('David Muster');
   await page.getByRole('dialog').getByRole('button', { name: 'In den Papierkorb' }).click();
   await expect.poll(async () => await readDoc('teamMembers/tm-david')).toBeNull();
+  // Das Entfernen läuft in mehreren Schritten: erst weiter, wenn auch alle Unterlagen im Papierkorb sind
+  await expect.poll(async () => Object.keys(await all()).some((k) => k.includes('david'))).toBe(false);
   await page.getByRole('button', { name: 'Abmelden' }).click();
   await expect(page).toHaveURL(/\/anmelden$/);
 }

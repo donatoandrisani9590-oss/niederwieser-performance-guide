@@ -82,7 +82,7 @@ export function SalaryScreen() {
   const sum = totals(data.rows, data.budget)
   const rows = visibleRows(data.rows, access, filter, sort)
   const day = (raw: unknown) => { const d = new Date(String(raw || '')); return isNaN(d.getTime()) ? '' : d.toLocaleString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }
-  const edit = (id: SalaryRow['id'], field: Parameters<typeof updateRow>[2], raw: string) => change({ budget: data.budget, rows: updateRow(data.rows, id, field, parseFloat(raw) || 0) })
+  const edit = (id: SalaryRow['id'], field: Parameters<typeof updateRow>[2], raw: string) => change({ budget: data.budget, rows: updateRow(data.rows, id, field, Math.min(Math.max(parseFloat(raw) || 0, 0), field === 'increasePercent' ? 100 : 9999999)) })
   const doImport = () => {
     const r = importFromReviews(data.rows, hr.appraisals)
     if (r.added === 0 && r.updated === 0) { toast(s.importNone, 'info'); return }
@@ -115,7 +115,7 @@ export function SalaryScreen() {
               <span className={`font-semibold ${sum.status === 'over' ? 'text-danger' : 'text-ink-60'}`}>{sum.status === 'over' ? s.over(eur(Math.abs(sum.remaining))) : s.available(eur(sum.remaining))}</span>
             </div>
           </div>
-          {isHr && <div><label htmlFor="salary-budget-input" className="dlg-label">{s.budget}</label><input id="salary-budget-input" type="number" min={0} step={1000} className={`${input} w-32`} value={data.budget} onChange={(e) => change({ budget: parseFloat(e.target.value) || 0, rows: data.rows })} /></div>}
+          {isHr && <div><label htmlFor="salary-budget-input" className="dlg-label">{s.budget}</label><input id="salary-budget-input" type="number" min={0} max={999999999} step={1000} className={`${input} w-32`} value={data.budget} onChange={(e) => change({ budget: Math.min(Math.max(parseFloat(e.target.value) || 0, 0), 999999999), rows: data.rows })} /></div>}
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" data-testid="salary-kpis">
           <StatCard label={s.kpi.employees} value={sum.count} />
@@ -161,7 +161,7 @@ export function SalaryScreen() {
                 {rows.map((emp) => {
                   const c = increase(emp), gps = emp.gpsScore || 0, rec = recommendation(gps), name = emp.name || '–'
                   const cell = (field: Parameters<typeof updateRow>[2], label: string, value: number | null | undefined, width: string, extra: Record<string, unknown> = {}) => canEdit
-                    ? <input type="number" min={0} aria-label={s.field(label, name)} data-field={field} className={`${input} ${width}`} value={value || ''} placeholder="0" onChange={(e) => edit(emp.id, field, e.target.value)} {...extra} />
+                    ? <input type="number" min={0} max={field === 'increasePercent' ? 100 : 9999999} aria-label={s.field(label, name)} data-field={field} className={`${input} ${width}`} value={value || ''} placeholder="0" onChange={(e) => edit(emp.id, field, e.target.value)} {...extra} />
                     : <span className="tnum">{field === 'increasePercent' ? `${num(value || 0, 1)} %` : eur(value || 0)}</span>
                   return (
                     <tr key={String(emp.id)} data-row={String(emp.id)} className="border-b border-line last:border-0">

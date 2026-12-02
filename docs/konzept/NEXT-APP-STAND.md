@@ -11,7 +11,7 @@ nicht gebaut.
 |---|---|---|---|---|
 | 1 | Rahmen | Seitenleiste, Handy-Menü, Sprache DE/IT/EN | fertig | Wegweiser statt „Zurück/Start“ |
 | 2 | Rahmen | Fehlerseite, Meldungen, einheitlicher Dialog | fertig | mit Hinweis bei fehlender Internetverbindung |
-| 3 | Rahmen | HR-Copilot | zurückgestellt | Entscheidung des Auftraggebers vom 29.11.2026: später, nicht jetzt |
+| 3 | Rahmen | HR-Copilot | entfällt | Entscheidung des Auftraggebers vom 30.11.2026: kein HR-Copilot. Fachbegriffe und Anker findet die Suche (Strg K) und der Bereich Wissen |
 | 4 | Anmeldung | Anmelden, Passwort vergessen, Abmelden, Sitzung bleibt | fertig | Registrieren mit Firmen-Adresse und E-Mail-Bestätigung; gesperrte Konten werden abgemeldet. Ausnahmen für fremde Adressen gibt es nicht (Entscheidung vom 30.11.2026) |
 | 5 | Start | Stand des Jahres, offene Punkte mit Direktaktion | fertig | „Jetzt dran“ führt zum Team bzw. zur Selbstreflexion |
 | 6 | Team | Mitarbeiter anlegen | fertig | mit Nachfrage bei gleichem Namen |
@@ -45,12 +45,18 @@ nicht gebaut.
 | 34 | Daten | Zyklus Juli–Juni, alte Daten laden unverändert | fertig | Zwillings-Prüfung und Rundlauf über die Sicherung |
 | 35 | Sicherheit | Regeln, Maskierung | fertig | Regeln sind dieselben; dazu die Schreibsperre der Leseprobe (`web/src/data/write.ts`) |
 | neu | Server-Teil | Konto löschen durch HR | fertig (Teststand) | Etappe 4. `/hr/benutzer` → „Konto löschen“. Der Server prüft selbst: nur HR, nie das eigene oder ein HR-Konto, kein Konto mit eigenem Team (erst neu zuordnen). Gelöscht wird nur das Anmelde-Konto; der Eintrag bleibt gesperrt stehen, alle Unterlagen bleiben. Mit echten Daten erst aktiv, wenn der Dienst-Schlüssel (`NW_SERVICE_ACCOUNT`) hinterlegt und das Schreiben eingeschaltet ist; bis dahin fehlt der Menüpunkt |
-| offen | Server-Teil | Einladungen und Erinnerungen als E-Mail aus der App | offen | braucht die Entscheidung für einen Mail-Dienst |
+| entfällt | E-Mail | Versand durch die App | entschieden | Entscheidung vom 30.11.2026: kein eigener Mail-Dienst. Einladung und Erinnerung öffnen Outlook mit fertigem Entwurf (dazu Mail-Programm und Kopieren); gesendet wird von der Person selbst |
 | neu | HR | Überfällige Schritte je Führungskraft, Erinnerung | fertig | Fristen: Selbstreflexion 30.11., Beurteilung 31.01., Zielvereinbarung Ende Februar. Erinnerung als fertiger Text (Mail-Programm oder Kopieren); keine neuen Felder |
 | neu | Ziele | Zwischenstand je Ziel, messbare Ziele | fertig | `/team/zwischenstand`: Ampel, Wert, Notiz, Verlauf; Messgröße mit Start und Ziel; Vorschlag der Zielerreichung in der Beurteilung; Ampel in „Mein Bereich“. Neue Felder, siehe unten |
 | neu | Entwicklung | Status je Entwicklungsmaßnahme mit Wiedervorlage | fertig | auf derselben Seite; fällige Wiedervorlagen stehen auf der Startseite. Neues Feld, siehe unten |
 | neu | Beurteilung | Interne Notiz | fertig | nur für die verfassende Person; eigene Sammlung, die der Mitarbeiter nicht lesen kann. Braucht die neue Regel |
 | neu | HR | Jahr abschließen und wieder öffnen | fertig | abgeschlossenes Jahr: Beurteilung, Zielvereinbarung und Zwischenstand nur ansehen (HR ausgenommen). Braucht die neue Regel |
+| neu | Team | Akte je Person | fertig | `/team/akte`: je Jahr Stand von Selbstreflexion, Beurteilung (GPS, Gespräch, Freigabe) und Zielvereinbarungen, Zwischenstand, Berichtslinie mit Verlauf. Nur lesen, keine neuen Daten |
+| neu | HR | Zentrales Protokoll | fertig | `/hr/protokoll`: letzte 500 Einträge, Suche und Bereich. Nur lesen |
+| neu | Rahmen | Suche (Strg K) | fertig | Seiten, Personen (Führungskraft: eigenes Team, HR: alle) und Fachbegriffe. Nur lesen |
+| neu | Rahmen | Geschäftsjahr-Leiste, Sprachwahl mit Flagge | fertig | auf jeder Seite mit Jahreswahl (Mein Team, HR, Kalibrierung, Zwischenstand, Ziel-Dashboard, Auswertungen): Jahr groß und mit Erklärung; Mein Bereich: ein Geschäftsjahr zur Zeit, jedes neue Jahr kommt von selbst dazu. Sprachwahl oben neben der Suche |
+| neu | Team | Sammel-Einladung zur Selbstreflexion | fertig | je Person ein Outlook-Entwurf mit persönlichem Link; schreibt nichts |
+| neu | Bögen | Geführter Ablauf „Schritt für Schritt“ | fertig | umschaltbar in Beurteilung, Zielvereinbarung und Selbstreflexion; Vorgabe „Alles auf einer Seite“, die Wahl bleibt gemerkt (Browser-Schlüssel `nw_web_form_mode`, nur neue App). Gespeichert und geprüft wird immer der ganze Bogen |
 
 Zusätzlich in der neuen App, in der bisherigen nur hinter Schaltern: „Mein Bereich“ mit eigener Lese-Ansicht,
 „Gelesen und besprochen“, Selbstreflexion direkt am Mitarbeiter-Eintrag.
@@ -79,6 +85,12 @@ Zu wissen: Die bisherige App gleicht, sobald HR sie öffnet, die Kennung der Fü
 aktuellen Besitzer an (vorhandene stille Korrektur, der alte Wert wird dabei vermerkt). Der Name der Führungskraft,
 die eine Beurteilung geführt hat, bleibt in der Unterlage stehen.
 
+## Weitere Entscheidungen vom 30.11.2026
+
+7. Kein eigener E-Mail-Dienst. Wo die App eine Nachricht vorbereitet, öffnet sich Outlook mit fertigem Entwurf.
+8. Kein HR-Copilot.
+9. Neue Felder und Sammlungen dürfen ohne Rückfrage ergänzt werden, solange bestehende Daten unberührt bleiben.
+
 ## Erweiterungen vom 30.11.2026 (Ausbau, freigegeben: „du kannst ruhig die neuen Datenfelder bauen“)
 
 Alles ist ergänzend und optional. Geschrieben wird nur von der neuen App. Fehlt ein Feld, verhält sich alles wie vorher.
@@ -106,6 +118,79 @@ Alles ist ergänzend und optional. Geschrieben wird nur von der neuen App. Fehlt
 - Mit der Sicherung geprüft: 187 Unterlagen, in keiner sind die neuen Felder vorhanden, und jede Auswertung der neuen
   Felder liefert dort „nichts eingetragen“.
 
+## Hilfen in den Bögen (30.11.2026, nur Anzeige, keine neuen Felder)
+
+- **Stufen erklärt:** Beim Überfahren oder mit der Tastatur zeigt jede Stufe 1 bis 5 ihre Beschreibung. „Stufen
+  erklärt“ klappt Definition und alle fünf Stufen mit Beispielen auf; ein Klick wählt die Stufe. Leitfaden Büro oder
+  Produktion umschaltbar. Gilt in Beurteilung und Selbstreflexion. Texte wie auf der Seite „Kompetenzen“.
+- **Selbstreflexion danebenlegen:** Leiste am rechten Rand mit der ganzen Selbstreflexion; der Bogen bleibt
+  bedienbar. Zusätzlich an den Feldern: Selbsteinschätzung der Ziele, eigene Stärken und Entwicklungsfelder.
+- **Vorjahr je Feld:** Unter Kompetenz, Stärken, Karriere und Wünschen steht, was im Jahr davor dort stand; dazu die
+  damals vereinbarten Maßnahmen mit ihrem Stand und die Entwicklungsziele aus der Zielvereinbarung. Abschaltbar.
+  In der Selbstreflexion dasselbe mit der eigenen Selbstreflexion des Vorjahres.
+- **Selbstreflexion vorbelegt:** Name aus dem Konto, Führungskraft aus der letzten Zielvereinbarung, vereinbarte
+  Ziele stehen bei einem neuen Bogen gleich drin. Gespeichert wird in derselben Form wie bisher.
+
+## Suche und Feinschliff (01.12.2026, nur Anzeige)
+
+- **Suche (Strg K):** Person eingeben, darunter stehen ihre Unterlagen als Sprungziel (Beurteilung, Selbstreflexion,
+  Zielvereinbarung je Jahr mit Stand, Zwischenstand). „clara beurteilung“ öffnet den Bogen direkt. Mehrere Wörter in
+  beliebiger Reihenfolge, Umlaute und ihre Umschrift, Tippfehler, andere Wörter für dieselbe Seite („bonus“ findet
+  die Gehaltsrunde), Kompetenzen. Ohne Eingabe: zuletzt Geöffnetes (nur im Speicher der Sitzung). HR sieht alle
+  Personen, eine Führungskraft ihr Team; die Sichtbarkeit folgt denselben Regeln wie die Seiten selbst.
+- **HR:** Werkzeuge in drei Gruppen (auswerten, Personen, Daten). **Akte:** Führungskraft mit Namen.
+- **Anmeldung, Seitenleiste, Start:** Sprachwahl sitzt oben rechts, Ablauf als Zeitleiste, Markierung der
+  aktiven Seite, Datum und Geschäftsjahr über der Begrüßung.
+
+## Korrekturen nach der Nutzer-Simulation (02.12.2026, freigegeben: „1 ja, 2 ok, 3 ok, 4 ok“)
+
+Bericht: `docs/audit/NUTZER-SIMULATION-2026-12-01.md`. Vorhandene Felder und Unterlagen bleiben unverändert.
+
+| Was | Wo | Wer schreibt |
+|---|---|---|
+| Bögen und Lese-Ansicht der Selbstreflexion öffnen nur für eigene Führungskraft, eingeladene Führungskraft, HR | nur Anzeige | niemand |
+| Adresse ohne Kennung öffnet die vorhandene Unterlage für Person und Jahr (kein Doppel); neue Unterlagen nur für die Jahre 2015 bis laufendes Jahr + 2 | nur Anzeige | niemand |
+| Warnung, wenn die Unterlage seit dem Öffnen geändert wurde (Vergleich über das vorhandene Feld `lastEditedAt`) | nur Anzeige | niemand |
+| Entfernen eines Mitarbeiters nimmt alle Unterlagen der Person in den Papierkorb, auch die einer früheren Führungskraft | `trash/…/items`, wie bisher | die entfernende Führungskraft |
+| Neue Protokoll-Einträge: `appraisal_completed`, `appraisal_reopened`, `appraisal_changed_after_completion`, `member_added`, `meeting_done`, `meeting_undone` | `auditLog` (nur anhängen) | das handelnde Konto |
+| Grenzen für neue Eingaben: Gewicht 0 bis 100 %, Erreichung 0 bis 300 %, Beträge 0 bis 9.999.999, Erhöhung 0 bis 100 %. Gespeicherte Werte werden beim Öffnen nicht verändert | nur Eingabe | niemand |
+| Neue Sammlung `accessLinks/<Zugangscode>` mit `memberId`, `createdAt`, `createdByUid` | neu | Führungskraft des Eintrags oder HR (beim Anlegen und still beim Öffnen von Team oder HR-Bereich, nur im Schreibbetrieb) |
+| Neue Sammlung `linkSessions/<Sitzung>` mit `code`, `memberId`, `at` | neu | die Sitzung des Mitarbeiter-Links |
+| Unterpaket `@grpc/grpc-js` auf 1.14.7 festgelegt (`overrides` in `web/package.json`); `firebase` war schon aktuell (13.4.0). `npm audit`: 0 Befunde | Abhängigkeit | – |
+
+Regeln dazu: `tests/rules/vorschlag-2.rules` (Stufe 2) und `tests/rules/vorschlag-2b.rules` (Stufe 2b), Beschreibung in
+`docs/konzept/FIRESTORE-REGELN.md`. Solange die eingespielten Regeln `accessLinks` nicht kennen, schlägt das Anlegen
+still fehl und der Link nimmt den bisherigen Weg.
+
+## Geteilte Mitarbeiter, Vermerke und klarere Bedienung (02.12.2026)
+
+Wunsch des Auftraggebers vom 02.12.2026. Vorhandene Felder und Unterlagen bleiben unverändert.
+
+| Was | Wo | Wer schreibt |
+|---|---|---|
+| Neue Sammlung `appraisalAuthors/<Kennung der Beurteilung>` mit `employeeId`, `fields` (je Feld: `by`, `name`, `at`), `updatedAt`: wer welches Feld der Beurteilung zuletzt geändert hat | neu, getrennt von der Beurteilung | die speichernde Führungskraft oder HR, beim Speichern des Beurteilungsbogens |
+| Anzeige im Beurteilungsbogen: „Eingetragen von …“ unter dem Feld und „Mitgewirkt“ oben; nie im Druck, nie in der Ansicht der beurteilten Person | nur Anzeige | niemand |
+| Team-Übersicht: Plakette „Geteilt mit N“ (Adressen im Hinweis); bei geteilten Personen der Hinweis, zu wessen Team sie gehören | nur Anzeige | niemand |
+| Team-Übersicht: neben jedem Stand steht die Aktion („Beginnen“, „Weiter bearbeiten“, „Öffnen“, „Lesen“), der nächste Schritt ist ein Knopf | nur Anzeige | niemand |
+| Selbstreflexion: Kasten „Entwurf: noch nicht abgeschickt“ bzw. „Abgeschickt am …“ mit den Empfängern (Führungskraft des Eintrags und alle, mit denen geteilt ist); dieselbe Zeile vor dem Abschicken | nur Anzeige | niemand |
+
+| Team-Übersicht: Fehlt noch die Selbstreflexion, steht unter „Selbstreflexion anfordern“ der Knopf „Beurteilung schon beginnen“ | nur Anzeige | niemand |
+| Beurteilung: Die Ziele der Zielvereinbarung desselben Jahres werden jetzt auch in einem vorhandenen Entwurf vorbelegt, wenn dort noch kein einziges Ziel steht (bisher nur bei einer neuen Beurteilung). Gespeichert wird erst auf Knopfdruck; Entwürfe mit eigenen Zielen und abgeschlossene Beurteilungen bleiben unangetastet | nur Vorbelegung im Bogen | die Führungskraft beim Speichern |
+
+| Entwurf der Selbstreflexion bleibt für die Führungskraft verborgen (Entscheidung des Auftraggebers vom 02.12.2026): In „Mein Team“ steht nur der Stand „Entwurf“, die Lese-Ansicht und der Beurteilungsbogen zeigen den Inhalt erst nach dem Abschicken. HR sieht weiterhin alles | nur Anzeige | niemand |
+| Hinweis-Fenster nach „Entwurf speichern“: in der Selbstreflexion („noch nicht an deine Führungskraft gesendet … klicke auf Abschicken“), in der Beurteilung („der Mitarbeiter sieht sie nicht … erst abgeschlossen und freigegeben“) | nur Anzeige | niemand |
+
+Grenze: Das Verbergen des Entwurfs geschieht in der Oberfläche der neuen App. Die bisherige App zeigt der Führungskraft
+den Entwurf weiterhin, und die Regeln lassen das Lesen technisch zu (sie können den Stand der Unterlage nicht prüfen,
+ohne die Abfragen der bisherigen App zu sperren).
+
+| HR trägt E-Mail-Adressen als bestätigt ein (Entscheidung des Auftraggebers vom 02.12.2026: „ich kann sie als HR bestätigen“): Server-Adresse `/api/konten/bestaetigen`, nur HR, nur Firmen-Adressen; einzeln oder alle offenen auf einmal. Geändert wird nur das Merkmal „bestätigt“ am Anmelde-Konto; Protokoll-Eintrag `email_confirmed_by_hr` | Anmelde-Konto (über den Server mit Dienst-Schlüssel), `auditLog` | HR |
+
+Teilen mit mehreren Führungskräften gab es schon (`sharedWith` ist eine Liste); neu ist nur, dass man es sieht.
+Regeln für `appraisalAuthors` stehen in allen vier Fassungen (`vorschlag`, `vorschlag-1c`, `vorschlag-2`, `vorschlag-2b`):
+lesen und schreiben nur die Führungskraft des Mitarbeiters, eine eingeladene Führungskraft und HR. Solange die
+eingespielten Regeln die Sammlung nicht kennen, speichert die Beurteilung wie bisher, nur die Vermerke fehlen.
+
 ## Was die Prüfungen heute belegen
 
 - Gleicher Platz: 187 Unterlagen der Sicherung, 7.040 Felder der Team-Übersicht, 0 Abweichungen zur bisherigen App.
@@ -116,6 +201,16 @@ Alles ist ergänzend und optional. Geschrieben wird nur von der neuen App. Fehlt
   der bisherigen App am selben Platz und mit demselben Ergebnis (Browser-Tests).
 
 ## Auffälligkeiten in den Daten (nur Zahlen, nichts verändert)
+
+- **E-Mail-Adressen sind nicht bestätigt:** In der Sicherung trägt keines der 143 Konten eine bestätigte Adresse
+  (31 ausdrücklich unbestätigt, 112 ohne Angabe). „Mein Bereich“ zeigt Ziele und freigegebene Beurteilungen aus dem
+  Mitarbeiter-Eintrag erst nach der Bestätigung (Schutz: sonst sähe ein fremdes Konto mit derselben Adresse sie).
+  Die Seite sagt das jetzt deutlich und bietet die Bestätigungs-Mail an. Für den Start heißt das: Jede Person
+  bestätigt einmal ihre Adresse.
+- 3 von 83 Selbstreflexionen sind selbst begonnene Entwürfe ohne Anlagedatum (Januar 2026, Jahres-Eintrag 2026).
+  Die neue App ordnet sie nach dem Datum im Bogen dem Geschäftsjahr 2025 zu (`selfCycleYear`); sonst würden sie als
+  die Selbstreflexion 2026 weitergeführt. An den Unterlagen wird nichts geändert. Sie haben keinen
+  Mitarbeiter-Eintrag und stehen in keiner Team-Übersicht.
 
 - 1 von 47 abgeschlossenen Beurteilungen trägt einen gespeicherten GPS, der von der heutigen Rechnung abweicht. Beim
   nächsten Speichern (in jeder der beiden Apps) würde er neu berechnet.

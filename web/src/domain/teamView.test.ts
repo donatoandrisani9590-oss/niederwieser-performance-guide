@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { memberStatus, type AppraisalDoc } from './placement.ts'
-import { cellState, nextStep, openSteps, storedGps, teamStats } from './teamView.ts'
+import { cellState, inviteCandidates, nextStep, openSteps, storedGps, teamStats } from './teamView.ts'
 
 const d = (id: string, type: string, status: string, period: string, extra: Record<string, unknown> = {}): AppraisalDoc =>
   ({ id, employeeId: 'm', type, status, period, createdAt: '2026-11-10T09:00:00.000Z', ...extra })
@@ -43,4 +43,18 @@ test('Jetzt dran: offene Schritte in der Reihenfolge des Jahres, Erledigte fehle
   ]
   assert.deepEqual(openSteps(rows), [{ step: 'self', who: ['b'] }, { step: 'reviewFinish', who: ['a', 'c'] }])
   assert.deepEqual(openSteps([]), [])
+})
+
+test('Sammel-Einladung: nur wer noch nichts begonnen hat, einen Link hat und zum eigenen Team gehört; nach Name', () => {
+  const row = (m: { id: string; name: string; accessCode?: string; shared?: boolean }, docs: AppraisalDoc[]) => ({ m, s: memberStatus(m, '2026', docs.map((x) => ({ ...x, employeeId: m.id }))) })
+  const list = inviteCandidates([
+    row({ id: 'z', name: 'Zoe', accessCode: 'C1' }, []),
+    row({ id: 'a', name: 'Anton', accessCode: 'C2' }, []),
+    row({ id: 'b', name: 'Bea', accessCode: 'C3' }, [d('s', 'self_assessment', 'draft', '2026')]), // schon begonnen
+    row({ id: 'c', name: 'Cem', accessCode: 'C4' }, [d('r', 'review', 'completed', '2026')]), // Beurteilung fertig
+    row({ id: 'd', name: 'Dana', accessCode: 'pending' }, []),
+    row({ id: 'e', name: 'Emre' }, []),
+    row({ id: 'f', name: 'Fee', accessCode: 'C5', shared: true }, []),
+  ])
+  assert.deepEqual(list.map((m) => m.name), ['Anton', 'Zoe'])
 })

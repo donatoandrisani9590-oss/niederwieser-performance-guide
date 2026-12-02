@@ -96,3 +96,20 @@ test('HR schließt ein Jahr ab: Führungskräfte können die Bögen nur noch ans
   expect(res.status).toBe(403);
   expect(await snapshot()).toBe(before);
 });
+
+test('Abgeschlossenes Jahr: auch die eigene Selbstreflexion lässt sich nur noch ansehen', async ({ page }) => {
+  const { setDoc } = await import('../e2e/seed.mjs');
+  const DAVID = { email: 'test.d.muster@niederwiesergroup.com', password: 'Test-1234', name: 'David Muster' };
+  await createUser(DAVID);
+  await patchDoc('teamMembers/tm-david', { email: DAVID.email });
+  await setDoc('cycleLocks/' + YEAR, { year: YEAR, closed: true, closedAt: `${YEAR}-11-30T08:00:00.000Z`, closedBy: USERS.hr.email });
+  const before = JSON.stringify(await readDoc('teamAppraisals/ap-david-self-draft'));
+  await login(page, DAVID);
+  await page.goto('/ich/selbstreflexion');
+  await expect(page.getByTestId('year-locked')).toContainText(`Das Jahr ${YEAR} ist abgeschlossen`, { timeout: 15000 });
+  expect(await axe(page)).toEqual([]);
+  await page.getByTestId('sec-strengths').locator('input, textarea').first().fill('Nach dem Abschluss geändert');
+  await page.getByRole('button', { name: 'Entwurf speichern' }).click();
+  await expect(page.getByRole('status').filter({ hasText: `Das Jahr ${YEAR} ist abgeschlossen. Es wurde nichts gespeichert.` })).toBeVisible();
+  expect(JSON.stringify(await readDoc('teamAppraisals/ap-david-self-draft'))).toBe(before);
+});

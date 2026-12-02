@@ -107,3 +107,94 @@ auf `false` setzen. Daten werden dabei nie verändert.
 **Stärkere Alternative, jederzeit zusätzlich möglich:** In der Firebase-Konsole unter Authentication → Einstellungen →
 Nutzeraktionen die Selbstregistrierung abschalten. Dann legt nur noch HR Konten an.
 
+
+## Stufe 2: Unterlagen nur für Berechtigte (Vorschlag vom 02.12.2026, freigegeben am 02.12.2026)
+
+Datei: `tests/rules/vorschlag-2.rules`. Geprüft mit `cd tests && npm run rules:2` (direkte Anfragen und alle Tests
+der bisherigen App unter diesen Regeln) und mit allen Tests der neuen App unter diesen Regeln.
+
+### Was Stufe 2 schließt
+
+- Eine Führungskraft liest und ändert keine Unterlagen eines fremden Teams mehr, auch nicht über direkte Anfragen.
+- Ein Konto ohne Bezug zu einer Unterlage liest und ändert sie nicht.
+- Die betroffene Person liest ihre Selbstreflexion, ihre vereinbarten Ziele und ihre **freigegebene** Beurteilung;
+  an der Beurteilung ändert sie nur die Kenntnisnahme.
+- Löschen nur durch die Führungskraft der Person und HR.
+
+Wer weiterhin alles liest: HR und Personen mit Einladung zur Gehaltsrunde oder zum Ziel-Dashboard (so lädt es die
+bisherige App heute).
+
+### Was sich an den Daten ändert
+
+Nichts. Die Regeln stützen sich nur auf Felder, die es schon gibt (`userId`, `managerId`, `employeeId`,
+`employeeEmail`, `createdByUid`, `pendingForEmail`, `sharedWithEmployee`) und auf den Mitarbeiter-Eintrag (`userId`,
+`sharedWith`, `email`). Der ursprüngliche Plan (ein neues Feld `accessUids` auf jeder alten Unterlage) entfällt.
+
+Stand der Sicherung vom 08.11.2026 (nur Zahlen): 187 Unterlagen, davon 173 mit Besitzer und Mitarbeiter-Eintrag.
+14 haben weder Besitzer noch Eintrag; 8 davon bleiben über die verfassende Person oder die genannte Führungskraft
+erreichbar, **6 sind unter Stufe 2 nur noch für HR lesbar** (sie stehen schon heute in keiner Team-Übersicht).
+6 Unterlagen gehören einer früheren Führungskraft; die heutige Führungskraft erreicht sie über den Eintrag.
+
+### Was offen bleibt (Stufe 2b)
+
+Der Mitarbeiter-Link (anonym) liest weiter die Mitarbeiterliste (Namen, Adressen, Zugangscodes) und alle
+Selbstreflexionen und kann Selbstreflexionen ändern. Die bisherige App löst den Link über eine Suche in der
+Mitarbeiterliste auf; solange sie läuft, lässt sich das nicht schließen.
+
+### Stufe 2 einspielen
+
+1. Stufe 1c ist eingespielt und alle Schritte dort sind erledigt.
+2. Sicherung ziehen.
+3. Ganzen Inhalt von `tests/rules/vorschlag-2.rules` in der Konsole einfügen → Veröffentlichen.
+4. Prüfen: als Führungskraft das Team sehen und eine Beurteilung öffnen; als zweite Führungskraft prüfen, dass ein
+   fremder Bogen nicht öffnet; einen Mitarbeiter-Link öffnen und einen Entwurf speichern; als HR das HR-Dashboard öffnen.
+
+**Zurück:** die vorher eingespielte Fassung einfügen und veröffentlichen. Daten werden dabei nie verändert.
+
+## Stufe 2b: Mitarbeiterliste geschlossen, Link nur für den eigenen Eintrag (Vorschlag vom 02.12.2026)
+
+Datei: `tests/rules/vorschlag-2b.rules`. Geprüft mit `cd tests && npm run rules:2b` und mit allen Tests der neuen App
+unter diesen Regeln. **Erst einspielen, wenn die bisherige App abgelöst ist** (Ablösung Stufe 3): Ihr Mitarbeiter-Link
+funktioniert unter Stufe 2b nicht mehr.
+
+### Was Stufe 2b schließt
+
+- Die Mitarbeiterliste ist nicht mehr für jede Anmeldung lesbar. Einen Eintrag liest seine Führungskraft, eine
+  eingeladene Führungskraft, die Person selbst, HR, Personen mit Einladung zur Gehaltsrunde und der Mitarbeiter-Link
+  genau für seinen Eintrag.
+- Der Mitarbeiter-Link liest und schreibt nur noch die Selbstreflexion seines Eintrags.
+
+### Wie der Link dann funktioniert (zwei neue Sammlungen, keine Änderung an alten Daten)
+
+- `accessLinks/<Zugangscode>` nennt den Mitarbeiter-Eintrag. Die neue App legt das Dokument beim Anlegen eines
+  Mitarbeiters an und zieht es für vorhandene Einträge still nach, sobald die Führungskraft ihr Team oder HR den
+  HR-Bereich öffnet (nur im Schreibbetrieb). Der Zugangscode am Eintrag bleibt unverändert.
+- `linkSessions/<Sitzung>`: Die Sitzung des Links meldet sich mit ihrem Code an; die Regel prüft, dass Code und
+  Eintrag zusammengehören.
+- Gibt es zu einem Code noch kein Dokument, nimmt die neue App den bisherigen Weg (Suche in der Liste); der ist nur
+  bis Stufe 2 erlaubt.
+
+Stand der Sicherung: 110 Einträge, alle mit Zugangscode, kein Code doppelt.
+
+### Stufe 2b einspielen
+
+1. Bisherige App ist abgelöst; die Links in Einladungen zeigen auf die neue App.
+2. HR öffnet in der neuen App einmal den HR-Bereich (zieht alle Zugangs-Links nach). Kontrolle in der Konsole:
+   Sammlung `accessLinks` hat so viele Dokumente wie es Einträge mit Zugangscode gibt.
+3. Regeln aus `tests/rules/vorschlag-2b.rules` einfügen → Veröffentlichen.
+4. Prüfen: einen Mitarbeiter-Link öffnen und einen Entwurf speichern; als Führungskraft das Team sehen.
+
+**Zurück:** Stufe 2 wieder einfügen und veröffentlichen.
+
+### Prüfläufe vom 02.12.2026 (Emulator, Testdaten)
+
+| Lauf | Ergebnis |
+|---|---|
+| Direkte Anfragen, Stufe 2 und Stufe 2b | alle Erwartungen erfüllt |
+| Bisherige App unter Stufe 2 | 172 bestanden, 2 übersprungen, 1 Ausfall (Zeitverhalten beim Anlegen; einzeln dreimal wiederholt: 3 von 3 bestanden) |
+| Neue App unter Stufe 2 | 102 bestanden, 1 übersprungen (unbestätigtes Konto, entfällt ab Stufe 1c) |
+| Neue App unter Stufe 2b | 102 bestanden, 1 übersprungen |
+| Bisherige App ohne Regeln (`npm test`) | 175 bestanden |
+
+`npm run test:web` läuft seit 02.12.2026 unter Stufe 2 (`npm run test:web:2b` unter Stufe 2b). Ohne Regeln schlagen drei
+Tests der neuen App fehl, die gerade prüfen, dass die Regeln etwas verbieten (interne Notiz, Jahressperre, Austragen).

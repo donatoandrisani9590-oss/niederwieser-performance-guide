@@ -57,6 +57,7 @@ geschrieben wird. Ein Browser-Test belegt: Mit Sperre ändert sich in keiner Sam
 | Datenbankregeln einspielen | Auftraggeber (ich habe keinen Zugriff auf die Produktion) |
 | Autorisierte Domain in Firebase eintragen | Auftraggeber |
 | Pilot-Personen benennen; Betriebsrat und Datenschutz informieren | Auftraggeber |
+| Jede Person bestätigt einmal ihre E-Mail-Adresse (sonst bleibt „Mein Bereich“ ohne Ziele und Beurteilungen) | alle, beim ersten Besuch; der Hinweis mit Knopf steht in „Mein Bereich“ |
 | Dateispeicher (PDF über 500 KB) einmal mit echter Datei prüfen | im Pilot; im Teststand gibt es keinen Dateispeicher |
 
 ## Server-Teil (Etappe 4)
@@ -78,6 +79,6 @@ Die neue App hat eine Server-Adresse (`/api/konten`) für Aktionen, die der Brow
 - Neu seit 30.11.2026 (neue Felder und Sammlungen, siehe `NEXT-APP-STAND.md`): Zwischenstand je Ziel, messbare Ziele,
   Status der Entwicklungsmaßnahmen, interne Notiz, Jahr abschließen, überfällige Schritte mit Erinnerung.
 - Entfallen (entschieden): HR-Werkzeuge „Versionshistorie für alle anlegen“ und „Zuordnung reparieren“; Ausnahmen für
-  Konten ohne Firmen-Adresse. Zurückgestellt: HR-Copilot.
+  Konten ohne Firmen-Adresse; HR-Copilot; Versand von E-Mails durch die App (stattdessen Entwurf in Outlook).
 - Die bisherige App gleicht beim Öffnen durch HR die Kennung der Führungskraft in Unterlagen an den aktuellen Besitzer
   an. Solange beide Apps laufen, geschieht das nach einem Neu-Zuordnen weiterhin.

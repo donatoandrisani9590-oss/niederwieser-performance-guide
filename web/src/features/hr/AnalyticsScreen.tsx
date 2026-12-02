@@ -11,6 +11,8 @@ import { Chip } from '@/ui/components/Badge'
 import { Button } from '@/ui/components/Button'
 import { EmptyState, PageHeader, Pane, PaneHeader, Skeleton, StatCard } from '@/ui/components/Layout'
 import { Segmented } from '@/ui/components/Tabs'
+import { YearBar } from '@/features/common/YearBar'
+import { currentCycleYear } from '@/domain/placement'
 
 // Auswertungen (nur HR): Verteilung, Rater-Bias, Kompetenz-Radar. NUR LESEN. Gerechnet wird in
 // src/domain/analytics.ts, mit denselben Regeln wie in der bisherigen App.
@@ -32,8 +34,8 @@ export function AnalyticsScreen() {
 
   return (
     <>
-      <PageHeader title={h.title} meta={h.lead}
-        actions={!loading && !error && years.length > 0 ? <Segmented ariaLabel={t.team.year} value={year} onChange={setPicked} options={[{ value: 'all', label: h.allYears }, ...years.slice(0, 4).map((y) => ({ value: y, label: y }))]} /> : undefined} />
+      <PageHeader title={h.title} meta={h.lead} />
+      {!loading && !error && years.length > 0 && <YearBar years={years} value={year} current={currentCycleYear()} onChange={setPicked} allLabel={h.allYears} hint={year === 'all' ? t.yearBar.allReviews : t.yearBar.reviews(year)} />}
       {error ? <Pane><EmptyState icon="alert-triangle" title={<span className="font-semibold text-ink">{t.hr.errorTitle}</span>} hint={t.hr.errorHint} /></Pane>
         : loading ? <div aria-busy="true"><Skeleton className="h-64 w-full" /></div>
         : (

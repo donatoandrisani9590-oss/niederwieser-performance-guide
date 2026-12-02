@@ -13,7 +13,7 @@ import { openSteps } from '@/domain/teamView'
 import { dueFollowUps } from '@/domain/progress'
 import { YearCycle } from '@/features/common/YearCycle'
 import { entriesFor } from '@/features/shell/nav'
-import { useTexts } from '@/i18n'
+import { locale, useTexts } from '@/i18n'
 import { EmptyState, PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
 import type { IconName } from '@/ui/components/Icon'
 import { Icon } from '@/ui/components/Icon'
@@ -51,7 +51,7 @@ export function StartScreen() {
 
   return (
     <>
-      <PageHeader title={t.start.hello(first.charAt(0).toUpperCase() + first.slice(1))} meta={t.start.lead} />
+      <PageHeader eyebrow={`${new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${t.yearBar.label} ${year}`} title={t.start.hello(first.charAt(0).toUpperCase() + first.slice(1))} meta={t.start.lead} />
 
       {pending.length > 0 && (
         <Pane className="mb-5 p-4">

@@ -1,5 +1,5 @@
 // Wer darf welches Konto löschen? Reine Entscheidung, auf dem Server geprüft (die Oberfläche zeigt dasselbe nur an).
-import { isHrAdmin } from '../domain/roles.ts'
+import { isCompanyEmail, isHrAdmin } from '../domain/roles.ts'
 
 export type ServerState = 'ready' | 'no-key' | 'read-only'
 /** Der Server-Teil arbeitet mit echten Daten nur, wenn der Dienst-Schlüssel hinterlegt UND das Schreiben eingeschaltet ist. */
@@ -19,5 +19,17 @@ export function deletionVerdict(caller: { uid: string; email: string } | null, t
   if (target.uid === caller.uid) return no(409, 'nw/own-account')
   if (isHrAdmin(target.email)) return no(409, 'nw/hr-account')
   if (ownedMembers > 0) return no(409, 'nw/has-team')
+  return { ok: true }
+}
+
+/**
+ * E-Mail-Adresse eines Kontos als bestätigt eintragen (Entscheidung des Auftraggebers vom 02.12.2026): nur HR, und
+ * nur für Firmen-Adressen. HR bürgt damit dafür, dass die Adresse der Person gehört; die Bestätigungs-Mail entfällt.
+ */
+export function confirmVerdict(caller: { uid: string; email: string } | null, target: { uid: string; email: string } | null): Verdict {
+  if (!caller) return no(401, 'nw/not-signed-in')
+  if (!isHrAdmin(caller.email)) return no(403, 'nw/only-hr')
+  if (!target) return no(404, 'nw/no-account')
+  if (!isCompanyEmail(target.email)) return no(409, 'nw/not-company')
   return { ok: true }
 }

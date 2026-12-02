@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
-import { cycleYear, docYear, memberStatus, reviewYears, type AppraisalDoc, type MemberDoc } from './placement.ts'
+import { cycleYear, docYear, memberStatus, reviewYears, yearRange, yearWindow, type AppraisalDoc, type MemberDoc } from './placement.ts'
 
 const src = readFileSync(fileURLToPath(new URL('../../../index.html', import.meta.url)), 'utf8')
 function cut(name: string): string {
@@ -100,4 +100,16 @@ test('Sicherung: jede Unterlage und jedes Feld der Team-Übersicht wie in der bi
   const r = compare(members, docs)
   console.log(`Sicherung: ${docs.length} Unterlagen, ${members.length} Mitarbeiter-Einträge, ${r.checked} Felder verglichen, ${r.diffs.length} Abweichungen`)
   assert.equal(r.diffs.length, 0)
+})
+
+test('Jahres-Leiste: lückenlos bis zum laufenden Jahr, künftige Jahre mit Unterlagen dabei; Ausschnitt um das gewählte Jahr', () => {
+  assert.deepEqual(yearRange(['2023', '2025'], '2026'), ['2023', '2024', '2025', '2026'])
+  assert.deepEqual(yearRange(['2027'], '2026'), ['2026', '2027'])
+  assert.deepEqual(yearRange([], '2026'), ['2026'])
+  assert.deepEqual(yearRange(['x', ''], '2026'), ['2026'])
+  const long = yearRange(['2020'], '2030')
+  assert.deepEqual(yearWindow(long, '2030'), ['2026', '2027', '2028', '2029', '2030'])
+  assert.deepEqual(yearWindow(long, '2020'), ['2020', '2021', '2022', '2023', '2024'])
+  assert.deepEqual(yearWindow(long, '2025'), ['2023', '2024', '2025', '2026', '2027'])
+  assert.deepEqual(yearWindow(['2025', '2026'], '2026'), ['2025', '2026'])
 })

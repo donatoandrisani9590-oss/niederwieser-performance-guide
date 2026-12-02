@@ -170,7 +170,21 @@ test('Wissen: Stufen, Kompetenzen und Ablauf sind erreichbar, benannt und erklä
 
 test('Sprache: Italienisch und Englisch auf allen Seiten, die Wahl bleibt gemerkt, Zahlen im Format der Sprache', async ({ page, guard }) => {
   await page.goto('/anmelden');
-  await page.getByRole('group', { name: 'Sprache' }).getByRole('button', { name: 'IT' }).click();
+  // Sprachwahl oben: Knopf mit Flagge und Kürzel, aufgeklappt die drei Sprachen mit Flagge und Namen
+  // (Wunsch vom 30.11.2026: prominenter und selbsterklärend; vorher drei Kürzel-Knöpfe unten links)
+  const sw = page.getByTestId('lang-switch').filter({ visible: true }).first();
+  await expect(sw.getByRole('button', { name: 'Sprache: Deutsch' })).toHaveText('DE');
+  await expect(sw.locator('img[src="/flags/de.svg"]')).toBeVisible();
+  await sw.getByRole('button', { name: 'Sprache: Deutsch' }).click();
+  await expect(sw.getByRole('menuitemradio')).toHaveText(['Deutsch', 'Italiano', 'English']);
+  await expect(sw.getByRole('menuitemradio', { name: 'Deutsch' })).toHaveAttribute('aria-checked', 'true');
+  expect(await axe(page)).toEqual([]);
+  await page.keyboard.press('Escape'); // Esc schließt, ohne zu ändern
+  await expect(sw.getByRole('menu')).toHaveCount(0);
+  await sw.getByRole('button', { name: 'Sprache: Deutsch' }).click();
+  await sw.getByRole('menuitemradio', { name: 'Italiano' }).click();
+  await expect(sw.getByRole('button', { name: 'Lingua: Italiano' })).toHaveText('IT');
+  await expect(page).toHaveTitle(/^Accedi · /); // auch der Titel im Browser-Reiter folgt der Sprache
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Accedi');
   await expect(page.locator('html')).toHaveAttribute('lang', 'it');
   await page.getByLabel('Indirizzo e-mail').fill(USERS.managerA.email);
@@ -188,7 +202,7 @@ test('Sprache: Italienisch und Englisch auf allen Seiten, die Wahl bleibt gemerk
   await expect(h1).toHaveText('Ciao Anna', { timeout: 15000 });
   await navIt.getByRole('link', { name: 'Il mio team' }).click();
   await expect(page.getByTestId('team-table').locator('thead th').first()).toHaveText('Collaboratore');
-  await expect(page.getByTestId('team-table').locator('tr[data-member="tm-clara"] [data-col="review"]')).toHaveText(/Conclusa\s*GPS 3,9/);
+  await expect(page.getByTestId('team-table').locator('tr[data-member="tm-clara"] [data-col="review"]')).toHaveText(/Conclusa\s*Apri\s*GPS 3,9/);
   await expect(page).toHaveTitle('Il mio team · Performance Manager · Niederwieser');
   expect(await axe(page)).toEqual([]);
 
@@ -198,7 +212,11 @@ test('Sprache: Italienisch und Englisch auf allen Seiten, die Wahl bleibt gemerk
   await expect(page.getByTestId('comp-detail').locator('li[data-level="3"]')).toContainText('Livello 3');
 
   // Englisch: Dezimalpunkt statt Komma
-  await page.getByRole('group', { name: 'Lingua' }).getByRole('button', { name: 'EN' }).click();
+  // angemeldet sitzt die Sprachwahl oben in der Seitenleiste, in einer Zeile mit der Suche
+  const top = page.getByTestId('lang-switch').filter({ visible: true }).first();
+  expect((await top.boundingBox()).y).toBeLessThan(200);
+  await top.getByRole('button', { name: 'Lingua: Italiano' }).click();
+  await top.getByRole('menuitemradio', { name: 'English' }).click();
   await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link')).toHaveText(['Home', 'My area', 'My team', 'Goal dashboard', 'Guide']);
   await expect(page.getByTestId('comp-detail').getByRole('heading', { level: 2 })).toHaveText('Technical Expertise & Application');
   await page.goto('/wissen/gps');
@@ -228,4 +246,16 @@ test('Wissen: Glossar erklärt die Fachbegriffe im Wortlaut der bisherigen App, 
   expect(await axe(page)).toEqual([]);
   await page.getByLabel('Begriff suchen').fill('gibtesnicht');
   await expect(page.getByText('Kein Begriff gefunden.')).toBeVisible();
+});
+
+test('Dunkelmodus des Browsers: die App bleibt hell und im NW-Blau, statt umgefärbt zu werden', async ({ browser }) => {
+  const context = await browser.newContext({ baseURL: 'http://127.0.0.1:5174', colorScheme: 'dark' });
+  const page = await context.newPage();
+  await page.goto('/anmelden');
+  await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'only light');
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toMatch(/^(only light|light only)$/);
+  // Überschrift im NW-Blau (#243186), Formularfläche weiß
+  expect(await page.getByRole('heading', { level: 1 }).evaluate((el) => getComputedStyle(el).color)).toBe('rgb(36, 49, 134)');
+  expect(await page.locator('main').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)');
+  await context.close();
 });

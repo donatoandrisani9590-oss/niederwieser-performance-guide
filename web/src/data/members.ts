@@ -4,6 +4,7 @@
 import { addDoc, deleteDoc, setDoc, updateDoc, writeBatch } from '@/data/write'
 import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore'
 import { firebase } from './firebase'
+import { writeAccessLink } from './accessLinks'
 import { displayNameOf } from '@/domain/documents'
 import { reassignUpdate, type Person, shareWithManagerUpdate, trashHead, unshareManagerUpdate, emailUpdate, meetingUpdate, newAccessCode, newMemberDoc, scheduleClear, scheduleUpdate, shareUpdate } from '@/domain/memberActions'
 import type { AppraisalDoc, MemberDoc } from '@/domain/placement'
@@ -16,11 +17,18 @@ const audit = async (user: Who, entry: Record<string, unknown>) => {
 }
 
 export async function addMember(input: { name: string; position: string; email?: string }, user: Who): Promise<string> {
-  return (await addDoc(collection(firebase().db, 'teamMembers'), newMemberDoc(input, user, newAccessCode()))).id
+  const code = newAccessCode()
+  const id = (await addDoc(collection(firebase().db, 'teamMembers'), newMemberDoc(input, user, code))).id
+  await writeAccessLink(id, code, user.uid)
+  await audit(user, { action: 'member_added', target: 'teamMembers/' + id, employeeId: id, memberName: input.name })
+  return id
 }
 export const setSchedule = (m: MemberDoc, date: Date, user: Who) => updateDoc(member(m.id), scheduleUpdate(date, displayNameOf(user)))
 export const clearSchedule = (m: MemberDoc) => updateDoc(member(m.id), scheduleClear())
-export const setMeeting = (m: MemberDoc, kind: 'review' | 'goal', value: boolean, year: string, user: Who) => updateDoc(member(m.id), meetingUpdate(m, kind, value, year, displayNameOf(user)))
+export async function setMeeting(m: MemberDoc, kind: 'review' | 'goal', value: boolean, year: string, user: Who) {
+  await updateDoc(member(m.id), meetingUpdate(m, kind, value, year, displayNameOf(user)))
+  await audit(user, { action: value ? 'meeting_done' : 'meeting_undone', target: 'teamMembers/' + m.id, employeeId: m.id, memberName: String(m.name || ''), meetingKind: kind, year })
+}
 export async function saveMemberEmail(m: MemberDoc, email: string, user: Who) {
   await updateDoc(member(m.id), emailUpdate(email, user.email || ''))
   await audit(user, { action: 'member_email_added', target: 'teamMembers/' + m.id })
@@ -48,18 +56,20 @@ export async function removeMember(m: MemberDoc, user: Who): Promise<{ count: nu
   const { db } = firebase()
   const snap = await getDoc(member(m.id))
   if (!snap.exists()) throw new Error('Mitarbeiter-Eintrag nicht gefunden')
-  // dieselbe Auswahl wie bisher: die eigenen Unterlagen zu dieser Person
-  const docs = (await getDocs(query(collection(db, 'teamAppraisals'), where('userId', '==', user.uid), where('employeeId', '==', m.id)))).docs
+  // Alle Unterlagen der Person, auch die einer früheren Führungskraft (nach einer neuen Zuordnung tragen sie weiter
+  // deren Kennung). Sonst blieben sie ohne Mitarbeiter-Eintrag liegen, obwohl der Dialog den Papierkorb zusagt.
+  const docs = (await getDocs(query(collection(db, 'teamAppraisals'), where('employeeId', '==', m.id)))).docs
   const trash = doc(collection(db, 'trash'))
   await setDoc(trash, trashHead(m.id, snap.data(), docs.length, user))
   for (const d of docs) await setDoc(doc(db, 'trash', trash.id, 'items', d.id), { data: d.data() })
   await updateDoc(trash, { status: 'complete' })
   await audit(user, { action: 'member_trashed', target: 'trash/' + trash.id, employeeId: m.id, count: docs.length })
-  // erst jetzt löschen
-  await deleteDoc(member(m.id))
+  // erst jetzt löschen: zuerst die Unterlagen, dann den Eintrag (die strengeren Regeln prüfen das Löschen einer
+  // Unterlage am Mitarbeiter-Eintrag; er muss dabei noch da sein)
   const batch = writeBatch(db)
   docs.forEach((d) => batch.delete(d.ref))
   await batch.commit()
+  await deleteDoc(member(m.id))
   return { count: docs.length }
 }
 

@@ -10,6 +10,7 @@ import { checkPdfFile, pdfPeriod, type PdfKind } from '@/domain/pdf'
 import { nameKey } from '@/domain/myArea'
 import type { AppraisalDoc, MemberStatus } from '@/domain/placement'
 import { useTexts } from '@/i18n'
+import { openOutlookDraft } from '@/features/common/outlook'
 import { Button } from '@/ui/components/Button'
 import { Menu, type MenuItem } from '@/ui/components/Menu'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
@@ -102,7 +103,8 @@ export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatu
       : { label: a.share, icon: 'eye', separatorBefore: true, disabled: !ready || !String(m.email || '').trim(), title: !ready ? a.shareNeedsDone : !String(m.email || '').trim() ? a.shareNeedsEmail(name) : undefined, onSelect: () => setDialog('share') })
   }
 
-  items.push({ label: t.progress.open, icon: 'sliders', separatorBefore: true, onSelect: () => router.push(`/team/zwischenstand?m=${encodeURIComponent(m.id)}`) })
+  items.push({ label: t.file.title, icon: 'file-text', separatorBefore: true, onSelect: () => router.push(`/team/akte?m=${encodeURIComponent(m.id)}`) })
+  items.push({ label: t.progress.open, icon: 'sliders', onSelect: () => router.push(`/team/zwischenstand?m=${encodeURIComponent(m.id)}`) })
   items.push({ label: a.pdf, icon: 'upload', onSelect: () => setDialog('pdf') })
 
   // Mit einer zweiten Führungskraft teilen (nur die eigene Führungskraft), geteilte Person aus der Ansicht nehmen, entfernen
@@ -136,7 +138,7 @@ export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatu
 
   return (
     <>
-      <Menu items={items} trigger={<Button variant="ghost" size="sm" icon="more" iconOnly aria-label={a.menu(name)} title={a.menu(name)} />} />
+      <Menu items={items} trigger={<Button size="sm" iconRight="chevron-down" aria-label={a.menu(name)} title={a.menu(name)}>{t.team.cols.actions}</Button>} />
       {dialog === 'schedule' && (
         <Modal title={a.scheduleTitle(name)} onClose={() => setDialog(null)} busy={busy}>
           <label htmlFor={`sched-${m.id}`} className="dlg-label">{a.scheduleLabel}</label>
@@ -201,7 +203,7 @@ export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatu
             <div className="mt-4 flex flex-wrap justify-end gap-2">
               <Button icon="copy" onClick={() => navigator.clipboard.writeText(`${subject}\n\n${body}`).then(() => toast(a.inviteCopied), () => toast(a.linkFailed(link), 'info'))}>{a.inviteCopy}</Button>
               <a data-testid="invite-mailto" href={`mailto:${encodeURIComponent(mailTo).replace(/%40/g, '@')}?${q}`} className="inline-flex h-9 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink hover:border-nw-blue-25 hover:text-nw-blue">{a.inviteMailApp}</a>
-              <Button variant="primary" icon="send" onClick={() => { if (window.open(`https://outlook.office.com/mail/deeplink/compose?to=${encodeURIComponent(mailTo)}&${q}`, '_blank', 'noopener') === null) toast(a.invitePopup, 'info') }}>{a.inviteOutlook}</Button>
+              <Button variant="primary" icon="send" onClick={() => { if (!openOutlookDraft(mailTo, subject, body)) toast(a.invitePopup, 'info') }}>{a.inviteOutlook}</Button>
             </div>
           </Modal>
         )
@@ -278,6 +280,49 @@ function PdfDialog({ m, s, year, onClose }: { m: TeamMember; s: MemberStatus; ye
       {ask && (ask.file
         ? <Modal title={a.pdfReplaceTitle(label(ask.kind), pdfPeriod(s, ask.kind, year))} onClose={() => setAsk(null)} busy={busy}><p className="text-sm text-ink">{a.pdfReplaceText}</p><DialogButtons danger okLabel={a.pdfReplaceOk} okDisabled={busy} onOk={() => { const { kind, file } = ask; setAsk(null); void upload(kind, file!) }} onCancel={() => setAsk(null)} /></Modal>
         : <Modal title={a.pdfDeleteTitle(label(ask.kind), name)} onClose={() => setAsk(null)} busy={busy}><p className="text-sm text-ink">{a.pdfDeleteText}</p><DialogButtons danger okLabel={a.pdfDeleteOk} okDisabled={busy} onOk={() => remove(ask.kind)} onCancel={() => setAsk(null)} /></Modal>)}
+    </>
+  )
+}
+
+/**
+ * Sammel-Einladung zur Selbstreflexion: je Person ein fertiger Entwurf in Outlook (jede hat ihren eigenen Link,
+ * deshalb eine Nachricht je Person). Die App verschickt nichts und schreibt nichts; „geöffnet“ merkt sich nur dieses Fenster.
+ */
+export function BulkInvite({ people }: { people: TeamMember[] }) {
+  const t = useTexts()
+  const a = t.teamActions
+  const [open, setOpen] = useState(false)
+  const [done, setDone] = useState<string[]>([])
+  if (people.length === 0) return null
+  const draft = (m: TeamMember) => {
+    const link = `${window.location.origin}/s?accessCode=${encodeURIComponent(String(m.accessCode))}`
+    return { subject: a.inviteSubject, body: a.inviteBody(String(m.name || ''), link), to: String(m.email || '') }
+  }
+  const mark = (id: string) => setDone((d) => (d.includes(id) ? d : [...d, id]))
+  return (
+    <>
+      <Button icon="send" onClick={() => { setDone([]); setOpen(true) }} data-testid="bulk-invite-open">{a.bulk.open(people.length)}</Button>
+      {open && (
+        <Modal title={a.bulk.title} onClose={() => setOpen(false)} size="lg">
+          <p className="text-sm text-ink">{a.bulk.lead}</p>
+          <ul className="mt-3 divide-y divide-line rounded-lg border border-line" data-testid="bulk-invite-list">
+            {people.map((m) => {
+              const d = draft(m)
+              return (
+                <li key={m.id} data-member={m.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                  <span className="min-w-0"><span className="block text-sm font-semibold text-ink">{String(m.name || '–')}</span><span className="block truncate text-xs text-ink-60">{d.to || a.inviteNoMail}</span></span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    {done.includes(m.id) && <span className="text-xs font-medium text-ok" data-testid="bulk-opened">{a.bulk.opened}</span>}
+                    <Button size="sm" icon="copy" aria-label={a.bulk.copyFor(String(m.name || ''))} onClick={() => navigator.clipboard.writeText(`${d.subject}\n\n${d.body}`).then(() => { mark(m.id); toast(a.inviteCopied) }, () => toast(a.bulk.copyFailed, 'info'))}>{a.inviteCopy}</Button>
+                    <Button size="sm" variant="primary" icon="send" disabled={!d.to} aria-label={a.bulk.outlookFor(String(m.name || ''))} onClick={() => { if (openOutlookDraft(d.to, d.subject, d.body)) mark(m.id); else toast(a.invitePopup, 'info') }}>{a.inviteOutlook}</Button>
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+          <div className="mt-4 flex items-center justify-between gap-3"><span className="text-sm text-ink-60" role="status">{a.bulk.progress(done.length, people.length)}</span><Button onClick={() => setOpen(false)}>{t.form.close}</Button></div>
+        </Modal>
+      )}
     </>
   )
 }

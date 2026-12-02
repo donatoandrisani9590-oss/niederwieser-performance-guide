@@ -2,7 +2,7 @@
 // Zwei Wege: „member“ hängt direkt am Mitarbeiter-Eintrag (die Führungskraft sieht sie sofort),
 // „standalone“ gehört dem Konto und wird über die Adresse der Führungskraft zugeordnet.
 import { achievementToLevel, CORE_IDS, LEAD_IDS } from './gps.ts'
-import { cycleYear, currentCycleYear, docYear, type AppraisalDoc, type MemberDoc } from './placement.ts'
+import { currentCycleYear, docYear, selfCycleYear, type AppraisalDoc, type MemberDoc } from './placement.ts'
 import type { DevMeasure, Goal } from './documents.ts'
 
 export interface SelfRated { id: string; name: string; nameIt: string; nameEn: string; weight: number; rating: number; comment: string; [key: string]: unknown }
@@ -119,7 +119,7 @@ export const isSelfSubmitted = (doc: AppraisalDoc | null | undefined) => !!doc &
 /** Die Selbstreflexion des laufenden Jahres, an der weitergearbeitet wird: die zuletzt bearbeitete. */
 export function currentSelfDoc(docs: AppraisalDoc[], types: string[]): AppraisalDoc | null {
   const year = currentCycleYear()
-  return docs.filter((d) => types.includes(String(d.type || '')) && cycleYear(d) === year)
+  return docs.filter((d) => types.includes(String(d.type || '')) && selfCycleYear(d) === year)
     .sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')))[0] || null
 }
 

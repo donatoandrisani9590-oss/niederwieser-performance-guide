@@ -55,7 +55,7 @@ test('HR löscht ein Konto ohne Team: Anmeldung weg, Eintrag gesperrt, Protokoll
   await dialog.getByLabel(/Zur Bestätigung die Adresse eintippen/).fill(GAST.email);
   await ok.click();
   await expect(page.getByRole('status').filter({ hasText: 'Konto gelöscht' })).toBeVisible();
-  await expect(row(page, GAST).locator('[data-col="status"]')).toHaveText('Gesperrt');
+  await expect(row(page, GAST).locator('[data-col="status"]')).toContainText('Gesperrt');
 
   expect((await signIn(GAST)).ok).toBe(false); // das Anmelde-Konto gibt es nicht mehr
   expect((await signIn(USERS.managerA)).ok).toBe(true);

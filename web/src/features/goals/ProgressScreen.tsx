@@ -19,6 +19,8 @@ import { Button } from '@/ui/components/Button'
 import { EmptyState, PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { Segmented } from '@/ui/components/Tabs'
+import { YearBar } from '@/features/common/YearBar'
+import { currentCycleYear } from '@/domain/placement'
 
 // Zwischenstand je Mitarbeiter: Stand der vereinbarten Ziele unterm Jahr (Ampel, Wert, Notiz), Messgrößen und
 // der Status der Entwicklungsmaßnahmen aus der letzten Beurteilung. Geschrieben werden nur die neuen Felder
@@ -53,7 +55,7 @@ export function ProgressScreen() {
       const shared = Array.isArray(member.sharedWith) && (member.sharedWith as unknown[]).map((x) => String(x).toLowerCase()).includes(mail)
       if (!isHr && member.userId !== user.uid && !shared) return done({ status: 'denied' })
       done({ status: 'ready', member, docs: await fetchMemberDocs(member.id) })
-    }).catch(() => done({ status: 'error' }))
+    }).catch((err) => done({ status: (err as { code?: string }).code === 'permission-denied' ? 'denied' : 'error' }))
     return () => { alive = false; setState({ key: '', load: { status: 'loading' } }) }
   }, [key, m, user, isHr])
 
@@ -88,7 +90,8 @@ export function ProgressScreen() {
 
   return (
     <>
-      <PageHeader title={p.title} meta={p.lead(name)} actions={years.length > 1 ? <Segmented ariaLabel={t.team.year} value={year} onChange={setPicked} options={years.slice(0, 5).map((y) => ({ value: y, label: y }))} /> : undefined} />
+      <PageHeader title={p.title} meta={p.lead(name)} />
+      {years.length > 0 && <YearBar years={years} value={year} current={currentCycleYear()} onChange={setPicked} hint={t.yearBar.goals(year)} />}
       <Pane className="mb-5">
         <PaneHeader title={year ? p.goalsTitle(year) : p.goalsTitleNone} />
         {!goalsDoc ? <EmptyState icon="file-text" title={p.noGoals} hint={p.noGoalsHint} /> : goals.length === 0 ? <EmptyState icon="file-text" title={p.noNamedGoals} /> : (

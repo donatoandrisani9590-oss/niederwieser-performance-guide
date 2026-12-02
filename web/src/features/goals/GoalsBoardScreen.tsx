@@ -11,7 +11,8 @@ import { Chip } from '@/ui/components/Badge'
 import { EmptyState, PageHeader, Pane, PaneHeader, Skeleton, StatCard } from '@/ui/components/Layout'
 import { Button } from '@/ui/components/Button'
 import { Modal } from '@/ui/components/Modal'
-import { Segmented } from '@/ui/components/Tabs'
+import { YearBar } from '@/features/common/YearBar'
+import { currentCycleYear } from '@/domain/placement'
 
 // Ziel-Dashboard: Kennzahlen und Liste aller Zielvereinbarungen. NUR LESEN. Zugriff: HR und Eingeladene mit „Ziel-Dashboard“.
 export function GoalsBoardScreen() {
@@ -43,8 +44,8 @@ export function GoalsBoardScreen() {
 
   return (
     <>
-      <PageHeader title={b.title} meta={b.lead}
-        actions={all.years.length > 0 ? <Segmented ariaLabel={t.team.year} value={picked} onChange={setYear} options={[{ value: 'all', label: b.allYears }, ...all.years.slice(0, 4).map((y) => ({ value: y, label: y }))]} /> : undefined} />
+      <PageHeader title={b.title} meta={b.lead} />
+      {all.years.length > 0 && <YearBar years={all.years} value={picked} current={currentCycleYear()} onChange={setYear} allLabel={b.allYears} hint={picked === 'all' ? t.yearBar.allGoals : t.yearBar.goals(picked)} />}
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" data-testid="board-kpis">
         <StatCard label={b.kpi.docs} value={k.docs} />
         <StatCard label={b.kpi.completed} value={k.completed} tone="ok" />

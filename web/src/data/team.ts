@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react'
 import { collection, onSnapshot, query, where, type QuerySnapshot } from 'firebase/firestore'
 import { firebase } from './firebase'
+import { ensureAccessLinks } from './accessLinks'
 import type { AppraisalDoc, MemberDoc } from '@/domain/placement'
 
 export interface TeamMember extends MemberDoc { shared: boolean }
@@ -25,7 +26,7 @@ export function useTeam(uid: string | undefined, email: string | null | undefine
     const mail = (email || '').toLowerCase()
     const put = (patch: Partial<typeof state>) => setState((s) => ({ ...(s.key === key ? s : { key }), ...patch }))
     const stops = [
-      onSnapshot(query(collection(db, 'teamMembers'), where('userId', '==', uid)), (s) => put({ owned: rows<TeamMember>(s).map((m) => ({ ...m, shared: false })) }), () => put({ error: true })),
+      onSnapshot(query(collection(db, 'teamMembers'), where('userId', '==', uid)), (s) => { const owned = rows<TeamMember>(s).map((m) => ({ ...m, shared: false })); put({ owned }); void ensureAccessLinks(owned, uid) }, () => put({ error: true })),
       onSnapshot(query(collection(db, 'teamAppraisals'), where('userId', '==', uid)), (s) => put({ byOwner: rows<AppraisalDoc>(s) }), () => put({ error: true })),
       mail
         ? onSnapshot(query(collection(db, 'teamMembers'), where('sharedWith', 'array-contains', mail)), (s) => put({ shared: rows<TeamMember>(s).map((m) => ({ ...m, shared: true })) }), () => put({ shared: [] }))

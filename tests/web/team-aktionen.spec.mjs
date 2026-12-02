@@ -37,7 +37,7 @@ test('Mitarbeiter anlegen: erscheint sofort, mit Zugangscode und Eigentümer; di
   const anna = (await readDoc('teamMembers/tm-clara')).userId;
   expect([greta.name, greta.position, greta.email, greta.userId, greta.ownerEmail, greta.department, greta.invitedAt, greta.lastReminderAt]).toEqual(['Greta Neu', 'Planerin', 'greta.neu@niederwiesergroup.com', anna, USERS.managerA.email, '', null, null]);
   expect(greta.accessCode).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
-  await expect(row(page, id).locator('[data-col="next"]')).toHaveText('Selbstreflexion anfordern');
+  await expect(row(page, id).locator('[data-col="next"]')).toContainText('Selbstreflexion anfordern');
 
   const old = await openOldApp(browser, USERS.managerA);
   await expect(old.getByText('5 Mitarbeiter')).toBeVisible();
@@ -237,4 +237,34 @@ test('Mitarbeiter anlegen: Bei gleichem Namen (auch umgedreht) wird erst nachgef
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Trotzdem hinzufügen' }).click();
   await expect.poll(async () => (await listDocs('teamMembers')).length).toBe(before + 1);
+});
+
+test('Sammel-Einladung: je Person ein fertiger Entwurf in Outlook mit persönlichem Link; nichts wird geschrieben', async ({ page }) => {
+  const before = JSON.stringify([await listDocs('teamMembers'), await listDocs('teamAppraisals')]);
+  await openTeam(page, USERS.managerA);
+  // Nur Emil hat noch nichts begonnen (Clara abgeschickt, David im Entwurf, Frieda gehört Bernd)
+  await page.getByTestId('bulk-invite-open').click();
+  const dialog = page.getByRole('dialog', { name: 'Einladungen zur Selbstreflexion' });
+  const rows = dialog.getByTestId('bulk-invite-list').locator('li');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('Emil Probe');
+  await expect(rows.first()).toContainText('tm-emil@test.local');
+  await expect(dialog.getByRole('status')).toHaveText('0 von 1 geöffnet');
+  expect(await axe(page)).toEqual([]);
+  await page.context().route('https://outlook.office.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<title>Outlook</title>' }));
+  const popup = page.waitForEvent('popup');
+  await rows.first().getByRole('button', { name: 'In Outlook öffnen für Emil Probe' }).click();
+  const draft = new URL((await popup).url());
+  expect([draft.origin + draft.pathname, draft.searchParams.get('to'), draft.searchParams.get('subject')]).toEqual(['https://outlook.office.com/mail/deeplink/compose', 'tm-emil@test.local', 'Vorbereitung Jahresgespräch – Selbstreflexion']);
+  expect(draft.searchParams.get('body')).toContain('/s?accessCode=CODE-tm-emil');
+  await expect(rows.first().getByTestId('bulk-opened')).toHaveText('Geöffnet');
+  await expect(dialog.getByRole('status')).toHaveText('1 von 1 geöffnet');
+  await dialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
+  expect(JSON.stringify([await listDocs('teamMembers'), await listDocs('teamAppraisals')])).toBe(before);
+
+  // Bernd: Frieda hat ihre Beurteilung schon, niemand ist einzuladen, der Knopf fehlt
+  await page.getByRole('button', { name: 'Abmelden' }).click();
+  await expect(page).toHaveURL(/\/anmelden$/);
+  await openTeam(page, USERS.managerB);
+  await expect(page.getByTestId('bulk-invite-open')).toHaveCount(0);
 });

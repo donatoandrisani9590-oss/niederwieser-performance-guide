@@ -4,9 +4,11 @@ import { useUiStore } from '@/state/uiStore'
 import { isReadOnly } from '@/data/write'
 import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
+import { Drawer } from 'vaul'
 import { usePathname, useRouter } from 'next/navigation'
 import { useAuth } from '@/features/auth/auth'
 import { LangSwitch } from '@/features/common/LangSwitch'
+import { CommandSearch } from './CommandSearch'
 import { useFormGuard } from '@/features/forms/guard'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { useLang, useTexts } from '@/i18n'
@@ -48,11 +50,14 @@ export function AppShell({ children }: { children: ReactNode }) {
     window.addEventListener('offline', sync); window.addEventListener('online', sync)
     return () => { window.removeEventListener('offline', sync); window.removeEventListener('online', sync) }
   }, [])
+  // Wird das Fenster breit, gibt es die Schublade nicht mehr: schließen, sonst bliebe die Seite gesperrt
   useEffect(() => {
     if (!open) return
-    const onKey = (ev: KeyboardEvent) => { if (ev.key === 'Escape') setOpen(false) }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
+    const wide = window.matchMedia('(min-width: 1024px)')
+    const sync = () => { if (wide.matches) setOpen(false) }
+    sync()
+    wide.addEventListener('change', sync)
+    return () => wide.removeEventListener('change', sync)
   }, [open])
 
   const entries = entriesFor(t, roles, { salary, goals: goalsBoard })
@@ -85,18 +90,23 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const nav = (
+    <>
+    {/* Suche und Sprachwahl oben in einer Zeile: sofort sichtbar, ohne zusätzliche Höhe */}
+    <div className="mb-3 flex items-center gap-2"><CommandSearch /><LangSwitch /></div>
     <nav aria-label={t.nav.label} className="flex flex-col gap-0.5">
       {entries.map((e) => {
         const on = active?.href === e.href
         return (
           <Link key={e.href} href={e.href} aria-current={on ? 'page' : undefined} onClick={guard(e.href)}
-            className={`flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors duration-150 ${on ? 'bg-nw-blue-06 font-semibold text-nw-blue' : 'text-ink-60 hover:bg-nw-grey-40/60 hover:text-ink'}`}>
+            className={`relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors duration-150 ${on ? 'bg-nw-blue-06 font-semibold text-nw-blue' : 'text-ink-60 hover:bg-nw-grey-40/60 hover:text-ink'}`}>
+            {on && <span aria-hidden className="absolute left-0 top-2 h-5 w-[3px] rounded-full bg-nw-blue" />}
             <Icon name={e.icon} size={16} className="shrink-0" />
             <span className="min-w-0 flex-1 truncate">{e.label}</span>
           </Link>
         )
       })}
     </nav>
+    </>
   )
 
   const brand = (
@@ -118,8 +128,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="truncate text-xs text-ink-60">{role}</div>
         </div>
       </div>
-      <div className="mt-2 px-1"><LangSwitch /></div>
-      <button type="button" onClick={() => signOut()}
+      <button type="button" onClick={() => { setOpen(false); signOut() }}
         className="mt-2 flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-ink-60 transition-colors duration-150 hover:bg-nw-grey-40/60 hover:text-ink">
         <Icon name="log-out" size={16} className="shrink-0" />{t.nav.signOut}
       </button>
@@ -144,15 +153,20 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Icon name="layout-grid" size={18} />
         </button>
         <span className="min-w-0 flex-1 truncate text-sm font-semibold text-nw-blue">{active?.label || t.app.name}</span>
+        <CommandSearch compact />
+        <LangSwitch />
         {!IS_LIVE && <Tag tone="warn">{t.app.testData}</Tag>}{IS_LIVE && readOnly && <Tag tone="warn">{t.common.readOnly.tag}</Tag>}
       </header>
-      {open && (
-        <div className="fixed inset-0 z-30 animate-fade-in bg-ink/30 lg:hidden" onMouseDown={(ev) => { if (ev.target === ev.currentTarget) setOpen(false) }}>
-          <div role="dialog" aria-modal="true" aria-label={t.nav.label} className="h-full w-[min(300px,86%)] animate-drawer-in-left p-2">
+      {/* Menü am Handy als Schublade (Vaul): Fokus bleibt darin, die Seite dahinter ist gesperrt, Wischen nach links schließt */}
+      <Drawer.Root direction="left" open={open} onOpenChange={setOpen}>
+        <Drawer.Portal>
+          <Drawer.Overlay className="fixed inset-0 z-30 bg-ink/30 lg:hidden" />
+          <Drawer.Content aria-describedby={undefined} className="fixed inset-y-0 left-0 z-30 w-[min(300px,86%)] p-2 outline-none lg:hidden">
+            <Drawer.Title className="sr-only">{t.nav.label}</Drawer.Title>
             {side}
-          </div>
-        </div>
-      )}
+          </Drawer.Content>
+        </Drawer.Portal>
+      </Drawer.Root>
 
       {/* Desktop: Seitenleiste im Fluss */}
       <aside className="no-print sticky top-0 hidden h-screen w-[264px] shrink-0 p-3 pr-0 lg:block">{side}</aside>

@@ -4,11 +4,13 @@ export const AUDIT_ACTIONS = [
   'review_changed_by_hr', 'share_with_employee', 'unshare_with_employee', 'member_reassigned', 'member_email_added', 'member_trashed', 'member_restored',
   'appraisal_trashed', 'appraisal_restored', 'appraisal_restored_from_backup', 'trash_purged', 'user_disabled', 'user_enabled', 'user_renamed', 'user_exported', 'user_deleted',
   'password_reset_sent', 'account_created', 'account_found', 'account_invited', 'year_closed', 'year_reopened',
+  'appraisal_completed', 'appraisal_reopened', 'appraisal_changed_after_completion', 'member_added', 'meeting_done', 'meeting_undone',
 ] as const
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]
 export type AuditGroup = 'docs' | 'people' | 'accounts' | 'other'
 const GROUP: Record<AuditAction, AuditGroup> = {
   review_changed_by_hr: 'docs', share_with_employee: 'docs', unshare_with_employee: 'docs', appraisal_trashed: 'docs', appraisal_restored: 'docs', appraisal_restored_from_backup: 'docs', trash_purged: 'docs', year_closed: 'docs', year_reopened: 'docs',
+  appraisal_completed: 'docs', appraisal_reopened: 'docs', appraisal_changed_after_completion: 'docs', member_added: 'people', meeting_done: 'people', meeting_undone: 'people',
   member_reassigned: 'people', member_email_added: 'people', member_trashed: 'people', member_restored: 'people',
   user_disabled: 'accounts', user_enabled: 'accounts', user_renamed: 'accounts', user_exported: 'accounts', user_deleted: 'accounts', password_reset_sent: 'accounts', account_created: 'accounts', account_found: 'accounts', account_invited: 'accounts',
 }
@@ -19,11 +21,12 @@ const str = (v: unknown) => (v === null || v === undefined ? '' : String(v))
 export function auditRows(entries: Record<string, unknown>[]): AuditRow[] {
   return entries.map((e) => {
     const action = str(e.action), known = (AUDIT_ACTIONS as readonly string[]).includes(action)
+    const what = [str(e.docType) === 'goals' || str(e.docType) === 'goal' ? 'Zielvereinbarung' : str(e.docType) === 'review' ? 'Beurteilung' : '', str(e.meetingKind) === 'goal' ? 'Zielgespräch' : str(e.meetingKind) === 'review' ? 'Beurteilungsgespräch' : '', str(e.year)].filter(Boolean).join(' ')
     const change = e.from !== undefined || e.to !== undefined ? `${str(e.from) || '–'} → ${str(e.to) || '–'}` : e.gpsBefore !== undefined && e.gpsBefore !== null ? `GPS ${str(e.gpsBefore)} → ${str(e.gpsAfter)}` : ''
     return {
       id: str(e.id), at: str(e.at), by: str(e.by), action, known, group: known ? GROUP[action as AuditAction] : ('other' as AuditGroup),
       target: str(e.targetEmail) || str(e.memberName) || str(e.employeeName) || str(e.target) || str(e.employeeId),
-      detail: [str(e.reason), change].filter(Boolean).join(' · '),
+      detail: [what, str(e.reason), change].filter(Boolean).join(' · '),
     }
   }).sort((a, b) => b.at.localeCompare(a.at))
 }

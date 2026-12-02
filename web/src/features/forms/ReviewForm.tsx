@@ -16,7 +16,7 @@ import { LastYear } from './LastYear'
 import { SelfPeek, type PeekRating } from './SelfPeek'
 import { useAuth } from '@/features/auth/auth'
 import { formTexts } from '@/content/formTexts'
-import { saveDocument } from '@/data/documents'
+import { ChangedMeanwhile, saveDocument } from '@/data/documents'
 import { fetchMemberDocs } from '@/data/memberDocs'
 import {
   agreementGoalsAsRows, buildReviewDoc, completionCheck, reviewScores, reviewStateFrom,
@@ -106,15 +106,16 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const hrEdit = roles.includes('hr') && !!ctx.existing && ctx.existing.status === 'completed' && ctx.existing.userId !== user?.uid
   const [reasonFor, setReasonFor] = useState<DocStatus | null>(null)
   const [reason, setReason] = useState('')
-  async function save(status: DocStatus, why?: string) {
+  const [conflict, setConflict] = useState<{ status: DocStatus; why?: string; by: string; at: string } | null>(null)
+  async function save(status: DocStatus, why?: string, force = false) {
     if (locked) { useUiStore.getState().showToast(f.locked.blocked(year), 'error'); return }
     if (!user) return
-    setAsk(null)
+    setAsk(null); setConflict(null)
     if (hrEdit && !why && reviewContentChanged(ctx.existing!, buildReviewDoc(ctx, s, status))) { setReason(''); setReasonFor(status); return }
     setReasonFor(null)
     setSaving(true)
     try {
-      const saved = await saveDocument(buildReviewDoc(ctx, s, status, new Date(), why ? { reason: why, by: user.email || '' } : undefined), user)
+      const saved = await saveDocument(buildReviewDoc(ctx, s, status, new Date(), why ? { reason: why, by: user.email || '' } : undefined), user, { opened: ctx.existing, force, hrReason: !!why })
       if (why) void logHrChange(user, saved, why, ctx.existing)
       setDirty(false)
       if (status === 'draft') {
@@ -125,6 +126,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
         router.push('/team')
       }
     } catch (err) {
+      if (err instanceof ChangedMeanwhile) { setConflict({ status, why, by: err.by, at: new Date(err.at).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) }); return }
       const code = (err as { code?: string }).code
       useUiStore.getState().showToast(code === 'permission-denied' ? f.denied : code === 'unavailable' || (typeof navigator !== 'undefined' && navigator.onLine === false) ? f.offline : f.notSaved, 'error')
     } finally { setSaving(false) }
@@ -399,6 +401,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
           <DialogButtons okLabel={f.reason.ok} okDisabled={!cleanReason(reason)} onOk={() => save(reasonFor, cleanReason(reason)!)} onCancel={() => setReasonFor(null)} />
         </Modal>
       )}
+      {conflict && <Confirm danger title={f.conflict.title} text={f.conflict.text(conflict.by, conflict.at)} okLabel={f.conflict.ok} cancelLabel={f.conflict.cancel} onOk={() => save(conflict.status, conflict.why, true)} onCancel={() => setConflict(null)} />}
       {ask === 'replace' && <Confirm title={r.take.replaceTitle} text={r.take.replaceText} okLabel={r.take.replaceOk} onOk={takeGoals} onCancel={() => setAsk(null)} />}
     </>
   )

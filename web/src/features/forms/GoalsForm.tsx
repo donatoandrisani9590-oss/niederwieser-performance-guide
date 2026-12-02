@@ -7,7 +7,7 @@ import { devGoalsFromMeasures, latestReview, measuresOf, type DevMeasure } from 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/features/auth/auth'
-import { saveDocument } from '@/data/documents'
+import { ChangedMeanwhile, saveDocument } from '@/data/documents'
 import { buildGoalsDoc, completionCheck, goalsStateFrom, type DevGoal, type DocStatus, type FormContext, type GoalsState } from '@/domain/documents'
 import { docYear } from '@/domain/placement'
 import { locale, useTexts } from '@/i18n'
@@ -50,13 +50,14 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const check = completionCheck('goals', s.goals, s.devGoals)
 
   const locked = !canWriteYear(year, useClosedYears(user?.uid).years, roles.includes('hr'))
-  async function save(status: DocStatus) {
+  const [conflict, setConflict] = useState<{ status: DocStatus; by: string; at: string } | null>(null)
+  async function save(status: DocStatus, force = false) {
     if (locked) { useUiStore.getState().showToast(f.locked.blocked(year), 'error'); return }
     if (!user) return
-    setAsk(null)
+    setAsk(null); setConflict(null)
     setSaving(true)
     try {
-      const saved = await saveDocument(buildGoalsDoc(ctx, s, status), user)
+      const saved = await saveDocument(buildGoalsDoc(ctx, s, status), user, { opened: ctx.existing, force })
       setDirty(false)
       if (status === 'draft') {
         setCtx({ ...ctx, appraisalId: saved.id, existing: saved })
@@ -66,6 +67,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
         router.push('/team')
       }
     } catch (err) {
+      if (err instanceof ChangedMeanwhile) { setConflict({ status, by: err.by, at: new Date(err.at).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) }); return }
       const code = (err as { code?: string }).code
       useUiStore.getState().showToast(code === 'permission-denied' ? f.denied : code === 'unavailable' || (typeof navigator !== 'undefined' && navigator.onLine === false) ? f.offline : f.notSaved, 'error')
     } finally { setSaving(false) }
@@ -132,6 +134,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
 
       {ask === 'blocked' && <Confirm title={f.check.blockedTitle} text={f.check.blockedText(check.blockedTotal ?? 0)} note={f.check.blockedNote} okLabel={f.check.understood} cancelLabel={f.check.keep} onOk={() => setAsk(null)} onCancel={() => setAsk(null)} />}
       {ask === 'complete' && (() => { const gaps = gapTexts(check, f.check); return <Confirm title={f.check.title(f.goalsName)} text={gaps.length ? f.check.open : undefined} items={gaps} okLabel={gaps.length ? f.check.anyway : f.complete} cancelLabel={f.check.keep} onOk={() => save('completed')} onCancel={() => setAsk(null)} /> })()}
+      {conflict && <Confirm danger title={f.conflict.title} text={f.conflict.text(conflict.by, conflict.at)} okLabel={f.conflict.ok} cancelLabel={f.conflict.cancel} onOk={() => save(conflict.status, true)} onCancel={() => setConflict(null)} />}
       {ask === 'reopen' && <Confirm danger title={f.reopen.title} text={f.reopen.text} okLabel={f.reopen.ok} onOk={() => save('draft')} onCancel={() => setAsk(null)} />}
       {ask === 'leave' && <Confirm danger title={f.leave.title} text={f.leave.text} okLabel={f.leave.ok} cancelLabel={f.leave.keep} onOk={() => { setDirty(false); router.push('/team') }} onCancel={() => setAsk(null)} />}
     </>

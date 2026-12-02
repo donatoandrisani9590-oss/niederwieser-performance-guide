@@ -18,6 +18,7 @@ import { Tag } from '@/ui/components/Badge'
 import { Skeleton } from '@/ui/components/Layout'
 import { VerifyGate } from '@/features/auth/VerifyGate'
 import { activeEntry, crumbs, entriesFor, pageTitles } from './nav'
+import { TourLayer, TourReplay } from '@/features/tour/Tour'
 
 // Hülle der App: Seitenleiste (Marke · Navigation · Konto), Wegweiser, Inhalt.
 // Am Handy eine schmale Kopfzeile, das Menü öffnet als Schublade.
@@ -93,7 +94,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <>
     {/* Suche und Sprachwahl oben in einer Zeile: sofort sichtbar, ohne zusätzliche Höhe */}
     <div className="mb-3 flex items-center gap-2"><CommandSearch /><LangSwitch /></div>
-    <nav aria-label={t.nav.label} className="flex flex-col gap-0.5">
+    <nav aria-label={t.nav.label} data-tour="nav" className="flex flex-col gap-0.5">
       {entries.map((e) => {
         const on = active?.href === e.href
         return (
@@ -128,8 +129,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="truncate text-xs text-ink-60">{role}</div>
         </div>
       </div>
+      <TourReplay pathname={pathname} onStart={() => setOpen(false)} />
       <button type="button" onClick={() => { setOpen(false); signOut() }}
-        className="mt-2 flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-ink-60 transition-colors duration-150 hover:bg-nw-grey-40/60 hover:text-ink">
+        className="mt-0.5 flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-ink-60 transition-colors duration-150 hover:bg-nw-grey-40/60 hover:text-ink">
         <Icon name="log-out" size={16} className="shrink-0" />{t.nav.signOut}
       </button>
     </div>
@@ -190,6 +192,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {children}
         </div>
       </main>
+      <TourLayer pathname={pathname} role={roles[0]} />
       {leaveTo && (
         <Modal title={t.form.leave.title} onClose={() => setLeaveTo(null)}>
           <p className="text-sm text-ink">{t.form.leave.text}</p>

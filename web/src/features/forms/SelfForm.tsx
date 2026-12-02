@@ -110,7 +110,8 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
     // eslint-disable-next-line react-hooks/exhaustive-deps -- der Zeitgeber liest den Stand über latest
   }, [])
 
-  const saveDraft = async () => { if (await write('draft')) toast(sf.savedDraft(clock())) }
+  const [draftInfo, setDraftInfo] = useState(false)
+  const saveDraft = async () => { if (await write('draft')) { toast(sf.savedDraft(clock())); setDraftInfo(true) } }
   const trySubmit = () => {
     if (!String(s.formData.employee || '').trim()) return toast(sf.nameMissing, 'error')
     if (ctx.mode === 'standalone' && !isCompanyEmail(String(s.formData.managerEmail || '').trim())) return toast(sf.managerMissing, 'error')
@@ -316,6 +317,16 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
         </div>
       </div>
 
+      {draftInfo && (
+        <Modal title={f.draftInfo.title} onClose={() => setDraftInfo(false)}>
+          <div data-testid="draft-info">
+            <p className="text-sm text-ink">{f.draftInfo.self}</p>
+            <p className="mt-2 text-sm text-ink-60">{f.draftInfo.selfHow}</p>
+            <p className="mt-2 text-sm text-ink-60">{receivers}</p>
+            <div className="mt-5 flex justify-end"><Button variant="primary" onClick={() => setDraftInfo(false)}>{f.draftInfo.ok}</Button></div>
+          </div>
+        </Modal>
+      )}
       {ask === 'submit' && <Confirm title={sf.check.title} text={openList.length ? sf.check.empty : sf.check.visible} items={openList} note={receivers} okLabel={sf.check.ok} cancelLabel={sf.check.keep} onOk={submit} onCancel={() => setAsk(null)} />}
       {ask === 'leave' && <Confirm danger title={f.leave.title} text={f.leave.text} okLabel={f.leave.ok} cancelLabel={f.leave.keep} onOk={() => { setDirty(false); router.push('/ich') }} onCancel={() => setAsk(null)} />}
       {ask === 'take' && (

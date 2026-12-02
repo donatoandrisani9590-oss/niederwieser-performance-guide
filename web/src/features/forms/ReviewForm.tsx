@@ -32,6 +32,7 @@ import { PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
 import { useUiStore } from '@/state/uiStore'
 import { AuthorNote, Confirm, Field, FormBar, FormNotice, GoalsEditor, LevelPicker, Section, StatusChip, gapTexts, useDirtyGuard, StepFlow } from './parts'
 import { useFormContext } from './useFormContext'
+import { isSelfSubmitted } from '@/domain/selfDoc'
 import { changedKeys, contributors, nextAuthors, type FieldAuthors } from '@/domain/authors'
 import { loadAuthors, saveAuthors } from '@/data/authors'
 
@@ -52,7 +53,9 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
   const [ask, setAsk] = useState<null | 'blocked' | 'complete' | 'reopen' | 'leave' | 'replace'>(null)
-  const [linked, setLinked] = useState<{ agreement?: AppraisalDoc; self?: AppraisalDoc; prev?: AppraisalDoc } | null>(null)
+  // self: nur die abgeschickte Selbstreflexion (ein Entwurf bleibt verborgen); selfDraft: nur für den Hinweis, dass es einen Entwurf gibt
+  const [linked, setLinked] = useState<{ agreement?: AppraisalDoc; self?: AppraisalDoc; selfDraft?: AppraisalDoc; prev?: AppraisalDoc } | null>(null)
+  const [draftInfo, setDraftInfo] = useState(false)
   const [showPrev, setShowPrev] = useState(true)
   const [peek, setPeek] = useState(false)
   const [taken, setTaken] = useState(false)
@@ -78,7 +81,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     fetchMemberDocs(initial.employee.id).then((docs) => {
       if (!alive) return
       const st = memberStatus(initial.employee, year, docs)
-      setLinked({ agreement: st.goalsForReview, self: st.selfDigital, prev: [memberStatus(initial.employee, String(Number(year) - 1), docs).reviewDigital].find((d) => d?.status === 'completed') })
+      const hideDraft = !!st.selfDigital && !isSelfSubmitted(st.selfDigital) && !roles.includes('hr')
+      setLinked({ agreement: st.goalsForReview, self: hideDraft ? undefined : st.selfDigital, selfDraft: hideDraft ? st.selfDigital : undefined, prev: [memberStatus(initial.employee, String(Number(year) - 1), docs).reviewDigital].find((d) => d?.status === 'completed') })
       // Ziele der Vereinbarung einmalig vorbelegen: bei einer neuen Beurteilung und bei einem Entwurf, in dem noch kein
       // einziges Ziel steht (zum Beispiel vor der Zielvereinbarung begonnen). Stehen schon Ziele im Bogen oder ist die
       // Beurteilung abgeschlossen, wird nichts verändert; dann bleibt der Knopf „Ziele übernehmen“.
@@ -91,7 +95,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       if (ex) setDirty(true) // im vorhandenen Entwurf zählen die übernommenen Ziele als ungespeicherte Änderung
     }).catch(() => { if (alive) setLinked({}) })
     return () => { alive = false }
-  }, [initial.employee, initial.existing, year])
+  }, [initial.employee, initial.existing, year, roles])
 
   const change = (patch: Partial<ReviewState>) => { setS((old) => ({ ...old, ...patch })); setDirty(true) }
   const fd = (patch: Partial<ReviewState['formData']>) => change({ formData: { ...s.formData, ...patch } })
@@ -140,6 +144,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       if (status === 'draft') {
         setCtx({ ...ctx, appraisalId: saved.id, existing: saved })
         useUiStore.getState().showToast(f.savedDraft(f.reviewName, who, new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })), 'success')
+        setDraftInfo(true)
       } else {
         useUiStore.getState().showToast(f.completed(f.reviewName, who), 'success')
         router.push('/team')
@@ -270,7 +275,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
             {linked && (
               <p className="mt-3 flex items-start gap-2 text-sm text-ink-60" data-testid="self-note">
                 <Icon name="info" size={16} className="mt-0.5 shrink-0" />
-                {!linked.self ? r.self.none : linked.self.status === 'draft' ? r.self.draft(day(linked.self.updatedAt || linked.self.createdAt)) : r.self.has(day(linked.self.submittedAt || linked.self.updatedAt || linked.self.createdAt))}
+                {linked.selfDraft ? r.self.draft(day(linked.selfDraft.updatedAt || linked.selfDraft.createdAt)) : !linked.self ? r.self.none : linked.self.status === 'draft' ? r.self.draft(day(linked.self.updatedAt || linked.self.createdAt)) : r.self.has(day(linked.self.submittedAt || linked.self.updatedAt || linked.self.createdAt))}
               </p>
             )}
           </Section>
@@ -443,6 +448,15 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
         </Modal>
       )}
       {conflict && <Confirm danger title={f.conflict.title} text={f.conflict.text(conflict.by, conflict.at)} okLabel={f.conflict.ok} cancelLabel={f.conflict.cancel} onOk={() => save(conflict.status, conflict.why, true)} onCancel={() => setConflict(null)} />}
+      {draftInfo && (
+        <Modal title={f.draftInfo.title} onClose={() => setDraftInfo(false)}>
+          <div data-testid="draft-info">
+            <p className="text-sm text-ink">{f.draftInfo.review(who)}</p>
+            <p className="mt-2 text-sm text-ink-60">{f.draftInfo.reviewHow}</p>
+            <div className="mt-5 flex justify-end"><Button variant="primary" onClick={() => setDraftInfo(false)}>{f.draftInfo.ok}</Button></div>
+          </div>
+        </Modal>
+      )}
       {ask === 'replace' && <Confirm title={r.take.replaceTitle} text={r.take.replaceText} okLabel={r.take.replaceOk} onOk={takeGoals} onCancel={() => setAsk(null)} />}
     </>
   )

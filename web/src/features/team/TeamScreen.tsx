@@ -1,6 +1,7 @@
 'use client'
 import { useState, type ReactNode } from 'react'
 import Link from 'next/link'
+import { isSelfSubmitted } from '@/domain/selfDoc'
 import { Icon } from '@/ui/components/Icon'
 import { useAuth } from '@/features/auth/auth'
 import { useTeam, type TeamMember } from '@/data/team'
@@ -92,9 +93,10 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
       )
       : <span className={step === 'done' ? 'text-ok' : 'text-ink'}>{next}</span>
   // Selbstreflexion: die digitale Fassung lässt sich lesen
-  const selfCell: ReactNode = s.selfDigital
+  // (ein Entwurf bleibt verborgen, bis der Mitarbeiter abschickt)
+  const selfCell: ReactNode = s.selfDigital && isSelfSubmitted(s.selfDigital)
     ? <Link href={`/team/selbst?m=${encodeURIComponent(m.id)}&jahr=${year}`} aria-label={`${t.cols.self}: ${m.name || ''} – ${t.act.read}`} className={linkCls}><DocChip doc={s.selfDigital} done={t.state.selfDone} t={t} /><Act label={t.act.read} /></Link>
-    : <DocChip doc={s.self} done={t.state.selfDone} t={t} />
+    : <span title={s.selfDigital ? t.selfDraftHidden : undefined}><DocChip doc={s.self} done={t.state.selfDone} t={t} /></span>
   return { name, self: selfCell, review, meeting: <MeetingChip s={s} t={t} />, goals: goalsCell, next: nextEl, actions: <RowActions m={m} s={s} year={year} docs={docs} /> }
 }
 

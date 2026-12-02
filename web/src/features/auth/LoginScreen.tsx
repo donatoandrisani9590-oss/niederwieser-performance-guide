@@ -19,12 +19,11 @@ export function LoginScreen() {
 
   return (
     <div className="grid min-h-screen lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <section className="relative flex flex-col justify-between gap-10 overflow-hidden bg-gradient-to-br from-nw-blue to-nw-blue-90 px-8 py-8 text-white lg:px-12 lg:py-12">
-        {/* ruhige Tiefe: zwei große Kreise in Markenblau, rein dekorativ */}
-        <span aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-white/5" />
-        <span aria-hidden className="pointer-events-none absolute -bottom-32 -left-20 h-96 w-96 rounded-full bg-white/5" />
-        <div className="relative flex items-center gap-3">
-          <span className="text-lg font-semibold tracking-[-.012em]">{t.app.company}</span>
+      <section className="relative flex flex-col justify-between gap-10 overflow-hidden bg-nw-blue px-8 py-8 text-white lg:px-12 lg:py-12">
+        <div className="relative flex flex-wrap items-center gap-3">
+          {/* Logo für dunklen Grund: Schriftzug weiß, Zusatz im Marken-Grün */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/nw-logo-weiss.svg" alt={t.app.company} width={196} height={65} className="-ml-4 h-auto w-[196px]" data-testid="login-logo" />
           <span aria-hidden className="h-4 w-px bg-white/30" />
           <span className="text-sm text-white/80">{t.app.name}</span>
           {!IS_LIVE && <Tag tone="warn">{t.app.testData}</Tag>}

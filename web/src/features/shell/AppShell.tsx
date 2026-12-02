@@ -9,7 +9,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useAuth } from '@/features/auth/auth'
 import { LangSwitch } from '@/features/common/LangSwitch'
 import { CommandSearch } from './CommandSearch'
-import { useFormGuard } from '@/features/forms/guard'
+import { SIGN_OUT, useFormGuard } from '@/features/forms/guard'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { useLang, useTexts } from '@/i18n'
 import { IS_LIVE } from '@/data/firebase'
@@ -32,7 +32,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
   // Ungespeicherter Bogen: vor dem Wechsel über das Menü oder den Wegweiser nachfragen
   const dirty = useFormGuard((g) => g.dirty)
-  const [leaveTo, setLeaveTo] = useState<string | null>(null)
+  const leaveTo = useFormGuard((g) => g.leaveTo)
+  const setLeaveTo = useFormGuard((g) => g.askLeave)
   const guard = (href: string) => (ev: { preventDefault: () => void }) => { setOpen(false); if (dirty && href !== pathname) { ev.preventDefault(); setLeaveTo(href) } }
 
   useEffect(() => { if (user === null) router.replace('/anmelden') }, [user, router])
@@ -111,7 +112,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   )
 
   const brand = (
-    <Link href="/" aria-label={`${t.app.company} – ${t.nav.start}`} className="block rounded-lg px-1 py-1">
+    <Link href="/" aria-label={`${t.app.company} – ${t.nav.start}`} onClick={guard('/')} className="block rounded-lg px-1 py-1">
       {/* eslint-disable-next-line @next/next/no-img-element -- SVG-Wortmarke, keine Bildoptimierung nötig */}
       <img src="/nw-logo.svg" alt={t.app.company} width={196} height={46} className="h-auto w-[196px] max-w-full" />
       <span className="mt-1 flex items-center gap-2 pl-0.5 text-sm font-semibold text-nw-blue">
@@ -130,7 +131,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </div>
       <TourReplay pathname={pathname} onStart={() => setOpen(false)} />
-      <button type="button" onClick={() => { setOpen(false); signOut() }}
+      <button type="button" onClick={() => { setOpen(false); if (dirty) setLeaveTo(SIGN_OUT); else signOut() }}
         className="mt-0.5 flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-ink-60 transition-colors duration-150 hover:bg-nw-grey-40/60 hover:text-ink">
         <Icon name="log-out" size={16} className="shrink-0" />{t.nav.signOut}
       </button>
@@ -197,7 +198,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Modal title={t.form.leave.title} onClose={() => setLeaveTo(null)}>
           <p className="text-sm text-ink">{t.form.leave.text}</p>
           <DialogButtons danger okLabel={t.form.leave.ok} cancelLabel={t.form.leave.keep} okDisabled={false} onCancel={() => setLeaveTo(null)}
-            onOk={() => { const to = leaveTo; setLeaveTo(null); useFormGuard.getState().setDirty(false); router.push(to) }} />
+            onOk={() => { const to = leaveTo; setLeaveTo(null); useFormGuard.getState().setDirty(false); if (to === SIGN_OUT) signOut(); else router.push(to) }} />
         </Modal>
       )}
     </div>

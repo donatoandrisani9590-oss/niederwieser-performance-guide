@@ -55,3 +55,16 @@ test('Bestehendes Konto mit unbestätigter Adresse arbeitet weiter (keine Sperrs
   await login(page, alt);
   await expect(page.getByTestId('verify-gate')).toHaveCount(0);
 });
+
+test('Anmeldeseite: offizielles Logo oben links, Fläche in Niederwieser-Blau ohne Verlauf', async ({ page }) => {
+  await page.goto('/anmelden');
+  const logo = page.getByTestId('login-logo');
+  await expect(logo).toBeVisible();
+  await expect(logo).toHaveAttribute('src', '/nw-logo-weiss.svg');
+  expect(await logo.evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true);
+  const box = await logo.boundingBox();
+  expect(box.x).toBeLessThan(120);
+  expect(box.y).toBeLessThan(120);
+  const panel = await logo.evaluate((img) => { const s = getComputedStyle(img.closest('section')); return [s.backgroundColor, s.backgroundImage]; });
+  expect(panel).toEqual(['rgb(36, 49, 134)', 'none']);
+});

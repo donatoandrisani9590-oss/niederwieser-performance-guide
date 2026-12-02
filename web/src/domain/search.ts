@@ -30,11 +30,17 @@ function near(a: string, b: string, max: number): boolean {
 }
 
 /** Rang eines Suchworts in einem Eintrag: 0 Beginn der Bezeichnung … 5 Tippfehler; -1 kein Treffer. */
-function tokenRank(token: string, label: string, labelWords: string[], extra: string, keyWords: string[], first: boolean): number {
+function tokenRank(token: string, label: string, labelWords: string[], extra: string, keyWords: string[], first: boolean, initials: string): number {
   if (first && label.startsWith(token)) return 0
   if (labelWords.some((w) => w.startsWith(token))) return 1
+  // Anfangsbuchstaben einer Person („cb“ findet Clara Beispiel)
+  if (initials && token.length >= 2 && initials.startsWith(token)) return 1.5
   if (label.includes(token)) return 2
+  // Wortform: die Eingabe ist länger als das Wort („beurteilungen“ findet „Beurteilung“)
+  const form = (w: string) => w.length >= 5 && token.length > w.length && token.length - w.length <= 3 && token.startsWith(w)
+  if (labelWords.some(form)) return 2.5
   if (extra.includes(token)) return 3
+  if (keyWords.some(form)) return 3.5
   // Zahlen (Jahre) müssen genau stimmen
   const max = /[0-9]/.test(token) ? 0 : token.length >= 8 ? 2 : token.length >= 5 ? 1 : 0
   if (max === 0) return -1
@@ -45,32 +51,74 @@ function tokenRank(token: string, label: string, labelWords: string[], extra: st
   return keyWords.some(close) ? 5 : -1
 }
 
+// Füllwörter zählen nicht („beurteilung von clara“, „obiettivi di clara“, „review for clara“)
+const STOP = new Set(['der', 'die', 'das', 'den', 'dem', 'des', 'von', 'vom', 'fur', 'und', 'mit', 'zu', 'zur', 'zum', 'im', 'in', 'di', 'del', 'della', 'dei', 'per', 'il', 'la', 'lo', 'con', 'of', 'the', 'for', 'and', 'to'])
+const ORDER: Record<SearchKind, number> = { page: 0, person: 1, action: 2, term: 3 }
+
+/** Ein Eintrag, einmal für die Suche aufbereitet (Kleinschreibung, Wörter, Anfangsbuchstaben). */
+export interface Prepared { i: SearchItem; n: number; label: string; extra: string; lw: string[]; ew: string[]; ini: string }
+/** Bereitet die Liste einmal auf; danach kostet jeder Tastendruck nur noch den Vergleich. */
+export function prepare(items: SearchItem[]): Prepared[] {
+  return items.map((i, n) => {
+    const lw = words(i.label)
+    return { i, n, label: norm(i.label), extra: norm(`${i.hint} ${i.keywords || ''}`), lw, ew: words(i.keywords || ''), ini: i.kind === 'person' && lw.length > 1 ? lw.map((w) => w[0]).join('') : '' }
+  })
+}
+
 /**
- * Jedes Suchwort muss treffen (Bezeichnung, Zusatz oder Suchwörter). Reihenfolge: Summe der Ränge
- * (Beginn der Bezeichnung, Beginn eines Wortes, irgendwo in der Bezeichnung, im Zusatz, Tippfehler),
- * dann Seiten vor Personen vor Unterlagen vor Begriffen, dann nach Alphabet. Ohne Eingabe: nur die Seiten.
+ * Alle Treffer, bester zuerst. Jedes Suchwort muss treffen (Bezeichnung, Zusatz oder Suchwörter); Füllwörter zählen nicht.
+ * Reihenfolge: Summe der Ränge (Beginn der Bezeichnung, Beginn eines Wortes, Anfangsbuchstaben, irgendwo in der
+ * Bezeichnung, Wortform, im Zusatz, Tippfehler), dann Seiten vor Personen vor Unterlagen vor Begriffen, dann nach Alphabet.
  */
-export function searchItems(items: SearchItem[], query: string, max = 8): SearchItem[] {
+export function rankAll(prep: Prepared[], query: string): SearchItem[] {
   const q = norm(query.trim())
-  const order: Record<SearchKind, number> = { page: 0, person: 1, action: 2, term: 3 }
-  if (!q) return items.filter((i) => i.kind === 'page').slice(0, max)
-  const tokens = q.split(/\s+/).filter(Boolean)
-  const rank = (i: SearchItem) => {
-    const label = norm(i.label), extra = norm(`${i.hint} ${i.keywords || ''}`)
-    const lw = words(i.label), ew = words(i.keywords || '')
+  if (!q) return []
+  const all = q.split(/\s+/).filter(Boolean)
+  const kept = all.filter((tok) => !STOP.has(tok))
+  const tokens = kept.length ? kept : all
+  const rank = (p: Prepared) => {
     // die ganze Eingabe am Beginn der Bezeichnung schlägt alles
-    if (label.startsWith(q)) return 0
+    if (p.label.startsWith(q)) return 0
     let sum = 0
     for (let k = 0; k < tokens.length; k++) {
-      const r = tokenRank(tokens[k], label, lw, extra, ew, k === 0)
+      const r = tokenRank(tokens[k], p.label, p.lw, p.extra, p.ew, k === 0, p.ini)
       if (r < 0) return -1
       sum += r
     }
     return tokens.length > 1 ? sum + 0.5 : sum
   }
   // Unterlagen bleiben in der gelieferten Reihenfolge (je Person das neueste Jahr zuerst), alles andere nach Alphabet
-  return items.map((i, n) => ({ i, n, r: rank(i) })).filter((x) => x.r >= 0)
-    .sort((a, b) => a.r - b.r || order[a.i.kind] - order[b.i.kind] || (a.i.kind === 'action' ? a.n - b.n : a.i.label.localeCompare(b.i.label, 'de'))).slice(0, max).map((x) => x.i)
+  return prep.map((p) => ({ p, r: rank(p) })).filter((x) => x.r >= 0)
+    .sort((a, b) => a.r - b.r || ORDER[a.p.i.kind] - ORDER[b.p.i.kind] || (a.p.i.kind === 'action' ? a.p.n - b.p.n : a.p.i.label.localeCompare(b.p.i.label, 'de'))).map((x) => x.p.i)
+}
+
+/** Die besten Treffer als eine Liste. Ohne Eingabe: nur die Seiten. */
+export function searchItems(items: SearchItem[], query: string, max = 8): SearchItem[] {
+  if (!query.trim()) return items.filter((i) => i.kind === 'page').slice(0, max)
+  return rankAll(prepare(items), query).slice(0, max)
+}
+
+export interface SearchGroup { kind: SearchKind; items: SearchItem[] }
+const CAP: Record<SearchKind, number> = { page: 4, person: 5, action: 6, term: 3 }
+/**
+ * Treffer nach Art gruppiert. Die Gruppe mit dem besten Treffer steht oben, innerhalb der Gruppe bleibt die Reihenfolge.
+ * Ohne Filter je Art nur die besten (damit jede Art sichtbar bleibt), mit Filter bis zu 30 dieser Art.
+ */
+export function groupResults(ranked: SearchItem[], only: SearchKind | 'all'): SearchGroup[] {
+  const groups: SearchGroup[] = []
+  for (const item of ranked) {
+    if (only !== 'all' && item.kind !== only) continue
+    let g = groups.find((x) => x.kind === item.kind)
+    if (!g) { g = { kind: item.kind, items: [] }; groups.push(g) }
+    if (g.items.length < (only === 'all' ? CAP[item.kind] : 30)) g.items.push(item)
+  }
+  return groups
+}
+/** Zahl der Treffer je Art (für die Filter-Knöpfe). */
+export function countKinds(ranked: SearchItem[]): Record<SearchKind, number> {
+  const out: Record<SearchKind, number> = { page: 0, person: 0, action: 0, term: 0 }
+  for (const i of ranked) out[i.kind]++
+  return out
 }
 
 /** Stellen in der Bezeichnung, die ein Suchwort trifft (zum Hervorheben). Bereiche überlappen nicht. */

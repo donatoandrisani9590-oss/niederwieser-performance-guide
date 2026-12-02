@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { matchRanges, searchItems, type SearchItem } from './search.ts'
+import { countKinds, groupResults, matchRanges, prepare, rankAll, searchItems, type SearchItem } from './search.ts'
 
 const items: SearchItem[] = [
   { kind: 'page', label: 'Mein Team', hint: 'Stand je Mitarbeiter', href: '/team' },
@@ -59,4 +59,27 @@ test('Suche: Markierung auch bei ae/oe/ue; Tippfehler erst ab fünf Buchstaben u
   assert.deepEqual(searchItems(list, 'haus').map((i) => i.href), ['/t1']) // steht im Erklärtext; „Hans“ ist kein Treffer
   assert.deepEqual(searchItems(list, 'eder').map((i) => i.href), [])
   assert.deepEqual(searchItems(list, 'maire').map((i) => i.href), ['/p1'])
+})
+
+test('Suche: Füllwörter, Wortformen, Anfangsbuchstaben; Gruppen und Zählung je Art', () => {
+  const list: SearchItem[] = [
+    ...items,
+    { kind: 'action', label: 'Clara Beispiel · Beurteilung 2026', hint: 'Abgeschlossen', href: '/b', keywords: 'bewertung gps' },
+    { kind: 'action', label: 'Clara Beispiel · Zielvereinbarung 2027', hint: 'Offen', href: '/z', keywords: 'ziele goals obiettivi' },
+    { kind: 'person', label: 'Carla Bauer', hint: 'Lager', href: '/team/akte?m=4' },
+  ]
+  const h = (q: string) => searchItems(list, q, 10).map((i) => i.href)
+  assert.deepEqual(h('beurteilung von clara'), ['/b']) // „von“ zählt nicht
+  assert.deepEqual(h('review for clara'), []) // „review“ steht nirgends: kein Treffer, auch wenn „for“ wegfällt
+  assert.deepEqual(h('obiettivi di clara'), ['/z'])
+  assert.deepEqual(h('beurteilungen clara'), ['/b']) // Mehrzahl
+  assert.deepEqual(h('cb'), ['/team/akte?m=4', '/team/akte?m=1']) // Anfangsbuchstaben, nur Personen
+  assert.deepEqual(h('jt'), ['/team/akte?m=2'])
+  assert.deepEqual(h('von'), []) // ein Füllwort allein wird gesucht wie jedes Wort
+  const ranked = rankAll(prepare(list), 'clara')
+  assert.deepEqual(countKinds(ranked), { page: 0, person: 1, action: 2, term: 0 })
+  assert.deepEqual(groupResults(ranked, 'all').map((g) => [g.kind, g.items.length]), [['person', 1], ['action', 2]])
+  assert.deepEqual(groupResults(ranked, 'action').map((g) => [g.kind, g.items.length]), [['action', 2]])
+  // die Gruppe mit dem besten Treffer zuerst
+  assert.deepEqual(groupResults(rankAll(prepare(list), 'kal'), 'all').map((g) => g.kind), ['page', 'term'])
 })

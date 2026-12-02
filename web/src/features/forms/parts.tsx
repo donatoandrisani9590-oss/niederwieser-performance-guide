@@ -88,9 +88,9 @@ export function Section({ n, title, hint, children, testid }: { n: number; title
   )
 }
 
-export function Field({ label, optional, value, onChange, type = 'text', placeholder, className, inputMode, rows }: {
+export function Field({ label, optional, value, onChange, type = 'text', placeholder, className, inputMode, rows, min, max }: {
   label: string; optional?: string; value: string | number; onChange: (v: string) => void
-  type?: 'text' | 'date' | 'number'; placeholder?: string; className?: string; inputMode?: 'decimal' | 'numeric'; rows?: number
+  type?: 'text' | 'date' | 'number'; placeholder?: string; className?: string; inputMode?: 'decimal' | 'numeric'; rows?: number; min?: number; max?: number
 }) {
   const id = useId()
   return (
@@ -98,7 +98,7 @@ export function Field({ label, optional, value, onChange, type = 'text', placeho
       <label htmlFor={id} className="dlg-label">{label}{optional && <span className="ml-1 font-normal text-ink-60">{optional}</span>}</label>
       {rows
         ? <textarea id={id} rows={rows} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className="dlg-input w-full" />
-        : <input id={id} type={type} inputMode={inputMode} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className="dlg-input w-full" />}
+        : <input id={id} type={type} inputMode={inputMode} min={min} max={max} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className="dlg-input w-full" />}
     </div>
   )
 }
@@ -124,7 +124,9 @@ export function GoalsEditor({ goals, onChange, withAchievement, bonus = 0 }: { g
   const t = useTexts()
   const f = t.form.goal
   const set = (i: number, patch: Partial<Goal>) => onChange(goals.map((g, k) => (k === i ? { ...g, ...patch } : g)))
-  const num = (v: string): number | string => (v === '' ? '' : Number.isFinite(Number(v)) ? Number(v) : v)
+  // Grenzen (Entscheidung vom 02.12.2026): Gewicht 0 bis 100 %, Erreichung 0 bis 300 %. Gilt nur für neue Eingaben;
+  // gespeicherte Werte werden beim Öffnen nicht verändert.
+  const num = (v: string, max: number): number | string => (v === '' ? '' : Number.isFinite(Number(v)) ? Math.min(Math.max(Number(v), 0), max) : v)
   return (
     <>
       <ol className="space-y-3" data-testid="goal-rows">
@@ -137,8 +139,8 @@ export function GoalsEditor({ goals, onChange, withAchievement, bonus = 0 }: { g
             <div className={`grid gap-3 ${withAchievement ? 'md:grid-cols-[minmax(0,1fr)_110px_120px_70px]' : 'md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_110px]'}`}>
               <Field label={f.name} value={String(g.name ?? '')} placeholder={f.namePh} onChange={(v) => set(i, { name: v })} />
               {!withAchievement && <Field label={f.target} value={String(g.target ?? '')} placeholder={f.targetPh} onChange={(v) => set(i, { target: v })} />}
-              <Field label={f.weight} type="number" inputMode="decimal" value={g.weight ?? ''} onChange={(v) => set(i, { weight: num(v) })} />
-              {withAchievement && <Field label={t.form.achievement} type="number" inputMode="decimal" value={g.achievement ?? ''} onChange={(v) => set(i, { achievement: num(v) })} />}
+              <Field label={f.weight} type="number" inputMode="decimal" min={0} max={100} value={g.weight ?? ''} onChange={(v) => set(i, { weight: num(v, 100) })} />
+              {withAchievement && <Field label={t.form.achievement} type="number" inputMode="decimal" min={0} max={300} value={g.achievement ?? ''} onChange={(v) => set(i, { achievement: num(v, 300) })} />}
               {withAchievement && (
                 <div><div className="dlg-label">{t.gps.level}</div><div className="grid h-9 place-items-center rounded-lg bg-nw-blue-06 text-sm font-semibold tnum text-nw-blue" data-testid={`goal-level-${i}`}>{achievementToLevel(g.achievement)}</div></div>
               )}
@@ -224,13 +226,14 @@ export function StatusChip({ status }: { status: string | undefined }) {
 }
 
 /** Seite, wenn der Bogen nicht geöffnet werden kann: sagt warum und führt zurück. */
-export function FormNotice({ kind }: { kind: 'missing' | 'wrong' | 'error' }) {
-  const t = useTexts().form.wrong
+export function FormNotice({ kind }: { kind: 'missing' | 'wrong' | 'denied' | 'error' }) {
+  const all = useTexts()
+  const t = all.form.wrong
   const router = useRouter()
   return (
     <Pane>
       <div role="alert" data-testid="form-notice">
-        <EmptyState icon="alert-triangle" title={<span className="font-semibold text-ink">{t.title}</span>} hint={kind === 'wrong' ? t.text : kind === 'missing' ? t.missing : t.error}
+        <EmptyState icon="alert-triangle" title={<span className="font-semibold text-ink">{t.title}</span>} hint={kind === 'denied' ? all.progress.denied : kind === 'wrong' ? t.text : kind === 'missing' ? t.missing : t.error}
           action={<Button onClick={() => router.push('/team')}>{t.back}</Button>} />
       </div>
     </Pane>

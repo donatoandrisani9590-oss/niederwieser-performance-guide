@@ -64,7 +64,7 @@ test('HR: jede Seite hat einen Rundgang mit eigener Einleitung', async ({ page, 
   await login(page, USERS.hr);
   await expect(card(page)).toContainText('Als HR erreichst du zusätzlich', { timeout: 15000 });
   await skip(page);
-  const pages = [['/ich', 'Mein Bereich'], ['/team', 'Mein Team'], ['/team/kalibrierung', 'Kalibrierung'], ['/hr', 'HR'], ['/hr/benutzer', 'Benutzer'], ['/hr/zugaenge', 'Zugänge'], ['/hr/zuordnung', 'Zuordnung'],
+  const pages = [['/ich', 'Mein Bereich'], ['/team', 'Mein Team'], ['/team/kalibrierung', 'Kalibrierung'], ['/hr', 'HR'], ['/hr/benutzer', 'Benutzer'], ['/hr/zugaenge', 'Zugänge'], ['/hr/zuordnung', 'Berichtslinien'],
     ['/hr/papierkorb', 'Papierkorb'], ['/hr/protokoll', 'Protokoll'], ['/hr/auswertungen', 'Auswertungen'], ['/hr/sicherung', 'Sicherung'], ['/hr/versionen', 'Versionen'], ['/gehalt', 'Gehaltsrunde'], ['/ziele', 'Ziel-Dashboard'],
     ['/wissen', 'Wissen'], ['/wissen/gps', 'So entsteht dein GPS'], ['/wissen/stufen', 'Die fünf Stufen'], ['/wissen/kompetenzen', 'Kompetenzen'], ['/wissen/ablauf', 'Ablauf im Jahr'], ['/wissen/glossar', 'Glossar']];
   for (const [path, name] of pages) {

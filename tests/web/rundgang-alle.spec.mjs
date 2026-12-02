@@ -17,12 +17,12 @@ const DAVID = { id: 'tm-david', email: 'test.d.muster@niederwiesergroup.com', pa
 // [Rundgang, Adresse, Mindestzahl gezeigter Stellen nach der Einleitung]
 const KNOW = [['know', '/wissen', 0], ['gps', '/wissen/gps', 3], ['levels', '/wissen/stufen', 3], ['comp', '/wissen/kompetenzen', 2], ['cycle', '/wissen/ablauf', 1], ['glossary', '/wissen/glossar', 1]];
 const PERSON = [['review', `/team/beurteilung?m=tm-clara&jahr=${YEAR}&id=ap-clara-review`, 3], ['goals', `/team/ziele?m=tm-emil&jahr=${NEXT_YEAR}&id=ap-emil-goals-next`, 3],
-  ['selfRead', `/team/selbst?m=tm-clara&jahr=${YEAR}`, 0], ['file', '/team/akte?m=tm-clara', 2], ['progress', '/team/zwischenstand?m=tm-david', 1]];
+  ['selfRead', `/team/selbst?m=tm-clara&jahr=${YEAR}`, 0], ['file', '/team/akte?m=tm-clara', 3], ['progress', '/team/zwischenstand?m=tm-david', 1]];
 const PAGES = {
-  employee: [['start', '/', 4], ['me', '/ich', 1], ['self', '/ich/selbstreflexion', 3], ...KNOW],
-  manager: [['start', '/', 5], ['me', '/ich', 0], ['team', '/team', 4], ...PERSON, ['cal', '/team/kalibrierung', 3], ...KNOW],
-  hr: [['start', '/', 5], ['me', '/ich', 0], ['team', '/team', 0], ...PERSON, ['cal', '/team/kalibrierung', 0], ['hr', '/hr', 4], ['users', '/hr/benutzer', 1], ['access', '/hr/zugaenge', 1], ['lines', '/hr/zuordnung', 1],
-    ['trash', '/hr/papierkorb', 0], ['audit', '/hr/protokoll', 0], ['stats', '/hr/auswertungen', 1], ['backup', '/hr/sicherung', 0], ['versions', '/hr/versionen', 1], ['salary', '/gehalt', 3], ['board', '/ziele', 1], ...KNOW],
+  employee: [['start', '/', 4], ['me', '/ich', 3], ['self', '/ich/selbstreflexion', 3], ...KNOW],
+  manager: [['start', '/', 5], ['me', '/ich', 2], ['team', '/team', 4], ...PERSON, ['cal', '/team/kalibrierung', 3], ...KNOW],
+  hr: [['start', '/', 5], ['me', '/ich', 2], ['team', '/team', 0], ...PERSON, ['cal', '/team/kalibrierung', 0], ['hr', '/hr', 5], ['users', '/hr/benutzer', 1], ['access', '/hr/zugaenge', 1], ['lines', '/hr/zuordnung', 1],
+    ['trash', '/hr/papierkorb', 0], ['audit', '/hr/protokoll', 1], ['stats', '/hr/auswertungen', 2], ['backup', '/hr/sicherung', 1], ['versions', '/hr/versionen', 1], ['salary', '/gehalt', 3], ['board', '/ziele', 1], ...KNOW],
 };
 const LOG = process.env.NW_TOUR_LOG;
 const log = [];

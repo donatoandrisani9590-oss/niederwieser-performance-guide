@@ -70,7 +70,7 @@ export function BackupScreen() {
         : loading ? <div aria-busy="true"><Skeleton className="h-40 w-full" /></div>
         : (
           <>
-            <Pane className="mb-5 p-4">
+            <Pane className="mb-5 p-4" dataTour="backup-file">
               <label htmlFor="backup-file" className="dlg-label">{h.choose}</label>
               <input id="backup-file" type="file" accept="application/json,.json" className="block w-full text-sm text-ink file:mr-3 file:h-9 file:cursor-pointer file:rounded-lg file:border file:border-line file:bg-white file:px-3 file:text-sm file:font-medium file:text-ink hover:file:border-nw-blue-25"
                 onChange={(e) => { void load(e.target.files?.[0]); e.target.value = '' }} />

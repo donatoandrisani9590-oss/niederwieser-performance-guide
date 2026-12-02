@@ -40,7 +40,7 @@ export function AnalyticsScreen() {
         : loading ? <div aria-busy="true"><Skeleton className="h-64 w-full" /></div>
         : (
           <>
-            <div className="mb-4"><Segmented ariaLabel={h.tabLabel} value={tab} onChange={setTab} options={(['dist', 'bias', 'radar'] as const).map((k) => ({ value: k, label: h.tabs[k] }))} /></div>
+            <div className="mb-4" data-tour="stats-tabs"><Segmented ariaLabel={h.tabLabel} value={tab} onChange={setTab} options={(['dist', 'bias', 'radar'] as const).map((k) => ({ value: k, label: h.tabs[k] }))} /></div>
             {tab === 'dist' ? <Distribution docs={appraisals} year={year} /> : tab === 'bias' ? <Bias docs={appraisals} year={year} /> : <Radar docs={appraisals} year={year} />}
           </>
         )}

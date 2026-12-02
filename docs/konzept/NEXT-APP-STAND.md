@@ -211,6 +211,18 @@ jede Rolle.
 - Tests: `tests/web/rundgang.spec.mjs` (5). In automatisch gesteuerten Browsern startet der Rundgang nicht von selbst,
   damit er nicht über den übrigen Tests liegt; der Test schaltet ihn ein.
 - Dateien: `web/src/features/tour/` (`tours.ts`: Seiten und Stellen, `Tour.tsx`: Anzeige), Texte in `web/src/i18n`.
+- Nachprüfung am selben Tag (Frage des Auftraggebers: „funktioniert wirklich alles, in jeder Sprache?“):
+  - Neuer Test `tests/web/rundgang-alle.spec.mjs` (22): jede Seite, für Mitarbeiter, Führungskraft, HR und den
+    persönlichen Link, in Deutsch, Italienisch und Englisch, am großen Bildschirm und am Handy. Je Schritt: Der Text
+    steht wörtlich so in der gewählten Sprache, die Karte liegt ganz im Fenster und verdeckt die Stelle nicht.
+  - Behoben: Die Karte verdeckte hohe Stellen (Wissen › Kompetenzen, am Handy „Der Ablauf im Jahr“). Sie weicht jetzt
+    zur Seite aus; Stelle und Karte werden zusammen in die Mitte gerollt.
+  - Behoben: Auf 19 Seiten beschrieb der Text etwas, das die Seite so nicht zeigt (zum Beispiel ein Download auf
+    „Sicherung“, ein Zeitraum-Filter im Protokoll, „frühere Runden“ in der Gehaltsrunde). Alle Texte sind Aussage für
+    Aussage mit den Seiten abgeglichen und in allen drei Sprachen berichtigt.
+  - Stellen, die beim ersten Besuch nie zu sehen waren, sind ersetzt: Sicherung zeigt die Datei-Auswahl, das Protokoll
+    Suche und Filter, die Auswertungen die Umschaltung der drei Ansichten, die Akte die Jahre und die Berichtslinie.
+  - Grenze: Wo eine Seite noch leer ist (kein Team, leerer Papierkorb), besteht der Rundgang nur aus der Einleitung.
 
 ## Was die Prüfungen heute belegen
 

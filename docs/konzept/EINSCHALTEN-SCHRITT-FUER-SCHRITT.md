@@ -50,17 +50,22 @@ fremde Unterlagen lesen kann. Das tun erst Teil D und E.
 In der Sicherung vom 08.11.2026 ist keines der 143 Konten bestätigt. Ab Teil D zählt ein Konto nur noch mit
 bestätigter Firmen-Adresse. Wer dann nicht bestätigt ist, hat keinen Zugriff mehr.
 
-Zwei Wege:
+Zwei Wege, beide gelten:
 
 - **Jede Person selbst:** Nach der Anmeldung zeigt die App den Hinweis „Bitte bestätige einmalig deine
   E-Mail-Adresse“ → „Bestätigungs-Mail senden“ → Link in der E-Mail anklicken → „Ich habe bestätigt“.
-- **Du für alle (noch nicht gebaut):** In der Firebase-Konsole lässt sich „bestätigt“ nicht von Hand setzen. Es geht
-  nur über den Server-Teil der neuen App mit dem Dienst-Schlüssel (Teil F). Dafür baue ich auf dein Wort einen
-  HR-Knopf „Adresse bestätigen“. Das ersetzt die Prüfung, dass die Adresse wirklich der Person gehört; du bürgst
-  dann dafür.
+- **Du als HR für alle (seit 02.12.2026):** Voraussetzung ist der Dienst-Schlüssel aus Teil F. Dann:
+  1. Neue App → **HR → Benutzer**. Jede Zeile zeigt „Adresse bestätigt“ oder „Adresse nicht bestätigt“.
+  2. Die Liste durchsehen: Kennst du jedes Konto? Ein Konto, das du nicht zuordnen kannst, erst klären
+     (oder sperren), nicht bestätigen.
+  3. Oben auf **„Alle N Firmen-Adressen bestätigen“** klicken → Liste im Fenster prüfen → **„Als bestätigt
+     eintragen“**. Einzeln geht es über „Aktionen“ → „Adresse bestätigen“.
+  4. Kontrolle: Der Knopf oben verschwindet, alle Firmen-Konten zeigen „Adresse bestätigt“. Im Protokoll steht je
+     Konto ein Eintrag „E-Mail-Adresse durch HR bestätigt“.
 
-Kontrolle: Firebase-Konsole → Authentication → Nutzer. (Die Konsole zeigt den Stand nicht als eigene Spalte; in der
-neuen App sehe ich dafür in HR → Benutzer eine Spalte „Bestätigt“ vor, sobald der Server-Teil eingeschaltet ist.)
+  Damit bürgst du dafür, dass die Adresse der Person gehört. Konten ohne Firmen-Adresse lassen sich so nicht
+  bestätigen. Die Person muss sich danach einmal neu anmelden (oder bis zu einer Stunde warten), bevor die
+  Bestätigung bei ihr wirkt; spiele Teil D deshalb frühestens am nächsten Tag ein.
 
 ## Teil D: Regeln Stufe 1c (erst wenn Teil C erledigt ist)
 
@@ -84,7 +89,7 @@ Zurück: Regeln aus `tests/rules/vorschlag.rules` einfügen, Feld `requireVerifi
 
 Zurück: Regeln aus `tests/rules/vorschlag-1c.rules` einfügen.
 
-## Teil F: Dienst-Schlüssel (für „Konto löschen durch HR“ und später „Adresse bestätigen“)
+## Teil F: Dienst-Schlüssel (für „Adresse bestätigen“ und „Konto löschen durch HR“; vor Teil C erledigen)
 
 Der Schlüssel ist ein Generalschlüssel für das ganze Firebase-Projekt. Nie in den Chat, in eine E-Mail oder ins
 Repository.
@@ -99,7 +104,8 @@ Repository.
    - **Sensitive** einschalten → **Save**
 4. Reiter **Deployments** → beim obersten Eintrag mit „Production“ die drei Punkte → **Redeploy** → bestätigen.
 5. Die heruntergeladene Datei vom Rechner löschen (auch aus dem Papierkorb).
-6. Prüfen: In der neuen App als HR unter **HR → Benutzer** erscheint im Menü eines Kontos „Konto löschen“.
+6. Prüfen: In der neuen App als HR unter **HR → Benutzer** steht in jeder Zeile „Adresse bestätigt“ oder „Adresse
+   nicht bestätigt“, und im Menü eines Kontos erscheint „Konto löschen“.
 
 Geht der Schlüssel verloren oder gerät er in falsche Hände: in der Google-Cloud-Konsole unter IAM → Dienstkonten →
 Schlüssel den Schlüssel löschen und einen neuen erzeugen.

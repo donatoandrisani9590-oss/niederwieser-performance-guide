@@ -69,7 +69,7 @@ test('Konten ansehen, Namen ändern, sperren (meldet ab) und entsperren, Reset, 
   await menu(page, USERS.managerB, 'Bernd Neumann', 'Konto sperren');
   await expect(page.getByRole('dialog')).toContainText('Alle Daten bleiben unverändert erhalten');
   await page.getByRole('dialog').getByRole('button', { name: 'Konto sperren' }).click();
-  await expect(row(page, USERS.managerB).locator('[data-col="status"]')).toHaveText('Gesperrt');
+  await expect(row(page, USERS.managerB).locator('[data-col="status"]')).toContainText('Gesperrt');
   await expect.poll(async () => (await readDoc('registeredUsers/' + bernd)).disabled).toBe(true);
   now = await readDoc('registeredUsers/' + bernd);
   expect([now.disabledBy, now.fullName, now.email]).toEqual([USERS.hr.email, 'Bernd Neumann', USERS.managerB.email]);

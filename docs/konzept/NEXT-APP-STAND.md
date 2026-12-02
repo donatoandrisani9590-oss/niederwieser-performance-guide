@@ -184,6 +184,8 @@ Grenze: Das Verbergen des Entwurfs geschieht in der Oberfläche der neuen App. D
 den Entwurf weiterhin, und die Regeln lassen das Lesen technisch zu (sie können den Stand der Unterlage nicht prüfen,
 ohne die Abfragen der bisherigen App zu sperren).
 
+| HR trägt E-Mail-Adressen als bestätigt ein (Entscheidung des Auftraggebers vom 02.12.2026: „ich kann sie als HR bestätigen“): Server-Adresse `/api/konten/bestaetigen`, nur HR, nur Firmen-Adressen; einzeln oder alle offenen auf einmal. Geändert wird nur das Merkmal „bestätigt“ am Anmelde-Konto; Protokoll-Eintrag `email_confirmed_by_hr` | Anmelde-Konto (über den Server mit Dienst-Schlüssel), `auditLog` | HR |
+
 Teilen mit mehreren Führungskräften gab es schon (`sharedWith` ist eine Liste); neu ist nur, dass man es sieht.
 Regeln für `appraisalAuthors` stehen in allen vier Fassungen (`vorschlag`, `vorschlag-1c`, `vorschlag-2`, `vorschlag-2b`):
 lesen und schreiben nur die Führungskraft des Mitarbeiters, eine eingeladene Führungskraft und HR. Solange die

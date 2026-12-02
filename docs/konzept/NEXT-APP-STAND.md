@@ -266,8 +266,9 @@ jede Rolle.
 
 ## Anmeldeseite und Suche (02.12.2026)
 
-- **Anmeldeseite:** oben links steht das offizielle Logo (unverändert in seinen Farben, auf weißer Fläche). Die linke
-  Fläche ist reines NW-Blau `#243186` ohne Verlauf.
+- **Anmeldeseite:** oben links steht das Logo direkt auf der blauen Fläche (`nw-logo-weiss.svg`: Schriftzug weiß,
+  Zusatz im Marken-Grün; abgeleitet aus dem offiziellen Logo, bis eine offizielle Fassung für dunklen Grund vorliegt).
+  Die linke Fläche ist reines NW-Blau `#243186`, ohne Verlauf und ohne Schmuckkreise.
 - **Suche, nach Vergleich mit cmdk und orama** (beide nur gelesen, keine neue Abhängigkeit):
   - Treffer stehen nach Art gruppiert (Seiten, Personen, Unterlagen, Begriffe), die Gruppe mit dem besten Treffer oben.
   - Knöpfe grenzen auf eine Art ein und zeigen die Zahl der Treffer.
@@ -279,3 +280,19 @@ jede Rolle.
 - **Ungespeicherter Bogen:** Die Rückfrage kommt jetzt auch beim Sprung über die Suche, beim Klick aufs Logo und beim
   Abmelden. Offen bleiben Zurück-Taste des Browsers und abgelaufene Sitzung.
 - Daten: nichts Neues, die Suche liest nur.
+
+## Mein Konto (02.12.2026)
+
+In „Mein Bereich“ steht der Abschnitt „Mein Konto“.
+
+- **Name ändern:** schreibt den Anzeigenamen des Kontos und im eigenen Eintrag `registeredUsers/{uid}` die Felder
+  `fullName`, `fullNameChangedAt`, `fullNameChangedBy`. Das sind dieselben Felder, die HR beim Umbenennen schreibt,
+  kein neues Feld. Bestehende Unterlagen werden nicht angefasst, dort bleibt der Name, wie er gespeichert ist.
+- **Passwort ändern:** erst das bisherige Passwort, dann das neue (mindestens 6 Zeichen, zweimal). Gespeichert wird
+  es bei der Anmeldung von Firebase, nicht in der Datenbank. Wer das bisherige nicht mehr weiß, lässt sich den Link
+  zum Zurücksetzen schicken.
+- **E-Mail-Adresse:** nur Anzeige. An ihr hängt die Zuordnung der Unterlagen, deshalb ändert sie niemand selbst.
+- **Protokoll:** zwei neue Einträge `own_name_changed` (mit altem und neuem Namen) und `own_password_changed`
+  (ohne Inhalt). Schreibt die Person selbst, in `auditLog`.
+- Regeln: keine Änderung nötig. Den eigenen Konto-Eintrag darf jede Person schon heute ändern (außer den Sperrfeldern).
+- In der Leseprobe ist beides gesperrt, die Meldung sagt das.

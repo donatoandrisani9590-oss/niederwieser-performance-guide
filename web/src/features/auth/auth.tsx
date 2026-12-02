@@ -19,14 +19,17 @@ interface AuthState {
   gate: 'verify' | 'checking' | null
   lockedOut: boolean
   displayName: string
+  /** Nach einer Änderung am eigenen Konto (Name): Anzeige neu lesen */
+  refresh: () => void
   signOut: () => Promise<void>
 }
 
-const Ctx = createContext<AuthState>({ user: undefined, roles: [], salary: false, goalsBoard: false, gate: null, lockedOut: false, displayName: '', signOut: async () => {} })
+const Ctx = createContext<AuthState>({ user: undefined, roles: [], salary: false, goalsBoard: false, gate: null, lockedOut: false, displayName: '', refresh: () => {}, signOut: async () => {} })
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null | undefined>(undefined)
   const [team, setTeam] = useState<{ uid: string; count: number } | null>(null)
+  const [tick, setTick] = useState(0)
 
   // Von HR gesperrt und deshalb abgemeldet: Die Anmeldeseite sagt, warum (bis zur nächsten Anmeldung)
   const [lockedOut, setLockedOut] = useState(false)
@@ -87,8 +90,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       roles.push('employee')
     }
     const displayName = user ? (user.displayName || (user.email || '').split('@')[0]) : ''
-    return { user, roles, salary, goalsBoard, gate, lockedOut, displayName, signOut: () => fbSignOut(firebase().auth) }
-  }, [user, teamSize, salary, goalsBoard, gate, lockedOut])
+    return { user, roles, salary, goalsBoard, gate, lockedOut, displayName, refresh: () => setTick((n) => n + 1), signOut: () => fbSignOut(firebase().auth) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `tick`: der Name steht am selben Konto-Objekt
+  }, [user, teamSize, salary, goalsBoard, gate, lockedOut, tick])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

@@ -31,6 +31,7 @@ export const createUserWithEmailAndPassword = guardAsync(au.createUserWithEmailA
 export const sendEmailVerification = guardAsync(au.sendEmailVerification) as typeof au.sendEmailVerification
 export const sendPasswordResetEmail = guardAsync(au.sendPasswordResetEmail) as typeof au.sendPasswordResetEmail
 export const updateProfile = guardAsync(au.updateProfile) as typeof au.updateProfile
+export const updatePassword = guardAsync(au.updatePassword) as typeof au.updatePassword
 export const signInAnonymously = guardAsync(au.signInAnonymously) as typeof au.signInAnonymously
 // Dateispeicher
 export const uploadBytes = guardAsync(st.uploadBytes) as typeof st.uploadBytes

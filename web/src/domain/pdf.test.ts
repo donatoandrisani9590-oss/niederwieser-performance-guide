@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkPdfFile, pdfDoc, pdfDocId, pdfPeriod, pdfStoragePath } from './pdf.ts'
+import { checkPdfFile, pdfDoc, pdfDocId, pdfPeriod, pdfSource, pdfStoragePath } from './pdf.ts'
 import type { MemberStatus } from './placement.ts'
 
 test('Jahr, Kennung und Ablageort wie in der bisherigen App', () => {
@@ -20,4 +20,12 @@ test('Unterlage: dieselben Felder', () => {
     employeeId: 'm1', employeeName: 'Clara Beispiel', position: 'Einkauf', department: '', userId: 'u1', period: '2026', status: 'pdf_uploaded', uploadedBy: 'a@x', uploadedAt: iso, createdAt: iso,
   })
   assert.equal(pdfDoc('self', m, '2026', { name: 'a.pdf', size: 1 }, { url: 'https://x', storagePath: 'pdfs/u1/a.pdf' }, { uid: 'u1' }, now).storageMethod, 'firebase_storage')
+})
+
+test('Ansehen: nur PDF aus der Unterlage oder https, nie Skript oder fremder Dateityp', () => {
+  assert.deepEqual(pdfSource('data:application/pdf;base64,AAAA'), { kind: 'inline', base64: 'AAAA' })
+  assert.deepEqual(pdfSource('data:application/pdf;name=a.pdf;base64,AA\nAA'), { kind: 'inline', base64: 'AAAA' })
+  assert.deepEqual(pdfSource('https://firebasestorage.googleapis.com/v0/b/x/o/a.pdf?alt=media'), { kind: 'url', url: 'https://firebasestorage.googleapis.com/v0/b/x/o/a.pdf?alt=media' })
+  for (const bad of ['data:text/html,<script>alert(1)</script>', 'data:text/html;base64,PHNjcmlwdD4=', 'javascript:alert(1)', ' JavaScript:alert(1)', 'http://x/a.pdf', 'blob:https://x/1', 'data:application/pdf,<script>', '', null, undefined])
+    assert.equal(pdfSource(bad), null, String(bad))
 })

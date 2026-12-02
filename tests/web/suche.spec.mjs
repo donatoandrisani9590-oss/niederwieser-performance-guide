@@ -115,3 +115,69 @@ test('HR findet alle Mitarbeiter und die HR-Seiten; am Handy über das Symbol in
   expect(await axe(page)).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+test('Gruppen, Eingrenzen nach Art, Füllwörter, Mehrzahl, Anfangsbuchstaben; Pfeiltasten laufen im Kreis', async ({ page, guard }) => {
+  await login(page, USERS.managerA);
+  await openByKey(page);
+  const dialog = page.getByRole('dialog', { name: 'Suchen' });
+  const input = dialog.getByRole('combobox');
+  const list = page.getByTestId('search-results');
+  const scope = page.getByTestId('search-scope');
+  // ohne Eingabe keine Filter
+  await expect(scope).toHaveCount(0);
+  await input.fill('clara');
+  // Überschrift je Art; die Gruppe mit dem besten Treffer steht oben
+  await expect(list.locator('li[role="presentation"]')).toHaveText(['Personen', 'Unterlagen']);
+  await expect(scope.getByRole('button', { name: /^Alle/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.getByRole('status')).toHaveText(/^\d+ Treffer$/);
+  // eingrenzen: nur noch Unterlagen
+  await scope.getByRole('button', { name: /^Unterlagen/ }).click();
+  await expect(list.locator('li[role="presentation"]')).toHaveText(['Unterlagen']);
+  await expect(results(page).first()).toContainText('Clara Beispiel ·');
+  await expect(results(page).filter({ hasText: 'Sachbearbeiterin Einkauf' })).toHaveCount(0);
+  // gibt es in der gewählten Art nichts mehr, gilt wieder „Alle“
+  await input.fill('kalibrierung');
+  await expect(scope.getByRole('button', { name: /^Alle/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(results(page).first()).toContainText('Kalibrierung');
+  // Füllwort und Mehrzahl
+  await input.fill('beurteilungen von clara ' + YEAR);
+  await expect(results(page)).toHaveCount(1);
+  await expect(results(page).first()).toContainText(`Clara Beispiel · Beurteilung ${YEAR}`);
+  // Anfangsbuchstaben
+  await input.fill('cb');
+  await expect(results(page).first()).toContainText('Clara Beispiel');
+  // Pfeil nach oben vom ersten Treffer springt zum letzten und zurück
+  await input.fill('clara');
+  const n = await results(page).count();
+  await input.press('ArrowUp');
+  await expect(results(page).nth(n - 1)).toHaveAttribute('aria-selected', 'true');
+  await input.press('ArrowDown');
+  await expect(results(page).first()).toHaveAttribute('aria-selected', 'true');
+  expect(await axe(page)).toEqual([]);
+  expect(guard.errors).toEqual([]);
+});
+
+test('Ungespeicherter Bogen: Suche, Logo und Abmelden fragen erst nach', async ({ page }) => {
+  await login(page, USERS.managerA);
+  await page.goto(`/team/beurteilung?m=tm-david&jahr=${YEAR}`);
+  await page.getByRole('textbox', { name: 'Stelle', exact: true }).fill('Neue Position');
+  await expect(page.getByTestId('form-dirty')).toBeVisible();
+  const ask = page.getByRole('dialog', { name: 'Bogen schließen?' });
+  // Sprung über die Suche
+  await openByKey(page);
+  const input = page.getByRole('dialog', { name: 'Suchen' }).getByRole('combobox');
+  await input.fill('kal');
+  await input.press('Enter');
+  await expect(ask).toBeVisible();
+  await ask.getByRole('button', { name: 'Weiter bearbeiten' }).click();
+  await expect(page).toHaveURL(/\/team\/beurteilung/);
+  // Abmelden
+  await page.getByRole('button', { name: 'Abmelden' }).filter({ visible: true }).click();
+  await expect(ask).toBeVisible();
+  await ask.getByRole('button', { name: 'Weiter bearbeiten' }).click();
+  await expect(page).toHaveURL(/\/team\/beurteilung/);
+  await expect(page.getByRole('textbox', { name: 'Stelle', exact: true })).toHaveValue('Neue Position');
+  // Logo
+  await page.getByRole('link', { name: /Niederwieser – Start/ }).filter({ visible: true }).click();
+  await expect(ask).toBeVisible();
+});

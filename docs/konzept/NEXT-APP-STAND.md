@@ -263,3 +263,19 @@ jede Rolle.
 - 3 abgeschlossene Selbstreflexionen ebenso.
 - 5 ältere Selbstreflexionen tragen ihre Stufen nur als Einzelwerte, nicht als Liste. Die neue App übernimmt sie beim
   Öffnen von dort, damit beim erneuten Speichern keine Einschätzung auf die Vorbelegung zurückfällt.
+
+## Anmeldeseite und Suche (02.12.2026)
+
+- **Anmeldeseite:** oben links steht das offizielle Logo (unverändert in seinen Farben, auf weißer Fläche). Die linke
+  Fläche ist reines NW-Blau `#243186` ohne Verlauf.
+- **Suche, nach Vergleich mit cmdk und orama** (beide nur gelesen, keine neue Abhängigkeit):
+  - Treffer stehen nach Art gruppiert (Seiten, Personen, Unterlagen, Begriffe), die Gruppe mit dem besten Treffer oben.
+  - Knöpfe grenzen auf eine Art ein und zeigen die Zahl der Treffer.
+  - Füllwörter zählen nicht („beurteilung von clara“), Mehrzahl wird verstanden („beurteilungen“),
+    Anfangsbuchstaben finden Personen („cb“).
+  - Die Liste wird einmal aufbereitet statt bei jedem Tastendruck.
+  - Pfeiltasten laufen im Kreis, die gewählte Zeile bleibt sichtbar, die Maus wählt nur bei echter Bewegung.
+  - HR sieht, solange die Personen laden, einen Hinweis; schlägt das Laden fehl, steht es da.
+- **Ungespeicherter Bogen:** Die Rückfrage kommt jetzt auch beim Sprung über die Suche, beim Klick aufs Logo und beim
+  Abmelden. Offen bleiben Zurück-Taste des Browsers und abgelaufene Sitzung.
+- Daten: nichts Neues, die Suche liest nur.

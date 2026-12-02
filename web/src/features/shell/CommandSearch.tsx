@@ -1,12 +1,13 @@
 'use client'
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import { create } from 'zustand'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { collection, getDocs } from 'firebase/firestore'
 import { firebase } from '@/data/firebase'
 import { useTeam } from '@/data/team'
 import { useAuth } from '@/features/auth/auth'
-import { matchRanges, personActions, searchItems, type ActionTexts, type SearchItem } from '@/domain/search'
+import { countKinds, groupResults, matchRanges, personActions, prepare, rankAll, type ActionTexts, type SearchItem, type SearchKind } from '@/domain/search'
+import { useFormGuard } from '@/features/forms/guard'
 import { personFile } from '@/domain/personFile'
 import { currentCycleYear, type AppraisalDoc, type MemberDoc } from '@/domain/placement'
 import { locale, useLang, useTexts } from '@/i18n'
@@ -17,6 +18,7 @@ import { entriesFor, pageTitles } from './nav'
 
 // Suche über die ganze App (Strg K oder Cmd K): Seiten, Personen des eigenen Teams (HR: alle), deren Unterlagen
 // als direktes Sprungziel, Kompetenzen und Fachbegriffe. Mehrere Wörter, Umlaute und Tippfehler werden verstanden.
+// Treffer stehen nach Art gruppiert (die Gruppe mit dem besten Treffer oben) und lassen sich auf eine Art eingrenzen.
 // Nur lesen: Die Suche öffnet Seiten, sie ändert nichts.
 const ICON: Record<SearchItem['kind'], IconName> = { page: 'file-text', person: 'user', action: 'arrow-right', term: 'info' }
 // Andere Wörter für dieselbe Seite (deutsch, italienisch, englisch gemischt); werden nicht angezeigt
@@ -59,12 +61,15 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
   const s = t.search
   const lang = useLang()
   const router = useRouter()
+  const pathname = usePathname()
   const listId = useId()
   const { user, roles, salary, goalsBoard } = useAuth()
   const isHr = roles.includes('hr')
   const team = useTeam(user?.uid, user?.email)
   const [everyone, setEveryone] = useState<{ members: MemberDoc[]; docs: AppraisalDoc[] } | null>(null)
+  const [failed, setFailed] = useState(false)
   const [query, setQuery] = useState('')
+  const [only, setOnly] = useState<SearchKind | 'all'>('all')
   const [index, setIndex] = useState(0)
   const recentStore = useRecent()
   const recent = { items: recentStore.uid === (user?.uid || '') ? recentStore.items : [] }
@@ -75,7 +80,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
     const { db } = firebase()
     Promise.all([getDocs(collection(db, 'teamMembers')), getDocs(collection(db, 'teamAppraisals'))]).then(([m, a]) => {
       if (alive) setEveryone({ members: m.docs.map((d) => ({ ...d.data(), id: d.id }) as MemberDoc), docs: a.docs.map((d) => ({ ...d.data(), id: d.id }) as AppraisalDoc) })
-    }, () => {})
+    }, () => { if (alive) setFailed(true) })
     return () => { alive = false }
   }, [isHr])
 
@@ -108,12 +113,39 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
     ...(glossary[lang] as { key: string; title: string; text: string }[]).map((g) => ({ kind: 'term' as const, label: g.title, hint: g.text, href: `/wissen/glossar?q=${encodeURIComponent(g.key)}` })),
   ]
   const typed = query.trim() !== ''
-  const found = searchItems(items, query, 10)
+  // einmal aufbereiten, solange sich die Liste nicht ändert; jeder Tastendruck vergleicht dann nur noch
+  const key = items.map((i) => i.kind + i.href + i.label + i.hint).join('\n')
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` steht für den Inhalt von `items`
+  const prep = useMemo(() => prepare(items), [key])
+  const ranked = useMemo(() => rankAll(prep, query), [prep, query])
+  const counts = countKinds(ranked)
+  const scope = only !== 'all' && counts[only] === 0 ? 'all' : only
+  const groups = typed ? groupResults(ranked, scope) : []
   // Ohne Eingabe: zuerst, was zuletzt über die Suche geöffnet wurde, dann die Seiten
-  const results = typed ? found : [...recent.items, ...found.filter((f) => !recent.items.some((r) => r.href === f.href))].slice(0, 10)
+  const pages = items.filter((i) => i.kind === 'page')
+  const results = typed ? groups.flatMap((g) => g.items) : [...recent.items, ...pages.filter((f) => !recent.items.some((r) => r.href === f.href))].slice(0, 10)
   const active = Math.min(index, Math.max(0, results.length - 1))
-  const go = (item: SearchItem | undefined) => { if (!item) return; recentStore.add(user?.uid || '', item); onClose(); router.push(item.href) }
+  // Die gewählte Zeile bleibt beim Blättern mit den Pfeiltasten sichtbar
+  useEffect(() => { document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: 'nearest' }) }, [active, listId, results.length])
+  const go = (item: SearchItem | undefined) => {
+    if (!item) return
+    recentStore.add(user?.uid || '', item)
+    onClose()
+    // ungespeicherter Bogen: erst nachfragen (dieselbe Rückfrage wie beim Wechsel über das Menü)
+    const guard = useFormGuard.getState()
+    if (guard.dirty && item.href !== pathname) guard.askLeave(item.href)
+    else router.push(item.href)
+  }
   const sub2 = (r: SearchItem) => (r.kind === 'person' ? r.hint || s.kinds.person : r.kind === 'action' ? r.hint || s.kinds.action : r.kind === 'term' && r.hint === s.competency ? s.competency : s.kinds[r.kind])
+
+  const row = (r: SearchItem, i: number) => (
+    <li key={r.kind + r.href + r.label} id={`${listId}-${i}`} role="option" aria-selected={i === active} onPointerMove={() => { if (i !== active) setIndex(i) }} onClick={() => go(r)}
+      className={`flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 ${i === active ? 'bg-nw-blue-06' : ''}`}>
+      <span className={`grid shrink-0 place-items-center rounded-lg ${r.kind === 'action' ? 'h-7 w-7 bg-white text-nw-blue ring-1 ring-line' : 'h-8 w-8 bg-nw-blue-06 text-nw-blue'}`}><Icon name={ICON[r.kind]} size={r.kind === 'action' ? 14 : 16} /></span>
+      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-ink"><Marked text={r.label} query={query} /></span><span className="block truncate text-xs text-ink-60">{sub2(r)}</span></span>
+      <span aria-hidden className="hidden shrink-0 text-xs text-ink-60 sm:inline">{i === active ? '↵' : typed ? '' : s.kinds[r.kind]}</span>
+    </li>
+  )
 
   return (
     <Modal title={s.title} onClose={onClose} size="lg">
@@ -124,23 +156,40 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
           className="dlg-input h-11 w-full pl-9" placeholder={s.label} value={query}
           onChange={(e) => { setQuery(e.target.value); setIndex(0) }}
           onKeyDown={(e) => {
-            if (e.key === 'ArrowDown') { e.preventDefault(); setIndex(Math.min(active + 1, results.length - 1)) }
-            else if (e.key === 'ArrowUp') { e.preventDefault(); setIndex(Math.max(active - 1, 0)) }
+            // während der Zeichen-Eingabe (z. B. Akzent-Tasten) gehört die Eingabetaste dem Schreiben
+            if (e.nativeEvent.isComposing) return
+            const last = results.length - 1
+            if (e.key === 'ArrowDown') { e.preventDefault(); setIndex(active >= last ? 0 : active + 1) }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); setIndex(active <= 0 ? last : active - 1) }
+            else if (e.key === 'PageDown') { e.preventDefault(); setIndex(Math.min(active + 5, last)) }
+            else if (e.key === 'PageUp') { e.preventDefault(); setIndex(Math.max(active - 5, 0)) }
             else if (e.key === 'Enter') { e.preventDefault(); go(results[active]) }
           }} />
       </div>
+      {typed && ranked.length > 0 && (
+        <div role="group" aria-label={s.filter} className="mt-3 flex flex-wrap gap-1.5" data-testid="search-scope">
+          {(['all', 'page', 'person', 'action', 'term'] as const).filter((k) => k === 'all' || counts[k] > 0).map((k) => (
+            <button key={k} type="button" aria-pressed={scope === k} onClick={() => { setOnly(k); setIndex(0) }}
+              className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-xs transition-colors duration-150 ${scope === k ? 'border-nw-blue-25 bg-nw-blue-06 font-semibold text-nw-blue' : 'border-line bg-white text-ink-60 hover:border-nw-blue-25 hover:text-ink'}`}>
+              {k === 'all' ? s.all : s.groups[k]}<span className="tnum">{k === 'all' ? ranked.length : counts[k]}</span>
+            </button>
+          ))}
+        </div>
+      )}
       {!typed && recent.items.length > 0 && <div className="eyebrow mt-3 px-3">{s.recent}</div>}
       <ul id={listId} role="listbox" aria-label={s.results} className="mt-2 max-h-[52vh] overflow-y-auto" data-testid="search-results">
-        {results.map((r, i) => (
-          <li key={r.kind + r.href + r.label} id={`${listId}-${i}`} role="option" aria-selected={i === active} onMouseEnter={() => setIndex(i)} onClick={() => go(r)}
-            className={`flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 ${r.kind === 'action' ? 'ml-5' : ''} ${i === active ? 'bg-nw-blue-06' : ''}`}>
-            <span className={`grid shrink-0 place-items-center rounded-lg ${r.kind === 'action' ? 'h-7 w-7 bg-white text-nw-blue ring-1 ring-line' : 'h-8 w-8 bg-nw-blue-06 text-nw-blue'}`}><Icon name={ICON[r.kind]} size={r.kind === 'action' ? 14 : 16} /></span>
-            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-ink"><Marked text={r.label} query={query} /></span><span className="block truncate text-xs text-ink-60">{sub2(r)}</span></span>
-            <span className="hidden shrink-0 text-xs text-ink-60 sm:inline">{i === active ? '↵' : r.kind === 'action' ? '' : s.kinds[r.kind]}</span>
-          </li>
-        ))}
+        {typed
+          ? groups.map((g) => (
+            <Fragment key={g.kind}>
+              <li role="presentation" className="eyebrow px-3 pb-1 pt-3 first:pt-1">{s.groups[g.kind]}</li>
+              {g.items.map((r) => row(r, results.indexOf(r)))}
+            </Fragment>
+          ))
+          : results.map((r, i) => row(r, i))}
       </ul>
-      {results.length === 0 && <p role="status" className="px-3 py-4 text-sm text-ink-60">{s.none}</p>}
+      <p role="status" className="sr-only">{typed ? s.count(ranked.length) : ''}</p>
+      {isHr && !everyone && <p className="px-3 pt-2 text-xs text-ink-60" data-testid="search-loading">{failed ? s.loadError : s.loading}</p>}
+      {results.length === 0 && <p className="px-3 py-4 text-sm text-ink-60">{s.none}</p>}
       <p className="mt-3 border-t border-line pt-2 text-xs text-ink-60">{s.keys} {hasTeam ? s.tip : ''}</p>
     </Modal>
   )

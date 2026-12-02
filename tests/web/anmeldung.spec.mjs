@@ -60,7 +60,7 @@ test('Anmeldeseite: offizielles Logo oben links, Fläche in Niederwieser-Blau oh
   await page.goto('/anmelden');
   const logo = page.getByTestId('login-logo');
   await expect(logo).toBeVisible();
-  await expect(logo).toHaveAttribute('src', '/nw-logo.svg');
+  await expect(logo).toHaveAttribute('src', '/nw-logo-weiss.svg');
   expect(await logo.evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true);
   const box = await logo.boundingBox();
   expect(box.x).toBeLessThan(120);

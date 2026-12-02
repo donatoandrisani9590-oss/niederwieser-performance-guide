@@ -24,7 +24,7 @@ test('Führungskraft: Stand je Mitarbeiter im laufenden Jahr, Vorjahr am richtig
   // Laufendes Jahr
   await expect(row(page, 'tm-clara').locator('[data-col="review"]')).toContainText('3,9');
   expect(await cells(page, 'tm-clara')).toEqual(['Eingereicht Lesen', 'Abgeschlossen Öffnen GPS 3,9', 'Geführt', 'Offen Beginnen', `Ziele für ${NEXT_YEAR} vereinbaren`]);
-  expect(await cells(page, 'tm-david')).toEqual(['Entwurf Lesen', 'Entwurf Weiter bearbeiten', 'Offen', 'Offen Beginnen', 'Beurteilung abschließen']);
+  expect(await cells(page, 'tm-david')).toEqual(['Entwurf', 'Entwurf Weiter bearbeiten', 'Offen', 'Offen Beginnen', 'Beurteilung abschließen']);
   expect(await cells(page, 'tm-emil')).toEqual(['Offen', 'Offen Beginnen', 'Offen', 'Vereinbart Öffnen', 'Selbstreflexion anfordern Beurteilung schon beginnen Du musst nicht auf die Selbstreflexion warten.']);
   // geteilte Mitarbeiterin: sichtbar und gekennzeichnet, mit der Beurteilung der anderen Führungskraft
   await expect(row(page, 'tm-frieda').locator('th')).toContainText('Geteilt');
@@ -85,8 +85,9 @@ test('Die Führungskraft liest die Selbstreflexion eines Mitarbeiters; es wird n
   expect(await axe(page)).toEqual([]);
   await reader.getByRole('button', { name: 'Zurück' }).click();
   await expect(page).toHaveURL(/\/team$/);
-  // David: Entwurf ist als solcher gekennzeichnet
-  await row(page, 'tm-david').locator('[data-col="self"]').getByRole('link').click();
-  await expect(page.getByTestId('doc-reader')).toContainText('Entwurf: noch nicht abgeschickt.');
+  // David: Der Entwurf ist als Stand sichtbar, aber nicht lesbar (Entscheidung vom 02.12.2026: Entwurf bleibt verborgen)
+  await expect(row(page, 'tm-david').locator('[data-col="self"]').getByRole('link')).toHaveCount(0);
+  await page.goto(`/team/selbst?m=tm-david&jahr=${YEAR}`);
+  await expect(page.getByTestId('form-notice')).toContainText('Die Selbstreflexion ist noch ein Entwurf.');
   expect(await snapshot()).toBe(before);
 });

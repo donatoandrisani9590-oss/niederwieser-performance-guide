@@ -37,7 +37,7 @@ test('Mitarbeiter anlegen: erscheint sofort, mit Zugangscode und Eigentümer; di
   const anna = (await readDoc('teamMembers/tm-clara')).userId;
   expect([greta.name, greta.position, greta.email, greta.userId, greta.ownerEmail, greta.department, greta.invitedAt, greta.lastReminderAt]).toEqual(['Greta Neu', 'Planerin', 'greta.neu@niederwiesergroup.com', anna, USERS.managerA.email, '', null, null]);
   expect(greta.accessCode).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
-  await expect(row(page, id).locator('[data-col="next"]')).toHaveText('Selbstreflexion anfordern');
+  await expect(row(page, id).locator('[data-col="next"]')).toContainText('Selbstreflexion anfordern');
 
   const old = await openOldApp(browser, USERS.managerA);
   await expect(old.getByText('5 Mitarbeiter')).toBeVisible();

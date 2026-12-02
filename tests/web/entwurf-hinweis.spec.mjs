@@ -1,0 +1,64 @@
+// Neue App: Entwurf heißt „noch nicht gesendet“. Die Führungskraft liest eine Selbstreflexion erst nach dem
+// Abschicken; nach „Entwurf speichern“ erklärt ein Fenster in beiden Bögen, wer den Entwurf (nicht) sieht.
+import { test, expect, seed, USERS, login, readDoc, patchDoc } from './helpers.mjs';
+import { YEAR, createUser } from '../e2e/seed.mjs';
+
+test.use({ draftInfo: 'keep' });
+test.beforeEach(async () => { await seed(); });
+const row = (page, id) => page.getByTestId('team-table').locator(`tr[data-member="${id}"]`);
+
+test('Führungskraft: Entwurf der Selbstreflexion ist sichtbar als Stand, aber nicht lesbar; nach dem Abschicken lesbar', async ({ page, guard }) => {
+  await login(page, USERS.managerA);
+  await page.goto('/team');
+  const self = row(page, 'tm-david').locator('[data-col="self"]');
+  await expect(self).toHaveText('Entwurf', { timeout: 15000 });
+  await expect(self.getByRole('link')).toHaveCount(0);
+  await page.goto(`/team/selbst?m=tm-david&jahr=${YEAR}`);
+  await expect(page.getByTestId('form-notice')).toContainText('Die Selbstreflexion ist noch ein Entwurf. Du siehst den Inhalt, sobald sie abgeschickt wurde.', { timeout: 15000 });
+  await expect(page.locator('main')).not.toContainText('Entwurf-Kommentar');
+  // im Beurteilungsbogen: Hinweis auf den Entwurf, aber keine Inhalte daneben
+  await page.goto(`/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`);
+  await expect(page.getByTestId('self-note')).toContainText('Den Inhalt siehst du nach dem Abschicken.', { timeout: 15000 });
+  await expect(page.getByRole('button', { name: 'Selbstreflexion danebenlegen' })).toHaveCount(0);
+  await expect(page.locator('main')).not.toContainText('Entwurf-Kommentar');
+  // abgeschickt: lesbar wie bisher
+  await patchDoc('teamAppraisals/ap-david-self-draft', { status: 'completed', submittedAt: new Date().toISOString() });
+  await page.goto(`/team/selbst?m=tm-david&jahr=${YEAR}`);
+  await expect(page.locator('main')).toContainText('Entwurf-Kommentar', { timeout: 15000 });
+  await page.goto('/team');
+  await expect(row(page, 'tm-david').locator('[data-col="self"]').getByRole('link')).toContainText('Lesen', { timeout: 15000 });
+  expect(guard.errors).toEqual([]);
+});
+
+test('Beurteilung als Entwurf speichern: Fenster erklärt, dass der Mitarbeiter sie nicht sieht', async ({ page, guard }) => {
+  await login(page, USERS.managerA);
+  await page.goto(`/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`);
+  const field = page.getByTestId('sec-strengths').getByLabel(/Fachliche Stärken/);
+  await expect(field).toBeVisible({ timeout: 15000 });
+  await field.fill('Zwischenstand');
+  await page.getByRole('button', { name: 'Entwurf speichern' }).first().click();
+  const box = page.getByRole('dialog', { name: 'Als Entwurf gespeichert' });
+  await expect(box).toContainText('Die Beurteilung ist gespeichert, aber David Muster sieht sie nicht.');
+  await expect(box).toContainText('Sichtbar wird sie erst, wenn du sie abschließt und danach in „Mein Team“ freigibst.');
+  await box.getByRole('button', { name: 'Verstanden' }).click();
+  await expect(box).toHaveCount(0);
+  expect((await readDoc('teamAppraisals/ap-david-draft')).status).toBe('draft');
+  expect(guard.errors).toEqual([]);
+});
+
+test('Selbstreflexion als Entwurf speichern: Fenster erklärt, dass nichts gesendet wurde', async ({ page, guard }) => {
+  const DAVID = { email: 'test.d.muster@niederwiesergroup.com', password: 'Test-1234', name: 'David Muster' };
+  await createUser({ ...DAVID, verified: true });
+  await patchDoc('teamMembers/tm-david', { email: DAVID.email });
+  await login(page, DAVID);
+  await page.goto('/ich/selbstreflexion');
+  await expect(page.getByTestId('self-who')).toContainText('Bis dahin sehen die Empfänger nur, dass ein Entwurf besteht, nicht den Inhalt.', { timeout: 20000 });
+  await page.getByRole('button', { name: 'Entwurf speichern' }).click();
+  const box = page.getByRole('dialog', { name: 'Als Entwurf gespeichert' });
+  await expect(box).toContainText('aber noch nicht an deine Führungskraft gesendet');
+  await expect(box).toContainText('klicke auf „Abschicken“');
+  await expect(box).toContainText(`Empfänger: ${USERS.managerA.email}.`);
+  await box.getByRole('button', { name: 'Verstanden' }).click();
+  expect((await readDoc('teamAppraisals/ap-david-self-draft')).status).toBe('draft');
+  expect(guard.errors).toEqual([]);
+});

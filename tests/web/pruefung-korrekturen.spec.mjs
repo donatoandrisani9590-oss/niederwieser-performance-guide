@@ -88,6 +88,8 @@ test('Zwei Fenster: Die spätere Speicherung warnt, statt still zu überschreibe
   await login(page, USERS.managerA);
   const url = `/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`;
   const second = await context.newPage();
+  // das Hinweis-Fenster „Als Entwurf gespeichert“ auch im zweiten Fenster von selbst bestätigen
+  await second.addLocatorHandler(second.getByTestId('draft-info'), async (box) => { await box.getByRole('button').click(); });
   await page.goto(url); await second.goto(url);
   const field = (p) => p.getByTestId('sec-strengths').getByLabel(/Fachliche Stärken/);
   await expect(field(page)).toBeVisible({ timeout: 15000 }); await expect(field(second)).toBeVisible({ timeout: 15000 });

@@ -177,6 +177,13 @@ Wunsch des Auftraggebers vom 02.12.2026. Vorhandene Felder und Unterlagen bleibe
 | Team-Übersicht: Fehlt noch die Selbstreflexion, steht unter „Selbstreflexion anfordern“ der Knopf „Beurteilung schon beginnen“ | nur Anzeige | niemand |
 | Beurteilung: Die Ziele der Zielvereinbarung desselben Jahres werden jetzt auch in einem vorhandenen Entwurf vorbelegt, wenn dort noch kein einziges Ziel steht (bisher nur bei einer neuen Beurteilung). Gespeichert wird erst auf Knopfdruck; Entwürfe mit eigenen Zielen und abgeschlossene Beurteilungen bleiben unangetastet | nur Vorbelegung im Bogen | die Führungskraft beim Speichern |
 
+| Entwurf der Selbstreflexion bleibt für die Führungskraft verborgen (Entscheidung des Auftraggebers vom 02.12.2026): In „Mein Team“ steht nur der Stand „Entwurf“, die Lese-Ansicht und der Beurteilungsbogen zeigen den Inhalt erst nach dem Abschicken. HR sieht weiterhin alles | nur Anzeige | niemand |
+| Hinweis-Fenster nach „Entwurf speichern“: in der Selbstreflexion („noch nicht an deine Führungskraft gesendet … klicke auf Abschicken“), in der Beurteilung („der Mitarbeiter sieht sie nicht … erst abgeschlossen und freigegeben“) | nur Anzeige | niemand |
+
+Grenze: Das Verbergen des Entwurfs geschieht in der Oberfläche der neuen App. Die bisherige App zeigt der Führungskraft
+den Entwurf weiterhin, und die Regeln lassen das Lesen technisch zu (sie können den Stand der Unterlage nicht prüfen,
+ohne die Abfragen der bisherigen App zu sperren).
+
 Teilen mit mehreren Führungskräften gab es schon (`sharedWith` ist eine Liste); neu ist nur, dass man es sieht.
 Regeln für `appraisalAuthors` stehen in allen vier Fassungen (`vorschlag`, `vorschlag-1c`, `vorschlag-2`, `vorschlag-2b`):
 lesen und schreiben nur die Führungskraft des Mitarbeiters, eine eingeladene Führungskraft und HR. Solange die

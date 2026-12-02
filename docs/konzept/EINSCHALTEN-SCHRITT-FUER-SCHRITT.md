@@ -11,11 +11,12 @@ Reihenfolge einhalten. Nach jedem Teil steht, woran du erkennst, dass es geklapp
 
 ## Teil A: Die App für andere erreichbar machen (10 Minuten)
 
-Heute öffnet die Adresse nur für Mitglieder deines Vercel-Teams.
+Stand 02.12.2026: Die Live-Adresse ist ohne Vercel-Anmeldung erreichbar. Offen ist nur noch Schritt 3 und die Probe in Schritt 4.
 
-1. `vercel.com` öffnen und anmelden → Projekt **nw-performance-next** → **Settings** → **Deployment Protection**.
-2. Bei **Vercel Authentication** umstellen auf **Only Preview Deployments** (dann sind nur noch die Vorschauen
-   geschützt, die Live-Adresse ist offen) → **Save**.
+1. Erledigt am 02.12.2026 (durch Claude): Der Vercel-Zugriffsschutz gilt nur noch für Vorschauen; die Live-Adresse ist
+   offen. Nachsehen oder zurückstellen: `vercel.com` → Projekt **nw-performance-next** → **Settings** → **Deployment
+   Protection** → **Vercel Authentication**.
+2. (entfällt)
 3. `console.firebase.google.com` → Projekt **performance-manager-b0967** → **Authentication** → Reiter
    **Einstellungen** → **Autorisierte Domains** → **Domain hinzufügen** → `nw-performance-next.vercel.app` → Hinzufügen.
 4. Prüfen: Die Adresse in einem privaten Browserfenster öffnen. Es erscheint die Anmeldeseite der App (nicht die von

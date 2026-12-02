@@ -77,7 +77,16 @@ function TourRun({ id, steps: all }: { id: TourId; steps: TourStep[] }) {
 
   useLayoutEffect(() => {
     const el = step?.target ? visibleTarget(step.target) : null
-    el?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' })
+    if (el) {
+      // Stelle und Karte zusammen in die Mitte rollen, damit die Karte daneben Platz hat. Ist die Stelle dafür zu
+      // hoch, kommt ihr Anfang nach oben (unter die Kopfzeile am Handy) und die Karte liegt über ihrem unteren Teil.
+      const head = document.querySelector<HTMLElement>('[data-tour="head"]')?.offsetHeight ?? 0
+      const free = window.innerHeight - head - el.getBoundingClientRect().height - (card.current?.offsetHeight ?? 0) - GAP - 2 * PAD
+      const margin = el.style.scrollMarginTop
+      el.style.scrollMarginTop = `${head + (free >= 16 ? free / 2 : PAD + 8)}px`
+      el.scrollIntoView({ block: 'start', inline: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' })
+      el.style.scrollMarginTop = margin
+    }
     card.current?.focus({ preventScroll: true })
     let raf = 0
     const sync = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(measure) }
@@ -108,8 +117,12 @@ function TourRun({ id, steps: all }: { id: TourId; steps: TourStep[] }) {
   const r = rect ?? { top: vh / 2, left: vw / 2, width: 0, height: 0 }
   const below = r.top + r.height + GAP + cardH <= vh - 8
   const above = r.top - GAP - cardH >= 8
-  const top = !rect ? Math.max(12, (vh - cardH) / 2) : below ? r.top + r.height + GAP : above ? r.top - GAP - cardH : Math.max(8, vh - cardH - 12)
-  const left = Math.max(12, Math.min(r.left + r.width / 2 - cardW / 2, vw - cardW - 12))
+  // Passt sie weder darunter noch darüber, dann daneben; erst wenn auch das nicht geht, über den unteren Teil der Stelle
+  const right = r.left + r.width + GAP + cardW <= vw - 8
+  const beside = !!rect && !below && !above && (right || r.left - GAP - cardW >= 8)
+  const top = !rect ? Math.max(12, (vh - cardH) / 2) : below ? r.top + r.height + GAP : above ? r.top - GAP - cardH
+    : beside ? Math.max(8, Math.min(r.top, vh - cardH - 12)) : Math.max(8, vh - cardH - 12)
+  const left = beside ? (right ? r.left + r.width + GAP : r.left - GAP - cardW) : Math.max(12, Math.min(r.left + r.width / 2 - cardW / 2, vw - cardW - 12))
   const shade = 'fixed z-[80] bg-ink/50'
 
   return createPortal(

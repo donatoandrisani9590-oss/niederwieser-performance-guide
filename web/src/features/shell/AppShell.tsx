@@ -149,7 +149,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </button>
 
       {/* Handy und Tablet: Kopfzeile */}
-      <header className="no-print sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-white px-3 lg:hidden">
+      <header data-tour="head" className="no-print sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-white px-3 lg:hidden">
         <button type="button" onClick={() => setOpen(true)} aria-label={t.nav.open} aria-expanded={open}
           className="grid h-10 w-10 place-items-center rounded-lg text-ink-60 hover:bg-nw-grey-40/60 hover:text-ink">
           <Icon name="layout-grid" size={18} />

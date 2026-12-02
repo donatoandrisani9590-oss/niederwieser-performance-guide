@@ -111,6 +111,9 @@ export async function seed() {
   await member('tm-emil', uidA, USERS.managerA.email, 'Emil Probe', 'Techniker');
   await member('tm-frieda', uidB, USERS.managerB.email, 'Frieda Geteilt', 'Controllerin', { sharedWith: [USERS.managerA.email] });
 
+  // Zugangs-Links (neue Sammlung, neue App): je Zugangscode ein Dokument, das auf den Eintrag zeigt
+  for (const [code, memberId] of [[ACCESS_CODE, 'tm-clara'], ['CODE-tm-david', 'tm-david'], ['CODE-tm-emil', 'tm-emil'], ['CODE-tm-frieda', 'tm-frieda']]) await setDoc(`accessLinks/${code}`, { memberId, createdAt: iso('2025-02-01') });
+
   const base = (id, emp, owner, type, status, extra) => setDoc(`teamAppraisals/${id}`, {
     id, type, status, period: YEAR, employeeId: emp.id, employeeName: emp.name, employeePosition: emp.position,
     position: emp.position, userId: owner, managerId: owner, managerName: 'Testleitung', createdAt: iso(`${YEAR}-11-01`),

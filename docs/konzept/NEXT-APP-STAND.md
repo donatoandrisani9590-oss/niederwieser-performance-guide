@@ -191,6 +191,52 @@ Regeln für `appraisalAuthors` stehen in allen vier Fassungen (`vorschlag`, `vor
 lesen und schreiben nur die Führungskraft des Mitarbeiters, eine eingeladene Führungskraft und HR. Solange die
 eingespielten Regeln die Sammlung nicht kennen, speichert die Beurteilung wie bisher, nur die Vermerke fehlen.
 
+## Rundgang je Seite (02.12.2026, nur Anzeige)
+
+Auftrag: Beim ersten Besuch einer Seite sollen einzelne Stellen hervorgehoben und erklärt werden, für jede Seite und
+jede Rolle.
+
+- Jede der 27 Seiten der App und der Bogen hinter dem persönlichen Link haben einen Rundgang (28 insgesamt). Er beginnt
+  mit einer Einleitung (wofür ist die Seite da) und zeigt danach die Stellen der Seite, je eine Karte mit „Weiter“,
+  „Zurück“ und „Überspringen“. Der Rest der Seite ist solange abgedunkelt und gesperrt.
+- Je Rolle: Die Einleitung auf „Start“ und „Mein Bereich“ ist für Mitarbeiter, Führungskraft und HR verschieden
+  formuliert. Stellen, die es für ein Konto oder eine Bildschirmbreite nicht gibt, entfallen von selbst.
+- Erneut starten: „Rundgang zu dieser Seite“ im Menü unter dem Namen (beim persönlichen Link das Info-Symbol oben).
+- Bedienung: Pfeiltasten, Esc beendet, Fokus bleibt in der Karte; ohne Bewegung, wenn das Gerät das so wünscht.
+  Deutsch, Italienisch, Englisch.
+- Die Anmeldeseite hat keinen Rundgang.
+- **Keine Daten:** Es wird nichts in der Datenbank gelesen oder geschrieben. Was dazukommt: ein eigener Schlüssel im
+  Browser, `nw_web_tour_seen` (Liste der schon gesehenen Rundgänge). Geschrieben wird er nur im Browser der Person,
+  beim Beenden eines Rundgangs. Folge: Auf einem zweiten Gerät erscheint der Rundgang noch einmal.
+- Tests: `tests/web/rundgang.spec.mjs` (5). In automatisch gesteuerten Browsern startet der Rundgang nicht von selbst,
+  damit er nicht über den übrigen Tests liegt; der Test schaltet ihn ein.
+- Dateien: `web/src/features/tour/` (`tours.ts`: Seiten und Stellen, `Tour.tsx`: Anzeige), Texte in `web/src/i18n`.
+- Nachprüfung am selben Tag (Frage des Auftraggebers: „funktioniert wirklich alles, in jeder Sprache?“):
+  - Neuer Test `tests/web/rundgang-alle.spec.mjs` (22): jede Seite, für Mitarbeiter, Führungskraft, HR und den
+    persönlichen Link, in Deutsch, Italienisch und Englisch, am großen Bildschirm und am Handy. Je Schritt: Der Text
+    steht wörtlich so in der gewählten Sprache, die Karte liegt ganz im Fenster und verdeckt die Stelle nicht.
+  - Behoben: Die Karte verdeckte hohe Stellen (Wissen › Kompetenzen, am Handy „Der Ablauf im Jahr“). Sie weicht jetzt
+    zur Seite aus; Stelle und Karte werden zusammen in die Mitte gerollt.
+  - Behoben: Auf 19 Seiten beschrieb der Text etwas, das die Seite so nicht zeigt (zum Beispiel ein Download auf
+    „Sicherung“, ein Zeitraum-Filter im Protokoll, „frühere Runden“ in der Gehaltsrunde). Alle Texte sind Aussage für
+    Aussage mit den Seiten abgeglichen und in allen drei Sprachen berichtigt.
+  - Stellen, die beim ersten Besuch nie zu sehen waren, sind ersetzt: Sicherung zeigt die Datei-Auswahl, das Protokoll
+    Suche und Filter, die Auswertungen die Umschaltung der drei Ansichten, die Akte die Jahre und die Berichtslinie.
+  - Grenze: Wo eine Seite noch leer ist (kein Team, leerer Papierkorb), besteht der Rundgang nur aus der Einleitung.
+- Vergleich mit driver.js und react-joyride (Wunsch des Auftraggebers, beide MIT-Lizenz, Quelltext gelesen). Keine der
+  beiden Bibliotheken wurde eingebaut: Beide brächten eigene Farben, Radien und Schriftgrößen mit, und keine achtet
+  durchgehend auf „keine Bewegung“. Übernommen sind ihre Techniken, von Hand nachgebaut:
+  - Tasten gelten im ganzen Fenster. Vorher wirkten Esc und Pfeiltasten nicht mehr, sobald man auf die abgedunkelte
+    Seite geklickt hatte, und Tab lief durch die gesperrte Seite.
+  - Die Hervorhebung wird nachgemessen, wenn sich die Seite von selbst ändert (Inhalt lädt nach, Liste wächst).
+  - Zu einer Stelle, die fest im Fenster steht (Knopfleiste der Bögen, Menü), wird nicht mehr gerollt.
+  - Die Karte bleibt unsichtbar, bis ihre Stelle gemessen ist (kein Aufblitzen an der alten Stelle), und rollt in
+    sich, falls sie höher als das Fenster wäre (starke Vergrößerung).
+  - Feinschliff: Die Hervorhebung gleitet von Stelle zu Stelle, der helle Ausschnitt hat runde Ecken, die Karte hat
+    einen kleinen Zeiger zur Stelle, der Fokus liegt auf „Weiter“ (Eingabetaste blättert), jeder Schritt wird für
+    Vorlesehilfen angesagt, eine gedrückt gehaltene Taste blättert nicht durch.
+  - Tests dazu: `tests/web/rundgang.spec.mjs` (jetzt 7).
+
 ## Was die Prüfungen heute belegen
 
 - Gleicher Platz: 187 Unterlagen der Sicherung, 7.040 Felder der Team-Übersicht, 0 Abweichungen zur bisherigen App.

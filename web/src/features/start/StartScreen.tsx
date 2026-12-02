@@ -64,7 +64,7 @@ export function StartScreen() {
         </Pane>
       )}
 
-      <Pane className="mb-5">
+      <Pane className="mb-5" dataTour="now">
         <PaneHeader title={t.start.nowTitle} hint={team.members.length > 0 ? t.start.nowTeam(year) : undefined} />
         {loading ? (
           <div aria-busy="true" className="space-y-2 p-4"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
@@ -122,7 +122,7 @@ export function StartScreen() {
         <YearCycle />
       </section>
 
-      <section aria-labelledby="areas-title">
+      <section aria-labelledby="areas-title" data-tour="areas">
         <h2 id="areas-title" className="mb-2 text-lg font-semibold tracking-[-.012em] text-nw-blue">{t.start.areasTitle}</h2>
         <ul className="grid gap-3 sm:grid-cols-2">
           {areas.map((a) => (

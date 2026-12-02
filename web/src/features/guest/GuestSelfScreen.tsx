@@ -7,6 +7,7 @@ import { SelfReflectionForm } from '@/features/forms/SelfForm'
 import { loadGuestContext, type SelfContext } from '@/data/selfDoc'
 import { IS_LIVE } from '@/data/firebase'
 import { useTexts } from '@/i18n'
+import { TourLayer, TourReplay } from '@/features/tour/Tour'
 import { Tag } from '@/ui/components/Badge'
 import { Button } from '@/ui/components/Button'
 import { EmptyState, Pane, Skeleton } from '@/ui/components/Layout'
@@ -28,6 +29,9 @@ export function GuestSelfScreen() {
   const [started, setStarted] = useState(0)
   const w = t.selfForm.welcome
 
+  // Der Rundgang gehört zum Bogen, nicht zur Begrüßung davor
+  const formShown = !!mine && !mine.bad && !!mine.loaded && (!!mine.loaded.ctx.existing || started === mine.stamp)
+
   return (
     <div className="min-h-screen">
       <header className="no-print flex h-14 items-center gap-3 border-b border-line bg-white px-4 md:px-8">
@@ -35,7 +39,7 @@ export function GuestSelfScreen() {
         <img src="/nw-logo.svg" alt={t.app.company} width={140} height={33} className="h-auto w-[140px]" />
         <span className="hidden text-sm font-semibold text-nw-blue sm:inline">{t.app.name}</span>
         {!IS_LIVE && <Tag tone="warn">{t.app.testData}</Tag>}
-        <LangSwitch className="ml-auto" />
+        <span className="ml-auto flex items-center gap-2">{formShown && <TourReplay pathname="/s" compact />}<LangSwitch /></span>
       </header>
       <main id="nw-main" className="px-4 pb-16 pt-5 md:px-8 lg:pt-7">
         <div className="mx-auto w-full max-w-5xl">
@@ -53,7 +57,7 @@ export function GuestSelfScreen() {
                 </div>
               </Pane>
             )
-            : <SelfReflectionForm key={mine.stamp} ctx={mine.loaded.ctx} user={mine.loaded.user} guest />}
+            : <><SelfReflectionForm key={mine.stamp} ctx={mine.loaded.ctx} user={mine.loaded.user} guest /><TourLayer pathname="/s" /></>}
         </div>
       </main>
     </div>

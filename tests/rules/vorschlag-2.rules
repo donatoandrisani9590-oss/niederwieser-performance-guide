@@ -183,6 +183,9 @@ service cloud.firestore {
       function mayWrite(data) {
         return isHRAdmin() || manages(data) || pendingForMe(data) || (isSubject(data) && isSelfDoc(data));
       }
+      // Vor dem Anlegen sehen beide Apps nach, ob es die Unterlage schon gibt: Das Nachsehen bei einer noch nicht
+      // vorhandenen Kennung ist erlaubt (verrät nur, dass es sie nicht gibt).
+      allow get: if isAccount() && resource == null;
       allow read: if (isAccount() && accountMayRead(resource.data)) || (isLinkSession() && isSelfDoc(resource.data));
       // Mitarbeiter-Link wie in Stufe 1c: nur Selbstreflexionen anlegen und ändern, nie löschen
       allow create: if (isAccount() && mayWrite(request.resource.data)) || (isLinkSession() && isSelfDoc(request.resource.data));

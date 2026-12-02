@@ -158,6 +158,7 @@ if (which === '2' || which === '2b') {
     ['(2) Führungskraft fragt die eigenen Unterlagen ab (nach Besitzer)', true, () => queryOk(t.b, 'teamAppraisals', ['userId', 'EQUAL', ids.uidB])],
     ['(2) Führungskraft fragt die Unterlagen des eigenen Mitarbeiters ab', true, () => queryOk(t.b, 'teamAppraisals', ['employeeId', 'EQUAL', 'tm-frieda'])],
     ['(2) Führungskraft ändert die Beurteilung im eigenen Team', true, () => call(t.b, 'PATCH', 'teamAppraisals/ap-frieda-review', fields({ probe2: 'x' }), ['probe2'])],
+    ['(2) Führungskraft sieht vor dem Anlegen nach, ob es die Unterlage schon gibt', true, () => fetch(`${FS}/teamAppraisals/neu-frieda`, { headers: { Authorization: 'Bearer ' + t.b } }).then((r) => r.status === 404)],
     ['(2) Führungskraft legt eine Beurteilung für den eigenen Mitarbeiter an', true, () => call(t.b, 'PATCH', 'teamAppraisals/neu-frieda', fields({ type: 'review', status: 'draft', employeeId: 'tm-frieda', userId: ids.uidB, managerId: ids.uidB }))],
     ['(2) Führungskraft legt eine Beurteilung für einen fremden Mitarbeiter unter fremdem Besitzer an', false, () => call(t.b, 'PATCH', 'teamAppraisals/neu-fremd', fields({ type: 'review', status: 'draft', employeeId: 'tm-clara', userId: ids.uidA, managerId: ids.uidA }))],
     ['(2) HR liest alle Unterlagen', true, () => call(t.hr, 'GET', 'teamAppraisals')],

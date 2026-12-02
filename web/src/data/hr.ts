@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { collection, onSnapshot, type QuerySnapshot } from 'firebase/firestore'
 import { firebase } from './firebase'
+import { ensureAccessLinks } from './accessLinks'
 import type { RegisteredUser } from '@/domain/hrView'
 import type { AppraisalDoc, MemberDoc } from '@/domain/placement'
 
@@ -17,7 +18,7 @@ export function useHrData(uid: string | undefined, enabled: boolean): HrData {
     const { db } = firebase()
     const put = (patch: Partial<typeof state>) => setState((s) => ({ ...(s.key === key ? s : { key }), ...patch }))
     const stops = [
-      onSnapshot(collection(db, 'teamMembers'), (s) => put({ members: rows<MemberDoc>(s) }), () => put({ error: true })),
+      onSnapshot(collection(db, 'teamMembers'), (s) => { const members = rows<MemberDoc>(s); put({ members }); void ensureAccessLinks(members, key) }, () => put({ error: true })),
       onSnapshot(collection(db, 'teamAppraisals'), (s) => put({ appraisals: rows<AppraisalDoc>(s) }), () => put({ error: true })),
       // Ohne Konten-Liste gibt es trotzdem eine Übersicht: Namen kommen dann aus den Unterlagen
       onSnapshot(collection(db, 'registeredUsers'), (s) => put({ users: rows<RegisteredUser>(s).map((u) => ({ ...u, uid: String(u.uid || u.id || '') })) }), () => put({ users: [] })),

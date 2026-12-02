@@ -25,7 +25,7 @@ export function useMemberFile(memberId: string): MemberFileLoad {
       const shared = Array.isArray(member.sharedWith) && (member.sharedWith as unknown[]).map((x) => String(x).toLowerCase()).includes(mail)
       if (!isHr && member.userId !== user.uid && !shared) return done({ status: 'denied' })
       done({ status: 'ready', member, docs: await fetchMemberDocs(member.id) })
-    }).catch(() => done({ status: 'error' }))
+    }).catch((err) => done({ status: (err as { code?: string }).code === 'permission-denied' ? 'denied' : 'error' }))
     return () => { alive = false; setState({ key: '', load: { status: 'loading' } }) }
   }, [key, memberId, user, isHr])
   return state.key === key ? state.load : { status: 'loading' }

@@ -4,6 +4,7 @@
 import { addDoc, deleteDoc, setDoc, updateDoc, writeBatch } from '@/data/write'
 import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore'
 import { firebase } from './firebase'
+import { writeAccessLink } from './accessLinks'
 import { displayNameOf } from '@/domain/documents'
 import { reassignUpdate, type Person, shareWithManagerUpdate, trashHead, unshareManagerUpdate, emailUpdate, meetingUpdate, newAccessCode, newMemberDoc, scheduleClear, scheduleUpdate, shareUpdate } from '@/domain/memberActions'
 import type { AppraisalDoc, MemberDoc } from '@/domain/placement'
@@ -16,7 +17,9 @@ const audit = async (user: Who, entry: Record<string, unknown>) => {
 }
 
 export async function addMember(input: { name: string; position: string; email?: string }, user: Who): Promise<string> {
-  const id = (await addDoc(collection(firebase().db, 'teamMembers'), newMemberDoc(input, user, newAccessCode()))).id
+  const code = newAccessCode()
+  const id = (await addDoc(collection(firebase().db, 'teamMembers'), newMemberDoc(input, user, code))).id
+  await writeAccessLink(id, code, user.uid)
   await audit(user, { action: 'member_added', target: 'teamMembers/' + id, employeeId: id, memberName: input.name })
   return id
 }

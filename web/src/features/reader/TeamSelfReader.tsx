@@ -31,7 +31,7 @@ export function TeamSelfReader() {
       if (!alive) return
       const doc = member && /^\d{4}$/.test(year) ? memberStatus(member, year, docs).selfDigital || null : null
       setState({ key, member, doc, error: false })
-    }).catch(() => { if (alive) setState({ key, member: null, doc: null, error: true }) })
+    }).catch((err) => { if (alive) setState({ key, member: null, doc: null, error: true, denied: (err as { code?: string }).code === 'permission-denied' }) })
     return () => { alive = false }
   }, [key, m, year, user, isHr])
   if (state.key !== key) return <div aria-busy="true" className="space-y-3"><Skeleton className="h-10 w-1/2" /><Skeleton className="h-56 w-full" /></div>

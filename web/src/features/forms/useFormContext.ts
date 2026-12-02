@@ -51,7 +51,7 @@ export function useFormContext(kind: 'goals' | 'review'): FormLoad {
           managerId: user.uid, managerName: displayNameOf(user),
         },
       })
-    }).catch(() => done({ status: 'error' }))
+    }).catch((err) => done({ status: (err as { code?: string }).code === 'permission-denied' ? 'denied' : 'error' }))
     // Beim Verlassen verwerfen: Die Seite bleibt im Hintergrund erhalten; beim Zurückkommen wird frisch geladen,
     // statt kurz den alten Bogen mit altem Stand zu zeigen.
     return () => { alive = false; setState({ key: '', load: { status: 'loading' } }) }

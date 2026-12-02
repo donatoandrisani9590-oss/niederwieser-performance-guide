@@ -95,6 +95,54 @@ test('Bögen: Beurteilung und Selbstreflexion erklären Entwurf und Abschließen
   expect(self.join(' ')).toContain('Erst mit „Abschicken“ wird die Selbstreflexion an sie gesendet');
 });
 
+test('Bedienung: Fokus auf „Weiter“, Tasten gelten auch nach einem Klick auf die abgedunkelte Seite, die Seite darunter bleibt gesperrt', async ({ page }) => {
+  await login(page, USERS.managerA);
+  await expect(title(page)).toHaveText('Willkommen im Performance Manager', { timeout: 15000 });
+  // Eingabetaste geht weiter, weil „Weiter“ den Fokus hat
+  await expect(page.getByTestId('tour-next')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(title(page)).toHaveText('Hier wechselst du den Bereich');
+  await expect(page.getByTestId('tour-next')).toBeFocused();
+  // Klick auf die abgedunkelte Seite: nichts dahinter reagiert, der Fokus bleibt in der Karte
+  const url = page.url();
+  await page.mouse.click(900, 500);
+  await page.getByTestId('tour-spot').click({ force: true });
+  expect(page.url()).toBe(url);
+  await expect(card(page)).toBeVisible();
+  expect(await page.evaluate(() => !!document.activeElement?.closest('[data-testid="tour-card"]'))).toBe(true);
+  // Selbst wenn der Fokus die Karte verliert, holt Tab ihn zurück und die Pfeiltasten und Esc gelten weiter
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press('ArrowRight');
+  await expect(title(page)).toHaveText('Suche');
+  await page.keyboard.press('Tab');
+  expect(await page.evaluate(() => !!document.activeElement?.closest('[data-testid="tour-card"]'))).toBe(true);
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press('Escape');
+  await expect(card(page)).toHaveCount(0);
+});
+
+test('Stelle fest am Fensterrand: Die Knopfleiste des Bogens wird gezeigt, ohne dass die Seite wegrollt; ändert sich die Seite, wandert die Hervorhebung mit', async ({ page }) => {
+  await login(page, USERS.managerA);
+  await skip(page);
+  await page.goto('/ich/selbstreflexion');
+  await expect(title(page)).toHaveText('Deine Selbstreflexion', { timeout: 20000 });
+  await page.getByTestId('tour-next').click();
+  await expect(page.getByTestId('tour-spot')).toBeVisible();
+  const settled = async () => { let a, b; do { a = await page.evaluate(() => window.scrollY); await page.waitForTimeout(250); b = await page.evaluate(() => window.scrollY); } while (a !== b); return b; };
+  // Die Hervorhebung sitzt auf der Stelle, auch nachdem sich darüber etwas einschiebt (ohne Rollen, ohne Größenänderung des Fensters)
+  const offset = async () => page.evaluate(() => { const s = document.querySelector('[data-testid="tour-spot"]').getBoundingClientRect(), e = document.querySelector('[data-testid="self-who"]').getBoundingClientRect(); return Math.round(s.top - e.top); });
+  await settled();
+  const before = await offset();
+  await page.evaluate(() => { const d = document.createElement('div'); d.style.height = '37px'; document.getElementById('nw-main').prepend(d); });
+  await expect.poll(offset).toBe(before);
+  // bis zur Knopfleiste; sie klebt am unteren Rand, die Seite bleibt, wo sie ist
+  await page.getByTestId('tour-next').click();
+  const y = await settled();
+  await page.getByTestId('tour-next').click();
+  await expect(title(page)).toHaveText('Entwurf oder Abschicken');
+  expect(await settled()).toBe(y);
+});
+
 test.describe('Handy', () => {
   test.use({ viewport: { width: 390, height: 780 } });
   test('Rundgang passt auf den kleinen Bildschirm; Stellen aus dem eingeklappten Menü entfallen', async ({ page }) => {

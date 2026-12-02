@@ -223,6 +223,19 @@ jede Rolle.
   - Stellen, die beim ersten Besuch nie zu sehen waren, sind ersetzt: Sicherung zeigt die Datei-Auswahl, das Protokoll
     Suche und Filter, die Auswertungen die Umschaltung der drei Ansichten, die Akte die Jahre und die Berichtslinie.
   - Grenze: Wo eine Seite noch leer ist (kein Team, leerer Papierkorb), besteht der Rundgang nur aus der Einleitung.
+- Vergleich mit driver.js und react-joyride (Wunsch des Auftraggebers, beide MIT-Lizenz, Quelltext gelesen). Keine der
+  beiden Bibliotheken wurde eingebaut: Beide brächten eigene Farben, Radien und Schriftgrößen mit, und keine achtet
+  durchgehend auf „keine Bewegung“. Übernommen sind ihre Techniken, von Hand nachgebaut:
+  - Tasten gelten im ganzen Fenster. Vorher wirkten Esc und Pfeiltasten nicht mehr, sobald man auf die abgedunkelte
+    Seite geklickt hatte, und Tab lief durch die gesperrte Seite.
+  - Die Hervorhebung wird nachgemessen, wenn sich die Seite von selbst ändert (Inhalt lädt nach, Liste wächst).
+  - Zu einer Stelle, die fest im Fenster steht (Knopfleiste der Bögen, Menü), wird nicht mehr gerollt.
+  - Die Karte bleibt unsichtbar, bis ihre Stelle gemessen ist (kein Aufblitzen an der alten Stelle), und rollt in
+    sich, falls sie höher als das Fenster wäre (starke Vergrößerung).
+  - Feinschliff: Die Hervorhebung gleitet von Stelle zu Stelle, der helle Ausschnitt hat runde Ecken, die Karte hat
+    einen kleinen Zeiger zur Stelle, der Fokus liegt auf „Weiter“ (Eingabetaste blättert), jeder Schritt wird für
+    Vorlesehilfen angesagt, eine gedrückt gehaltene Taste blättert nicht durch.
+  - Tests dazu: `tests/web/rundgang.spec.mjs` (jetzt 7).
 
 ## Was die Prüfungen heute belegen
 

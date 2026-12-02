@@ -8,6 +8,7 @@ import { DocReader, type ReaderKind } from '@/features/reader/DocReader'
 import type { AppraisalDoc } from '@/domain/placement'
 import { Button } from '@/ui/components/Button'
 import { useUiStore } from '@/state/uiStore'
+import { AccountPane } from './AccountPane'
 import { isSubmitted, myAreaYears, namedGoals, type MyAreaYear } from '@/domain/myArea'
 import { currentCycleYear, yearRange } from '@/domain/placement'
 import { YearBar } from '@/features/common/YearBar'
@@ -192,6 +193,7 @@ export function MyAreaScreen() {
             </div>
             <YearBar years={years.map((y) => y.year)} value={year} current={cur} onChange={setPicked} hint={all.yearBar.me(year)} />
             <YearPane key={shownYear.year} y={shownYear} current={shownYear.year === cur} unverified={area.unverified} t={t} view={all.reader.view} lights={all.progress.lights} pct={all.progress.pct} onOpen={(doc, kind, y) => setOpened({ doc, kind, year: y })} />
+            <AccountPane />
             <p className="mt-4 text-xs text-ink-60">{t.readOnly}</p>
           </div>
         )}

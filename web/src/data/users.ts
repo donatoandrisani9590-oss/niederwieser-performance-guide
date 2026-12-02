@@ -1,7 +1,8 @@
 'use client'
 // Benutzerverwaltung (nur HR) und der eigene Konto-Eintrag. Felder wie in der bisherigen App.
-import { addDoc, setDoc, updateDoc, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, updateProfile, serverGet, serverPost } from '@/data/write'
+import { addDoc, setDoc, updateDoc, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, updatePassword, updateProfile, serverGet, serverPost, isReadOnly, ReadOnlyError } from '@/data/write'
 import { collection, doc, getDoc, onSnapshot } from 'firebase/firestore'
+import { EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth'
 import { firebase } from './firebase'
 import { lockUpdate, newAccountEntry, registeredEntry, renameUpdate, type UserRow } from '@/domain/users'
 
@@ -61,3 +62,29 @@ export async function verifyRequired(uid: string): Promise<boolean> {
   try { const reg = await getDoc(doc(db, 'registeredUsers', uid)); if (reg.exists() && reg.data().verifyRequired === true) return true } catch { /* nicht lesbar: nicht verlangen */ }
   try { const cfg = await getDoc(doc(db, 'appConfig', 'access')); return cfg.exists() && cfg.data().requireVerifiedEmail === true } catch { return false }
 }
+
+// Mein Konto: Jede Person ändert ihren eigenen Namen und ihr eigenes Passwort. Die E-Mail-Adresse bleibt, wie sie ist:
+// An ihr hängt die Zuordnung der Unterlagen.
+const me = () => { const u = firebase().auth.currentUser; if (!u || u.isAnonymous || !u.email) throw new Error('nw/no-account'); return u }
+const ownAudit = async (action: string, extra: Record<string, unknown> = {}) => {
+  const u = me()
+  try { await addDoc(collection(firebase().db, 'auditLog'), { at: new Date().toISOString(), by: u.email || '', byUid: u.uid, action, target: 'registeredUsers/' + u.uid, targetEmail: u.email || '', ...extra }) } catch (err) { console.warn('Protokoll nicht gespeichert:', err) }
+}
+/** Eigener Name: Anzeigename des Kontos und `fullName` im eigenen Konto-Eintrag (dieselben Felder wie bei der Änderung durch HR). */
+export async function renameSelf(name: string) {
+  const u = me()
+  const from = u.displayName || ''
+  await updateProfile(u, { displayName: name })
+  await setDoc(doc(firebase().db, 'registeredUsers', u.uid), renameUpdate(name, u.email || ''), { merge: true })
+  await ownAudit('own_name_changed', { from, to: name })
+}
+/** Eigenes Passwort: erst das bisherige prüfen, dann das neue setzen. Die Sitzung in diesem Browser bleibt bestehen. */
+export async function changeOwnPassword(current: string, next: string) {
+  const u = me()
+  if (isReadOnly()) throw new ReadOnlyError()
+  await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email || '', current))
+  await updatePassword(u, next)
+  await ownAudit('own_password_changed')
+}
+/** Link zum Zurücksetzen an die eigene Adresse (wenn das bisherige Passwort nicht mehr bekannt ist). */
+export const sendOwnReset = () => sendPasswordResetEmail(firebase().auth, me().email || '')

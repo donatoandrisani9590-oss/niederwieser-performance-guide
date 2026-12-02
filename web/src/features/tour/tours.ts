@@ -9,7 +9,7 @@ import type { Role } from '@/domain/roles'
 const tid = (...ids: string[]) => ids.map((i) => `[data-testid="${i}"]`).join(', ')
 const TOURS = {
   start: { path: '/', targets: ['[data-tour="nav"]', tid('search-open'), '[data-tour="now"]', tid('year-cycle'), '[data-tour="areas"]', tid('tour-replay')] },
-  me: { path: '/ich', targets: [tid('my-next'), tid('year-bar'), '[data-testid^="my-year-"]', tid('verify-action')] },
+  me: { path: '/ich', targets: [tid('my-next'), tid('year-bar'), '[data-testid^="my-year-"]', '[data-tour="my-account"]', tid('verify-action')] },
   self: { path: '/ich/selbstreflexion', targets: [tid('self-who'), tid('step-flow'), tid('form-bar')] },
   team: { path: '/team', targets: [tid('year-bar'), tid('team-stats'), tid('team-table', 'team-cards'), tid('next-step', 'next-early'), tid('shared-with'), tid('team-tools')] },
   review: { path: '/team/beurteilung', targets: [tid('context-bar'), tid('step-flow'), tid('self-goals'), tid('authors-bar'), tid('form-bar')] },

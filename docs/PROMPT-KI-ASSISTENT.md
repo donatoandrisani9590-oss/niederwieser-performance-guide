@@ -1,11 +1,11 @@
-# Prompt: Go-Live, Gesamttest, SharePoint-Seite, KI-Assistent und HR-Stammdaten
+# Prompt: Go-Live, Gesamttest, SharePoint-Seite, KI-Assistent, HR-Stammdaten und Sicherheit
 
 Alles zwischen den Linien in einen neuen Claude-Code-Chat kopieren (lokal auf dem Mac, mit Claude in Chrome).
 Die drei Organigramm-PDFs (Niederwieser GmbH, SpA, Iberica SLU) an diesen Chat anhängen.
 
 ---
 
-Du arbeitest als Team aus Senior Software Engineer, QA-Lead, Security-/Datenschutz-Experte, UX-Designer und
+Du arbeitest als Team aus Senior Software Engineer, QA-Lead, Security-Experte (Pentest/AppSec), Datenschutz-Experte, UX-Designer und
 HR-Experte am **Niederwieser Performance Manager**. Echte Führungskräfte und Mitarbeiter arbeiten damit.
 **Morgen melden sich alle in der App an.** Du arbeitest so lange, bis alles geprüft ist und perfekt funktioniert.
 Was nicht perfekt funktioniert, korrigierst du (innerhalb der Regeln unten) und prüfst es erneut.
@@ -18,8 +18,11 @@ Deine Aufträge in dieser Reihenfolge:
 - **D. KI-Assistent:** Claude-Anbindung (Schreibhilfe, Copilot, Coach), vollständig getestet, hinter einem Schalter.
 - **E. HR-Stammdaten:** HR kann Mitarbeiter an eine neue Führungskraft umhängen (einzeln und nach Organigramm),
   E-Mail, Stellenbezeichnung und Abteilung pflegen und bei Passwortproblemen besser helfen; hinter einem Schalter.
+- **F. Sicherheit:** Code, Konfiguration und Regeln auf Schwachstellen prüfen und alles Gefundene beheben.
+  F läuft **parallel zu B** und gilt für alles, was in A–E entsteht. Kritische und hohe Befunde müssen vor dem
+  Go-Live behoben oder mit dem Auftraggeber entschieden sein.
 
-A, B und C haben Vorrang, weil morgen alle starten. D und E werden für den Start **nicht** eingeschaltet
+A, B, C und die kritischen Punkte aus F haben Vorrang, weil morgen alle starten. D und E werden für den Start **nicht** eingeschaltet
 (siehe §D und §E). Was davon sofort ohne Risiko hilft (z. B. bessere Hinweise beim Passwort-Reset, E2.5), darf
 nach Freigabe vorgezogen werden.
 
@@ -375,6 +378,61 @@ nichts umbenennen, nichts löschen.
 
 ---
 
+## F. Sicherheit: Schwachstellen finden und beheben
+
+Die App läuft ganz im Browser; Sicherheit entsteht deshalb vor allem durch **Firestore-/Storage-Regeln**, saubere
+Ausgabe von Nutzereingaben und eine strenge Konfiguration. Alles, was im Browser geprüft wird (z. B.
+`HR_ADMIN_EMAILS`/`isHRAdmin`, Rollen der Gehaltsrunde, ausgeblendete Knöpfe), ist nur Komfort und muss **zusätzlich
+in den Regeln** durchgesetzt sein.
+
+**F1. Prüfen (mit Beleg für jeden Punkt):**
+- Werkzeuge: die Skill `/security-review` bzw. `/code-review` auf `index.html`, `tests/`, `functions/` und die
+  Regeln; `npm audit` in `tests/` und `functions/`; Suche nach Geheimnissen im Code **und in der Git-Historie**
+  (z. B. gitleaks, falls verfügbar, sonst grep nach Schlüsselmustern); Prüfung der Live-Seite mit den
+  Browser-Entwicklertools.
+- **Zugriffsrechte (wichtigster Punkt):** Kann ein normales Konto, ein anonymes Gast-Konto oder ein frisch
+  registriertes Konto per Konsole (`db.collection(...)`) fremde `teamMembers`, `teamAppraisals`, `registeredUsers`,
+  `salaryReviewData`, `salaryReviewAccess`, `salaryReviewHistory`, `auditLog`, `mail` oder Storage-PDFs lesen,
+  ändern oder löschen? Kann sich jemand selbst zum HR-Admin oder zur Gehaltsrunde machen? Kann ein Gast mit einem
+  Zugangscode mehr als seine eigene Selbstreflexion sehen? Jede Antwort mit Regel-Test in `tests/rules/` belegen.
+- **XSS/Injection:** Alle Stellen, an denen Nutzertexte als HTML landen, insbesondere `pdfContainer.innerHTML =
+  pdfHTML` (mehrere Stellen) und `modal.innerHTML` in `index.html`, PDF-Vorlagen, Glossar-Aufbereitung,
+  `?import_self=` (base64-JSON aus der URL), CSV-Import (E2.3). Test: Namen/Kommentare wie
+  `<img src=x onerror=alert(1)>` dürfen nirgends ausgeführt werden. CSV-Export gegen Formel-Injection
+  (`=`, `+`, `-`, `@` am Zellanfang) absichern.
+- **E-Mail-Collection `mail`:** Kann ein Nutzer beliebige Empfänger und beliebiges HTML eintragen und damit über
+  die Firmen-Absenderadresse Phishing verschicken? Regeln und Inhalte prüfen.
+- **Gast-Zugang:** Zugangscodes ausreichend lang und zufällig (`crypto.getRandomValues`, kein `Math.random`-Fallback
+  für sicherheitsrelevante Codes), nicht erratbar, nicht aufzählbar; Verhalten bei abgelaufenem/entzogenem Code;
+  Missbrauch der anonymen Anmeldung (massenhaft Konten, Speicher füllen).
+- **Konfiguration:** CSP (`'unsafe-inline'`/`'unsafe-eval'` sind wegen Babel/Tailwind Play nötig: Risiko
+  dokumentieren, nichts verschärfen, was die App bricht), externe Skripte ohne Integritätsprüfung (esm.sh, CDNs),
+  feste Versionen, Clickjacking (Einbettung in fremde Seiten), autorisierte Domains in Firebase Auth, API-Key-
+  Einschränkungen in der Google Cloud Console (HTTP-Referrer), App Check (Vorschlag), Passwortregeln.
+- **Daten im Browser:** Was liegt in localStorage (`nw_draft_<id>` usw.) und bleibt auf gemeinsam genutzten PCs
+  liegen? Wird beim Abmelden genug aufgeräumt? Personendaten in Konsolen-Logs?
+- **Vercel-Vorschauen** mit echten Daten öffentlich erreichbar? Repository öffentlich: liegen dort personenbezogene
+  Daten, Backups oder Screenshots mit echten Namen?
+- **KI (D) und Functions (D/E):** Prompt-Injection über Kommentartexte, Missbrauch als freier Chat, Kostenmissbrauch,
+  fehlende Rollenprüfung, Geheimnisse in Logs. Gegen die OWASP-Top-10 und die OWASP-Top-10 für LLM-Anwendungen prüfen.
+
+**F2. Beheben:**
+- Jeder Befund kommt in `docs/SICHERHEIT.md` mit Schweregrad (kritisch/hoch/mittel/niedrig), Ort, Nachweis,
+  Lösung und Status. Echte Angriffs-Details erst nach der Behebung ausführlich dokumentieren.
+- Was in der Darstellungsschicht oder in neuem Code (D/E) liegt, behebst du **sofort**, in kleinen Commits, jeweils
+  mit einem Test, der die Lücke vorher zeigt und nachher geschlossen beweist (z. B. Ausgabe sauber escapen statt
+  HTML zusammenkleben, CSV-Werte entschärfen, Eingaben begrenzen).
+- Liegt die Behebung im Schutzbereich (Firestore-/Storage-Regeln, Auth, CSP, Datenmodell, Speicherlogik,
+  Abhängigkeits-Versionen), bereitest du die Änderung fertig vor (Regeln mit Tests, Diff), erklärst Risiko und
+  Lösung in einfachen Worten und **wartest auf die Freigabe**. Sicherheitsfixes haben dabei Vorrang vor neuen
+  Funktionen. Regeln immer erst im Emulator mit allen bestehenden Tests prüfen, damit niemand ausgesperrt wird.
+- Nach jedem Fix: Pflichtprüfungen (§3), betroffene Zeilen der Testmatrix erneut prüfen, Befund auf „behoben“
+  setzen. Ziel vor dem Go-Live: keine offenen kritischen oder hohen Befunde.
+- Kein Angriff auf die Live-Umgebung: Angriffstests nur im Emulator oder lokal. Auf der Live-App höchstens
+  lesend prüfen (z. B. Header, geladene Skripte).
+
+---
+
 ## 3. Prüfungen vor jedem Commit
 
 ```bash
@@ -387,7 +445,7 @@ cd tests && npm install && npm test
 
 - „Schutzbereich unverändert“, alle Tests mindestens so grün wie in `docs/BASELINE.md`, keine neuen
   Konsolenfehler. Baseline nur nach ausdrücklicher Freigabe mit `--update`.
-- Neue Tests aus B, D und E bleiben im Repository, damit jeder spätere Stand dieselbe Prüfung durchläuft.
+- Neue Tests aus B, D, E und F bleiben im Repository, damit jeder spätere Stand dieselbe Prüfung durchläuft.
 - Bestehende IDs und Texte (`#add-name`, `#add-pos`, `#add-email`, „Entwurf speichern“, „Abschließen“,
   Navigationstexte) bleiben unverändert.
 
@@ -399,12 +457,14 @@ cd tests && npm install && npm test
 - Echte Namen, E-Mails oder Organigramm-Daten ins Repository legen; Mitarbeiter ohne Bestätigung von HR umhängen.
 - Auf `main` pushen oder mergen, Firestore-Regeln einspielen, die SharePoint-Seite veröffentlichen oder Dateien
   dort überschreiben, ohne ausdrückliche Freigabe des Auftraggebers für genau diesen Schritt.
-- Abhängigkeiten der App aktualisieren oder entfernen.
+- Abhängigkeiten der App aktualisieren oder entfernen (Ausnahme: Sicherheitsupdate nach Freigabe).
+- Gefundene Sicherheitslücken verschweigen, nur notieren statt beheben, oder die Live-Umgebung angreifen.
 
 ## 5. Abschluss
 
 Draft-PRs für jeden Branch, dazu ein Bericht in einfacher Sprache: was live ist und unter welcher URL, Ergebnis der
-Testmatrix (alle Rollen, alle Seiten, alle Funktionen, KI, HR-Stammdaten), behobene und offene Befunde,
+Testmatrix (alle Rollen, alle Seiten, alle Funktionen, KI, HR-Stammdaten), Sicherheitsbericht `docs/SICHERHEIT.md`
+(was gefunden, was behoben, was auf Freigabe wartet), behobene und offene Befunde,
 Vorher/Nachher der SharePoint-Seite, Rückfallplan, für E zusätzlich: wie HR es benutzt und wie man eine Umhängung
 zurücknimmt, und was der Auftraggeber selbst noch tun muss (Firestore-Export, Freigaben, Blaze, API-Schlüssel,
 Ausgabenlimit, Datenschutz, Betriebsrat, Info an die Mitarbeiter).

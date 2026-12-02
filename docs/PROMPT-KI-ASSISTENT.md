@@ -1,6 +1,7 @@
-# Prompt: Go-Live, Gesamttest, SharePoint-Seite und KI-Assistent
+# Prompt: Go-Live, Gesamttest, SharePoint-Seite, KI-Assistent und HR-Stammdaten
 
 Alles zwischen den Linien in einen neuen Claude-Code-Chat kopieren (lokal auf dem Mac, mit Claude in Chrome).
+Die drei Organigramm-PDFs (Niederwieser GmbH, SpA, Iberica SLU) an diesen Chat anhängen.
 
 ---
 
@@ -15,15 +16,20 @@ Deine Aufträge in dieser Reihenfolge:
 - **B. Gesamttest:** Jede Rolle, jede Seite, jede Funktion ist getestet; Fehler sind behoben.
 - **C. SharePoint-Seite:** Die Einstiegsseite ist aktuell, modern, einladend, Informationen sind schnell findbar.
 - **D. KI-Assistent:** Claude-Anbindung (Schreibhilfe, Copilot, Coach), vollständig getestet, hinter einem Schalter.
+- **E. HR-Stammdaten:** HR kann Mitarbeiter an eine neue Führungskraft umhängen (einzeln und nach Organigramm),
+  E-Mail, Stellenbezeichnung und Abteilung pflegen und bei Passwortproblemen besser helfen; hinter einem Schalter.
 
-A, B und C haben Vorrang, weil morgen alle starten. D wird für den Start **nicht** eingeschaltet (siehe §D).
+A, B und C haben Vorrang, weil morgen alle starten. D und E werden für den Start **nicht** eingeschaltet
+(siehe §D und §E). Was davon sofort ohne Risiko hilft (z. B. bessere Hinweise beim Passwort-Reset, E2.5), darf
+nach Freigabe vorgezogen werden.
 
 ## 0. Richtigen Stand holen
 
 1. Repository `donatoandrisani9590-oss/niederwieser-performance-guide` frisch in einen **eigenen neuen Ordner**
    klonen (nichts in vorhandenen Ordnern des Auftraggebers ändern), `main` auschecken, `git pull`.
 2. Prüfen: `index.html` enthält `NW_FEATURES` und `nwMeetingUpdate`. Sonst bist du auf einem alten Stand: STOPP.
-3. Für jeden Auftrag einen eigenen Branch: `fix/go-live` (A und B), `feature/ki-assistent` (D). Nie direkt auf
+3. Für jeden Auftrag einen eigenen Branch: `fix/go-live` (A und B), `feature/ki-assistent` (D),
+   `feature/hr-stammdaten` (E). Kleine Commits, jeder einzeln rücknehmbar. Nie direkt auf
    `main` arbeiten. Was auf `main` gemergt wird, ist live (siehe A1), deshalb mergt nur der Auftraggeber.
 4. Dem Auftraggeber in einem Satz sagen, in welchem Ordner und auf welchem Branch du arbeitest.
 
@@ -32,7 +38,9 @@ A, B und C haben Vorrang, weil morgen alle starten. D wird für den Start **nich
 1. `CLAUDE.md`: verbindliche Regeln, Pflichtprüfungen vor jedem Commit
 2. `docs/PROTECTED.md`: Schutzbereich (Datenmodell, Auth, Speicher-Schlüssel, URLs, Berechnungen, CSP)
 3. `NOTFALL-BACKUP.md`: Sicherung und Wiederherstellung, Checkliste „Vor jedem Live-Gang“
-4. `docs/konzept/ROLLEN-UND-FREIGABEN.md` und `docs/konzept/FIRESTORE-REGELN.md`: Rollen, Rechte, Regeln
+4. `docs/konzept/ROLLEN-UND-FREIGABEN.md` und `docs/konzept/FIRESTORE-REGELN.md`: Rollen, Rechte, Regeln;
+   dazu `tests/rules/aktuell.rules` (bisher live), `tests/rules/vorschlag.rules` (Vorschlag „Stufe 1“) und das
+   Prüfskript `tests/rules/pruefen.mjs`
 5. `docs/premium-ux/UEBERGABE.md` und `docs/premium-ux/BEFUNDE.md`: letzter Stand, offene Punkte
 6. `docs/design-transfer/`: Designsystem n.Org (keine neuen Hex-Farben, Schriftskala, Radien, NW-Blau, kein Orange,
    `prefers-reduced-motion`, WCAG AA)
@@ -128,7 +136,8 @@ Ergebnis, Beleg. Zusätzlich je Ansicht: DE/IT/EN, Hell/Dunkel, Handy/Desktop, T
   Gast-Link → Selbstreflexion als Gast (Auto-Save, Absenden) → Zuordnung → Beurteilung (Entwurf speichern,
   Abschließen, Abschluss-Prüfung) → PDF → Gespräch eintragen → Zielvereinbarung (Gewichte = 100 %) → Folgejahr.
 - Teilen und Entziehen, Benutzerverwaltung, Papierkorb und Wiederherstellen, Versionsverlauf, Kalibrierung,
-  Ziele-Dashboard, HR-Dashboard mit CSV-Export, Backup-Export und Wiederherstellen mit Vorschau, Gehaltsrunde.
+  Ziele-Dashboard, HR-Dashboard mit CSV-Export, Backup-Export und Wiederherstellen mit Vorschau, Gehaltsrunde,
+  HR-Benutzerverwaltung (umbenennen, sperren, Reset-Mail, Export, Protokoll), Passwort vergessen.
 - Rechte: Jede Rolle sieht nur, was sie darf (UI **und** Firestore-Regeln, Regel-Tests).
 - Altdaten: Daten im Format alter Versionen (siehe `PROTECTED.md`, z. B. zufällige numerische Schlüssel in
   `coreScores`, `base64_firestore`-PDFs, fehlende neuere Felder) laden fehlerfrei und unverändert.
@@ -252,6 +261,120 @@ Jede Phase einzeln commitbar und rücknehmbar, jede hinter dem Schalter. Deploym
 
 ---
 
+## E. HR-Stammdaten (Vorgesetzte, E-Mail, Stellenbezeichnung, Passwort)
+
+**Bevor du hier etwas baust:** Bestätige dem Auftraggeber in 5 Sätzen, was du verstanden hast, und stelle die
+offenen Fragen aus E3. Erst nach seiner Antwort umsetzen.
+
+In `index.html` die bestehenden HR-Funktionen ansehen und **wiederverwenden**, nicht neu erfinden:
+`renderHRUsers`, `hrRenameUser`, `hrSendPasswordReset`, `hrToggleDisabled`, `hrExportUser`, `hrAudit`/`hrAuditSafe`
+(Protokoll in `auditLog`), `addMemberEmail`, `nwPrompt`, `nwConfirm`, `NwRowMenu`, `NW_FEATURES`, die
+Besitzer-Reparatur (`userId`/`managerId`) und `renderHRTrash`.
+
+### E1. Ausgangslage (bereits geprüft)
+
+| Wunsch | Heute in der App | Lücke |
+|---|---|---|
+| Mitarbeiter an neue Führungskraft umhängen | **Nicht möglich.** Nur „Teilen“ (`sharedWith`). Besitzer ist `teamMembers.userId` = UID der Führungskraft; Beurteilungen hängen über `teamAppraisals.userId`/`managerId` daran. | Komplett neu |
+| E-Mail-Adresse im Mitarbeiterprofil | Führungskraft kann eine **fehlende** E-Mail nachtragen (`addMemberEmail`), eine vorhandene nie ändern. HR hat keine eigene Maske. | HR: eintragen **und** korrigieren |
+| Aktuelle Stellenbezeichnung | Feld `teamMembers.position` wird nur beim Anlegen gesetzt. HR kann nur `formData.position` einer einzelnen Beurteilung ändern. | HR: Stammdaten pflegen |
+| Passwort vergessen | HR kann **Reset-Mail senden** (`hrSendPasswordReset`). Der Mitarbeiter setzt das Passwort selbst. | Nur für Personen ohne Zugriff auf ihr Postfach |
+| Passwort direkt vergeben | **Im Browser technisch unmöglich.** Braucht Firebase Admin SDK auf einem Server (Cloud Function) → Blaze-Tarif. | Entscheidung Auftraggeber |
+
+Firestore-Regeln heute: HR-Admin darf `teamMembers` und `teamAppraisals` ändern. `registeredUsers` darf laut
+`aktuell.rules` nur der Benutzer selbst ändern; `vorschlag.rules` erlaubt HR die Sperr- und Namensfelder. Prüfe
+(aus A3), welche Regeln live sind, bevor du dich darauf verlässt, und teste jede neue Schreibaktion mit den Regeln
+im Emulator.
+
+### E2. Was gebaut werden soll
+
+Alles im HR-Bereich, nur für HR-Admins (`isHRAdmin`), hinter dem Schalter `NW_FEATURES.hrStammdaten`
+(standardmäßig **aus**). Jede Aktion: Bestätigungsdialog mit Vorher/Nachher, Eintrag in `auditLog` mit altem und
+neuem Wert, Erfolgsmeldung, verständliche Fehlermeldung. Nur rückwärtskompatible Daten: neue Felder optional,
+nichts umbenennen, nichts löschen.
+
+**E2.1 Neuer Reiter „Mitarbeiter“ im HR-Bereich**
+- Tabelle aller `teamMembers` aller Führungskräfte: Name, Stellenbezeichnung, Abteilung, E-Mail, aktuelle
+  Führungskraft (Name aus `registeredUsers`), Anzahl Beurteilungen. Suche und Filter nach Führungskraft/Abteilung.
+- Zeilenmenü: **Führungskraft ändern**, **E-Mail ändern**, **Stellenbezeichnung ändern**, **Abteilung ändern**.
+
+**E2.2 Führungskraft ändern (Kernfunktion, höchstes Risiko)**
+- Auswahl der neuen Führungskraft aus aktiven Konten (`registeredUsers`, nicht gesperrt), mit Suche.
+- **Vorschau vor dem Speichern:** welche Dokumente sich ändern (Mitarbeiter + jede Beurteilung mit Typ, Jahr,
+  Status), was gleich bleibt.
+- Speichern in **einem** Firestore-`batch` (alles oder nichts):
+  - `teamMembers.userId` → neue UID, `ownerEmail` → neue E-Mail.
+  - Beurteilungen dieses Mitarbeiters (`teamAppraisals.employeeId == member.id`) nach der in E3 Frage 1 gewählten
+    Regel umhängen (`userId` und `managerId`).
+  - Rücknahme ermöglichen: optionales neues Feld `managerHistory` (Array `{fromUid, fromEmail, toUid, toEmail, at,
+    by}`) am Mitarbeiter. Im Protokoll alle geänderten Dokument-IDs mit alten Werten.
+  - Bisherige Führungskraft optional in `sharedWith` behalten (Häkchen „Bisherige Führungskraft behält
+    Lesezugriff“).
+- Knopf **„Rückgängig“** im Protokoll für die letzte Umhängung eines Mitarbeiters.
+- Die bestehende Besitzer-Reparatur darf die Umhängung danach **nicht** wieder zurückdrehen. Prüfen und testen.
+
+**E2.3 Massen-Umhängung nach Organigramm**
+- Die angehängten Organigramme lesen und daraus eine Zuordnung **Mitarbeiter → Führungskraft** erstellen.
+- In der App: CSV-Import (Spalten `Mitarbeiter-Name`, `Mitarbeiter-E-Mail`, `Führungskraft-E-Mail`,
+  `Stellenbezeichnung`, optional `Abteilung`) → **Abgleichsliste** mit Ampel: eindeutig gefunden / mehrdeutig /
+  nicht gefunden / unverändert. Nichts wird gespeichert, bevor HR die Liste geprüft und Zeilen einzeln bestätigt hat.
+- Kein automatisches Raten bei Namensgleichheit; mehrdeutige Zeilen ordnet HR von Hand zu.
+- Die CSV mit echten Namen **nie** ins Repository legen; im Test nur synthetische Daten.
+
+**E2.4 E-Mail, Stellenbezeichnung, Abteilung**
+- HR darf `teamMembers.email`, `position`, `department` setzen **und** korrigieren (anders als die Führungskraft,
+  die nur ergänzen darf). Neue optionale Felder `emailChangedAt/By`, `positionChangedAt/By` wie beim Namen.
+- Gültigkeitsprüfung der E-Mail wie in `addMemberEmail`. Warnung, wenn die Adresse schon bei einem anderen
+  Mitarbeiter steht.
+- Bestehende Beurteilungen behalten die Stellenbezeichnung, die zum Zeitpunkt der Beurteilung galt (historisch
+  korrekt). Nur neue Beurteilungen übernehmen den neuen Wert. So mit dem Auftraggeber bestätigen.
+- Die **Anmelde-E-Mail eines Kontos** (Firebase Auth) ändern geht nur mit Admin SDK → E2.5.
+
+**E2.5 Passwort**
+- **Ohne Blaze (sofort möglich):** Reset-Mail gibt es schon. Ergänzen: Hinweistext für HR („Link ist 1 Stunde
+  gültig, Spam-Ordner prüfen“) und Anzeige, wann zuletzt ein Reset gesendet wurde (aus `auditLog`). Für morgen
+  zusätzlich prüfen (A3/B2), dass „Passwort vergessen“ auf der Anmeldeseite und die Reset-Mail wirklich ankommen
+  (Absender, Spam, Sprache, Link-Ziel = offizielle App-URL).
+- **Mit Blaze (nur nach ausdrücklicher Freigabe, Schutzbereich „Anmeldung“):** Cloud Function (callable), die
+  serverseitig prüft, dass der Aufrufer HR-Admin ist, und dann
+  - `generatePasswordResetLink` → HR kann den Link kopieren und persönlich übergeben,
+  - optional `updateUser({ password })` mit **Einmal-Passwort**, plus Pflicht zur Änderung beim nächsten Login
+    (neues optionales Feld `mustChangePassword` in `registeredUsers`),
+  - optional `updateUser({ email })` für die Anmelde-E-Mail.
+  HR sieht oder speichert **nie** ein dauerhaftes Passwort. Jede Aktion ins Protokoll, ohne das Passwort.
+  Keine Admin-Schlüssel im Code oder Repository. Wird Blaze für D und E gebraucht, beide Functions im selben
+  `functions/`-Ordner, gemeinsame Rollenprüfung.
+
+### E3. Offene Fragen an den Auftraggeber (vor dem Bauen stellen)
+
+1. Beim Umhängen: Sollen **alle** Beurteilungen mitgehen, nur **Entwürfe und das laufende Jahr**, oder nur der
+   Mitarbeiter (alte Beurteilungen bleiben bei der alten Führungskraft)? Empfehlung: Entwürfe + laufendes Jahr
+   gehen mit, abgeschlossene Vorjahre bleiben, alte Führungskraft behält Lesezugriff über `sharedWith`.
+2. Was passiert, wenn die neue Führungskraft noch **kein Konto** hat? Empfehlung: Zuordnung vormerken, ausführen,
+   sobald sie sich registriert.
+3. Firebase **Blaze-Tarif** aktivieren für Passwort-Vergabe, Änderung der Anmelde-E-Mail und KI (D)? Kosten bei
+   dieser Nutzerzahl gering, aber Kreditkarte nötig.
+4. Sollen Änderungen an Firestore-Regeln (`registeredUsers` für HR) live gehen? Das ist Schutzbereich.
+
+### E4. STOPP-Regel und Tests
+- Besitzer-Zuordnung `userId`/`managerId`, Firestore-Regeln, Firebase Auth und Cloud Functions berühren
+  `docs/PROTECTED.md`: bei jedem davon **anhalten, in einfachen Worten erklären, Freigabe abwarten.**
+  Fingerprint-Baseline nur nach ausdrücklicher Freigabe mit `--update`.
+- E2E-Tests nur gegen den Emulator mit synthetischen Daten, mindestens: Umhängen mit Vorschau → alte Führungskraft
+  sieht den Mitarbeiter nicht mehr (außer Lesezugriff), neue sieht ihn mit allen gewählten Beurteilungen;
+  Rückgängig stellt exakt den alten Zustand her; Abbruch ändert nichts; Batch-Fehler ändert nichts; Nicht-HR sieht
+  den Reiter nicht und die Regeln lehnen den Schreibzugriff ab; Schalter aus → App exakt wie vorher; CSV mit
+  mehrdeutigen Namen speichert nichts ohne Bestätigung; Besitzer-Reparatur dreht nichts zurück.
+- Regeln mit `tests/rules/pruefen.mjs` prüfen. Die neuen Zeilen in die Testmatrix aus B1 aufnehmen.
+- Vor dem Live-Gang: Firestore-Export (Variante A), dann mit einem bestehenden Konto testen.
+- Referenzen: offizielle Firebase-Doku (über Context7 oder firebase.google.com): Admin SDK „Manage users“
+  (`updateUser`, `generatePasswordResetLink`), „Callable functions“, Firestore „Transactions and batched writes“,
+  Security Rules „`diff().affectedKeys()`“; Beispiel-Repositories `firebase/functions-samples` und
+  `firebase/firebase-admin-node`. Keine fremden Abhängigkeiten in der App; sie bleibt eine einzelne `index.html`
+  ohne Build.
+
+---
+
 ## 3. Prüfungen vor jedem Commit
 
 ```bash
@@ -264,7 +387,7 @@ cd tests && npm install && npm test
 
 - „Schutzbereich unverändert“, alle Tests mindestens so grün wie in `docs/BASELINE.md`, keine neuen
   Konsolenfehler. Baseline nur nach ausdrücklicher Freigabe mit `--update`.
-- Neue Tests aus B und D bleiben im Repository, damit jeder spätere Stand dieselbe Prüfung durchläuft.
+- Neue Tests aus B, D und E bleiben im Repository, damit jeder spätere Stand dieselbe Prüfung durchläuft.
 - Bestehende IDs und Texte (`#add-name`, `#add-pos`, `#add-email`, „Entwurf speichern“, „Abschließen“,
   Navigationstexte) bleiben unverändert.
 
@@ -273,6 +396,7 @@ cd tests && npm install && npm test
 - Daten, Feldnamen, Berechnungen (GPS, WAS, WIE, BARS), Speicherlogik, Auth, Rollen oder URLs eigenmächtig ändern.
 - Auf der Live-App oder in Vercel-Vorschauen etwas eingeben, speichern oder löschen.
 - Passwörter oder den API-Schlüssel sehen, anzeigen oder speichern.
+- Echte Namen, E-Mails oder Organigramm-Daten ins Repository legen; Mitarbeiter ohne Bestätigung von HR umhängen.
 - Auf `main` pushen oder mergen, Firestore-Regeln einspielen, die SharePoint-Seite veröffentlichen oder Dateien
   dort überschreiben, ohne ausdrückliche Freigabe des Auftraggebers für genau diesen Schritt.
 - Abhängigkeiten der App aktualisieren oder entfernen.
@@ -280,8 +404,9 @@ cd tests && npm install && npm test
 ## 5. Abschluss
 
 Draft-PRs für jeden Branch, dazu ein Bericht in einfacher Sprache: was live ist und unter welcher URL, Ergebnis der
-Testmatrix (alle Rollen, alle Seiten, alle Funktionen, KI), behobene und offene Befunde, Vorher/Nachher der
-SharePoint-Seite, Rückfallplan, und was der Auftraggeber selbst noch tun muss (Firestore-Export, Freigaben,
-API-Schlüssel, Ausgabenlimit, Datenschutz, Betriebsrat, Info an die Mitarbeiter).
+Testmatrix (alle Rollen, alle Seiten, alle Funktionen, KI, HR-Stammdaten), behobene und offene Befunde,
+Vorher/Nachher der SharePoint-Seite, Rückfallplan, für E zusätzlich: wie HR es benutzt und wie man eine Umhängung
+zurücknimmt, und was der Auftraggeber selbst noch tun muss (Firestore-Export, Freigaben, Blaze, API-Schlüssel,
+Ausgabenlimit, Datenschutz, Betriebsrat, Info an die Mitarbeiter).
 
 ---

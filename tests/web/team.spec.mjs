@@ -23,12 +23,12 @@ test('Führungskraft: Stand je Mitarbeiter im laufenden Jahr, Vorjahr am richtig
 
   // Laufendes Jahr
   await expect(row(page, 'tm-clara').locator('[data-col="review"]')).toContainText('3,9');
-  expect(await cells(page, 'tm-clara')).toEqual(['Eingereicht', 'Abgeschlossen GPS 3,9', 'Geführt', 'Offen', `Ziele für ${NEXT_YEAR} vereinbaren`]);
-  expect(await cells(page, 'tm-david')).toEqual(['Entwurf', 'Entwurf', 'Offen', 'Offen', 'Beurteilung abschließen']);
-  expect(await cells(page, 'tm-emil')).toEqual(['Offen', 'Offen', 'Offen', 'Vereinbart', 'Selbstreflexion anfordern']);
+  expect(await cells(page, 'tm-clara')).toEqual(['Eingereicht Lesen', 'Abgeschlossen Öffnen GPS 3,9', 'Geführt', 'Offen Beginnen', `Ziele für ${NEXT_YEAR} vereinbaren`]);
+  expect(await cells(page, 'tm-david')).toEqual(['Entwurf Lesen', 'Entwurf Weiter bearbeiten', 'Offen', 'Offen Beginnen', 'Beurteilung abschließen']);
+  expect(await cells(page, 'tm-emil')).toEqual(['Offen', 'Offen Beginnen', 'Offen', 'Vereinbart Öffnen', 'Selbstreflexion anfordern Beurteilung schon beginnen Du musst nicht auf die Selbstreflexion warten.']);
   // geteilte Mitarbeiterin: sichtbar und gekennzeichnet, mit der Beurteilung der anderen Führungskraft
   await expect(row(page, 'tm-frieda').locator('th')).toContainText('Geteilt');
-  expect(await cells(page, 'tm-frieda')).toEqual(['Offen', 'Abgeschlossen GPS 3,8', 'Offen', 'Offen', 'Gespräch führen']);
+  expect(await cells(page, 'tm-frieda')).toEqual(['Offen', 'Abgeschlossen Öffnen GPS 3,8', 'Offen', 'Offen Beginnen', 'Gespräch führen']);
   await expect(page.getByTestId('team-stats')).toContainText(/Selbstreflexionen da\s*1\s*von 4/i);
   await expect(page.getByTestId('team-stats')).toContainText(/Beurteilungen abgeschlossen\s*2\s*von 4/i);
   await expect(page.getByTestId('team-stats')).toContainText(/GPS im Schnitt\s*3,8/i); // (3,9 + 3,8) / 2, Entwürfe zählen nicht
@@ -37,9 +37,9 @@ test('Führungskraft: Stand je Mitarbeiter im laufenden Jahr, Vorjahr am richtig
   // Vorjahr: Davids Beurteilung wurde im Januar geführt und mit dem Kalenderjahr gespeichert; sie gehört zum Vorjahr
   await page.getByRole('group', { name: 'Jahr' }).getByRole('button', { name: PREV_YEAR }).click();
   await expect(page.getByTestId('team-table').locator('thead th').nth(4)).toHaveText(`Zielvereinbarung ${YEAR}`);
-  expect(await cells(page, 'tm-david')).toEqual(['Offen', 'Abgeschlossen GPS 3,4', 'Offen', 'Vereinbart', 'Gespräch führen']);
-  expect(await cells(page, 'tm-clara')).toEqual(['Offen', 'Abgeschlossen GPS 3,2', 'Offen', 'Offen', 'Gespräch führen']);
-  expect(await cells(page, 'tm-emil')).toEqual(['Offen', 'Offen', 'Offen', 'Vereinbart', 'Selbstreflexion anfordern']);
+  expect(await cells(page, 'tm-david')).toEqual(['Offen', 'Abgeschlossen Öffnen GPS 3,4', 'Offen', 'Vereinbart Öffnen', 'Gespräch führen']);
+  expect(await cells(page, 'tm-clara')).toEqual(['Offen', 'Abgeschlossen Öffnen GPS 3,2', 'Offen', 'Offen Beginnen', 'Gespräch führen']);
+  expect(await cells(page, 'tm-emil')).toEqual(['Offen', 'Offen Beginnen', 'Offen', 'Vereinbart Öffnen', 'Selbstreflexion anfordern Beurteilung schon beginnen Du musst nicht auf die Selbstreflexion warten.']);
   await expect(page.getByTestId('team-progress')).toHaveText('33 %');
 
   // Nur lesen: Die neue App hat an keiner Unterlage etwas verändert

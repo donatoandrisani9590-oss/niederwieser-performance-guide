@@ -162,6 +162,26 @@ Regeln dazu: `tests/rules/vorschlag-2.rules` (Stufe 2) und `tests/rules/vorschla
 `docs/konzept/FIRESTORE-REGELN.md`. Solange die eingespielten Regeln `accessLinks` nicht kennen, schlägt das Anlegen
 still fehl und der Link nimmt den bisherigen Weg.
 
+## Geteilte Mitarbeiter, Vermerke und klarere Bedienung (02.12.2026)
+
+Wunsch des Auftraggebers vom 02.12.2026. Vorhandene Felder und Unterlagen bleiben unverändert.
+
+| Was | Wo | Wer schreibt |
+|---|---|---|
+| Neue Sammlung `appraisalAuthors/<Kennung der Beurteilung>` mit `employeeId`, `fields` (je Feld: `by`, `name`, `at`), `updatedAt`: wer welches Feld der Beurteilung zuletzt geändert hat | neu, getrennt von der Beurteilung | die speichernde Führungskraft oder HR, beim Speichern des Beurteilungsbogens |
+| Anzeige im Beurteilungsbogen: „Eingetragen von …“ unter dem Feld und „Mitgewirkt“ oben; nie im Druck, nie in der Ansicht der beurteilten Person | nur Anzeige | niemand |
+| Team-Übersicht: Plakette „Geteilt mit N“ (Adressen im Hinweis); bei geteilten Personen der Hinweis, zu wessen Team sie gehören | nur Anzeige | niemand |
+| Team-Übersicht: neben jedem Stand steht die Aktion („Beginnen“, „Weiter bearbeiten“, „Öffnen“, „Lesen“), der nächste Schritt ist ein Knopf | nur Anzeige | niemand |
+| Selbstreflexion: Kasten „Entwurf: noch nicht abgeschickt“ bzw. „Abgeschickt am …“ mit den Empfängern (Führungskraft des Eintrags und alle, mit denen geteilt ist); dieselbe Zeile vor dem Abschicken | nur Anzeige | niemand |
+
+| Team-Übersicht: Fehlt noch die Selbstreflexion, steht unter „Selbstreflexion anfordern“ der Knopf „Beurteilung schon beginnen“ | nur Anzeige | niemand |
+| Beurteilung: Die Ziele der Zielvereinbarung desselben Jahres werden jetzt auch in einem vorhandenen Entwurf vorbelegt, wenn dort noch kein einziges Ziel steht (bisher nur bei einer neuen Beurteilung). Gespeichert wird erst auf Knopfdruck; Entwürfe mit eigenen Zielen und abgeschlossene Beurteilungen bleiben unangetastet | nur Vorbelegung im Bogen | die Führungskraft beim Speichern |
+
+Teilen mit mehreren Führungskräften gab es schon (`sharedWith` ist eine Liste); neu ist nur, dass man es sieht.
+Regeln für `appraisalAuthors` stehen in allen vier Fassungen (`vorschlag`, `vorschlag-1c`, `vorschlag-2`, `vorschlag-2b`):
+lesen und schreiben nur die Führungskraft des Mitarbeiters, eine eingeladene Führungskraft und HR. Solange die
+eingespielten Regeln die Sammlung nicht kennen, speichert die Beurteilung wie bisher, nur die Vermerke fehlen.
+
 ## Was die Prüfungen heute belegen
 
 - Gleicher Platz: 187 Unterlagen der Sicherung, 7.040 Felder der Team-Übersicht, 0 Abweichungen zur bisherigen App.

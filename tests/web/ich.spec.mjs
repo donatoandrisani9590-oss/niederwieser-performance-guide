@@ -94,6 +94,7 @@ test('Startseite: die eigene Selbstreflexion steht unter „Jetzt dran“ und f�
 });
 
 test('Unbestätigte Adresse: klarer Hinweis, keine Unterlagen aus dem Mitarbeiter-Eintrag', async ({ page }) => {
+  test.skip(!!process.env.NW_RULES, 'Ab Stufe 1c gibt es keine unbestätigten Konten mit Zugriff; die App zeigt dann die Seite zur Bestätigung');
   await account(DAVID, { verified: false });
   await openMe(page, DAVID);
   await expect(page.getByRole('status').filter({ hasText: 'Deine E-Mail-Adresse ist noch nicht bestätigt' })).toBeVisible();

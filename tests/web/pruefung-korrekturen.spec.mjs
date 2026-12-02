@@ -202,3 +202,27 @@ test('Zahlenfelder halten ihre Grenzen; unbekannte Adresse zeigt eine deutsche S
   await page.getByRole('link', { name: 'Zur Startseite' }).click();
   await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toContainText('Hallo');
 });
+
+test('Zugangs-Link: neues Dokument je Code beim Anlegen und nachträglich; der Link öffnet darüber nur den eigenen Bogen', async ({ page, guard }) => {
+  // Eintrag mit einem Code, zu dem es noch kein Dokument gibt (wie aus der bisherigen App)
+  await patchDoc('teamMembers/tm-david', { accessCode: 'ALT-CODE-4711' });
+  const before = JSON.stringify(await listDocs('teamMembers'));
+  await login(page, USERS.managerA);
+  await page.goto('/team');
+  await expect.poll(async () => (await readDoc('accessLinks/ALT-CODE-4711'))?.memberId, { timeout: 15000 }).toBe('tm-david');
+  expect(JSON.stringify(await listDocs('teamMembers'))).toBe(before); // am Eintrag ändert sich nichts
+  await page.getByRole('button', { name: 'Mitarbeiter hinzufügen' }).click();
+  await page.locator('#add-name').fill('Greta Neu'); await page.locator('#add-pos').fill('Technikerin');
+  await page.getByRole('dialog').getByRole('button', { name: /Hinzufügen/ }).click();
+  let greta;
+  await expect.poll(async () => { greta = (await listDocs('teamMembers')).find((d) => d.fields.name?.stringValue === 'Greta Neu'); return !!greta; }).toBe(true);
+  const code = greta.fields.accessCode.stringValue, id = greta.name.split('/').pop();
+  await expect.poll(async () => (await readDoc('accessLinks/' + code))?.memberId).toBe(id);
+  await logout(page);
+  // Der Link führt über das Dokument zum eigenen Bogen
+  await page.goto('/s?accessCode=ALT-CODE-4711');
+  await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toContainText('Selbstreflexion', { timeout: 20000 });
+  await expect(page.locator('main')).toContainText('Entwurf-Kommentar'); // Davids eigener Entwurf
+  await expect.poll(async () => (await listDocs('linkSessions')).some((d) => d.fields.memberId?.stringValue === 'tm-david')).toBe(true);
+  expect(guard.errors).toEqual([]);
+});

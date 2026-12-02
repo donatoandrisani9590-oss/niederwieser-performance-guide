@@ -51,7 +51,7 @@ Jahres, Suche als Befehlsleiste, rollende Zahlen.
 
 ## Offen
 
-- `npm audit` meldet vier Befunde in `@grpc/grpc-js` (kommt mit `firebase`, war schon vorher da). Behebbar nur durch
-  ein Update von `firebase`; das ist eine Änderung an einer vorhandenen Abhängigkeit und braucht eine Freigabe.
+- Erledigt am 02.12.2026: `npm audit` meldete vier Befunde in `@grpc/grpc-js` (kommt mit `firebase`). `firebase` war
+  schon aktuell; das Unterpaket ist jetzt über `overrides` auf 1.14.7 festgelegt, `npm audit` meldet 0 Befunde.
 - Dialoge am Handy als Blatt von unten (Vaul) wären möglich, sind aber nicht umgesetzt: Der Dialog ist getestet, der
   Gewinn wäre rein optisch.

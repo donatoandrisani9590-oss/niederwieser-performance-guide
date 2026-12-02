@@ -6,6 +6,27 @@ gearbeitet und kein echtes Konto benutzt.
 
 Prüfskripte: `tests/audit/` (wiederholbar). Belege: `docs/audit/belege-2026-12-01/`.
 
+## Stand nach der Korrektur (02.12.2026)
+
+Freigabe des Auftraggebers vom 02.12.2026 für alle vier Punkte. Der Bericht unten bleibt als Stand der Prüfung stehen.
+
+| Nr. | Stand | Wie |
+|---|---|---|
+| S-01 | behoben | Bögen und Lese-Ansicht prüfen die Team-Zugehörigkeit; Test je Rolle |
+| S-02 | Regeln fertig und geprüft, **noch nicht eingespielt** | `tests/rules/vorschlag-2.rules` (Stufe 2) und `vorschlag-2b.rules` (Stufe 2b, erst nach Ablösung der bisherigen App); Einspielen durch den Auftraggeber, siehe `docs/konzept/FIRESTORE-REGELN.md` |
+| D-01 | behoben | Adresse ohne Kennung öffnet die vorhandene Unterlage; Neuladen zeigt den gespeicherten Stand |
+| D-02 | behoben | Gewicht 0 bis 100 %, Erreichung 0 bis 300 %, Beträge 0 bis 9.999.999 |
+| D-03 | behoben | Dialog „Inzwischen geändert“ vor dem Überschreiben |
+| D-04 | behoben | Entfernen nimmt alle Unterlagen der Person mit |
+| D-05, D-06 | behoben | sechs neue Protokoll-Einträge (Abschluss, zurück auf Entwurf, Änderung nach Abschluss, Anlegen, Gespräch) |
+| D-07 | behoben | neue Unterlagen nur für 2015 bis laufendes Jahr + 2 |
+| S-03 | behoben | `firebase` war schon aktuell; Unterpaket festgelegt, `npm audit` meldet 0 Befunde |
+| U-04 | behoben | deutsche Seite „Diese Seite gibt es nicht“ |
+| D-08 bis D-10, U-02, U-03, U-05 bis U-07 | offen | niedrig; nicht Teil dieser Runde |
+| Nachprüfung Handy, Firefox, Safari, IT/EN | offen | Stufe 4 des Fahrplans |
+
+Tests dazu: `tests/web/pruefung-korrekturen.spec.mjs` (7 Tests) und `tests/rules/pruefen.mjs` (Stufe 2 und 2b).
+
 ## Zusammenfassung
 
 | Kennzahl | Wert |

@@ -142,6 +142,26 @@ Alles ist ergänzend und optional. Geschrieben wird nur von der neuen App. Fehlt
 - **Anmeldung, Seitenleiste, Start:** Sprachwahl sitzt oben rechts, Ablauf als Zeitleiste, Markierung der
   aktiven Seite, Datum und Geschäftsjahr über der Begrüßung.
 
+## Korrekturen nach der Nutzer-Simulation (02.12.2026, freigegeben: „1 ja, 2 ok, 3 ok, 4 ok“)
+
+Bericht: `docs/audit/NUTZER-SIMULATION-2026-12-01.md`. Vorhandene Felder und Unterlagen bleiben unverändert.
+
+| Was | Wo | Wer schreibt |
+|---|---|---|
+| Bögen und Lese-Ansicht der Selbstreflexion öffnen nur für eigene Führungskraft, eingeladene Führungskraft, HR | nur Anzeige | niemand |
+| Adresse ohne Kennung öffnet die vorhandene Unterlage für Person und Jahr (kein Doppel); neue Unterlagen nur für die Jahre 2015 bis laufendes Jahr + 2 | nur Anzeige | niemand |
+| Warnung, wenn die Unterlage seit dem Öffnen geändert wurde (Vergleich über das vorhandene Feld `lastEditedAt`) | nur Anzeige | niemand |
+| Entfernen eines Mitarbeiters nimmt alle Unterlagen der Person in den Papierkorb, auch die einer früheren Führungskraft | `trash/…/items`, wie bisher | die entfernende Führungskraft |
+| Neue Protokoll-Einträge: `appraisal_completed`, `appraisal_reopened`, `appraisal_changed_after_completion`, `member_added`, `meeting_done`, `meeting_undone` | `auditLog` (nur anhängen) | das handelnde Konto |
+| Grenzen für neue Eingaben: Gewicht 0 bis 100 %, Erreichung 0 bis 300 %, Beträge 0 bis 9.999.999, Erhöhung 0 bis 100 %. Gespeicherte Werte werden beim Öffnen nicht verändert | nur Eingabe | niemand |
+| Neue Sammlung `accessLinks/<Zugangscode>` mit `memberId`, `createdAt`, `createdByUid` | neu | Führungskraft des Eintrags oder HR (beim Anlegen und still beim Öffnen von Team oder HR-Bereich, nur im Schreibbetrieb) |
+| Neue Sammlung `linkSessions/<Sitzung>` mit `code`, `memberId`, `at` | neu | die Sitzung des Mitarbeiter-Links |
+| Unterpaket `@grpc/grpc-js` auf 1.14.7 festgelegt (`overrides` in `web/package.json`); `firebase` war schon aktuell (13.4.0). `npm audit`: 0 Befunde | Abhängigkeit | – |
+
+Regeln dazu: `tests/rules/vorschlag-2.rules` (Stufe 2) und `tests/rules/vorschlag-2b.rules` (Stufe 2b), Beschreibung in
+`docs/konzept/FIRESTORE-REGELN.md`. Solange die eingespielten Regeln `accessLinks` nicht kennen, schlägt das Anlegen
+still fehl und der Link nimmt den bisherigen Weg.
+
 ## Was die Prüfungen heute belegen
 
 - Gleicher Platz: 187 Unterlagen der Sicherung, 7.040 Felder der Team-Übersicht, 0 Abweichungen zur bisherigen App.

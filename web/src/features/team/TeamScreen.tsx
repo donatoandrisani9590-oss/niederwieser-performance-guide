@@ -1,6 +1,7 @@
 'use client'
 import { useState, type ReactNode } from 'react'
 import Link from 'next/link'
+import { Icon } from '@/ui/components/Icon'
 import { useAuth } from '@/features/auth/auth'
 import { useTeam, type TeamMember } from '@/data/team'
 import { currentCycleYear, memberStatus, reviewYears, type AppraisalDoc, type MemberStatus } from '@/domain/placement'
@@ -36,18 +37,24 @@ function MeetingChip({ s, t }: { s: MemberStatus; t: Texts['team'] }) {
   return planned ? <Chip tone="brand" icon="calendar">{t.state.planned(planned)}</Chip> : <Chip tone="neutral">{t.state.open}</Chip>
 }
 
-const linkCls = 'rounded-full transition-opacity duration-150 hover:opacity-80'
+// Ein Stand, der in einen Bogen führt: Plakette und daneben das Wort für die Aktion mit Pfeil. So ist auf den ersten
+// Blick klar, was sich anklicken lässt (vorher war nur die Plakette selbst der Link).
+const linkCls = 'group inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg'
+const Act = ({ label }: { label: string }) => <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-sm font-medium text-nw-blue underline-offset-2 group-hover:underline">{label}<Icon name="chevron-right" size={14} /></span>
+const actFor = (doc: AppraisalDoc | undefined, t: Texts['team']) => (!doc ? t.act.start : doc.status === 'completed' ? t.act.open : t.act.resume)
 const formHref = (kind: 'ziele' | 'beurteilung', m: TeamMember, year: string, doc: AppraisalDoc | undefined) => `/team/${kind}?m=${encodeURIComponent(m.id)}&jahr=${year}${doc ? `&id=${encodeURIComponent(doc.id)}` : ''}`
 
 function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: MemberStatus; year: string; t: Texts['team']; shareLabel: string; docs: AppraisalDoc[] }) {
   const gps = storedGps(s.review)
   const step = nextStep(s)
   const next = step === 'goalsStart' ? t.next.goalsStart(String(Number(year) + 1)) : t.next[step]
+  const sharedList = (Array.isArray(m.sharedWith) ? (m.sharedWith as unknown[]) : []).map(String).filter(Boolean)
   const name = (
     <>
       <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
         <span className="font-semibold text-ink">{m.name || '–'}</span>
-        {m.shared && <Tag tone="brand" title={t.sharedHint}>{t.shared}</Tag>}
+        {m.shared && <Tag tone="brand" title={[t.sharedHint, m.ownerEmail ? t.sharedOwner(String(m.ownerEmail)) : ''].filter(Boolean).join(' ')}>{t.shared}</Tag>}
+        {!m.shared && sharedList.length > 0 && <Tag tone="neutral" title={t.sharedWithList(sharedList.join(', '))}><span data-testid="shared-with">{t.sharedWithN(sharedList.length)}</span></Tag>}
       </span>
       {m.position && <span className="block text-xs font-normal text-ink-60">{m.position}</span>}
     </>
@@ -55,7 +62,7 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
   // Beurteilung: öffnet die digitale Fassung oder beginnt eine neue (ein PDF wird nicht im Bogen geöffnet)
   const reviewHref = formHref('beurteilung', m, year, s.reviewDigital)
   const reviewChip = s.reviewPdf && !s.reviewDigital ? <DocChip doc={s.review} done={t.state.reviewDone} t={t} />
-    : <Link href={reviewHref} aria-label={`${t.cols.review}: ${m.name || ''}`} className={linkCls}><DocChip doc={s.reviewDigital} done={t.state.reviewDone} t={t} /></Link>
+    : <Link href={reviewHref} aria-label={`${t.cols.review}: ${m.name || ''} – ${actFor(s.reviewDigital, t)}`} className={linkCls}><DocChip doc={s.reviewDigital} done={t.state.reviewDone} t={t} /><Act label={actFor(s.reviewDigital, t)} /></Link>
   const review = (
     <span className="inline-flex flex-wrap items-center gap-2">
       {reviewChip}
@@ -66,16 +73,27 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
   const nextYear = String(Number(year) + 1)
   // Zielvereinbarung: öffnet die digitale Fassung oder beginnt eine neue (ein PDF wird nicht im Bogen geöffnet)
   const goalsHref = formHref('ziele', m, nextYear, s.goalsDigital)
-  const goalsLabel = `${t.cols.goals(nextYear)}: ${m.name || ''}`
+  const goalsLabel = `${t.cols.goals(nextYear)}: ${m.name || ''} – ${actFor(s.goalsDigital, t)}`
   const goalsCell: ReactNode = s.goalsPdf && !s.goalsDigital ? <DocChip doc={s.goals} done={t.state.goalsDone} t={t} />
-    : <Link href={goalsHref} aria-label={goalsLabel} className={linkCls}><DocChip doc={s.goalsDigital} done={t.state.goalsDone} t={t} /></Link>
+    : <Link href={goalsHref} aria-label={goalsLabel} className={linkCls}><DocChip doc={s.goalsDigital} done={t.state.goalsDone} t={t} /><Act label={actFor(s.goalsDigital, t)} /></Link>
   const nextHref = step === 'goalsStart' || step === 'goalsFinish' ? goalsHref : step === 'reviewStart' || step === 'reviewFinish' ? reviewHref : null
+  const stepBtn = 'inline-flex min-h-8 items-center gap-1 rounded-lg border border-nw-blue bg-white px-3 py-1 text-sm font-medium text-nw-blue transition-colors duration-150 hover:bg-nw-blue-06'
+  // Fehlt noch die Selbstreflexion, kann die Führungskraft trotzdem schon mit der Beurteilung anfangen: Das steht dabei
+  const early = step === 'self' && !(s.reviewPdf && !s.reviewDigital) && s.reviewDigital?.status !== 'completed'
   const nextEl = nextHref
-    ? <Link href={nextHref} className="font-medium text-nw-blue underline-offset-2 hover:underline">{next}</Link>
-    : <span className={step === 'done' ? 'text-ok' : 'text-ink'}>{next}</span>
+    ? <Link href={nextHref} data-testid="next-step" className={stepBtn}>{next}<Icon name="arrow-right" size={14} /></Link>
+    : early
+      ? (
+        <span className="grid justify-items-start gap-1.5">
+          <span className="text-ink">{next}</span>
+          <Link href={reviewHref} data-testid="next-early" className={stepBtn}>{s.reviewDigital ? t.early.resume : t.early.start}<Icon name="arrow-right" size={14} /></Link>
+          <span className="text-xs text-ink-60">{t.early.hint}</span>
+        </span>
+      )
+      : <span className={step === 'done' ? 'text-ok' : 'text-ink'}>{next}</span>
   // Selbstreflexion: die digitale Fassung lässt sich lesen
   const selfCell: ReactNode = s.selfDigital
-    ? <Link href={`/team/selbst?m=${encodeURIComponent(m.id)}&jahr=${year}`} aria-label={`${t.cols.self}: ${m.name || ''}`} className={linkCls}><DocChip doc={s.selfDigital} done={t.state.selfDone} t={t} /></Link>
+    ? <Link href={`/team/selbst?m=${encodeURIComponent(m.id)}&jahr=${year}`} aria-label={`${t.cols.self}: ${m.name || ''} – ${t.act.read}`} className={linkCls}><DocChip doc={s.selfDigital} done={t.state.selfDone} t={t} /><Act label={t.act.read} /></Link>
     : <DocChip doc={s.self} done={t.state.selfDone} t={t} />
   return { name, self: selfCell, review, meeting: <MeetingChip s={s} t={t} />, goals: goalsCell, next: nextEl, actions: <RowActions m={m} s={s} year={year} docs={docs} /> }
 }
@@ -125,6 +143,8 @@ export function TeamScreen() {
           <StatCard label={t.stats.goals(nextYear)} value={stats.goalsDone} unit={t.stats.of(stats.total)} />
           <StatCard label={t.stats.avg} value={stats.avgGps === null ? '–' : fmt(stats.avgGps)} />
         </div>
+
+        <p className="mb-2 flex items-center gap-1.5 text-xs text-ink-60" data-testid="team-hint"><Icon name="info" size={14} />{t.clickHint}</p>
 
         {/* Ab Tablet: Tabelle */}
         <Pane className="hidden md:block">

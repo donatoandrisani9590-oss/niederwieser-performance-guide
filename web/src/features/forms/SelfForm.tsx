@@ -168,10 +168,22 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
     )
   }
 
+  // Wer bekommt die Selbstreflexion: die Führungskraft des Eintrags und alle, mit denen der Eintrag geteilt ist
+  const ownerMail = String(ctx.member?.ownerEmail || '').trim() || String(ctx.managerName || '').trim()
+  const typedMail = String(s.formData.managerEmail || '').trim().toLowerCase()
+  const mainReceiver = ctx.mode === 'standalone' ? (isCompanyEmail(typedMail) ? typedMail : sf.who.typed) : ownerMail || sf.who.generic
+  const otherReceivers = (Array.isArray(ctx.member?.sharedWith) ? (ctx.member!.sharedWith as unknown[]) : []).map(String).filter((x) => x && x.toLowerCase() !== ownerMail.toLowerCase())
+  const receivers = sf.who.to(mainReceiver, otherReceivers)
+
   return (
     <>
       <PageHeader title={sf.title(year)} meta={sf.lead} actions={<StatusChip status={status} />} />
       {locked && <div role="status" data-testid="year-locked" className="mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-white px-3 py-2.5 text-sm text-ink"><Icon name="lock" size={16} className="mt-0.5 shrink-0" /><span><span className="font-semibold">{f.locked.title(year)}.</span> {f.locked.text}</span></div>}
+      <div data-testid="self-who" className="no-print mb-5 rounded-card border border-line bg-white px-4 py-3.5 text-sm shadow-card">
+        <div className="flex items-center gap-2 font-semibold text-nw-blue"><Icon name={submitted ? 'check-circle' : 'pencil'} size={16} />{submitted ? sf.who.sentTitle(day(submittedAt)) : sf.who.draftTitle}</div>
+        <p className="mt-1.5 text-ink" data-testid="self-receivers">{receivers}</p>
+        <p className="mt-1 text-ink-60">{submitted ? sf.who.sentRule : `${sf.who.draftRule} ${sf.who.draftSeen}`} {sf.who.hr}</p>
+      </div>
       {submitted && (
         <div role="status" data-testid="self-submitted" className="mb-5 flex gap-3 rounded-card border border-nw-blue-25 bg-nw-blue-06 px-4 py-3.5 text-sm text-ink">
           <Icon name="check-circle" size={18} className="mt-0.5 shrink-0 text-nw-blue" />{sf.submittedAt(day(submittedAt))}
@@ -304,7 +316,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
         </div>
       </div>
 
-      {ask === 'submit' && <Confirm title={sf.check.title} text={openList.length ? sf.check.empty : sf.check.visible} items={openList} okLabel={sf.check.ok} cancelLabel={sf.check.keep} onOk={submit} onCancel={() => setAsk(null)} />}
+      {ask === 'submit' && <Confirm title={sf.check.title} text={openList.length ? sf.check.empty : sf.check.visible} items={openList} note={receivers} okLabel={sf.check.ok} cancelLabel={sf.check.keep} onOk={submit} onCancel={() => setAsk(null)} />}
       {ask === 'leave' && <Confirm danger title={f.leave.title} text={f.leave.text} okLabel={f.leave.ok} cancelLabel={f.leave.keep} onOk={() => { setDirty(false); router.push('/ich') }} onCancel={() => setAsk(null)} />}
       {ask === 'take' && (
         <Modal title={sf.take.askTitle} onClose={() => setAsk(null)}>

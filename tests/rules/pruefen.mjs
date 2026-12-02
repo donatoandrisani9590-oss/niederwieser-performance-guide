@@ -82,6 +82,12 @@ const checks = [
   ['Mitarbeiter-Link (anonym) macht aus einer Selbstreflexion eine Beurteilung', false, () => call(t.anon, 'PATCH', 'teamAppraisals/self-neu', fields({ type: 'review' }), ['type'])],
   ['Mitarbeiter-Link (anonym) löscht eine Selbstreflexion', false, () => call(t.anon, 'DELETE', 'teamAppraisals/self-neu')],
   ['Mitarbeiter-Link (anonym) schreibt ins Protokoll eines Kontos', false, () => call(t.anon, 'PATCH', 'auditLog/anon-versuch', fields({ actorUid: ids.uidA, action: 'x' }))],
+  // Wer hat was eingetragen (tm-frieda gehört Bernd, geteilt mit Anna; tm-clara gehört Anna, nicht geteilt)
+  ['Führungskraft schreibt Vermerke „eingetragen von“ zum eigenen Mitarbeiter', true, () => call(t.b, 'PATCH', 'appraisalAuthors/ap-frieda-review', fields({ employeeId: 'tm-frieda', updatedAt: 'now' }))],
+  ['Eingeladene Führungskraft liest und ergänzt die Vermerke', true, async () => (await call(t.a, 'GET', 'appraisalAuthors/ap-frieda-review')) && call(t.a, 'PATCH', 'appraisalAuthors/ap-frieda-review', fields({ employeeId: 'tm-frieda', updatedAt: 'später' }))],
+  ['Fremde Führungskraft schreibt Vermerke zu einem fremden Mitarbeiter', false, () => call(t.b, 'PATCH', 'appraisalAuthors/ap-clara-review', fields({ employeeId: 'tm-clara', updatedAt: 'now' }))],
+  ['Führungskraft hängt vorhandene Vermerke an einen eigenen Mitarbeiter um', false, () => call(t.a, 'PATCH', 'appraisalAuthors/ap-frieda-review', fields({ employeeId: 'tm-clara', updatedAt: 'x' }))],
+  ['Mitarbeiter-Link (anonym) liest die Vermerke', false, () => call(t.anon, 'GET', 'appraisalAuthors/ap-frieda-review')],
   // Bleibt bis Stufe 2 offen (bewusst, sonst funktioniert die heutige App nicht). Im Auditbericht als
   // wichtigster offener Sicherheitspunkt geführt: Lesen ist für jede Anmeldung offen, Schreiben für jedes Konto.
   ['(Stufe 2) Mitarbeiter-Link (anonym) liest alle Beurteilungen', true, () => call(t.anon, 'GET', 'teamAppraisals')],

@@ -11,6 +11,7 @@ import { useTexts } from '@/i18n'
 import type { Texts } from '@/i18n/de'
 import { Chip } from '@/ui/components/Badge'
 import { Button } from '@/ui/components/Button'
+import { Icon } from '@/ui/components/Icon'
 import { EmptyState, Pane } from '@/ui/components/Layout'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { useFormGuard } from './guard'
@@ -120,7 +121,12 @@ export function WeightBar({ goals }: { goals: Goal[] }) {
 }
 
 /** Ziel-Zeilen. Mit withAchievement (Beurteilung) kommen Erreichung und Stufe dazu. Unbekannte Felder eines Ziels bleiben erhalten. */
-export function GoalsEditor({ goals, onChange, withAchievement, bonus = 0 }: { goals: Goal[]; onChange: (goals: Goal[]) => void; withAchievement?: boolean; bonus?: number }) {
+/** Vermerk „Eingetragen von …“ unter einem Feld: nur am Bildschirm im Bogen der Führungskräfte, nie im Druck. */
+export function AuthorNote({ text }: { text: string }) {
+  return <p className="no-print mt-1 flex items-center gap-1 text-xs text-ink-60" data-testid="author-note"><Icon name="user" size={12} />{text}</p>
+}
+
+export function GoalsEditor({ goals, onChange, withAchievement, bonus = 0, note }: { goals: Goal[]; onChange: (goals: Goal[]) => void; withAchievement?: boolean; bonus?: number; note?: (g: Goal) => ReactNode }) {
   const t = useTexts()
   const f = t.form.goal
   const set = (i: number, patch: Partial<Goal>) => onChange(goals.map((g, k) => (k === i ? { ...g, ...patch } : g)))
@@ -148,6 +154,7 @@ export function GoalsEditor({ goals, onChange, withAchievement, bonus = 0 }: { g
             {!withAchievement && (String(g.name || '').trim() || String(g.target || '').trim()) && smartTips(g).length > 0 && <p className="mt-2 text-xs text-ink-60" data-testid={`smart-${i}`}><span className="font-medium">{t.form.smart.lead}</span> {smartTips(g).map((k) => t.form.smart[k]).join(' · ')}</p>}
             {!withAchievement && bonus > 0 && (parseFloat(String(g.weight)) || 0) > 0 && <p className="mt-1 text-xs tnum text-ink-60" data-testid={`goal-bonus-${i}`}>{t.form.bonusCalc.at100}: {Math.round(bonus * (parseFloat(String(g.weight)) || 0) / 100).toLocaleString(locale())} €</p>}
             {withAchievement && <Field className="mt-3" label={t.form.review.goalComment} optional={t.form.fields.optional} value={String(g.comment ?? '')} onChange={(v) => set(i, { comment: v })} />}
+            {note?.(g)}
           </li>
         ))}
       </ol>

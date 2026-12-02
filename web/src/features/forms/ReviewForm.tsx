@@ -19,7 +19,7 @@ import { formTexts } from '@/content/formTexts'
 import { ChangedMeanwhile, saveDocument } from '@/data/documents'
 import { fetchMemberDocs } from '@/data/memberDocs'
 import {
-  agreementGoalsAsRows, buildReviewDoc, completionCheck, reviewScores, reviewStateFrom,
+  agreementGoalsAsRows, buildReviewDoc, completionCheck, displayNameOf, reviewScores, reviewStateFrom,
   type DevMeasure, type DocStatus, type FormContext, type Rated, type ReviewState,
 } from '@/domain/documents'
 import { cycleYear, docYear, memberStatus, type AppraisalDoc } from '@/domain/placement'
@@ -30,8 +30,10 @@ import { Toggle } from '@/ui/components/Field'
 import { Icon } from '@/ui/components/Icon'
 import { PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
 import { useUiStore } from '@/state/uiStore'
-import { Confirm, Field, FormBar, FormNotice, GoalsEditor, LevelPicker, Section, StatusChip, gapTexts, useDirtyGuard, StepFlow } from './parts'
+import { AuthorNote, Confirm, Field, FormBar, FormNotice, GoalsEditor, LevelPicker, Section, StatusChip, gapTexts, useDirtyGuard, StepFlow } from './parts'
 import { useFormContext } from './useFormContext'
+import { changedKeys, contributors, nextAuthors, type FieldAuthors } from '@/domain/authors'
+import { loadAuthors, saveAuthors } from '@/data/authors'
 
 // Beurteilung: Ziele mit Erreichung (WAS), Kompetenzen (WIE), Ergebnis, Stärken, Karriere, Feedback.
 // Speichert in derselben Form wie die bisherige App (src/domain/documents.ts), mit Versionsverlauf.
@@ -55,6 +57,15 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const [peek, setPeek] = useState(false)
   const [taken, setTaken] = useState(false)
   const autoApplied = useRef(false)
+  // Wer hat was eingetragen (nur für Führungskräfte und HR): Vermerke je Feld, verglichen mit dem Stand beim Öffnen
+  const [authors, setAuthors] = useState<FieldAuthors>({})
+  const opened = useRef<ReviewState>(s)
+  useEffect(() => {
+    if (!initial.existing) return
+    let alive = true
+    loadAuthors(initial.appraisalId).then((a) => { if (alive) setAuthors(a) })
+    return () => { alive = false }
+  }, [initial])
   useDirtyGuard(dirty)
 
   // Jahr der Beurteilung: bei einer bestehenden Unterlage ihr Beurteilungsjahr, sonst das Jahr aus der Adresse
@@ -68,17 +79,19 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       if (!alive) return
       const st = memberStatus(initial.employee, year, docs)
       setLinked({ agreement: st.goalsForReview, self: st.selfDigital, prev: [memberStatus(initial.employee, String(Number(year) - 1), docs).reviewDigital].find((d) => d?.status === 'completed') })
+      // Ziele der Vereinbarung einmalig vorbelegen: bei einer neuen Beurteilung und bei einem Entwurf, in dem noch kein
+      // einziges Ziel steht (zum Beispiel vor der Zielvereinbarung begonnen). Stehen schon Ziele im Bogen oder ist die
+      // Beurteilung abgeschlossen, wird nichts verändert; dann bleibt der Knopf „Ziele übernehmen“.
+      const ex = initial.existing, agreement = st.goalsForReview
+      const emptyDraft = !!ex && ex.status !== 'completed' && !(Array.isArray(ex.goals) ? (ex.goals as { name?: unknown }[]) : []).some((g) => g && String(g.name || '').trim())
+      if (!agreement || named(agreement) === 0 || autoApplied.current || (ex && !emptyDraft)) return
+      autoApplied.current = true
+      setS((old) => (old.goals.some((g) => String(g.name || '').trim()) ? old : { ...old, goals: agreementGoalsAsRows(agreement, old.goals) }))
+      setTaken(true)
+      if (ex) setDirty(true) // im vorhandenen Entwurf zählen die übernommenen Ziele als ungespeicherte Änderung
     }).catch(() => { if (alive) setLinked({}) })
     return () => { alive = false }
-  }, [initial.employee, year])
-
-  // Neue Beurteilung ohne eigene Ziele: Ziele der Vereinbarung einmalig vorbelegen (bestehende Entwürfe nie verändern)
-  useEffect(() => {
-    if (!linked?.agreement || autoApplied.current || initial.existing) return
-    autoApplied.current = true
-    setS((old) => (old.goals.some((g) => String(g.name || '').trim()) ? old : { ...old, goals: agreementGoalsAsRows(linked.agreement, old.goals) }))
-    setTaken(true)
-  }, [linked, initial.existing])
+  }, [initial.employee, initial.existing, year])
 
   const change = (patch: Partial<ReviewState>) => { setS((old) => ({ ...old, ...patch })); setDirty(true) }
   const fd = (patch: Partial<ReviewState['formData']>) => change({ formData: { ...s.formData, ...patch } })
@@ -117,6 +130,12 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     try {
       const saved = await saveDocument(buildReviewDoc(ctx, s, status, new Date(), why ? { reason: why, by: user.email || '' } : undefined), user, { opened: ctx.existing, force, hrReason: !!why })
       if (why) void logHrChange(user, saved, why, ctx.existing)
+      const keys = changedKeys(opened.current, s)
+      if (keys.length > 0) {
+        const next = nextAuthors(authors, keys, { email: user.email, name: displayNameOf(user) })
+        if (await saveAuthors(saved.id, String(ctx.employee.id || ''), next)) setAuthors(next)
+      }
+      opened.current = s
       setDirty(false)
       if (status === 'draft') {
         setCtx({ ...ctx, appraisalId: saved.id, existing: saved })
@@ -131,6 +150,14 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       useUiStore.getState().showToast(code === 'permission-denied' ? f.denied : code === 'unavailable' || (typeof navigator !== 'undefined' && navigator.onLine === false) ? f.offline : f.notSaved, 'error')
     } finally { setSaving(false) }
   }
+
+  const me = String(user?.email || '').toLowerCase()
+  /** Vermerk unter einem Feld: der jüngste Eintrag der genannten Schlüssel */
+  const by = (...keys: string[]) => {
+    const a = keys.map((k) => authors[k]).filter(Boolean).sort((x, y) => y.at.localeCompare(x.at))[0]
+    return a ? <AuthorNote text={f.authors.by(a.by === me ? f.authors.you : a.name || a.by, day(a.at))} /> : null
+  }
+  const team = contributors(authors)
 
   const selfScores = (key: 'selfCoreScores' | 'selfLeaderScores') => ((linked?.self?.[key] && typeof linked.self[key] === 'object' ? linked.self[key] : {}) as Record<string, unknown>)
   const selfComments = (key: 'selfCoreComments' | 'selfLeaderComments') => ((linked?.self?.[key] && typeof linked.self[key] === 'object' ? linked.self[key] : {}) as Record<string, unknown>)
@@ -171,6 +198,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
             {self > 0 && Math.abs(c.rating - self) >= 2 && <p className="mt-1 text-xs text-warn" data-testid="deviation">{f.deviation(Math.abs(c.rating - self))}</p>}
             {last > 0 && <LastYear label={`${prevTag}: ${t.form.lastYear.level(last)}`} text={lastNote} testid="last-comp">{!lastNote && <span className="sr-only">{names[i]}</span>}</LastYear>}
             <Field className="mt-2" label={r.comment} optional={f.fields.optional} rows={2} value={c.comment} onChange={(v) => rate(key, i, { comment: v })} />
+            {by(`${key}:${c.id}`, `${key}Note:${c.id}`)}
           </li>
         )
       })}
@@ -219,6 +247,13 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
           {linked.prev && <Toggle checked={showPrev} onChange={setShowPrev} label={t.form.lastYear.toggle(prevYear)} />}
         </div>
       )}
+      {team.length > 0 && (
+        <div className="no-print mb-4 rounded-card border border-line bg-white px-3 py-2 text-sm shadow-card" data-testid="authors-bar">
+          <span className="font-semibold text-nw-blue">{f.authors.title}:</span>{' '}
+          <span className="text-ink">{team.map((c) => `${c.by === me ? displayNameOf(user!) || c.name : c.name} (${f.authors.count(c.fields)})`).join(' · ')}</span>
+          <span className="mt-0.5 block text-xs text-ink-60">{f.authors.hint}</span>
+        </div>
+      )}
       {peek && linked?.self && <SelfPeek doc={linked.self} name={who} ratings={peekRatings} onClose={() => setPeek(false)} />}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
@@ -249,7 +284,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
                 {linked.agreement && !taken && <Button size="sm" onClick={() => (s.goals.some((g) => String(g.name || '').trim()) ? setAsk('replace') : takeGoals())}>{r.take.button}</Button>}
               </div>
             )}
-            <GoalsEditor goals={s.goals} onChange={(goals) => change({ goals })} withAchievement />
+            <GoalsEditor goals={s.goals} onChange={(goals) => change({ goals })} withAchievement note={(g) => by('goal:' + String(g.id))} />
             {selfGoals.length > 0 && (
               <div className="mt-3 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2 text-sm" data-testid="self-goals">
                 <div className="text-xs font-semibold text-nw-blue">{t.form.selfPeek.goalsInline}</div>
@@ -300,11 +335,13 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
             <div className="grid gap-3">
               <div>
                 <Field label={labels.strengthsProfessional} rows={3} value={s.formData.strengths1} onChange={(v) => fd({ strengths1: v })} />
+                {by('fd:strengths1')}
                 {String(selfFd.strengths1 || '').trim() && <LastYear label={t.form.selfPeek.strengthsInline} text={selfFd.strengths1} testid="self-strength" />}
                 {prev && <LastYear label={prevTag} text={prevFd.strengths1} />}
               </div>
               <div>
                 <Field label={labels.strengthsPersonal} rows={3} value={s.formData.strengths2} onChange={(v) => fd({ strengths2: v })} />
+                {by('fd:strengths2')}
                 {String(selfFd.strengths2 || '').trim() && <LastYear label={t.form.selfPeek.strengthsInline} text={selfFd.strengths2} testid="self-strength" />}
                 {prev && <LastYear label={prevTag} text={prevFd.strengths2} />}
               </div>
@@ -339,6 +376,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
                 </li>
               ))}
             </ol>
+            {by('devPlan')}
             <div className="mt-3"><Button icon="plus" onClick={() => change({ devPlan: [...s.devPlan, { id: Date.now(), measure: '', responsible: '', deadline: '' }] })}>{r.measure.add}</Button></div>
           </Section>
 
@@ -354,6 +392,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
               ))}
             </ul>
             <Field className="mt-3" label={labels.comments} rows={2} value={s.formData.careerComment} onChange={(v) => fd({ careerComment: v })} />
+            {by('career', 'fd:careerComment')}
             {prev && (prevCareer.length > 0 || String(prevFd.careerComment || '').trim()) && (
               <LastYear label={`${prevTag}: ${t.form.lastYear.career}`} text={prevFd.careerComment} testid="last-career">
                 {prevCareer.length > 0 && <ul className="mt-1 flex flex-wrap gap-1.5">{prevCareer.map((c) => <li key={c}><Chip tone="neutral">{c}</Chip></li>)}</ul>}
@@ -366,17 +405,19 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
               </div>
             )}
             <Field className="mt-3" label={f.wishes.label} optional={f.fields.optional} rows={2} value={String(s.formData.wishesNextYear || '')} onChange={(v) => fd({ wishesNextYear: v })} />
+            {by('fd:wishesNextYear')}
             {prev && <LastYear label={`${prevTag}: ${t.form.lastYear.wishes}`} text={prevFd.wishesNextYear} />}
           </Section>
 
           <Section n={6} title={r.sections.feedback} hint={labels.feedbackIntro} testid="sec-feedback">
             <div className="grid gap-3">
               {(['feedbackQ1', 'feedbackQ2', 'feedbackQ3', 'feedbackQ4', 'feedbackQ5', 'feedbackQ6'] as const).map((q) => (
-                <Field key={q} label={labels[q]} rows={2} value={String(s.formData[q] ?? '')} onChange={(v) => fd({ [q]: v })} />
+                <div key={q}><Field label={labels[q]} rows={2} value={String(s.formData[q] ?? '')} onChange={(v) => fd({ [q]: v })} />{by('fd:' + q)}</div>
               ))}
               <div>
                 <div className="dlg-label">{labels.feedbackQ7}</div>
                 <LevelPicker label={labels.feedbackQ7} value={Number(s.formData.feedbackQ7) || 0} onChange={(n) => fd({ feedbackQ7: n })} />
+                {by('fd:feedbackQ7')}
               </div>
             </div>
           </Section>

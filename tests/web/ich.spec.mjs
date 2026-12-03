@@ -35,12 +35,13 @@ test('Eigene Ziele und eigener Entwurf sichtbar; Entwurf der Beurteilung und nic
   const cur = year(page, YEAR);
   await expect(cur).toContainText('Laufendes Jahr');
   await expect(cur.getByTestId('row-goals')).toContainText('2 Ziele');
-  await cur.getByTestId('row-goals').locator('summary').click();
+  await cur.getByTestId('goals-toggle').click();
   await expect(cur.getByTestId('row-goals').getByRole('listitem')).toHaveText([/OEE auf 85 %\s*Gewichtung: 50 %/, /Team-Schulungen\s*Gewichtung: 50 %/]);
   await expect(cur.getByTestId('row-self')).toContainText('Entwurf, zuletzt gespeichert am');
-  // Meldung des Auftraggebers vom 03.12.2026: Aus der Zeile und aus der Ansicht führt ein Klick zurück in den Bogen
-  await expect(cur.getByTestId('row-self-edit')).toHaveText('Weiter ausfüllen');
-  await expect(cur.getByTestId('row-self-edit')).toHaveAttribute('href', /\/ich\/selbstreflexion\/?$/);
+  // UX-Auftrag vom 03.12.2026, Punkt 12: „Weiter ausfüllen“ steht nur noch einmal, oben im Kasten „Nächster Schritt“
+  // (vorher zusätzlich in der Zeile). Aus der Lese-Ansicht führt weiterhin ein Knopf zurück in den Bogen.
+  await expect(cur.getByTestId('row-self-edit')).toHaveCount(0);
+  await expect(page.getByTestId('my-next').getByRole('link', { name: 'Weiter ausfüllen' })).toHaveAttribute('href', /\/ich\/selbstreflexion\/?$/);
   await expect(page.getByTestId('my-next')).toContainText('Erst mit dem Abschicken sieht deine Führungskraft sie als eingegangen.');
   // Die Beurteilung steht als Entwurf in der Datenbank: Die Person sieht nur „Noch nicht freigegeben“, nie „Entwurf“
   await expect(cur.getByTestId('row-review')).toContainText('Noch nicht freigegeben');

@@ -84,13 +84,13 @@ function Line({ label, testid, chip, children }: { label: string; testid: string
   )
 }
 
-function YearPane({ y, current, t, view, selfAction, lights, pct, unverified, onOpen }: { y: MyAreaYear; current: boolean; unverified: boolean; t: Texts['me']; view: string; selfAction?: string; lights: Texts['progress']['lights']; pct: (n: number) => string; onOpen: (doc: AppraisalDoc, kind: ReaderKind, year: string) => void }) {
-  const open = (doc: AppraisalDoc, kind: ReaderKind, label: string) => <button type="button" aria-label={`${label}: ${view}`} onClick={() => onOpen(doc, kind, y.year)} className="ml-2 inline-flex min-h-6 items-center rounded-sm font-medium text-nw-blue underline-offset-2 hover:underline">{view}</button>
+function YearPane({ y, current, t, view, lights, pct, unverified, onOpen }: { y: MyAreaYear; current: boolean; unverified: boolean; t: Texts['me']; view: string; lights: Texts['progress']['lights']; pct: (n: number) => string; onOpen: (doc: AppraisalDoc, kind: ReaderKind, year: string) => void }) {
+  const [goalsOpen, setGoalsOpen] = useState(false)
+  const open = (doc: AppraisalDoc, kind: ReaderKind, label: string) => <button type="button" aria-label={`${label}: ${view}`} onClick={() => onOpen(doc, kind, y.year)} className="inline-flex min-h-6 items-center rounded-sm font-medium text-nw-blue underline-offset-2 hover:underline">{view}</button>
   const goals = namedGoals(y.goals)
   // Zwischenstand der Führungskraft: Ampel, Datum und Fortschritt (die Notiz bleibt bei der Führungskraft)
   const progress = goalRows(y.goals)
   const gps = storedGps(y.review || undefined)
-  const selfLink = <Link href="/ich/selbstreflexion" data-testid="row-self-edit" className="ml-2 inline-flex min-h-6 items-center gap-1 rounded-sm font-semibold text-nw-blue underline-offset-2 hover:underline"><Icon name="pencil" size={13} />{selfAction}</Link>
   const selfWhen = y.self ? day(isSubmitted(y.self) ? y.self.submittedAt || y.self.updatedAt || y.self.createdAt : y.self.updatedAt || y.self.createdAt) : ''
   const selfDone = !!y.self && isSubmitted(y.self)
   const selfState: { tone: Tone; icon?: IconName } = selfDone || (!y.self && y.selfPdf) ? { tone: 'ok', icon: 'check' } : y.self ? { tone: 'warn', icon: 'pencil' } : { tone: 'neutral' }
@@ -105,36 +105,42 @@ function YearPane({ y, current, t, view, selfAction, lights, pct, unverified, on
           <Line label={t.rows.goals} testid="row-goals" chip={y.goals ? { tone: 'ok', icon: 'check' } : { tone: 'neutral' }}>
             {!y.goals ? (unverified ? <span data-testid="needs-verify">{t.needsVerify}</span> : t.goals.none) : y.goals.type !== 'goals' ? t.goals.pdf : (
               <>
-                <span className="text-ink">{t.goals.some(goals.length, day((y.goals.formData as { date?: string } | undefined)?.date || y.goals.updatedAt || y.goals.createdAt))}</span>{open(y.goals, 'goals', t.rows.goals)}
-                {goals.length > 0 && (
-                  <details className="group mt-1">
-                    <summary className="inline-flex min-h-6 cursor-pointer list-none items-center gap-1 rounded-sm font-medium text-nw-blue underline-offset-2 hover:underline [&::-webkit-details-marker]:hidden">
-                      <span aria-hidden className="inline-block transition-transform duration-150 group-open:rotate-90">›</span>{t.goals.show}
-                    </summary>
+                {/* Eine Zeile: Stand, die ganze Unterlage ansehen, die Ziele hier aufklappen */}
+                <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <span className="text-ink">{t.goals.some(goals.length, day((y.goals.formData as { date?: string } | undefined)?.date || y.goals.updatedAt || y.goals.createdAt))}</span>
+                  {open(y.goals, 'goals', t.rows.goals)}
+                  {goals.length > 0 && (
+                    <button type="button" data-testid="goals-toggle" aria-expanded={goalsOpen} aria-controls={`my-goals-${y.year}`} onClick={() => setGoalsOpen((v) => !v)} className="inline-flex min-h-6 items-center gap-1 rounded-sm font-medium text-nw-blue underline-offset-2 hover:underline">
+                      <Icon name="chevron-right" size={14} className={`transition-transform duration-150 motion-reduce:transition-none ${goalsOpen ? 'rotate-90' : ''}`} />{t.goals.show}
+                    </button>
+                  )}
+                </span>
+                {goals.length > 0 && goalsOpen && (
+                  <div id={`my-goals-${y.year}`}>
                     <ul className="mt-2 divide-y divide-line rounded-lg border border-line">
                       {goals.map((g, i) => (
                         <li key={i} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-3 py-2">
-                          <span className="min-w-0 text-ink">{g.name}</span>
+                          <span className="min-w-0 whitespace-pre-line break-words text-ink">{g.name}</span>
                           {progress[i]?.last && <span className="flex items-center gap-2" data-testid="my-goal-progress"><Chip tone={({ green: 'ok', amber: 'warn', red: 'danger' } as const)[progress[i].last!.light]}>{lights[progress[i].last!.light]}</Chip><span className="tnum text-ink-60">{day(progress[i].last!.at)}{progress[i].pct !== null ? ' · ' + pct(progress[i].pct!) : ''}</span></span>}
                           {g.weight > 0 && <span className="shrink-0 tnum text-ink-60"><span className="sr-only">{t.goals.weight}: </span>{g.weight} %</span>}
                         </li>
                       ))}
                     </ul>
-                  </details>
+                  </div>
                 )}
               </>
             )}
           </Line>
           <Line label={t.rows.self} testid="row-self" chip={selfState}>
             {!y.self
-              ? (y.selfPdf ? t.self.pdf : current ? <>{t.self.notStarted}{selfAction && selfLink}</> : t.self.none)
-              : <><span className="text-ink">{selfDone ? t.self.submitted(selfWhen) : current ? t.self.draft(selfWhen) : t.self.oldDraft(selfWhen)}</span>{y.selfOthers > 0 && <span className="text-xs"> · {t.self.others(y.selfOthers)}</span>}{current && selfAction && selfLink}{open(y.self, 'self', t.rows.self)}</>}
+              ? (y.selfPdf ? t.self.pdf : current ? t.self.notStarted : t.self.none)
+              : <><span className="text-ink">{selfDone ? t.self.submitted(selfWhen) : current ? t.self.draft(selfWhen) : t.self.oldDraft(selfWhen)}</span>{y.selfOthers > 0 && <span className="text-xs"> · {t.self.others(y.selfOthers)}</span>}<span className="ml-4">{open(y.self, 'self', t.rows.self)}</span></>}
           </Line>
           <Line label={t.rows.review} testid="row-review" chip={y.review ? { tone: 'ok', icon: 'check' } : { tone: 'neutral' }}>
             {!y.review ? (unverified ? t.needsVerify : t.review.none) : (
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="text-ink">{t.review.shared(day(y.review.sharedWithEmployeeAt))}{y.review.employeeAcknowledgedAt ? ` · ${t.review.read(day(y.review.employeeAcknowledgedAt))}` : ''}</span>
-                {gps !== null && <Chip tone="brand">{t.review.gps} {fmt(gps)}</Chip>}{open(y.review, 'review', t.rows.review)}
+                {gps !== null && <Chip tone="brand">{t.review.gps} {fmt(gps)}</Chip>}<span className="ml-2">{open(y.review, 'review', t.rows.review)}</span>
               </span>
             )}
           </Line>
@@ -210,7 +216,7 @@ export function MyAreaScreen() {
             </div>
             <h2 className="eyebrow mb-2">{t.docsHead}</h2>
             <YearBar years={years.map((y) => y.year)} value={year} current={cur} onChange={setPicked} hint={all.yearBar.me(year)} />
-            <YearPane key={shownYear.year} y={shownYear} current={shownYear.year === cur} unverified={area.unverified} t={t} view={all.reader.view} selfAction={!curSelf ? all.selfForm.start : isSubmitted(curSelf) ? all.selfForm.edit : all.selfForm.resume} lights={all.progress.lights} pct={all.progress.pct} onOpen={(doc, kind, y) => openDoc({ doc, kind, year: y })} />
+            <YearPane key={shownYear.year} y={shownYear} current={shownYear.year === cur} unverified={area.unverified} t={t} view={all.reader.view} lights={all.progress.lights} pct={all.progress.pct} onOpen={(doc, kind, y) => openDoc({ doc, kind, year: y })} />
             <h2 className="eyebrow mb-2 mt-8" data-testid="my-account-head">{t.accountHead}</h2>
             <AccountPane />
             <p className="mt-4 text-xs text-ink-60">{t.readOnly}</p>

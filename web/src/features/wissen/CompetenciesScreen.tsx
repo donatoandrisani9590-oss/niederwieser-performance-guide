@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import type deContent from '@/content/competencies.de.json'
 import { useLang, useTexts, type Lang } from '@/i18n'
 import { Tag } from '@/ui/components/Badge'
+import { Icon } from '@/ui/components/Icon'
 import { PageHeader, Pane, Skeleton } from '@/ui/components/Layout'
 import { Segmented } from '@/ui/components/Tabs'
 
@@ -97,7 +98,7 @@ export function CompetenciesScreen() {
                     {ex.length > 0 && (
                       <details className="group mt-2">
                         <summary className="inline-flex min-h-6 cursor-pointer list-none items-center gap-1 rounded-sm text-sm font-medium text-nw-blue underline-offset-2 hover:underline [&::-webkit-details-marker]:hidden">
-                          <span aria-hidden className="inline-block transition-transform duration-150 group-open:rotate-90">›</span>{t.examples}
+                          <Icon name="chevron-right" size={14} className="transition-transform duration-150 motion-reduce:transition-none group-open:rotate-90" />{t.examples}
                         </summary>
                         <ul className="mt-2 space-y-1.5 text-sm text-ink">
                           {ex.map((e, i) => <li key={i} className="max-w-[78ch]">{e.area && <span className="font-semibold">{e.area}: </span>}{e.text}</li>)}

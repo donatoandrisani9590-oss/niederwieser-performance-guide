@@ -56,7 +56,7 @@ export function PersonFileScreen() {
               {s.goalsForReview && !s.goalsForReview.isPdfUpload && <Link href={form('ziele', y.year, s.goalsForReview.id)} className={linkCls}>{t.open}</Link>}
               {y.goals.length > 0 && (
                 <ul className="mt-1.5 space-y-1">
-                  {y.goals.map((g) => <li key={g.id} className="flex flex-wrap items-center gap-2"><span className="text-ink">{g.name}</span><span className="tnum">{g.weight} %</span>{g.last && <Chip tone={LIGHT[g.last.light]}>{all.progress.lights[g.last.light]}</Chip>}{g.pct !== null && <span className="tnum">{all.progress.pct(g.pct)}</span>}</li>)}
+                  {y.goals.map((g) => <li key={g.id} className="flex flex-wrap items-center gap-2"><span className="whitespace-pre-line break-words text-ink">{g.name}</span><span className="tnum">{g.weight} %</span>{g.last && <Chip tone={LIGHT[g.last.light]}>{all.progress.lights[g.last.light]}</Chip>}{g.pct !== null && <span className="tnum">{all.progress.pct(g.pct)}</span>}</li>)}
                 </ul>
               )}
               {s.goalsForReview && <p className="mt-1.5"><Link href={`/team/zwischenstand?m=${id}`} className={linkCls}>{all.progress.open}</Link></p>}

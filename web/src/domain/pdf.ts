@@ -27,3 +27,14 @@ export function pdfDoc(kind: PdfKind, member: MemberDoc, period: string, file: {
     userId: user.uid, period, status: 'pdf_uploaded', uploadedBy: user.email || 'Führungskraft', uploadedAt: iso, createdAt: iso,
   }
 }
+
+/** Was sich gefahrlos ansehen lässt (Sicherheit, 02.12.2026): eine PDF-Datei aus der Unterlage oder eine https-Adresse.
+ *  Alles andere (data:text/html, javascript:, blob:, http:) wird nicht geöffnet. Die Unterlage selbst bleibt unberührt. */
+export type PdfSource = { kind: 'inline'; base64: string } | { kind: 'url'; url: string } | null
+export function pdfSource(raw: unknown): PdfSource {
+  const src = String(raw || '').trim()
+  const inline = /^data:application\/pdf(?:;[a-z0-9=._-]+)*;base64,([A-Za-z0-9+/=\s]+)$/i.exec(src)
+  if (inline) return { kind: 'inline', base64: inline[1].replace(/\s+/g, '') }
+  if (/^https:\/\/[^\s]+$/i.test(src)) return { kind: 'url', url: src }
+  return null
+}

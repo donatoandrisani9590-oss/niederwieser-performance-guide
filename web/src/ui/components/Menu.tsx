@@ -101,6 +101,8 @@ function useDisclosure(align: 'left' | 'right') {
 
   useEffect(() => {
     if (!open) return
+    const start = rootRef.current?.getBoundingClientRect()
+    const at = { top: start?.top ?? 0, left: start?.left ?? 0 }
     const onDown = (e: PointerEvent) => {
       const t = e.target as Node
       if (rootRef.current?.contains(t) || panelRef.current?.contains(t)) return
@@ -123,6 +125,10 @@ function useDisclosure(align: 'left' | 'right') {
     const onScroll = (e: Event) => {
       // Scrollen im Panel selbst ist erlaubt; alles andere schließt
       if (panelRef.current && e.target instanceof Node && panelRef.current.contains(e.target)) return
+      // Nur schließen, wenn der Auslöser wirklich gewandert ist. Ein Scroll-Ereignis ohne Bewegung (z. B. wenn
+      // gerade neue Daten eintreffen und eine Liste neu gezeichnet wird) klappte das Menü sonst von selbst zu.
+      const r = rootRef.current?.getBoundingClientRect()
+      if (r && Math.abs(r.top - at.top) < 1 && Math.abs(r.left - at.left) < 1) return
       close()
     }
     document.addEventListener('pointerdown', onDown, true)

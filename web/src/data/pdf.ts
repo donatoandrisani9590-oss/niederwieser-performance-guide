@@ -5,7 +5,7 @@ import { deleteDoc, setDoc, deleteObject, uploadBytes } from '@/data/write'
 import { collection, doc, getDocs, query, where } from 'firebase/firestore'
 import { getDownloadURL, ref } from 'firebase/storage'
 import { firebase } from './firebase'
-import { PDF_INLINE_MAX_BYTES, pdfDoc, pdfDocId, pdfStoragePath, pdfType, type PdfKind } from '@/domain/pdf'
+import { PDF_INLINE_MAX_BYTES, pdfDoc, pdfDocId, pdfSource, pdfStoragePath, pdfType, type PdfKind } from '@/domain/pdf'
 import type { AppraisalDoc, MemberDoc } from '@/domain/placement'
 
 type Who = { uid: string; email?: string | null }
@@ -52,9 +52,10 @@ export async function deletePdf(kind: PdfKind, member: MemberDoc, period: string
 export async function pdfViewUrl(d: AppraisalDoc): Promise<string | null> {
   const { storage } = firebase()
   if (d.storagePath && storage) return getDownloadURL(ref(storage, String(d.storagePath)))
-  const src = String(d.pdfUrl || d.pdfData || '')
+  // Nur eine PDF-Datei mit festem Dateityp oder eine https-Adresse wird geöffnet (siehe domain/pdf.ts: pdfSource).
+  const src = pdfSource(d.pdfUrl || d.pdfData)
   if (!src) return null
-  if (!src.startsWith('data:')) return src
-  const blob = await (await fetch(src)).blob()
-  return URL.createObjectURL(blob)
+  if (src.kind === 'url') return src.url
+  const bytes = Uint8Array.from(atob(src.base64), (c) => c.charCodeAt(0))
+  return URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }))
 }

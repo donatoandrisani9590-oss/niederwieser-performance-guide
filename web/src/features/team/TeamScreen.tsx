@@ -52,7 +52,10 @@ function MeetingChip({ s, t }: { s: MemberStatus; t: Texts['team'] }) {
 // Ein Stand, der in einen Bogen führt: Plakette und daneben das Wort für die Aktion mit Pfeil. So ist auf den ersten
 // Blick klar, was sich anklicken lässt (vorher war nur die Plakette selbst der Link).
 const linkCls = 'group inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg'
-const Act = ({ label }: { label: string }) => <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-sm font-medium text-nw-blue underline-offset-2 group-hover:underline">{label}<Icon name="chevron-right" size={14} /></span>
+// Je Person gibt es genau einen Hauptschritt: den Knopf in „Nächster Schritt“. Die Wörter in den Spalten sind
+// Nebenwege und deshalb zurückhaltend (grau, normale Stärke). Führt eine Spalte zum selben Bogen wie der Hauptschritt,
+// entfällt ihr Wort ganz; die Plakette bleibt anklickbar.
+const Act = ({ label }: { label: string }) => <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-sm text-ink-60 underline-offset-2 group-hover:text-nw-blue group-hover:underline">{label}<Icon name="chevron-right" size={14} /></span>
 const actFor = (doc: AppraisalDoc | undefined, t: Texts['team']) => (!doc ? t.act.start : doc.status === 'completed' ? t.act.open : t.act.resume)
 const formHref = (kind: 'ziele' | 'beurteilung', m: TeamMember, year: string, doc: AppraisalDoc | undefined) => `/team/${kind}?m=${encodeURIComponent(m.id)}&jahr=${year}${doc ? `&id=${encodeURIComponent(doc.id)}` : ''}`
 
@@ -73,8 +76,10 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
   )
   // Beurteilung: öffnet die digitale Fassung oder beginnt eine neue (ein PDF wird nicht im Bogen geöffnet)
   const reviewHref = formHref('beurteilung', m, year, s.reviewDigital)
+  const reviewIsNext = step === 'reviewStart' || step === 'reviewFinish'
+  const goalsIsNext = step === 'goalsStart' || step === 'goalsFinish'
   const reviewChip = s.reviewPdf && !s.reviewDigital ? <DocChip doc={s.review} done={t.state.reviewDone} t={t} />
-    : <Link href={reviewHref} aria-label={`${t.cols.review}: ${m.name || ''} – ${actFor(s.reviewDigital, t)}`} className={linkCls}><DocChip doc={s.reviewDigital} done={t.state.reviewDone} t={t} /><Act label={actFor(s.reviewDigital, t)} /></Link>
+    : <Link href={reviewHref} aria-label={`${t.cols.review}: ${m.name || ''} – ${actFor(s.reviewDigital, t)}`} className={linkCls}><DocChip doc={s.reviewDigital} done={t.state.reviewDone} t={t} />{!reviewIsNext && <Act label={actFor(s.reviewDigital, t)} />}</Link>
   const review = (
     <span className="inline-flex flex-wrap items-center gap-2">
       {reviewChip}
@@ -87,8 +92,8 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
   const goalsHref = formHref('ziele', m, nextYear, s.goalsDigital)
   const goalsLabel = `${t.cols.goals(nextYear)}: ${m.name || ''} – ${actFor(s.goalsDigital, t)}`
   const goalsCell: ReactNode = s.goalsPdf && !s.goalsDigital ? <DocChip doc={s.goals} done={t.state.goalsDone} t={t} />
-    : <Link href={goalsHref} aria-label={goalsLabel} className={linkCls}><DocChip doc={s.goalsDigital} done={t.state.goalsDone} t={t} /><Act label={actFor(s.goalsDigital, t)} /></Link>
-  const nextHref = step === 'goalsStart' || step === 'goalsFinish' ? goalsHref : step === 'reviewStart' || step === 'reviewFinish' ? reviewHref : null
+    : <Link href={goalsHref} aria-label={goalsLabel} className={linkCls}><DocChip doc={s.goalsDigital} done={t.state.goalsDone} t={t} />{!goalsIsNext && <Act label={actFor(s.goalsDigital, t)} />}</Link>
+  const nextHref = goalsIsNext ? goalsHref : reviewIsNext ? reviewHref : null
   const stepBtn = 'inline-flex min-h-8 items-center gap-1 rounded-lg border border-nw-blue bg-white px-3 py-1 text-sm font-medium text-nw-blue transition-colors duration-150 hover:bg-nw-blue-06'
   // Fehlt noch die Selbstreflexion, kann die Führungskraft trotzdem schon mit der Beurteilung anfangen: Das steht dabei
   const early = step === 'self' && !(s.reviewPdf && !s.reviewDigital) && s.reviewDigital?.status !== 'completed'
@@ -173,7 +178,7 @@ export function TeamScreen() {
           {rows.length >= SEARCH_FROM && <SearchField className="min-w-[200px] flex-1 sm:max-w-xs" value={query} onChange={setQuery} placeholder={t.filter.search} ariaLabel={t.filter.search} />}
         </div>
 
-        <p className="mb-2 flex items-center gap-1.5 text-xs text-ink-60" data-testid="team-hint"><Icon name="info" size={14} />{t.clickHint}</p>
+        <p className="mb-2 flex items-center gap-1.5 text-xs text-ink-60" data-testid="team-hint"><Icon name="info" size={14} className="shrink-0" /><span>{t.clickHint} <span className="hidden md:inline">{t.clickHintWide}</span><span className="md:hidden">{t.clickHintCards}</span></span></p>
 
         {cells.length === 0 && <Pane><div data-testid="team-none"><EmptyState icon="search" title={<span className="font-semibold text-ink">{t.filter.none}</span>} action={<Button onClick={() => { setFilter('all'); setQuery('') }}>{t.filter.reset}</Button>} /></div></Pane>}
 
@@ -225,7 +230,6 @@ export function TeamScreen() {
           ))}
         </ul>
 
-        <p className="mt-4 text-xs text-ink-60">{t.readOnly}</p>
       </>
     )
   }

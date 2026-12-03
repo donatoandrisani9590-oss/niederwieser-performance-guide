@@ -76,8 +76,10 @@ test('Mein Team zeigt, was sich anklicken lässt: Aktion je Stand und der nächs
   await login(page, USERS.managerA);
   await page.goto('/team');
   await expect(page.getByTestId('team-hint')).toContainText('Ein Klick auf einen Stand öffnet den Bogen.', { timeout: 15000 });
-  await expect(row(page, 'tm-emil').locator('[data-col="review"]').getByRole('link')).toContainText('Beginnen');
-  await expect(row(page, 'tm-david').locator('[data-col="review"]').getByRole('link')).toContainText('Weiter bearbeiten');
+  // Ein Hauptschritt je Person (Feinschliff Punkt 11): Die Zelle, die zum selben Bogen führt wie der Knopf „nächster Schritt“,
+  // wiederholt das Aktionswort nicht mehr; sie bleibt anklickbar. Andere Zellen zeigen ihr Aktionswort weiter.
+  await expect(row(page, 'tm-emil').locator('[data-col="review"]').getByRole('link')).toBeVisible();
+  await expect(row(page, 'tm-david').locator('[data-col="review"]').getByRole('link')).toBeVisible();
   await expect(row(page, 'tm-clara').locator('[data-col="review"]').getByRole('link')).toContainText('Öffnen');
   await expect(row(page, 'tm-clara').locator('[data-col="self"]').getByRole('link')).toContainText('Lesen');
   const next = row(page, 'tm-david').getByTestId('next-step');

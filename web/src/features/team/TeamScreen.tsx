@@ -101,7 +101,13 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
           <Link href={reviewHref} data-testid="next-early" title={t.early.hint} className="inline-flex items-center gap-1 text-xs font-medium text-nw-blue underline-offset-2 hover:underline">{s.reviewDigital ? t.early.resume : t.early.start}<Icon name="arrow-right" size={12} /></Link>
         </span>
       )
-      : <span className={step === 'done' ? 'text-ok' : 'text-ink'}>{next}</span>
+      : (
+        <span className="grid justify-items-start gap-0.5">
+          <span className={step === 'done' ? 'text-ok' : 'text-ink'}>{next}</span>
+          {/* Beurteilung liegt vor, die Selbstreflexion blieb aber ein Entwurf: dazusagen, damit „erledigt“ und „Entwurf“ zusammenpassen */}
+          {step === 'done' && s.selfDigital && !isSelfSubmitted(s.selfDigital) && <span className="text-xs text-ink-60" data-testid="next-self-draft">{t.next.doneSelfDraft}</span>}
+        </span>
+      )
   // Selbstreflexion: die digitale Fassung lässt sich lesen
   // (ein Entwurf bleibt verborgen, bis der Mitarbeiter abschickt)
   const selfCell: ReactNode = s.selfDigital && isSelfSubmitted(s.selfDigital)

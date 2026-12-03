@@ -5,7 +5,7 @@ import { listDocs } from '../e2e/seed.mjs';
 
 test.beforeEach(async () => { await seed(); });
 const appraisals = async () => JSON.stringify(await listDocs('teamAppraisals'));
-const audit = async (action) => (await listDocs('auditLog')).filter((e) => e.action === action);
+const audit = async (action) => (await Promise.all((await listDocs('auditLog')).map((d) => readDoc('auditLog/' + d.name.split('/').pop())))).filter((e) => e.action === action);
 const line = (page, id) => page.getByTestId('lines-table').locator(`tr[data-member="${id}"]`);
 const switchOn = (page) => page.addInitScript(() => { try { window.sessionStorage.setItem('nw_web_stammdaten', '1'); } catch {} });
 async function openLines(page) {
@@ -100,6 +100,7 @@ test('Zuordnung aus Datei: Vorschau je Zeile, nur eindeutige Zeilen werden ausge
   await expect(page.getByRole('dialog').getByRole('button', { name: '0 Personen zuordnen' })).toBeDisabled();
   expect(await axe(page)).toEqual([]);
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await page.getByTestId('lines-file').setInputFiles({ name: 'zuordnung.csv', mimeType: 'text/csv', buffer: Buffer.from(`Emil Probe;${USERS.managerB.email}\nDavid Muster;kein.konto@niederwiesergroup.com\n`, 'utf8') });
   await expect(page.getByTestId('csv-summary')).toHaveText('1 Zeile wird ausgeführt, 1 wird übersprungen.');

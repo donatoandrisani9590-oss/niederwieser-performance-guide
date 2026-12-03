@@ -34,16 +34,17 @@ export interface PlanRow { line: number; employee: string; manager: string; stat
  * Hat die Führungskraft noch kein Konto, wird die Zeile nicht ausgeführt (HR legt das Konto zuerst an).
  */
 export function planReassign(rows: CsvRow[], members: MemberDoc[], accounts: Person[], ownerOf: (m: MemberDoc) => Person): PlanRow[] {
-  const seen = new Set<string>()
+  // Steht eine Person mehrfach in der Datei, wird keine ihrer Zeilen ausgeführt: Welche gilt, entscheidet HR.
+  const find = (r: CsvRow) => (isEmail(r.employee) ? members.filter((m) => low(m.email) === low(r.employee)) : members.filter((m) => nameKey(m.name) === nameKey(r.employee)))
+  const count = new Map<string, number>()
+  rows.forEach((r) => { const h = find(r); if (h.length === 1) count.set(h[0].id, (count.get(h[0].id) || 0) + 1) })
   return rows.map((r) => {
     const base = { line: r.line, employee: r.employee, manager: r.manager }
-    const key = low(r.employee)
-    const hits = isEmail(r.employee) ? members.filter((m) => low(m.email) === key) : members.filter((m) => nameKey(m.name) === nameKey(r.employee))
+    const hits = find(r)
     if (hits.length === 0) return { ...base, status: 'noEmployee' as const }
     if (hits.length > 1) return { ...base, status: 'ambiguous' as const }
     const member = hits[0]
-    if (seen.has(member.id)) return { ...base, status: 'duplicate' as const, member }
-    seen.add(member.id)
+    if ((count.get(member.id) || 0) > 1) return { ...base, status: 'duplicate' as const, member }
     const from = ownerOf(member)
     if (!isEmail(r.manager)) return { ...base, status: 'badManager' as const, member, from }
     const to = accounts.find((p) => low(p.email) === low(r.manager))

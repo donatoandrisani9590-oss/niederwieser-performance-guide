@@ -23,9 +23,12 @@ test('Datei lesen: Semikolon, Komma, Tabulator, Anführungszeichen, Kopfzeile, L
 test('Vorschau: ausgeführt wird nur, was eindeutig ist; Führungskraft ohne Konto wird nicht zugeordnet', () => {
   const plan = planReassign(parseLinesCsv([
     'emil@niederwiesergroup.com;bernd@niederwiesergroup.com', 'Clara Beispiel;anna@niederwiesergroup.com', 'Unbekannt;bernd@niederwiesergroup.com',
-    'Max Doppelt;bernd@niederwiesergroup.com', 'clara beispiel;neu@niederwiesergroup.com', 'Emil Probe;anna@niederwiesergroup.com', 'Clara Beispiel;kein-konto',
+    'Max Doppelt;bernd@niederwiesergroup.com',
   ].join('\n')), members, [anna, bernd], ownerOf)
-  assert.deepEqual(plan.map((p) => p.status), ['ok', 'same', 'noEmployee', 'ambiguous', 'duplicate', 'duplicate', 'duplicate'])
+  assert.deepEqual(plan.map((p) => p.status), ['ok', 'same', 'noEmployee', 'ambiguous'])
+  // dieselbe Person zweimal (einmal per Adresse, einmal per Name): keine der Zeilen wird ausgeführt
+  const twice = planReassign(parseLinesCsv('emil@niederwiesergroup.com;bernd@niederwiesergroup.com\nEmil Probe;anna@niederwiesergroup.com\nClara Beispiel;bernd@niederwiesergroup.com'), members, [anna, bernd], ownerOf)
+  assert.deepEqual(twice.map((p) => p.status), ['duplicate', 'duplicate', 'ok'])
   assert.deepEqual([plan[0].member?.id, plan[0].from?.uid, plan[0].to?.uid], ['m1', 'u-anna', 'u-bernd'])
   const two = planReassign([{ line: 1, employee: 'Clara Beispiel', manager: 'neu@niederwiesergroup.com' }, { line: 2, employee: 'Emil Probe', manager: 'kein-konto' }], members, [anna, bernd], ownerOf)
   assert.deepEqual(two.map((p) => p.status), ['noManager', 'badManager'])

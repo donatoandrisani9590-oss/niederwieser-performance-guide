@@ -587,6 +587,7 @@ export const de = {
     privacy: 'Namen werden vor dem Senden durch Platzhalter ersetzt. Gehaltsdaten gehen nie mit. Schreib nichts zu Gesundheit oder Privatleben hinein.',
     truncated: 'Die Antwort wurde gekürzt.', close: 'Schließen',
     write: { button: 'Formulierung verbessern', busy: 'KI formuliert …', title: 'KI-Vorschlag', apply: 'Übernehmen', discard: 'Verwerfen', applied: 'Vorschlag übernommen. Gespeichert wird erst mit „Entwurf speichern“.' },
+    termin: { hintTitle: 'Gesprächstermin eintragen', hint: 'Sag mir, mit wem und wann du sprichst. Ich bereite den Termin vor, du bestätigst ihn mit einem Klick.', example: 'Trag einen Gesprächstermin ein: mit … am … um … Uhr', title: 'Gesprächstermin', save: 'Termin speichern', dismiss: 'Nicht speichern', saved: 'Gespeichert. Der Termin steht jetzt unter Mein Team.', dismissed: 'Nicht gespeichert.', failed: 'Der Termin konnte nicht gespeichert werden. Trag ihn bitte unter Mein Team ein.', notFound: (n: string) => `„${n}“ finde ich nicht eindeutig in deinem Team. Trag den Termin bitte unter Mein Team ein.` },
     copilot: {
       button: 'KI-Copilot', title: 'KI-Copilot', lead: 'Fragen zum Verfahren oder zu diesem Bogen. Es wird nichts gespeichert.', label: 'Deine Frage', ask: 'Fragen', busy: 'KI antwortet …', answer: 'Antwort',
       withForm: 'Stand dieses Bogens mitsenden',

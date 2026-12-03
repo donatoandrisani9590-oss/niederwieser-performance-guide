@@ -588,6 +588,7 @@ export const en: Texts = {
     privacy: 'Names are replaced by placeholders before sending. Salary data is never sent. Do not write anything about health or private life.',
     truncated: 'The answer was shortened.', close: 'Close',
     write: { button: 'Improve wording', busy: 'AI is writing …', title: 'AI suggestion', apply: 'Apply', discard: 'Discard', applied: 'Suggestion applied. It is only saved with “Save draft”.' },
+    termin: { hintTitle: 'Add a talk date', hint: 'Tell me who you are meeting and when. I prepare the date, you confirm it with one click.', example: 'Add a talk date: with … on … at …', title: 'Talk date', save: 'Save date', dismiss: 'Do not save', saved: 'Saved. The date now shows under My team.', dismissed: 'Not saved.', failed: 'The date could not be saved. Please enter it under My team.', notFound: (n: string) => `I cannot clearly find “${n}” in your team. Please enter the date under My team.` },
     copilot: {
       button: 'AI copilot', title: 'AI copilot', lead: 'Questions about the process or this form. Nothing is saved.', label: 'Your question', ask: 'Ask', busy: 'AI is answering …', answer: 'Answer',
       withForm: 'Send the current state of this form',

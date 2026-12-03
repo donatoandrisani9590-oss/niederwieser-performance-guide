@@ -343,3 +343,41 @@ test('Chat-Fenster am Handy: Blatt am unteren Rand über die ganze Breite, ausbl
   await win.getByRole('button', { name: 'Ausblenden' }).click();
   await expect(win).toBeHidden();
 });
+
+test('Gesprächstermin über die KI: Hinweis beim Öffnen, Vorschlag als Karte, gespeichert wird erst mit dem Klick und nur der Termin', async ({ page, request }) => {
+  // Wunsch des Auftraggebers vom 03.12.2026
+  await kiOn(page);
+  await login(page, USERS.managerA);
+  await page.getByTestId('ki-nav').filter({ visible: true }).click();
+  const panel = page.getByRole('dialog', { name: 'KI-Assistent' });
+  // Empfehlung beim Öffnen: füllt nur das Eingabefeld, sendet nichts
+  await panel.getByTestId('ki-termin-hint').click();
+  await expect(panel.getByLabel('Deine Frage')).toHaveValue(/Trag einen Gesprächstermin ein/);
+  expect((await (await request.get(MOCK + '/last')).json()).count).toBe(0);
+  const before = await readDoc('teamMembers/tm-david');
+  const others = JSON.stringify([await readDoc('teamMembers/tm-clara'), await listDocs('teamAppraisals')]);
+  await panel.getByLabel('Deine Frage').fill('TERMINTEST mit David Muster am 14.01.2027 um 10:30 Uhr');
+  await page.keyboard.press('Enter');
+  const answer = panel.getByTestId('ki-copilot-answer');
+  await expect(answer.getByTestId('ki-termin-what')).toContainText('David Muster');
+  await expect(answer.getByTestId('ki-termin-what')).toContainText('14.01.2027');
+  // die Marke der KI ist nicht zu sehen; die KI kennt das heutige Datum, aber keinen Namen im Klartext
+  await expect(answer).not.toContainText('@@');
+  const sent = JSON.stringify((await (await request.get(MOCK + '/last')).json()).last.messages);
+  expect(sent).toContain('Heute: ');
+  expect(sent).not.toContain('David Muster');
+  // bis zum Klick ist nichts gespeichert
+  expect((await readDoc('teamMembers/tm-david')).scheduledAt ?? null).toBe(before.scheduledAt ?? null);
+  await answer.getByTestId('ki-termin-save').click();
+  await expect(answer.getByTestId('ki-termin-saved')).toBeVisible();
+  const after = await readDoc('teamMembers/tm-david');
+  expect(new Date(after.scheduledAt).getTime()).toBe(await page.evaluate(() => new Date(2027, 0, 14, 10, 30).getTime()));
+  expect([after.scheduledSource, after.scheduledByName]).toEqual(['manual', 'Anna Testleiterin']);
+  // sonst ändert sich am Eintrag nichts, und keine andere Unterlage
+  const strip = ({ scheduledAt, scheduledSource, scheduledByName, ...rest }) => rest;
+  expect(strip(after)).toEqual(strip(before));
+  expect(JSON.stringify([await readDoc('teamMembers/tm-clara'), await listDocs('teamAppraisals')])).toBe(others);
+  // der Termin steht in der Team-Übersicht
+  await page.goto('/team');
+  await expect(page.getByTestId('team-table').locator('tr[data-member="tm-david"]')).toContainText('14.01.', { timeout: 15000 });
+});

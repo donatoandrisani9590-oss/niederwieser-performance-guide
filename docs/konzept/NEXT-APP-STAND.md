@@ -531,3 +531,23 @@ Abschicken sind unverändert. Alle bisherigen Funktionen bleiben erreichbar.
 - Anmeldung: Hinweis für Personen, die schon ein Initialpasswort bekommen haben, damit sie nicht in die Registrierung
   laufen.
 - Bewusst nicht geändert (Entscheidung des Auftraggebers): Ein Bogen darf auch mit leeren Feldern abgeschickt werden.
+
+## KI-Assistent: Gesprächstermin eintragen (03.12.2026, Wunsch des Auftraggebers)
+
+Kein neues Feld, keine neue Sammlung. Gespeichert werden dieselben drei Felder wie bei „Termin planen“ unter Mein
+Team (`scheduledAt`, `scheduledSource: 'manual'`, `scheduledByName` am Mitarbeiter-Eintrag), mit den Rechten der
+angemeldeten Person.
+
+- Führungskraft oder HR schreibt dem Assistenten, mit wem und wann das Gespräch vereinbart ist. Die KI bestätigt in
+  einem Satz und hängt eine Marke an ihre Antwort. Die App zeigt dazu eine Karte „Gesprächstermin“ mit Person, Datum
+  und Uhrzeit und den Knöpfen „Termin speichern“ und „Nicht speichern“.
+- Die KI speichert nie selbst. Geschrieben wird erst mit dem Klick, im Browser der Person. Der Server der KI hat
+  weiterhin keinen Schreibweg.
+- Die Person wird nur zugeordnet, wenn sie eindeutig im eigenen Team steht (genauer Name oder ein einziger Treffer).
+  Sonst sagt die Karte, dass der Termin unter Mein Team einzutragen ist. Fehlen Datum oder Uhrzeit, fragt die KI nach.
+- Die KI bekommt dafür zusätzlich die Zeile „Heute: Wochentag, Datum“. Namen bleiben wie bisher durch Platzhalter
+  ersetzt.
+- Beim Öffnen des Assistenten steht für Führungskräfte und HR der Hinweis „Gesprächstermin eintragen“. Ein Klick
+  füllt nur das Eingabefeld vor, gesendet wird nichts.
+- Code: `web/src/domain/kiTermin.ts` (mit Test), `web/src/features/ki/Ki.tsx`, Anweisung in `web/src/server/ki.ts`.
+  Test: `tests/web/ki.spec.mjs` (Gesprächstermin über die KI).

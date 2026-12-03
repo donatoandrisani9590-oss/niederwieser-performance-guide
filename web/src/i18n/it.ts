@@ -588,6 +588,7 @@ export const it: Texts = {
     privacy: 'Prima dell’invio i nomi vengono sostituiti da segnaposto. I dati retributivi non vengono mai inviati. Non scrivere nulla su salute o vita privata.',
     truncated: 'La risposta è stata abbreviata.', close: 'Chiudi',
     write: { button: 'Migliora la formulazione', busy: 'L’IA sta formulando …', title: 'Proposta dell’IA', apply: 'Applica', discard: 'Scarta', applied: 'Proposta applicata. Viene salvata solo con «Salva bozza».' },
+    termin: { hintTitle: 'Inserire la data del colloquio', hint: 'Dimmi con chi parli e quando. Preparo la data, tu la confermi con un clic.', example: 'Inserisci la data del colloquio: con … il … alle …', title: 'Data del colloquio', save: 'Salva la data', dismiss: 'Non salvare', saved: 'Salvato. La data ora è visibile in Il mio team.', dismissed: 'Non salvato.', failed: 'Non è stato possibile salvare la data. Inseriscila in Il mio team.', notFound: (n: string) => `Non trovo «${n}» in modo univoco nel tuo team. Inserisci la data in Il mio team.` },
     copilot: {
       button: 'Copilot IA', title: 'Copilot IA', lead: 'Domande sulla procedura o su questa scheda. Non viene salvato nulla.', label: 'La tua domanda', ask: 'Chiedi', busy: 'L’IA sta rispondendo …', answer: 'Risposta',
       withForm: 'Invia anche lo stato di questa scheda',

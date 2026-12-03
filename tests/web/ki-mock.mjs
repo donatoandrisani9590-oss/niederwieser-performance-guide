@@ -34,7 +34,9 @@ createServer((req, res) => {
       const system = JSON.stringify(body.system || ''), user = JSON.stringify(body.messages || '');
       const base = { id: 'msg_test', type: 'message', role: 'assistant', model: body.model, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5 } };
       if (user.includes('ABLEHNEN')) return body.stream === true ? sse(res, base, '', 'refusal') : reply(res, 200, { ...base, content: [], stop_reason: 'refusal' });
-      const text = system.includes('Aufgabe: Schreibhilfe') ? 'Überarbeitet: [Person 1] liefert Bestellungen zuverlässig und pünktlich ab.'
+      const termin = /TERMINTEST mit (\[Person [\d.]+\])/.exec(user);
+      const text = termin ? `Gern. Bestätige den Termin unten mit einem Klick.\n@@TERMIN|${termin[1]}|2027-01-14T10:30@@`
+        : system.includes('Aufgabe: Schreibhilfe') ? 'Überarbeitet: [Person 1] liefert Bestellungen zuverlässig und pünktlich ab.'
         : system.includes('Aufgabe: Abgleich') ? '## Deutliche Unterschiede\n- Fachkompetenz: [Person 1] sieht Stufe 4, die Führungskraft Stufe 3.\n## Fragen für das Gespräch\n- Welche Beispiele hast du vor Augen?'
         : system.includes('Aufgabe: Gesprächs-Coach') ? '## Einstieg\nDank an [Person 1] für das Jahr.\n## Heikle Punkte\n- Beobachtung: Termine wurden zweimal verschoben. Frage: Was hat gefehlt?\n## Abschluss\nNächste Schritte gemeinsam festhalten.'
           : '- Das Ziel nennt keinen Termin. Bis wann soll es erreicht sein?\n- Woran misst du den Erfolg?';

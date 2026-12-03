@@ -12,9 +12,12 @@ import { create } from 'zustand'
 import { formTexts } from '@/content/formTexts'
 import { askKi, KI_MAX, loadKiFeedback, sendKiFeedback, useKiAllowed, type KiAnswer, type KiFeedbackSummary, type KiMode, type KiReason } from '@/data/ki'
 import { kiMemberDocs, kiRecords, kiTeam } from '@/data/kiRecords'
+import { splitTermin, terminMember, todayLine, type KiTermin } from '@/domain/kiTermin'
+import { setSchedule } from '@/data/members'
+import type { MemberDoc } from '@/domain/placement'
 import { greetingLine, kiDocYear, mentionedMembers, recordNames, recordsText, rosterText, type KiTextLabels } from '@/domain/kiText'
 import { useAuth } from '@/features/auth/auth'
-import { useLang, useTexts } from '@/i18n'
+import { locale, useLang, useTexts } from '@/i18n'
 import type { Texts } from '@/i18n/de'
 import { Button } from '@/ui/components/Button'
 import { Toggle } from '@/ui/components/Field'
@@ -24,7 +27,7 @@ import { useUiStore } from '@/state/uiStore'
 
 type Tab = 'ask' | 'coach' | 'compare'
 type FormHooks = { context: () => string; coach: (() => string) | null; memberId: string; year: string }
-type Msg = { id: number; who: 'me' | 'ki'; text: string; truncated?: boolean; error?: boolean; pending?: boolean }
+type Msg = { id: number; who: 'me' | 'ki'; text: string; truncated?: boolean; error?: boolean; pending?: boolean; termin?: 'saved' | 'dismissed' }
 let msgId = 0
 /** Zustand des Fensters. Der geöffnete Bogen meldet sich hier an (Stand als Text, Namen zum Ersetzen). */
 const usePanel = create<{ open: boolean; used: boolean; tab: Tab; form: FormHooks | null; names: string[]; msgs: Msg[]; show: (tab?: Tab) => void; hide: () => void; setForm: (form: FormHooks | null) => void; setNames: (names: string[]) => void; add: (msg: Omit<Msg, 'id'>) => number; patch: (id: number, change: Partial<Msg>) => void; clear: () => void }>((set) => ({
@@ -239,6 +242,43 @@ export function KiNavEntry({ onOpen }: { onOpen?: () => void }) {
 }
 
 /** Der Chat: Verlauf oben, Eingabe unten. Der Verlauf lebt nur im Browser, bis das Gespräch geleert oder die Seite neu geladen wird. */
+/** Vorschlag der KI für einen Gesprächstermin. Gespeichert wird erst mit dem Klick, mit den Rechten der Person. */
+function TerminCard({ termin, state, onState }: { termin: KiTermin; state?: 'saved' | 'dismissed'; onState: (state: 'saved' | 'dismissed') => void }) {
+  const t = useTexts().ki.termin
+  const { user, roles } = useAuth()
+  const isHr = roles.includes('hr')
+  const [member, setMember] = useState<{ id: string; name: string } | null | undefined>(undefined)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let alive = true
+    if (!user) return
+    kiTeam(user, isHr).then((team) => { if (alive) setMember(terminMember(termin.name, team)) }).catch(() => { if (alive) setMember(null) })
+    return () => { alive = false }
+  }, [user, isHr, termin.name])
+  if (member === undefined) return null
+  const when = termin.at.toLocaleString(locale(), { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  const save = async () => {
+    if (!user || !member) return
+    setBusy(true); setFailed(false)
+    try { await setSchedule({ id: member.id } as MemberDoc, termin.at, user); onState('saved') } catch { setFailed(true) } finally { setBusy(false) }
+  }
+  return (
+    <div data-testid="ki-termin" className="mt-2 rounded-lg border border-line bg-white p-3">
+      <p className="flex items-center gap-2 text-sm font-semibold text-nw-blue"><Icon name="calendar" size={14} />{t.title}</p>
+      {!member ? <p className="mt-1 text-sm text-ink-60" data-testid="ki-termin-unknown">{t.notFound(termin.name)}</p> : (
+        <>
+          <p className="mt-1 text-sm text-ink" data-testid="ki-termin-what">{member.name} · {when}</p>
+          {state === 'saved' ? <p role="status" className="mt-1.5 flex items-center gap-1.5 text-sm text-ok" data-testid="ki-termin-saved"><Icon name="check" size={14} />{t.saved}</p>
+            : state === 'dismissed' ? <p className="mt-1.5 text-sm text-ink-60">{t.dismissed}</p>
+              : <div className="mt-2 flex flex-wrap gap-2"><Button size="sm" variant="primary" loading={busy} disabled={busy} onClick={save} data-testid="ki-termin-save">{t.save}</Button><Button size="sm" variant="ghost" disabled={busy} onClick={() => onState('dismissed')}>{t.dismiss}</Button></div>}
+          {failed && <p role="alert" className="mt-1.5 text-xs text-danger">{t.failed}</p>}
+        </>
+      )}
+    </div>
+  )
+}
+
 function AskTab({ form, role }: { form: FormHooks | null; role: string }) {
   const t = useTexts().ki
   const lang = useLang()
@@ -259,9 +299,9 @@ function AskTab({ form, role }: { form: FormHooks | null; role: string }) {
     const { add, patch, names } = usePanel.getState()
     add({ who: 'me', text }); setQuestion(''); setBusy(true); input.current?.focus({ preventScroll: true })
     // Die KI merkt sich nichts: Der bisherige Verlauf geht als Kontext mit, damit Nachfragen verstanden werden.
-    const history = msgs.filter((m) => !m.error).slice(-6).map((m) => `${m.who === 'me' ? t.chat.you : t.title}: ${m.text}`).join('\n').slice(-3000)
+    const history = msgs.filter((m) => !m.error).slice(-6).map((m) => `${m.who === 'me' ? t.chat.you : t.title}: ${splitTermin(m.text).clean}`).join('\n').slice(-3000)
     // Gruß mit Vornamen nur, solange es in diesem Gespräch noch keine Antwort gibt
-    const parts = [greetingLine(displayName, msgs.some((m) => m.who === 'ki' && !m.error)), `${t.records.role}: ${role || '-'}. ${t.records.page}: ${document.title}`, history ? `${t.chat.history}:\n${history}` : '']
+    const parts = [greetingLine(displayName, msgs.some((m) => m.who === 'ki' && !m.error)), `${t.records.role}: ${role || '-'}. ${t.records.page}: ${document.title}`, todayLine(), history ? `${t.chat.history}:\n${history}` : '']
     const extra: string[] = []
     if (withForm) {
       if (form) parts.push(`${t.records.form}:\n${form.context().slice(0, 8000)}`)
@@ -310,13 +350,20 @@ function AskTab({ form, role }: { form: FormHooks | null; role: string }) {
             <div className="mt-3 flex flex-wrap gap-1.5">
               {(form ? t.copilot.examplesForm : t.copilot.examples).map((q) => <button key={q} type="button" disabled={busy} onClick={() => ask(q)} className="rounded-full border border-line bg-white px-2.5 py-1 text-left text-xs text-ink-60 transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue max-sm:min-h-11">{q}</button>)}
             </div>
+            {(roles.includes('manager') || roles.includes('hr')) && (
+              <button type="button" data-testid="ki-termin-hint" disabled={busy} onClick={() => { setQuestion(t.termin.example); input.current?.focus({ preventScroll: true }) }}
+                className="mt-3 flex w-full items-start gap-2.5 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2.5 text-left transition-colors duration-150 hover:border-nw-blue max-sm:min-h-11">
+                <Icon name="calendar" size={16} className="mt-0.5 shrink-0 text-nw-blue" />
+                <span className="min-w-0"><span className="block text-sm font-medium text-nw-blue">{t.termin.hintTitle}</span><span className="block text-xs text-ink-60">{t.termin.hint}</span></span>
+              </button>
+            )}
           </div>
         )}
         {msgs.map((m, i) => m.who === 'me'
           ? <p key={m.id} data-testid="ki-chat-me" className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-lg bg-nw-blue px-3 py-2 text-sm text-white">{m.text}</p>
           : m.error
             ? <p key={m.id} role="alert" data-testid="ki-error" className="mr-8 rounded-lg border border-line bg-white px-3 py-2 text-xs text-danger">{m.text}</p>
-            : <div key={m.id} data-testid={i === lastAnswer ? 'ki-copilot-answer' : 'ki-chat-answer'} aria-busy={m.pending || undefined} className="animate-fade-in mr-8 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2"><KiText text={m.text} />{!m.pending && (i === lastAnswer || m.truncated) && <Note truncated={m.truncated} />}{!m.pending && <Vote mode="copilot" />}</div>)}
+            : <div key={m.id} data-testid={i === lastAnswer ? 'ki-copilot-answer' : 'ki-chat-answer'} aria-busy={m.pending || undefined} className="animate-fade-in mr-8 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2"><KiText text={splitTermin(m.text).clean} />{!m.pending && splitTermin(m.text).termin && <TerminCard termin={splitTermin(m.text).termin!} state={m.termin} onState={(termin) => usePanel.getState().patch(m.id, { termin })} />}{!m.pending && (i === lastAnswer || m.truncated) && <Note truncated={m.truncated} />}{!m.pending && <Vote mode="copilot" />}</div>)}
         {busy && !msgs[msgs.length - 1]?.pending && <p data-testid="ki-chat-busy" className="mr-8 flex w-fit items-center gap-2 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2 text-sm text-ink-60"><Icon name="sparkles" size={14} className="animate-pulse text-nw-blue motion-reduce:animate-none" />{t.copilot.busy}</p>}
         <div ref={end} />
       </div>

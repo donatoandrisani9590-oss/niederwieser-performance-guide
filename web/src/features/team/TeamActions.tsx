@@ -77,8 +77,11 @@ export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatu
 
   const run = async (work: () => Promise<unknown>, done: string) => {
     if (!user) return
+    // Geschlossen wird nur das Fenster, aus dem die Aktion kam. Öffnet jemand inzwischen ein anderes
+    // (z. B. gleich nach „Gespräch geführt“), bleibt es offen, statt von selbst zu verschwinden.
+    const from = dialog
     setBusy(true)
-    try { await work(); toast(done); setDialog(null) } catch { toast(a.failed, 'error') } finally { setBusy(false) }
+    try { await work(); toast(done); setDialog((d) => (d === from ? null : d)) } catch { toast(a.failed, 'error') } finally { setBusy(false) }
   }
   const meeting = (kind: 'review' | 'goal', on: boolean) => run(() => setMeeting(m, kind, on, year, user!), on ? a.meetingSaved(name, year) : a.meetingRemoved(name, year))
 

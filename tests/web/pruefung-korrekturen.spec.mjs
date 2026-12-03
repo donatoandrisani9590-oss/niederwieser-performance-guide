@@ -190,7 +190,10 @@ test('Zahlenfelder halten ihre Grenzen; unbekannte Adresse zeigt eine deutsche S
   await reached.fill('-5'); await expect(reached).toHaveValue('0');
   await reached.fill('999'); await expect(reached).toHaveValue('300');
   await reached.fill('110.5'); await expect(reached).toHaveValue('110.5');
-  await logout(page);
+  // Der Bogen hat jetzt ungespeicherte Eingaben: Abmelden fragt erst nach (seit „Ungespeicherter Bogen“)
+  await page.getByRole('button', { name: 'Abmelden' }).click();
+  await page.getByRole('dialog', { name: 'Bogen schließen?' }).getByRole('button', { name: 'Schließen ohne Speichern' }).click();
+  await expect(page).toHaveURL(/\/anmelden$/);
   await login(page, USERS.hr);
   await page.goto('/gehalt');
   const base = page.locator('input[data-field="baseSalary"]').first();

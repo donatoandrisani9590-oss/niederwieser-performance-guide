@@ -99,3 +99,59 @@ Alle Punkte: Stand offen.
 3. Paket Bögen: D27, D28, D24, K1 nach Entscheidung.
 4. Paket HR und Gehaltsrunde: B15, B16, B17, D30, D32, D35, D33, D34, K5 nach Entscheidung.
 5. Paket Rest: B9, B10, B14, B19, B20, B22, B23, D29, D25, D26.
+
+## Stand der Umsetzung (03.12.2026)
+
+Alle Änderungen betreffen nur die Darstellungsschicht. Fingerprint „Schutzbereich unverändert“, Platz-Prüfung (Selbsttest)
+bestanden. Kein Feld, keine Berechnung, keine Route, kein Schlüssel im Browser-Speicher wurde geändert.
+
+| Punkt | Stand | Commit | Anmerkung |
+|---|---|---|---|
+| 1 Abgeschlossene Beurteilung im Lesemodus | erledigt | b355a1b, d545cec | „Bearbeiten“ öffnet den Bogen bewusst; gesperrtes Jahr bleibt gesperrt |
+| 2 Kalibrierung: Stufen nicht gekürzt | erledigt | 0ced0c6 | |
+| 3 Eine Bezeichnung für die Skala („Stufe“) | erledigt | 0ced0c6 | Gehaltsrunde ausgenommen |
+| 4 Zurück aus der Ziel-Ansicht führt zu „Mein Bereich“ | erledigt | 0bba568 | |
+| 5, 6 Gehaltsrunde | übersprungen | – | laut Auftraggeber |
+| 7 Nächster Schritt passt zum Stand | erledigt | 7ac15c2 | nur Anzeige, Regel unverändert |
+| 8 Hinweis und Inhalt der Selbstreflexion stimmen | erledigt | b355a1b | |
+| 9 Rundgang nur als Hinweis, nie mit einem Schritt | erledigt | 75c847c | Schlüssel `nw_web_tour_seen` unverändert |
+| 10 Rundgang-Karte an festen Plätzen | erledigt | 75c847c | |
+| 11 Mein Team: ein Hauptschritt je Person | erledigt | b7de563 | |
+| 12 Mein Bereich: eine Zeile, „Weiter ausfüllen“ nur einmal | erledigt, braucht Blick | 164f179 | Der Link in der Zeile ist entfallen (Banner bleibt). Einzeln rücknehmbar |
+| 13 Hinweistext einmal und je Layout | erledigt | b7de563 | |
+| 14 Startseite ohne doppelte Bereiche | erledigt | b02b9dc | am Handy bleiben sie (dort gibt es keine Seitenleiste) |
+| 15 HR-Seite mit Sprungmarken | erledigt | 75634c2 | Reiter wären ein größerer Umbau |
+| 16 „Jahr abschließen“ als folgenreiche Aktion | erledigt | 75634c2 | |
+| 17 Berichtslinien: ein Hauptknopf und Menü | erledigt | 57c0371 | |
+| 18 Aktionen-Menü in Gruppen | erledigt | 4b63b71 | nichts entfernt |
+| 19 WAS und WIE erklärt | erledigt | 0d106d6 | |
+| 20 Jahres-Umschalter | geprüft, unverändert | – | überall derselbe Baustein `YearBar`; die Unterschiede kommen aus den Daten der Seite |
+| 21 „Zielvereinbarung 2027“ | erledigt | b7de563 | Spalte heißt „Ziele für 2027 (Folgejahr)“. Nur Text |
+| 22 KI: Unterlagen mitsenden | nur berichtet | – | Vorgabe ist „an“. Vorschlag: so lassen, weil die KI sonst den Stand nicht kennt; der Schalter steht sichtbar am Eingabefeld |
+| 23 Kompetenz-Radar mit Suche | erledigt | fbf30f8 | ab fünf Personen |
+| 24 Zeilenumbrüche in Zielen | erledigt | 164f179, 95f9588 | |
+| 25 Namen einheitlich anzeigen | teilweise | b02b9dc | Anzeige aus einer Quelle. Gespeicherte Namen („Nachname, Vorname“) bleiben, wie sie sind: Entscheidung nötig |
+| 26 Name doppelt in der HR-Übersicht | Ursache berichtet | 75634c2 | Zwei verschiedene Konten (uid) mit demselben Namen. Nichts zusammengeführt; die Adresse steht jetzt darunter |
+| 27 Textfelder wachsen mit | erledigt | 6ce4132 | |
+| 28 Selbsteinschätzung nicht doppelt | erledigt | 6ce4132 | |
+| 29 Hinweise-Karte nicht halb leer | erledigt | 0d106d6 | |
+| 30 „Sicherung erstellen“ als Zeile | erledigt | 75634c2 | |
+| 31 Pfeil als Icon | erledigt | 164f179 | |
+| 32 Papierkorb erst bei Zeiger oder Fokus | erledigt | 75634c2 | am Handy bleibt er sichtbar; Gehaltsrunde ausgenommen |
+| 33 GPS-Farben einheitlich | erledigt | b88d347 | Gehaltsrunde ausgenommen |
+| 34 Kontrast, Grund statt blassem Knopf | erledigt | b88d347, 75634c2 | |
+| 35 Gehaltsrunde | übersprungen | – | laut Auftraggeber |
+
+### Nachträge vom 03.12.2026
+
+- **PDF als Unterlage für die Personalakte** (Commit 95f9588): Der Druck der Lese-Ansicht hat Briefkopf mit Logo,
+  Stammangaben (Mitarbeiter:in, Stelle, Führungskraft, Jahr, Gesprächsdatum, Stand), Unterschriftsfelder, Seitenzahl
+  und den Vermerk „Vertraulich“. Der Browser schlägt als Dateinamen Art, Jahr und Person vor. Der PDF-Knopf im Bogen
+  ist nie ausgegraut; ohne gespeicherten Stand sagt er, was fehlt.
+- **KI-Assistent sichtbarer und mit Wissen über den Stand**: Knopf unten rechts auf jeder Seite, Eintrag in der
+  Seitenleiste hervorgehoben, Kachel direkt unter der Begrüßung. Im Fenster steht „Das steht bei dir an“ mit Links und
+  der Frage „Was muss ich als Nächstes tun?“. Mit der Frage geht der Stand als Text mit (eigene Selbstreflexion, je
+  Person im Team: Selbstreflexion, Beurteilung, Gespräch, Zielvereinbarung, nächster Schritt), gelesen mit den Rechten
+  der Person und über dieselbe Zuordnung wie „Mein Team“ (`web/src/domain/kiStatus.ts`). Namen werden wie bisher vor
+  dem Senden ersetzt. Der Server-Teil der KI ist unverändert.
+

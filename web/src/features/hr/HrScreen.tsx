@@ -68,6 +68,9 @@ export function HrScreen() {
   // Adressen, die in mehr als einem Eintrag stehen: Diese Personen bekommen ihre Selbstreflexion nicht zugeordnet
   const dupMails = (() => { const n = new Map<string, number>(); for (const m of members) { const e = String(m.email || '').trim().toLowerCase(); if (e) n.set(e, (n.get(e) || 0) + 1) } return [...n].filter(([, c]) => c > 1).map(([e]) => e) })()
   const managers = managerRows(members, appraisals, users, year, h.process.unassigned)
+  // Zwei Zeilen mit demselben Namen sind zwei verschiedene Konten (oder ein altes und ein neues). Sie werden nicht
+  // zusammengelegt; die Adresse darunter zeigt, welches Konto gemeint ist.
+  const sameName = new Set(managers.map((r) => r.name).filter((n, i, list) => list.indexOf(n) !== i))
   const total = managers.reduce((acc, r) => ({ n: acc.n + r.n, review: acc.review + r.review }), { n: 0, review: 0 })
   const all = docRows(members, appraisals, managers, year)
   const kpi = hrKpis(all.map((r) => r.doc))
@@ -129,7 +132,13 @@ export function HrScreen() {
         : (
           <>
             {/* Werkzeuge in drei Gruppen statt einer Knopfreihe: auswerten, Personen, Daten */}
-            <div className="mb-5 grid gap-3 md:grid-cols-3" data-testid="hr-tools">
+            <nav aria-label={h.jump.label} data-testid="hr-jump" className="no-print mb-4 flex flex-wrap items-center gap-x-1 gap-y-1 text-sm">
+              <span className="mr-1 text-ink-60">{h.jump.label}:</span>
+              {([['hr-werkzeuge', h.jump.tools], ['hr-stand', h.process.title], ['hr-freigabe', h.bulk.title], ['hr-unterlagen', h.docs.title]] as const).map(([id, label]) => (
+                <a key={id} href={`#${id}`} className="inline-flex min-h-8 items-center rounded-lg px-2.5 font-medium text-nw-blue underline-offset-2 hover:bg-nw-blue-06 hover:underline max-sm:min-h-11">{label}</a>
+              ))}
+            </nav>
+            <div id="hr-werkzeuge" className="mb-5 grid scroll-mt-20 gap-3 md:grid-cols-3" data-testid="hr-tools">
               {([
                 [h.toolGroups.analyse, [['/hr/auswertungen', h.stats.open, 'sliders'], ['/hr/versionen', h.versions.open, 'history'], ['/hr/protokoll', h.audit.open, 'shield-check']]],
                 [h.toolGroups.people, [['/hr/benutzer', h.users.open, 'users'], ['/hr/zugaenge', h.access.open, 'user-plus'], ['/hr/zuordnung', h.lines.open, 'network'], ['/hr/teams', h.teams.open, 'users']]],
@@ -146,7 +155,14 @@ export function HrScreen() {
                         </Link>
                       </li>
                     ))}
-                    {g === 2 && <li className="px-1 pb-1 pt-1"><Button size="sm" icon="download" loading={backing} disabled={backing} onClick={backup}>{h.backup}</Button></li>}
+                    {g === 2 && (
+                      <li>
+                        {/* Gleiche Zeile wie die Links, aber ein Knopf: Er lädt sofort eine Datei herunter (Pfeil nach unten statt nach rechts) */}
+                        <button type="button" onClick={backup} disabled={backing} aria-busy={backing || undefined} className="group flex h-9 w-full items-center gap-2.5 rounded-lg px-2 text-left text-sm font-medium text-ink transition-colors duration-150 hover:bg-nw-blue-06 hover:text-nw-blue disabled:cursor-not-allowed disabled:text-ink-60">
+                          <Icon name="download" size={16} className="shrink-0 text-ink-60 group-hover:text-nw-blue" /><span className="min-w-0 flex-1 truncate">{h.backup}</span>
+                        </button>
+                      </li>
+                    )}
                   </ul>
                 </div>
               ))}
@@ -155,12 +171,13 @@ export function HrScreen() {
               <StatCard label={h.more.kpi.docs} value={kpi.docs} /><StatCard label={h.more.kpi.done} value={kpi.reviewsDone} /><StatCard label={h.more.kpi.drafts} value={kpi.drafts} tone={kpi.drafts ? 'warn' : 'neutral'} />
               <StatCard label={h.more.kpi.avg} value={kpi.avgGps === null ? '–' : kpi.avgGps.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} />
             </div>
+            <div id="hr-stand" className="scroll-mt-20" />
             <Pane className="mb-5">
               <PaneHeader title={h.process.title} hint={t.team.yearOf(year)} />
               <p className="px-4 pt-3 text-sm text-ink-60" data-testid="hr-summary">{h.process.summary(total.review, total.n)}</p>
               <div className="flex flex-wrap items-center gap-2 px-4 pt-2" data-testid="year-lock">
                 {yearClosed && <Chip tone="neutral" icon="lock">{h.yearLock.closed(year)}</Chip>}
-                <Button size="sm" icon={yearClosed ? 'undo' : 'lock'} disabled={!locks.ready} onClick={() => setLockAsk(true)}>{yearClosed ? h.yearLock.reopen(year) : h.yearLock.close(year)}</Button>
+                <Button size="sm" variant={yearClosed ? 'secondary' : 'danger'} className={yearClosed ? '' : 'border-danger/40'} icon={yearClosed ? 'undo' : 'lock'} disabled={!locks.ready} onClick={() => setLockAsk(true)}>{yearClosed ? h.yearLock.reopen(year) : h.yearLock.close(year)}</Button>
               </div>
               <div className="overflow-x-auto p-4 pt-2 focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
                 <table className="w-full text-sm" data-testid="hr-process">
@@ -177,7 +194,7 @@ export function HrScreen() {
                   <tbody>
                     {managers.map((r) => (
                       <tr key={r.uid || 'none'} className="border-b border-line align-top last:border-0">
-                        <th scope="row" className="py-2.5 pr-3 text-left font-medium text-ink">{r.name}<span className="block text-xs font-normal text-ink-60">{h.process.employees(r.n)}</span></th>
+                        <th scope="row" className="py-2.5 pr-3 text-left font-medium text-ink">{r.name}{sameName.has(r.name) && r.email && <span className="block break-all text-xs font-normal text-ink-60" data-testid="hr-manager-mail">{r.email}</span>}<span className="block text-xs font-normal text-ink-60">{h.process.employees(r.n)}</span></th>
                         <td className="px-3 py-2.5">{bar(r.self, r.n)}</td>
                         <td className="px-3 py-2.5">{bar(r.review, r.n)}</td>
                         <td className="px-3 py-2.5">{bar(r.goals, r.n)}</td>
@@ -197,12 +214,16 @@ export function HrScreen() {
               </div>
             </Pane>
 
+            <div id="hr-freigabe" className="scroll-mt-20" />
             <Pane className="mb-5 p-4">
               <div className="flex flex-wrap items-center justify-between gap-3" data-testid="hr-bulk">
                 <div className="min-w-0"><h2 className="text-md font-semibold text-nw-blue">{h.bulk.title}</h2><p className="text-sm text-ink-60">{h.bulk.lead}</p><p className="mt-1 text-sm text-ink">{h.bulk.state(sc.ready.length, sc.shared, sc.noEmail, sc.revoked)}</p></div>
-                <Button variant="primary" disabled={sc.ready.length === 0} onClick={() => setBulk(true)}>{h.bulk.button(sc.ready.length, year)}</Button>
+                {sc.ready.length === 0
+                  ? <p className="flex items-center gap-1.5 rounded-lg border border-line bg-nw-grey-40 px-3 py-2 text-sm text-ink" data-testid="hr-bulk-none"><Icon name="info" size={16} className="shrink-0 text-ink-60" />{h.bulk.none(year)}</p>
+                  : <Button variant="primary" onClick={() => setBulk(true)}>{h.bulk.button(sc.ready.length, year)}</Button>}
               </div>
             </Pane>
+            <div id="hr-unterlagen" className="scroll-mt-20" />
             <Pane>
               <PaneHeader title={h.docs.title} hint={h.docs.count(docs.length)} />
               <div className="flex flex-wrap items-end gap-3 border-b border-line p-4">
@@ -230,14 +251,14 @@ export function HrScreen() {
                         const label = h.docs.kindYear(h.docs.kinds[r.kind], r.year)
                         const to = href(r)
                         return (
-                          <tr key={r.doc.id} data-doc={r.doc.id} className="border-b border-line transition-colors duration-150 last:border-0 hover:bg-nw-blue-06/60">
+                          <tr key={r.doc.id} data-doc={r.doc.id} className="group/row border-b border-line transition-colors duration-150 last:border-0 hover:bg-nw-blue-06/60">
                             <th scope="row" className="px-4 py-2.5 text-left font-medium text-ink">{r.employee || '–'}</th>
                             <td className="px-3 py-2.5">{to ? <Link href={to} aria-label={h.docs.open(label, r.employee)} className="font-medium text-nw-blue underline-offset-2 hover:underline">{label}</Link> : label}</td>
                             <td className="px-3 py-2.5">{r.doc.status === 'draft' ? <Chip tone="warn" icon="pencil">{t.form.status.draft}</Chip> : <Chip tone="ok" icon="check">{r.kind === 'pdf' ? t.team.state.pdf : t.form.status.completed}</Chip>}</td>
                             <td className="px-3 py-2.5 text-right font-semibold tnum text-nw-blue">{r.gps === null ? '' : r.gps.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
                             <td className="px-3 py-2.5 text-ink-60">{r.manager}</td>
                             <td className="px-4 py-2.5 tnum text-ink-60">{day(r.doc.updatedAt || r.doc.createdAt)}</td>
-                            <td className="no-print px-2 py-1.5 text-right"><Button variant="ghost" size="sm" icon="trash" iconOnly aria-label={h.more.deleteFor(label, r.employee)} title={h.more.delete} onClick={() => setDel({ id: r.doc.id, label, name: r.employee, year: r.year })} /></td>
+                            <td className="no-print px-2 py-1.5 text-right"><Button variant="ghost" size="sm" icon="trash" iconOnly className="[@media(hover:hover)]:opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100" aria-label={h.more.deleteFor(label, r.employee)} title={h.more.delete} onClick={() => setDel({ id: r.doc.id, label, name: r.employee, year: r.year })} /></td>
                           </tr>
                         )
                       })}
@@ -263,8 +284,9 @@ export function HrScreen() {
       )}
       {lockAsk && (
         <Modal title={yearClosed ? h.yearLock.reopenTitle(year) : h.yearLock.closeTitle(year)} onClose={() => setLockAsk(false)} busy={locking}>
+          {!yearClosed && <p className="mb-2 flex items-start gap-2 text-sm font-semibold text-danger" data-testid="year-lock-warn"><Icon name="alert-triangle" size={16} className="mt-0.5 shrink-0" />{h.yearLock.closeWarn}</p>}
           <p className="text-sm text-ink">{yearClosed ? h.yearLock.reopenText : h.yearLock.closeText(year, total.n - total.review)}</p>
-          <DialogButtons okLabel={yearClosed ? h.yearLock.reopenOk : h.yearLock.closeOk} okDisabled={locking} onCancel={() => setLockAsk(false)} onOk={async () => {
+          <DialogButtons danger={!yearClosed} okLabel={yearClosed ? h.yearLock.reopenOk : h.yearLock.closeOk} okDisabled={locking} onCancel={() => setLockAsk(false)} onOk={async () => {
             if (!user) return
             setLocking(true)
             try { await setYearClosed(year, !yearClosed, user); useUiStore.getState().showToast(yearClosed ? h.yearLock.reopenedDone(year) : h.yearLock.closedDone(year), 'success'); setLockAsk(false) } catch { useUiStore.getState().showToast(h.yearLock.failed, 'error') } finally { setLocking(false) }

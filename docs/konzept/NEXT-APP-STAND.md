@@ -442,3 +442,15 @@ wird nichts. Alle Namen werden wie bisher vor dem Aufruf ersetzt; dafür nimmt d
 **Darstellung.** Seiten und Bögen nutzen die ganze Seitenbreite. „Mein Team“: „Geteilt mit“ steht ruhig unter der
 Position, der frühe Beginn der Beurteilung ist ein kleiner Textlink. „Mein Bereich“: In der Zeile der Selbstreflexion
 und in ihrer Ansicht steht direkt „Weiter ausfüllen“ (bzw. „Selbstreflexion starten“, „Ändern“).
+
+## Zugang mit Initialpasswort (03.12.2026, Auftrag des Auftraggebers)
+
+- **Was kommt dazu:** im Konto-Eintrag `registeredUsers/<Kennung>` die neuen, optionalen Felder `mustChangePassword`,
+  `initialPasswordAt`, `initialPasswordBy` und `passwordChangedAt`. Fehlen sie, verhält sich die App wie vorher.
+- **Wo wird geschrieben:** neue Server-Route `POST /api/konten/zugang` (nur HR, nur Firmen-Adressen, nie das eigene und
+  nie ein HR-Konto). Sie legt das Konto an oder setzt das Passwort neu und trägt `mustChangePassword` ein. Das
+  Initialpasswort entsteht auf dem Server, steht nur in der Antwort an HR und wird nirgends gespeichert.
+- **Wer schreibt:** der Server im Auftrag von HR (HR → Benutzer → „Zugang mit Initialpasswort“); die Person selbst
+  setzt nach der ersten Anmeldung ihr eigenes Passwort und damit `mustChangePassword` auf falsch (Sperrseite
+  „Lege dein eigenes Passwort fest“). Protokoll: `initial_password_set`, `account_created_by_hr`, `initial_password_changed`.
+- Vorhandene Felder und Unterlagen werden nicht verändert.

@@ -16,6 +16,7 @@ import { Menu, type MenuItem } from '@/ui/components/Menu'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { Segmented } from '@/ui/components/Tabs'
 import { useUiStore } from '@/state/uiStore'
+import { InitialAccess } from './InitialAccess'
 
 // Benutzer (nur HR): Konten ansehen, Namen ändern, sperren und entsperren, Passwort-Reset, Export.
 // Konto löschen läuft über den Server (nur wenn er bereit ist) und nur für Konten ohne eigenes Team.
@@ -94,6 +95,7 @@ export function UsersScreen() {
   return (
     <>
       <PageHeader title={h.title} meta={h.lead} />
+      {server && <InitialAccess ownEmail={user?.email || ''} />}
       {error ? <Pane><EmptyState icon="alert-triangle" title={<span className="font-semibold text-ink">{t.hr.errorTitle}</span>} hint={t.hr.errorHint} /></Pane>
         : loading ? <div aria-busy="true"><Skeleton className="h-64 w-full" /></div>
         : (

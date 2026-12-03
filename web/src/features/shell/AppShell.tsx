@@ -17,6 +17,7 @@ import { Icon } from '@/ui/components/Icon'
 import { Tag } from '@/ui/components/Badge'
 import { Skeleton } from '@/ui/components/Layout'
 import { VerifyGate } from '@/features/auth/VerifyGate'
+import { PasswordGate } from '@/features/auth/PasswordGate'
 import { activeEntry, crumbs, entriesFor, pageTitles } from './nav'
 import { TourLayer, TourReplay } from '@/features/tour/Tour'
 import { KiNavEntry, KiPanel } from '@/features/ki/Ki'
@@ -83,6 +84,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const initials = displayName.split(/[\s.]+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '?'
 
   if (user && gate === 'verify') return <VerifyGate />
+  if (user && gate === 'password') return <PasswordGate />
   if (!user || gate === 'checking') {
     return (
       <div className="grid min-h-full place-items-center p-6" aria-busy="true">

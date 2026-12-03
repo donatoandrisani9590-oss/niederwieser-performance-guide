@@ -96,3 +96,21 @@ export async function changeOwnPassword(current: string, next: string) {
 }
 /** Link zum Zurücksetzen an die eigene Adresse (wenn das bisherige Passwort nicht mehr bekannt ist). */
 export const sendOwnReset = () => sendPasswordResetEmail(firebase().auth, me().email || '')
+
+// Zugang mit Initialpasswort (03.12.2026): HR lässt den Server ein Konto anlegen oder das Passwort neu setzen.
+/** Antwort des Servers: das Initialpasswort (nur hier, wird nirgends gespeichert) und ob das Konto neu ist. */
+export type InitialAccess = { password: string; created: boolean; hadLogin: boolean }
+export async function setInitialAccess(email: string, name: string): Promise<InitialAccess> {
+  const r = await serverPost('/api/konten/zugang', { email, name }) as unknown as InitialAccess
+  return { password: String(r.password || ''), created: r.created === true, hadLogin: r.hadLogin === true }
+}
+/** Meldet, ob das Konto erst ein eigenes Passwort festlegen muss (Feld mustChangePassword im eigenen Konto-Eintrag). */
+export const watchMustChange = (uid: string, on: (must: boolean) => void) => onSnapshot(doc(firebase().db, 'registeredUsers', uid), (d) => on(d.exists() && d.data().mustChangePassword === true), () => on(false))
+/** Eigenes Passwort nach der ersten Anmeldung festlegen; danach entfällt die Pflicht. */
+export async function finishInitialPassword(next: string) {
+  const u = me()
+  if (isReadOnly()) throw new ReadOnlyError()
+  await updatePassword(u, next)
+  await setDoc(doc(firebase().db, 'registeredUsers', u.uid), { mustChangePassword: false, passwordChangedAt: new Date().toISOString() }, { merge: true })
+  await ownAudit('initial_password_changed')
+}

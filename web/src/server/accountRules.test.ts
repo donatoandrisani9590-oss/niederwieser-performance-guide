@@ -32,3 +32,18 @@ test('Adresse bestätigen: nur HR, nur vorhandene Konten, nur Firmen-Adressen', 
   assert.equal(c(confirmVerdict(hr, fk)), 'ok')
   assert.equal(c(confirmVerdict(hr, hr)), 'ok') // HR bestätigt auch die eigene Adresse
 })
+
+test('Zugang mit Initialpasswort: nur HR, nur Firmen-Adresse, nicht das eigene und kein HR-Konto; Passwort hat Form und Mischung', async () => {
+  const { accessVerdict, initialPassword } = await import('./accountRules.ts')
+  const hr = { uid: 'h', email: 'd.andrisani@niederwiesergroup.com' }
+  assert.equal(accessVerdict(null, 'a@niederwiesergroup.com').ok, false)
+  assert.equal(accessVerdict({ uid: 'x', email: 'x@niederwiesergroup.com' }, 'a@niederwiesergroup.com').ok, false)
+  assert.equal(accessVerdict(hr, 'a@example.com').ok, false)
+  assert.equal(accessVerdict(hr, 'kein-mail').ok, false)
+  assert.equal(accessVerdict(hr, hr.email).ok, false)
+  assert.equal(accessVerdict(hr, 'a@niederwiesergroup.com').ok, true)
+  let n = 0
+  const pw = initialPassword((max) => (n++ * 7) % max)
+  assert.match(pw, /^[A-Za-z2-9]{4}-[A-Za-z2-9]{4}-[A-Za-z2-9]{4}$/)
+  assert.ok(/[A-Z]/.test(pw) && /[a-z]/.test(pw) && /[2-9]/.test(pw))
+})

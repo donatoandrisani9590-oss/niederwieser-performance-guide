@@ -71,11 +71,13 @@ test('HR schließt ein Jahr ab: Führungskräfte können die Bögen nur noch ans
   await fk.goto(`/team/beurteilung?m=tm-clara&jahr=${PREV_YEAR}&id=ap-clara-review-prev`);
   await expect(fk.getByTestId('year-locked')).toContainText(`Das Jahr ${PREV_YEAR} ist abgeschlossen`, { timeout: 15000 });
   expect(await axe(fk)).toEqual([]);
-  await fk.getByLabel('Stärke 1').or(fk.locator('textarea').first()).first().fill('Geändert trotz Sperre');
-  await fk.getByRole('button', { name: 'Entwurf speichern' }).click();
-  const reopen = fk.getByRole('dialog').getByRole('button').filter({ hasText: /Entwurf|öffnen|Ja/ });
-  if (await reopen.count()) await reopen.first().click();
-  await expect(fk.getByRole('status').filter({ hasText: `Das Jahr ${PREV_YEAR} ist abgeschlossen. Es wurde nichts gespeichert.` })).toBeVisible();
+  // Seit dem UX-Auftrag vom 03.12.2026 (Punkt 1) öffnet eine abgeschlossene Beurteilung im Lesemodus. Im gesperrten
+  // Jahr gibt es für die Führungskraft auch kein „Bearbeiten“: nichts lässt sich ändern oder speichern.
+  await expect(fk.getByTestId('form-readonly')).toContainText('Das Jahr ist gesperrt');
+  await expect(fk.getByTestId('form-edit')).toHaveCount(0);
+  await expect(fk.getByRole('button', { name: 'Entwurf speichern' })).toHaveCount(0);
+  await expect(fk.getByRole('button', { name: 'Abschließen', exact: true })).toHaveCount(0);
+  await expect(fk.locator('textarea').first()).toHaveAttribute('readonly', '');
   expect(await snapshot()).toBe(before);
   // Bogen des laufenden Jahres bleibt frei
   await fk.goto(`/team/beurteilung?m=tm-clara&jahr=${YEAR}&id=ap-clara-review`);

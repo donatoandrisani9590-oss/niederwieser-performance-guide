@@ -258,6 +258,43 @@ test('Team-Wissen: die KI weiß, wer fragt und wer zum Team gehört; wird jemand
   expect(await snapshot()).toBe(before);
 });
 
+test('Die KI kennt den Stand: Knopf auf jeder Seite, „Das steht bei dir an“, offene Schritte und nächster Schritt gehen als Kontext mit', async ({ page, request }) => {
+  // Wunsch des Auftraggebers vom 03.12.2026: Führungskräfte mit wenig Zeit fragen die KI, was zu tun ist
+  const before = await snapshot();
+  await kiOn(page);
+  await login(page, USERS.managerA);
+  const launch = page.getByTestId('ki-launch');
+  await expect(launch).toBeVisible({ timeout: 15000 });
+  await expect(launch).toHaveAccessibleName('KI-Assistent');
+  await page.goto('/team');
+  await expect(launch).toBeVisible({ timeout: 15000 }); // auf jeder Seite
+  await launch.click();
+  const panel = page.getByRole('dialog', { name: 'KI-Assistent' });
+  await expect(launch).toHaveCount(0);
+  const todo = panel.getByTestId('ki-todo');
+  await expect(todo).toContainText('Das steht bei dir an', { timeout: 15000 });
+  await expect(todo.getByRole('link').first()).toBeVisible();
+  await panel.getByTestId('ki-ask-next').click();
+  await expect(panel.getByTestId('ki-chat-me')).toHaveText('Was muss ich als Nächstes tun?');
+  await expect(panel.getByTestId('ki-copilot-answer')).toBeVisible();
+  const sent = JSON.stringify((await (await request.get(MOCK + '/last')).json()).last.messages);
+  expect(sent).toContain('Stand heute im Geschäftsjahr');
+  expect(sent).toContain('Mein Team: 4 Personen');
+  expect(sent).toMatch(/\[Person \d+\]: Selbstreflexion (offen|Entwurf|abgeschlossen|als PDF vorhanden); Beurteilung /);
+  expect(sent).toContain('Nächster Schritt: ');
+  expect(sent).toContain('Hinweis für die Antwort');
+  for (const name of ['Clara Beispiel', 'David Muster', 'Emil Probe', 'Frieda Geteilt', 'Anna Testleiterin']) expect(sent).not.toContain(name);
+  // Folgefragen zum Anklicken halten das Gespräch in Gang
+  await expect(panel.getByTestId('ki-follow').getByRole('button')).toHaveCount(2);
+  // ausgeschaltet geht auch der Stand nicht mit
+  await panel.getByText('Meine Unterlagen mitsenden').click();
+  await panel.getByTestId('ki-follow').getByRole('button', { name: 'Wo klicke ich dafür?' }).click();
+  await expect(panel.getByTestId('ki-chat-answer')).toHaveCount(1);
+  expect(JSON.stringify((await (await request.get(MOCK + '/last')).json()).last.messages)).not.toContain('Stand heute im Geschäftsjahr');
+  // gelesen wird nur; keine Unterlage ändert sich
+  expect(await snapshot()).toBe(before);
+});
+
 test('Chat-Fenster: sperrt die Seite nicht, lässt sich verschieben, aus- und einblenden; der Verlauf bleibt und geht bei Nachfragen mit', async ({ page, request }) => {
   await kiOn(page);
   await openReview(page);

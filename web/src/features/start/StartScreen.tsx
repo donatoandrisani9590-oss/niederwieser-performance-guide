@@ -73,6 +73,9 @@ export function StartScreen() {
         )}
       </header>
 
+      {/* gleich unter der Begrüßung: Wer wenig Zeit hat, fragt den Assistenten nach dem nächsten Schritt */}
+      <KiStartCard />
+
       {pending.length > 0 && (
         <Pane className="mb-5 p-4">
           <div role="status" data-testid="pending-self">
@@ -145,8 +148,6 @@ export function StartScreen() {
           <StatCard icon="file-text" progress={pct(stats.goalsDone)} label={t.team.stats.goals(nextYear)} value={stats.goalsDone} unit={t.team.stats.of(stats.total)} />
         </div>
       )}
-
-      <KiStartCard />
 
       <section aria-labelledby="cycle-title" className="mb-6">
         <h2 id="cycle-title" className="mb-2 text-lg font-semibold tracking-[-.012em] text-nw-blue">{t.start.cycleTitle}</h2>

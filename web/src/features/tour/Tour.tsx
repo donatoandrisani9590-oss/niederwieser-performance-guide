@@ -60,7 +60,7 @@ function TourOffer({ id }: { id: TourId }) {
   const t = useTexts().tour
   const dismiss = () => { markSeen(id); useTour.getState().setOffer(null) }
   return createPortal(
-    <div role="status" data-testid="tour-offer" className="no-print fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-3 z-40 flex max-w-[min(340px,calc(100vw-24px))] items-start gap-2.5 rounded-card border border-line bg-white p-3 shadow-float motion-safe:animate-fade-in md:bottom-6 md:right-6">
+    <div role="status" data-testid="tour-offer" className="no-print fixed bottom-[calc(9.5rem+env(safe-area-inset-bottom))] right-3 z-40 flex max-w-[min(340px,calc(100vw-24px))] items-start gap-2.5 rounded-card border border-line bg-white p-3 shadow-float motion-safe:animate-fade-in md:bottom-6 md:right-6">
       <Icon name="info" size={16} className="mt-0.5 shrink-0 text-nw-blue" />
       <div className="min-w-0 flex-1">
         <p className="text-sm text-ink">{t.offer}</p>

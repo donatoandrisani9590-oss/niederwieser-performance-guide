@@ -7,6 +7,7 @@
 // Die KI speichert nichts und setzt nichts. Jede Übernahme ist ein eigener Klick; der Vorschlag steht getrennt vom
 // eigenen Text. Sichtbar nur, wenn der Server dieses Konto zulässt (Schalter, Pilotliste).
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
+import Link from 'next/link'
 import { createPortal } from 'react-dom'
 import { create } from 'zustand'
 import { formTexts } from '@/content/formTexts'
@@ -14,7 +15,12 @@ import { askKi, KI_MAX, loadKiFeedback, sendKiFeedback, useKiAllowed, type KiAns
 import { kiMemberDocs, kiRecords, kiTeam } from '@/data/kiRecords'
 import { splitTermin, terminMember, todayLine, type KiTermin } from '@/domain/kiTermin'
 import { setSchedule } from '@/data/members'
-import type { MemberDoc } from '@/domain/placement'
+import { currentCycleYear, memberStatus, type MemberDoc } from '@/domain/placement'
+import { statusText, type OwnSelf } from '@/domain/kiStatus'
+import { isSubmitted, myAreaYears } from '@/domain/myArea'
+import { openSteps } from '@/domain/teamView'
+import { useMyArea } from '@/data/myArea'
+import { useTeam } from '@/data/team'
 import { greetingLine, kiDocYear, mentionedMembers, recordNames, recordsText, rosterText, type KiTextLabels } from '@/domain/kiText'
 import { useAuth } from '@/features/auth/auth'
 import { locale, useLang, useTexts } from '@/i18n'
@@ -252,7 +258,7 @@ export function KiNavEntry({ onOpen }: { onOpen?: () => void }) {
   if (!on) return null
   return (
     <button type="button" data-testid="ki-nav" onClick={() => { onOpen?.(); show('ask') }}
-      className="mt-2 flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-ink-60 transition-colors duration-150 hover:bg-nw-blue-06 hover:text-nw-blue">
+      className="mt-3 flex h-9 w-full items-center gap-2.5 rounded-lg border border-nw-blue-12 bg-nw-blue-06 px-2.5 text-left text-sm font-medium text-nw-blue transition-colors duration-150 hover:border-nw-blue-25">
       <Icon name="sparkles" size={16} className="shrink-0" />{t.title}
     </button>
   )
@@ -296,6 +302,28 @@ function TerminCard({ termin, state, onState }: { termin: KiTermin; state?: 'sav
   )
 }
 
+/**
+ * Der Stand der angemeldeten Person: eigene Selbstreflexion und je Person im Team, was erledigt und was offen ist.
+ * Dieselben Abfragen und dieselbe Zuordnung wie Startseite und „Mein Team“ (nur lesen). Daraus entstehen der Text
+ * für die KI und die anklickbare Liste „Das steht bei dir an“.
+ */
+function useKiStatus() {
+  const t = useTexts()
+  const { user } = useAuth()
+  const team = useTeam(user?.uid, user?.email)
+  const area = useMyArea(user)
+  const year = currentCycleYear(), nextYear = String(Number(year) + 1)
+  const rows = team.loading ? [] : team.members.map((m) => ({ name: String(m.name || '').trim() || '–', who: String(m.name || '').trim() || '–', status: memberStatus(m, year, team.appraisals) }))
+  const mySelf = myAreaYears(area.docs, year).find((y) => y.year === year)?.self || null
+  const ownSelf: OwnSelf | null = area.status !== 'ready' ? null : !mySelf ? 'open' : isSubmitted(mySelf) ? 'done' : 'draft'
+  const day = (iso: string) => { const d = new Date(iso); return isNaN(d.getTime()) ? iso : d.toLocaleString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }
+  const names = (who: string[]) => who.slice(0, 3).join(', ') + (who.length > 3 ? ' ' + t.start.more(who.length - 3) : '')
+  const todo: { key: string; href: string; label: string; sub: string }[] = []
+  if (ownSelf && ownSelf !== 'done') todo.push({ key: 'self', href: '/ich/selbstreflexion', label: t.start.mySelf.title(year), sub: ownSelf === 'draft' ? t.start.mySelf.draft : t.start.mySelf.notStarted })
+  for (const g of openSteps(rows)) todo.push({ key: g.step, href: '/team', label: t.start.tasks[g.step](g.who.length, nextYear), sub: names(g.who) })
+  return { text: statusText({ year, ownSelf, rows, day }, t.ki.status), names: rows.map((r) => r.name), todo: todo.slice(0, 4), lead: rows.length > 0 }
+}
+
 function AskTab({ form, role }: { form: FormHooks | null; role: string }) {
   const t = useTexts().ki
   const lang = useLang()
@@ -305,6 +333,7 @@ function AskTab({ form, role }: { form: FormHooks | null; role: string }) {
   const [question, setQuestion] = useState('')
   const [withForm, setWithForm] = useState(true)
   const [busy, setBusy] = useState(false)
+  const status = useKiStatus()
   const msgs = usePanel((s) => s.msgs)
   const end = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
@@ -321,6 +350,8 @@ function AskTab({ form, role }: { form: FormHooks | null; role: string }) {
     const parts = [greetingLine(displayName, msgs.some((m) => m.who === 'ki' && !m.error)), `${t.records.role}: ${role || '-'}. ${t.records.page}: ${document.title}`, todayLine(), history ? `${t.chat.history}:\n${history}` : '']
     const extra: string[] = []
     if (withForm) {
+      // Stand aus dem Profil: was erledigt ist, was offen ist, was der nächste Schritt ist (wie Startseite und „Mein Team“)
+      if (status.text) { parts.push(status.text); extra.push(...status.names) }
       if (form) parts.push(`${t.records.form}:\n${form.context().slice(0, 8000)}`)
       // Wer fragt, und wer gehört zum Team? Mit den Rechten der angemeldeten Person gelesen. Ist in der Frage (oder kurz
       // davor) jemand aus dem Team genannt, gehen dessen Unterlagen aller Jahre mit.
@@ -364,8 +395,26 @@ function AskTab({ form, role }: { form: FormHooks | null; role: string }) {
         {msgs.length === 0 && (
           <div>
             <p className="text-sm text-ink-60">{form ? t.leadForm : t.lead}</p>
+            {!form && status.todo.length > 0 && (
+              <div data-testid="ki-todo" className="mt-3 overflow-hidden rounded-lg border border-line bg-white">
+                <div className="eyebrow px-3 pt-2.5">{t.status.todoTitle}</div>
+                <ul className="mt-1 divide-y divide-line">
+                  {status.todo.map((x) => (
+                    <li key={x.key}>
+                      <Link href={x.href} className="group flex items-center gap-2 px-3 py-2 transition-colors duration-150 hover:bg-nw-blue-06/60 max-sm:min-h-11">
+                        <span className="min-w-0 flex-1"><span className="block text-sm font-medium text-ink">{x.label}</span><span className="block truncate text-xs text-ink-60">{x.sub}</span></span>
+                        <Icon name="chevron-right" size={14} className="shrink-0 text-ink-60 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                <button type="button" data-testid="ki-ask-next" disabled={busy} onClick={() => ask(t.status.askNext)} className="flex w-full items-center gap-2 border-t border-line bg-nw-blue-06 px-3 py-2 text-left text-sm font-medium text-nw-blue transition-colors duration-150 hover:bg-nw-blue-12 max-sm:min-h-11">
+                  <Icon name="sparkles" size={14} className="shrink-0" />{t.status.askNext}
+                </button>
+              </div>
+            )}
             <div className="mt-3 flex flex-wrap gap-1.5">
-              {(form ? t.copilot.examplesForm : t.copilot.examples).map((q) => <button key={q} type="button" disabled={busy} onClick={() => ask(q)} className="rounded-full border border-line bg-white px-2.5 py-1 text-left text-xs text-ink-60 transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue max-sm:min-h-11">{q}</button>)}
+              {(form ? t.copilot.examplesForm : status.lead ? t.copilot.examplesLead : t.copilot.examplesMe).map((q) => <button key={q} type="button" disabled={busy} onClick={() => ask(q)} className="rounded-full border border-line bg-white px-2.5 py-1 text-left text-xs text-ink-60 transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue max-sm:min-h-11">{q}</button>)}
             </div>
             {(roles.includes('manager') || roles.includes('hr')) && (
               <button type="button" data-testid="ki-termin-hint" disabled={busy} onClick={() => { setQuestion(t.termin.example); input.current?.focus({ preventScroll: true }) }}
@@ -381,6 +430,11 @@ function AskTab({ form, role }: { form: FormHooks | null; role: string }) {
           : m.error
             ? <p key={m.id} role="alert" data-testid="ki-error" className="mr-8 rounded-lg border border-line bg-white px-3 py-2 text-xs text-danger">{m.text}</p>
             : <div key={m.id} data-testid={i === lastAnswer ? 'ki-copilot-answer' : 'ki-chat-answer'} aria-busy={m.pending || undefined} className="animate-fade-in mr-8 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2"><KiText text={splitTermin(m.text).clean} />{!m.pending && splitTermin(m.text).termin && <TerminCard termin={splitTermin(m.text).termin!} state={m.termin} onState={(termin) => usePanel.getState().patch(m.id, { termin })} />}{!m.pending && (i === lastAnswer || m.truncated) && <Note truncated={m.truncated} />}{!m.pending && <Vote mode="copilot" />}</div>)}
+        {!busy && lastAnswer === msgs.length - 1 && lastAnswer >= 0 && (
+          <div data-testid="ki-follow" className="mr-8 flex flex-wrap gap-1.5">
+            {t.copilot.followUps.map((q) => <button key={q} type="button" onClick={() => ask(q)} className="rounded-full border border-line bg-white px-2.5 py-1 text-left text-xs text-ink-60 transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue max-sm:min-h-11">{q}</button>)}
+          </div>
+        )}
         {busy && !msgs[msgs.length - 1]?.pending && <p data-testid="ki-chat-busy" className="mr-8 flex w-fit items-center gap-2 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2 text-sm text-ink-60"><Icon name="sparkles" size={14} className="animate-pulse text-nw-blue motion-reduce:animate-none" />{t.copilot.busy}</p>}
         <div ref={end} />
       </div>
@@ -536,8 +590,22 @@ export function KiPanel({ role = '' }: { role?: string }) {
   const { user } = useAuth()
   const on = useKiAllowed(user?.uid)
   const used = usePanel((s) => s.used)
-  if (!on || !used) return null
-  return <KiWindow key={user?.uid} role={role} />
+  if (!on) return null
+  return <><KiLauncher />{used && <KiWindow key={user?.uid} role={role} />}</>
+}
+
+/** Immer sichtbarer Einstieg unten rechts, solange das Fenster zu ist und noch kein Gespräch läuft (dann zeigt das
+ *  Fenster selbst den runden Knopf zum Einblenden). Am Handy nur das Symbol, damit nichts verdeckt wird. */
+function KiLauncher() {
+  const t = useTexts().ki
+  const { open, msgs, show } = usePanel()
+  if (open || msgs.length > 0) return null
+  return (
+    <button type="button" data-testid="ki-launch" data-modal-inert aria-label={t.status.launch} title={t.status.launchHint} onClick={() => show('ask')}
+      className="no-print animate-fade-in fixed bottom-24 right-4 z-30 inline-flex h-11 items-center gap-2 rounded-full border border-nw-blue-25 bg-white px-3 text-sm font-medium text-nw-blue shadow-float transition-[background-color,border-color] duration-150 hover:border-nw-blue hover:bg-nw-blue-06 sm:pr-4">
+      <Icon name="sparkles" size={18} className="shrink-0" /><span className="max-sm:sr-only">{t.status.launch}</span>
+    </button>
+  )
 }
 
 function KiWindow({ role }: { role: string }) {

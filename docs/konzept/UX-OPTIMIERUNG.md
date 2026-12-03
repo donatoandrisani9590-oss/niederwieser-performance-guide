@@ -34,3 +34,68 @@ Aufwand und Risiko: klein, mittel, groß. Stand: erledigt (mit Datum) oder offen
   03.12. neu gebaut, bleibt.
 - Dialoge, Menüs, Tooltips, leere Zustände, Fehlermeldungen: kommen bereits aus je einem Baustein.
 - Glas-Effekt: nur an der unteren Leiste der Bögen (leicht durchscheinend), sonst nirgends.
+
+## Befunde des Auftraggebers vom 03.12.2026 (aufgenommen, noch nicht nachgestellt)
+
+Wortlaut des Auftraggebers, nur sortiert und mit Art der Änderung versehen. „Darstellung“ heißt: nur Anzeige und
+Texte. „Ablauf“ heißt: Die Bedienung ändert sich, gespeicherte Daten und Rechte nicht. „Rückfrage“ heißt: berührt
+Speichern, Status oder echte Daten und wird erst nach Entscheidung des Auftraggebers geändert.
+Alle Punkte: Stand offen.
+
+### Kritisch
+
+| Nr. | Befund | Seite | Art |
+|---|---|---|---|
+| K1 | Eine abgeschlossene Beurteilung lässt sich weiter bearbeiten: alle Felder sind offen, unten stehen „Entwurf speichern“ und „Abschließen“. | Beurteilung | Ablauf, Rückfrage zur Lösung (Vorschlag: abgeschlossen öffnet nur lesbar, Bearbeiten erst nach „Wieder öffnen“) |
+| K2 | In der Kalibrierung sind Stufe 1 und Stufe 3 nach dem Kürzen gleich: beide „Erfüllt die Erwa…“, bei Stufe 1 fehlt das „nicht“. | Kalibrierung | Darstellung |
+| K3 | Für dieselbe Skala gibt es drei verschiedene Namen (Wissen / Auswertungen / Gehaltsrunde), mal „Stufe“, mal „Note“. | Wissen, Auswertungen, Gehaltsrunde | Darstellung (Texte in drei Sprachen) |
+| K4 | Der Zurück-Knopf des Browsers springt aus der Zielvereinbarungs-Ansicht zur Startseite statt zu „Mein Bereich“. | Mein Bereich | Ablauf |
+| K5 | Gehaltsrunde: speichert sich beim Tippen von selbst, ohne Rückgängig und ohne „Gespeichert“-Hinweis. | Gehaltsrunde | Hinweis: Darstellung. Rückgängig oder Speichern per Knopf: Rückfrage |
+| K6 | Gehaltsrunde: Eingabefelder sind nicht von festen Werten zu unterscheiden, Zahlen roh („100000“) neben formatierten („100.000 €“). | Gehaltsrunde | Darstellung |
+| K7 | Widersprüchlicher Stand: Selbstreflexion „Entwurf“, aber nächster Schritt „Alles erledigt“. | Mein Team | Darstellung (die Regel dahinter bleibt: Nach abgeschlossener Beurteilung wird keine Selbstreflexion nachgefordert) |
+| K8 | Im Bogen steht „Inhalt siehst du nach dem Abschicken“, darunter werden trotzdem Zitate aus der Selbstreflexion gezeigt. | Beurteilung | Zuerst prüfen: Wird ein Entwurf angezeigt, ist das ein Fehler im Sichtschutz und wird sofort behoben |
+
+### Bedienung
+
+| Nr. | Befund | Seite | Art |
+|---|---|---|---|
+| B9 | Die Seitentour öffnet sich auf jeder neuen Seite als Fenster mitten im Bild, auch auf leeren Seiten („Schritt 1 von 1“). | Rundgang | Ablauf |
+| B10 | Das Tour-Fenster springt zwischen den Schritten an eine andere Stelle, die Knöpfe wandern mit. | Rundgang | Darstellung |
+| B11 | Mein Team: „Beginnen“ steht sechsmal in drei Zeilen, überall graues „Offen“, kein klarer Hauptschritt. | Mein Team | Darstellung (entspricht Punkt 11 oben, damit entschieden) |
+| B12 | Mein Bereich: „Ansehen“ und „› Ziele ansehen“ in einer Zeile, „Weiter ausfüllen“ doppelt (Banner und Zeile). | Mein Bereich | Darstellung |
+| B13 | Der Hinweistext steht über und unter der Tabelle doppelt, am Handy ist er falsch („Rechts steht je Person…“). | Mein Team | Darstellung (entspricht Punkt 14 oben) |
+| B14 | Die Startseite wiederholt in „Bereiche“ nur die Navigation der Seitenleiste. | Start | Darstellung |
+| B15 | Die HR-Seite ist ein sehr langer Schlauch: Kennzahlen, rund 20 Führungskräfte, Freigabe und Unterlagen untereinander. | HR | Darstellung (Reiter oder Abschnitte) |
+| B16 | „Jahr 2026 abschließen“ sieht aus wie ein normaler Knopf, obwohl die Aktion folgenreich ist. | HR | Darstellung |
+| B17 | Berichtslinien: drei gestapelte Knöpfe pro Zeile (Teilen / Neu zuordnen / Korrigieren), die Spalte „Letzter Wechsel“ ist leer. | HR, Zuordnung | Darstellung |
+| B18 | Das Aktionen-Menü in Mein Team hat elf Einträge und mischt Status, Navigation und Löschen. | Mein Team | Darstellung (gruppieren, nichts entfernen) |
+| B19 | „WAS / WIE im Schnitt“ versteht ohne Erklärung niemand. | Auswertungen, Kalibrierung | Darstellung |
+| B20 | Der Geschäftsjahr-Umschalter ist je Seite anders (2025+2026 / „Alle Jahre“ / nur 2026 / gar keiner). | mehrere | Darstellung, Jahres-Zuordnung bleibt unberührt |
+| B21 | Im Jahr 2026 steht plötzlich „Zielvereinbarung 2027“, das verwirrt. | Mein Team | Darstellung (erklären, Zuordnung bleibt) |
+| B22 | KI-Assistent: „Meine Unterlagen mitsenden“ ist standardmäßig eingeschaltet. | KI-Assistent | Ablauf (Vorgabe aus) |
+| B23 | Kompetenz-Radar: lange Liste mit Häkchen ohne Suchfeld. | Auswertungen | Darstellung |
+
+### Design
+
+| Nr. | Befund | Seite | Art |
+|---|---|---|---|
+| D24 | Textwände bei Zielen: Aufzählungen und Zeilenumbrüche gehen verloren, alles läuft als ein Absatz. | Ziele, Lese-Ansicht | Darstellung |
+| D25 | Namen in unterschiedlichen Formaten („Krasteva, Pavlina“, „a.secchi“, „Alessia“, „Ohne Namen“, „–“). | mehrere | Anzeige vereinheitlichen: Darstellung. Echte Namen korrigieren: nur HR, Rückfrage |
+| D26 | „Donato Andrisani“ steht zweimal als Führungskraft in der HR-Übersicht. | HR | Zuerst Ursache prüfen (zwei Konten oder Anzeige). Daten zusammenführen: Rückfrage |
+| D27 | Textfelder im Bogen schneiden den Inhalt ab und brauchen eigenes Scrollen. | Bögen | Darstellung |
+| D28 | „Selbsteinschätzung: 3“ steht pro Kompetenz doppelt (als Chip und als Beschriftung). | Beurteilung | Darstellung |
+| D29 | Die Karte „Hinweise“ in der Kalibrierung ist halb leer, unten auf den Seiten bleibt viel Leerraum. | Kalibrierung | Darstellung |
+| D30 | „Sicherung erstellen“ ist ein Knopf zwischen lauter Links und wirkt fehl am Platz. | HR | Darstellung |
+| D31 | Der aufklappbare Pfeil bei „Ziele ansehen“ ist ein Textzeichen statt eines sauberen Icons. | Mein Bereich | Darstellung |
+| D32 | Der Papierkorb ist in jeder Zeile immer sichtbar (Unterlagen, Gehaltsrunde). | HR, Gehaltsrunde | Darstellung (ins Zeilen-Menü, Funktion bleibt) |
+| D33 | GPS-Farben uneinheitlich: mal blau/gelb, in der Gehaltsrunde grün/rot. | mehrere | Darstellung |
+| D34 | Schwacher Kontrast beim gelblichen GPS-Chip („2,45“) und beim blassen Knopf „0 Beurteilungen freigeben“. | mehrere | Darstellung (WCAG AA) |
+| D35 | Positionsbezeichnungen in der Gehaltsrunde werden abgeschnitten („Head of Product- & Sustainab…“). | Gehaltsrunde | Darstellung |
+
+### Vorgeschlagene Reihenfolge
+
+1. Paket Kritisch ohne Rückfrage: K8 (zuerst, möglicher Sichtschutz-Fehler), K2, K7, K4, K3, K6.
+2. Paket Mein Team und Mein Bereich: B11, B13, B18, B21, B12, D31.
+3. Paket Bögen: D27, D28, D24, K1 nach Entscheidung.
+4. Paket HR und Gehaltsrunde: B15, B16, B17, D30, D32, D35, D33, D34, K5 nach Entscheidung.
+5. Paket Rest: B9, B10, B14, B19, B20, B22, B23, D29, D25, D26.

@@ -41,6 +41,9 @@ const useFlowMode = create<{ mode: FlowMode; step: number; count: number; titles
   setStep: (step) => set({ step }), setCount: (count) => set({ count }), setTitles: (titles) => set({ titles }),
 }))
 const FlowContext = createContext<{ mode: FlowMode; current: number } | null>(null)
+/** Lesemodus eines Bogens (abgeschlossene Beurteilung vor „Bearbeiten“): Felder zeigen, aber nichts ändern. */
+export const ReadOnlyContext = createContext(false)
+export const useReadOnly = () => useContext(ReadOnlyContext)
 
 // Handy: schmaler als 640 px. Dort bekommt der Bogen einen eigenen Kopf und eine Fußleiste mit einer Hauptaktion.
 const PHONE = '(max-width: 639px)'
@@ -210,6 +213,8 @@ export function Field({ label, optional, value, onChange, type = 'text', placeho
   const t = useTexts().form.flow
   const phone = usePhone()
   const [opened, setOpened] = useState(false)
+  const ro = useReadOnly()
+  if (ro && foldable && !String(value ?? '').trim()) return null
   if (foldable && phone && !opened && !String(value ?? '').trim()) {
     return (
       <div className={className}>
@@ -223,8 +228,8 @@ export function Field({ label, optional, value, onChange, type = 'text', placeho
     <div className={rows ? `group relative ${className ?? ''}` : className}>
       <label htmlFor={id} className={rows ? 'dlg-label pr-7' : 'dlg-label'}>{label}{optional && <span className="ml-1 font-normal text-ink-60">{optional}</span>}</label>
       {rows
-        ? <><textarea id={id} rows={rows} autoFocus={foldable && opened} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className="dlg-input w-full" /><KiWrite value={String(value ?? '')} onApply={onChange} /></>
-        : <input id={id} type={type} inputMode={inputMode} min={min} max={max} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className="dlg-input w-full" />}
+        ? <><textarea id={id} rows={rows} autoFocus={foldable && opened} value={value} placeholder={placeholder} readOnly={ro} onChange={(e) => onChange(e.target.value)} className="dlg-input w-full" />{!ro && <KiWrite value={String(value ?? '')} onApply={onChange} />}</>
+        : <input id={id} type={type} inputMode={inputMode} min={min} max={max} value={value} placeholder={placeholder} readOnly={ro} onChange={(e) => onChange(e.target.value)} className="dlg-input w-full" />}
     </div>
   )
 }
@@ -254,6 +259,7 @@ export function AuthorNote({ text }: { text: string }) {
 export function GoalsEditor({ goals, onChange, withAchievement, bonus = 0, note }: { goals: Goal[]; onChange: (goals: Goal[]) => void; withAchievement?: boolean; bonus?: number; note?: (g: Goal) => ReactNode }) {
   const t = useTexts()
   const f = t.form.goal
+  const ro = useReadOnly()
   const set = (i: number, patch: Partial<Goal>) => onChange(goals.map((g, k) => (k === i ? { ...g, ...patch } : g)))
   // Grenzen (Entscheidung vom 02.12.2026): Gewicht 0 bis 100 %, Erreichung 0 bis 300 %. Gilt nur für neue Eingaben;
   // gespeicherte Werte werden beim Öffnen nicht verändert.
@@ -265,7 +271,7 @@ export function GoalsEditor({ goals, onChange, withAchievement, bonus = 0, note 
           <li key={g.id} className="relative rounded-lg border border-line p-3">
             <div className="mb-2 flex items-center justify-between gap-2">
               <span className="eyebrow">{f.n(i + 1)}</span>
-              <Button variant="ghost" size="sm" icon="trash" iconOnly aria-label={f.remove(i + 1)} title={f.remove(i + 1)} onClick={() => onChange(goals.filter((_, k) => k !== i))} />
+              {!ro && <Button variant="ghost" size="sm" icon="trash" iconOnly aria-label={f.remove(i + 1)} title={f.remove(i + 1)} onClick={() => onChange(goals.filter((_, k) => k !== i))} />}
             </div>
             <div className={`grid gap-3 ${withAchievement ? 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)_64px] md:grid-cols-[minmax(0,1fr)_110px_120px_70px]' : 'md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_110px]'}`}>
               <Field className={withAchievement ? 'col-span-full md:col-span-1' : undefined} label={f.name} value={String(g.name ?? '')} placeholder={f.namePh} onChange={(v) => set(i, { name: v })} />
@@ -284,7 +290,7 @@ export function GoalsEditor({ goals, onChange, withAchievement, bonus = 0, note 
           </li>
         ))}
       </ol>
-      <div className="mt-3"><Button icon="plus" onClick={() => onChange([...goals, withAchievement ? { id: Date.now(), name: '', weight: 0, achievement: 0, comment: '' } : { id: Date.now(), name: '', weight: 0, target: '', type: 'performance' }])}>{f.add}</Button></div>
+      {!ro && <div className="mt-3"><Button icon="plus" onClick={() => onChange([...goals, withAchievement ? { id: Date.now(), name: '', weight: 0, achievement: 0, comment: '' } : { id: Date.now(), name: '', weight: 0, target: '', type: 'performance' }])}>{f.add}</Button></div>}
       <WeightBar goals={goals} />
     </>
   )
@@ -292,10 +298,11 @@ export function GoalsEditor({ goals, onChange, withAchievement, bonus = 0, note 
 
 /** Stufe 1 bis 5 wählen. */
 export function LevelPicker({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+  const ro = useReadOnly()
   return (
     <div role="group" aria-label={label} className="inline-flex items-center gap-1 max-sm:flex max-sm:w-full max-sm:gap-2">
       {[1, 2, 3, 4, 5].map((n) => (
-        <button key={n} type="button" aria-pressed={value === n} aria-label={`${label}: ${n}`} onClick={() => onChange(n)}
+        <button key={n} type="button" aria-pressed={value === n} aria-label={`${label}: ${n}`} aria-disabled={ro || undefined} onClick={() => { if (!ro) onChange(n) }}
           className={`grid h-9 w-9 place-items-center rounded-full border text-sm font-semibold tnum max-sm:h-11 max-sm:w-auto max-sm:flex-1 max-sm:text-base transition-colors duration-150 ${value === n ? 'border-nw-blue bg-nw-blue text-white' : 'border-line bg-white text-ink-60 hover:border-nw-blue-25 hover:text-nw-blue'}`}>
           {n}
         </button>
@@ -339,7 +346,9 @@ export function useDirtyGuard(dirty: boolean) {
   }, [dirty])
 }
 
-export function FormBar({ dirty, saving, onDraft, onComplete, onClose, completeLabel, stateText, stateId = 'form-dirty', savedText }: {
+export function FormBar({ dirty, saving, onDraft, onComplete, onClose, completeLabel, stateText, stateId = 'form-dirty', savedText, readOnly }: {
+  /** Lesemodus: statt Speichern und Abschließen nur „Schließen“ und (wenn erlaubt) „Bearbeiten“ */
+  readOnly?: { note: string; onEdit?: () => void }
   dirty: boolean; saving: boolean; onDraft?: () => void; onComplete: () => void; onClose?: () => void
   /** Text der Hauptaktion (Vorgabe „Abschließen“), z. B. „Abschicken“ in der Selbstreflexion */
   completeLabel?: string
@@ -355,6 +364,20 @@ export function FormBar({ dirty, saving, onDraft, onComplete, onClose, completeL
   const done = completeLabel || t.complete
   const state = stateText ?? (dirty ? t.unsaved : '')
   const bar = 'sticky bottom-0 z-10 -mx-4 mt-6 border-t border-line bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur md:-mx-8 md:px-8'
+  if (readOnly) {
+    const stepping = phone && flow.stepping
+    return (
+      <div className={bar} data-testid="form-bar" data-readonly="true">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2">
+          <span className="mr-auto inline-flex items-center gap-1.5 text-sm text-ink-60 max-sm:w-full" data-testid="form-readonly"><Icon name="lock" size={14} />{readOnly.note}</span>
+          {stepping && <Button size="lg" icon="chevron-left" iconOnly aria-label={t.flow.back} disabled={flow.current <= 1} onClick={() => flow.go(flow.current - 1)} />}
+          {stepping && !flow.last && <Button size="lg" className="flex-1 justify-center" variant="primary" data-testid="step-next" onClick={() => flow.go(flow.current + 1)}>{t.flow.next}</Button>}
+          {onClose && <Button variant="ghost" onClick={onClose}>{t.close}</Button>}
+          {readOnly.onEdit && <Button className="max-sm:flex-1" icon="pencil" data-testid="form-edit" onClick={readOnly.onEdit}>{t.read.edit}</Button>}
+        </div>
+      </div>
+    )
+  }
   if (phone && flow.stepping) {
     const items: MenuItem[] = [
       ...(onDraft ? [{ label: t.saveDraft, icon: 'check' as const, onSelect: onDraft }] : []),

@@ -153,7 +153,7 @@ export const en: Texts = {
     gps: 'GPS', shared: 'Shared', act: { start: 'Start', resume: 'Continue', open: 'Open', read: 'Read' }, clickHint: 'Click a status to open the form. The next step for each person is on the right.', early: { start: 'Start the appraisal now', resume: 'Continue the appraisal', hint: 'You do not have to wait for the self-reflection.' }, selfDraftHidden: 'The self-reflection is still a draft. You will see its content once it has been submitted.', sharedWithNames: (names: string, more: number) => (more > 0 ? `Shared with ${names} +${more}` : `Shared with ${names}`), sharedWithN: (n: number) => `Shared with ${n}`, sharedWithList: (list: string) => `Shared with: ${list}. These managers see the person in their team and can read and edit the documents.`, sharedOwner: (mail: string) => `Belongs to the team of ${mail}.`, sharedHint: 'This person belongs to another manager’s team and has been shared with you.',
     next: {
       self: 'Request self-reflection', reviewStart: 'Start review', reviewFinish: 'Complete review', meeting: 'Hold meeting',
-      goalsStart: (y: string) => `Agree goals for ${y}`, goalsFinish: 'Complete goal agreement', done: 'All done',
+      goalsStart: (y: string) => `Agree goals for ${y}`, goalsFinish: 'Complete goal agreement', done: 'All done', doneSelfDraft: 'Self-reflection stayed a draft',
     },
     stats: { reviews: 'Reviews completed', selfs: 'Self-reflections in', goals: (y: string) => `Goals ${y} agreed`, avg: 'Average GPS', of: (n: number) => `of ${n}` },
     emptyTitle: 'You do not have a team yet', emptyHint: 'As soon as employees are assigned to you, you will see here who is how far along.',
@@ -247,6 +247,7 @@ export const en: Texts = {
       title: (what: string) => `Complete ${what}?`, open: 'Still open:', noGoals: 'No goals entered', unnamed: (n: number) => `${n} goal(s) with weight but no name`,
       noAch: (n: number, of: number) => `${n} of ${of} goals without achievement`, noDev: 'No development measure', anyway: 'Complete anyway', keep: 'Keep editing',
     },
+    read: { note: 'Completed. You are viewing the form in read mode.', locked: 'Completed. The year is locked, the form is read-only.', edit: 'Edit' },
     reopen: { title: 'Reopen the completed document?', text: '"Save draft" sets it back to draft: it no longer counts as completed until you complete it again. To just correct something, use "Complete".', ok: 'Set back to draft' },
     leave: { title: 'Close the form?', text: 'Unsaved changes will be lost.', ok: 'Close without saving', keep: 'Keep editing' },
     review: {
@@ -260,7 +261,7 @@ export const en: Texts = {
         replaceText: 'The goals of this review will be replaced by the goals from the goal agreement. Goals with the same name that are already rated keep their achievement.', replaceOk: 'Replace goals',
         toast: (n: number) => `${n} goals taken from the goal agreement`,
       },
-      self: { label: 'Self-assessment', none: 'There is no self-reflection for this year yet.', has: (when: string) => `Self-reflection of ${when} is available. The self-assessment is shown next to each competency.`, draft: (when: string) => `The self-reflection is still a draft (last saved on ${when}).` },
+      self: { label: 'Self-assessment', none: 'There is no self-reflection for this year yet.', has: (when: string) => `Self-reflection of ${when} is available. The self-assessment is shown next to each competency.`, draft: (when: string) => `The self-reflection is still a draft (last saved on ${when}).`, draftHr: (when: string) => `The self-reflection is still a draft (last saved on ${when}). As HR you see the current state; the manager sees the content only after it is submitted.` },
       wlb: (n: number) => `Work-life balance: ${n}`, versions: (n: number) => (n === 1 ? '1 earlier version in the history' : `${n} earlier versions in the history`),
     },
     wrong: { title: 'This form was not opened', text: 'The document does not match this form or belongs to another person. Nothing was changed.', missing: 'The employee or the document was not found.', error: 'The form could not be loaded. Check your connection and try again.', back: 'Back to team' },
@@ -392,6 +393,7 @@ export const en: Texts = {
     lineTitle: 'Reporting line', manager: 'Manager', sharedWith: 'Shared with', history: 'History', change: (from: string, to: string) => `from ${from} to ${to}`,
   },
   tour: {
+    offer: 'New to this page? A short tour shows you what matters.', offerStart: 'Start tour', offerClose: 'Close hint',
     replay: 'Tour of this page', next: 'Next', back: 'Back', skip: 'Skip', done: 'Done', close: 'End tour', count: (i: number, n: number) => `Step ${i} of ${n}`,
     pages: {
       start: { intro: ['Welcome to the Performance Manager', 'This page shows at a glance what is due. The tour briefly shows you where to find what.'], byRole: { employee: 'This page shows what is due for you: your goals, your self-reflection and your review. The tour briefly shows you where to find what.', manager: 'This page shows what is due for you and your team: self-reflections, reviews, meetings and goal agreements. The tour briefly shows you where to find what.', hr: 'This page shows what is due. As HR you also reach all documents, users and analyses. The tour briefly shows you where to find what.' }, steps: [['Switch areas here', 'The menu takes you to your area and the knowledge pages and, depending on your role, to your team and HR. You only see what belongs to your role.'], ['Search', 'Find a page or a term, and as a manager or HR also a person. Ctrl K is the fastest way.'], ['Due now', 'This shows what is due next. Click a row to go to the right area.'], ['The yearly cycle', 'From the goal agreement to the review: this shows the steps of the year and where it stands right now.'], ['All areas', 'The same areas as in the menu, with a short note on what you find in each.'], ['Watch the tour again', 'This button restarts the tour of the page you are on, at any time.']] },
@@ -512,17 +514,17 @@ export const en: Texts = {
       tabs: { dist: 'Distribution', bias: 'Rater bias', radar: 'Competency radar' }, tabLabel: 'Analysis', noData: 'No documents with a result.',
       dist: {
         includeAll: (n: number, all: number) => `Include all (${n} of ${all})`, type: 'Basis', types: { review: 'Reviews', self: 'Self-reflections', all: 'All' }, chart: 'Distribution: actual vs. expected', row: (ist: string, n: number, soll: string) => `Actual ${ist} % (${n}) · Expected ${soll} %`,
-        grades: { 5: 'Grade 5 · Outstanding', 4: 'Grade 4 · Exceeds expectations', 3: 'Grade 3 · Meets expectations', 2: 'Grade 2 · Below expectations', 1: 'Grade 1 · Insufficient' } as Record<number, string>,
+        grades: { 5: 'Level 5 · Outstanding', 4: 'Level 4 · Exceeds expectations', 3: 'Level 3 · Meets expectations', 2: 'Level 2 · Below expectations', 1: 'Level 1 · Insufficient' } as Record<number, string>,
         findingsTitle: 'Findings', need: { 1: 'Low need for action', 2: 'Medium need for action', 3: 'High need for action' } as Record<number, string>, over: (d: string) => `+${d} points above expected`, under: (d: string) => `${d} points below expected (middle)`,
         findings: {
           insufficient_data: { title: 'Too few ratings', text: () => 'A meaningful distribution needs at least 3 ratings.' },
-          leniency: { title: 'Leniency tendency', text: (a: string, e: string) => `Too many results are at the very top (grade 5): ${a} % instead of the expected ${e} %. Check: were the goals ambitious enough, or is critical feedback being avoided?` },
-          strictness: { title: 'Strictness tendency', text: (a: string, e: string) => `The share of low results (grades 1 and 2) is very high: ${a} % instead of the expected ${e} %. Check: were the goals achievable? Were there external factors?` },
-          central: { title: 'Central tendency', text: (a: string, e: string) => `Results cluster at grade 3: ${a} % instead of the expected ${e} %. Differentiate more, so strengths and development needs become visible.` },
+          leniency: { title: 'Leniency tendency', text: (a: string, e: string) => `Too many results are at the very top (level 5): ${a} % instead of the expected ${e} %. Check: were the goals ambitious enough, or is critical feedback being avoided?` },
+          strictness: { title: 'Strictness tendency', text: (a: string, e: string) => `The share of low results (levels 1 and 2) is very high: ${a} % instead of the expected ${e} %. Check: were the goals achievable? Were there external factors?` },
+          central: { title: 'Central tendency', text: (a: string, e: string) => `Results cluster at level 3: ${a} % instead of the expected ${e} %. Differentiate more, so strengths and development needs become visible.` },
           polarization: { title: 'Polarisation', text: (a: string, e: string) => `There are very good and weak results, the middle is missing (${a} % instead of ${e} %). Check whether some employees are favoured or disadvantaged.` },
           balanced: { title: 'Balanced distribution', text: () => 'The distribution largely matches the expectation. The ratings appear well differentiated and calibrated.' },
         },
-        summary: { count: 'Ratings', top: 'Grades 4 and 5', middle: 'Grade 3', bottom: 'Grades 1 and 2', avg: 'Ø GPS' }, note: 'There is no forced distribution. The expected values are a guide for discussion, not a target.',
+        summary: { count: 'Ratings', top: 'Levels 4 and 5', middle: 'Level 3', bottom: 'Levels 1 and 2', avg: 'Ø GPS' }, note: 'There is no forced distribution. The expected values are a guide for discussion, not a target.',
       },
       bias: {
         allEmployees: 'All employees', top: 'Top 25 %', bottom: 'Bottom 25 %', none: 'None', noneHint: 'Without a selection all reviews are shown.', details: 'Reviews of the selection', manager: 'Manager', all: 'All', company: 'Company', selection: 'Selection', count: (n: number) => (n === 1 ? '1 review' : `${n} reviews`), sigma: 'Spread', delta: 'Deviation',

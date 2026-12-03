@@ -8,6 +8,7 @@ import { CORE_IDS, LEAD_IDS } from '@/domain/gps'
 import { Chip } from '@/ui/components/Badge'
 import { Icon } from '@/ui/components/Icon'
 import { Segmented } from '@/ui/components/Tabs'
+import { useReadOnly } from './parts'
 
 // Kompetenz bewerten mit eingebauter Erklärung: Beim Überfahren (oder mit der Tastatur) einer Stufe erscheint ihre
 // Beschreibung; „Stufen erklärt“ klappt alle fünf Stufen zum Vergleichen auf, ein Klick auf eine Stufe wählt sie.
@@ -61,6 +62,7 @@ export function CompetencyRating({ group, compId, name, anchors, value, onChange
   const index = (group === 'lead' ? LEAD_IDS : CORE_IDS).indexOf(compId as never)
   const comp = index >= 0 ? source?.[index] : undefined
   const short = (n: number) => anchors?.[n - 1] || ''
+  const ro = useReadOnly()
 
   return (
     <>
@@ -83,7 +85,7 @@ export function CompetencyRating({ group, compId, name, anchors, value, onChange
               {[1, 2, 3, 4, 5].map((n) => (
                 <Tooltip.Root key={n}>
                   <Tooltip.Trigger asChild>
-                    <button type="button" aria-pressed={value === n} aria-label={`${pickerLabel}: ${n}`} onClick={() => onChange(n)}
+                    <button type="button" aria-pressed={value === n} aria-label={`${pickerLabel}: ${n}`} aria-disabled={ro || undefined} onClick={() => { if (!ro) onChange(n) }}
                       className={`relative grid h-9 w-9 place-items-center rounded-full border text-sm font-semibold tnum max-sm:h-11 max-sm:w-auto max-sm:flex-1 max-sm:text-base transition-colors duration-150 ${value === n ? 'border-nw-blue bg-nw-blue text-white' : 'border-line bg-white text-ink-60 hover:border-nw-blue-25 hover:text-nw-blue data-[state=delayed-open]:border-nw-blue data-[state=delayed-open]:bg-nw-blue-06 data-[state=delayed-open]:text-nw-blue data-[state=instant-open]:border-nw-blue data-[state=instant-open]:bg-nw-blue-06 data-[state=instant-open]:text-nw-blue'}`}>
                       {n}
                       {self === n && <span aria-hidden className="absolute -bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-nw-green ring-2 ring-white" />}
@@ -130,7 +132,7 @@ export function CompetencyRating({ group, compId, name, anchors, value, onChange
               const ex = level?.example ? examples(level.example) : []
               return (
                 <li key={n} className={`rounded-lg border bg-white transition-colors duration-150 ${on ? 'border-nw-blue shadow-card' : 'border-line hover:border-nw-blue-25'}`}>
-                  <button type="button" aria-pressed={on} aria-label={g.choose(n)} aria-describedby={`${panelId}-${n}`} onClick={() => onChange(n)} className="flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left">
+                  <button type="button" aria-pressed={on} aria-label={g.choose(n)} aria-describedby={`${panelId}-${n}`} aria-disabled={ro || undefined} onClick={() => { if (!ro) onChange(n) }} className="flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left">
                     <span className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full border text-sm font-semibold tnum ${on ? 'border-nw-blue bg-nw-blue text-white' : 'border-line text-ink-60'}`}>{n}</span>
                     <span className="min-w-0 flex-1" id={`${panelId}-${n}`}>
                       <span className="flex flex-wrap items-center gap-2">

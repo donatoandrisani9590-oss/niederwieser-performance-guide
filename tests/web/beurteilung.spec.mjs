@@ -130,3 +130,33 @@ test('Ziele ersetzen fragt nach; falsche Unterlage wird nicht geöffnet; Handy o
   await page.goto(`/team/beurteilung?m=tm-emil&jahr=${NEXT_YEAR}&id=ap-emil-goals-next`);
   await expect(page.getByTestId('form-notice')).toContainText('Dieser Bogen wurde nicht geöffnet');
 });
+
+test.describe('Lesemodus', () => {
+  test.use({ readMode: 'keep' });
+  test('Abgeschlossene Beurteilung öffnet nur zum Lesen; „Bearbeiten“ entsperrt sie', async ({ page, guard }) => {
+    const before = await readDoc('teamAppraisals/ap-clara-review');
+    await login(page, USERS.managerA);
+    await page.goto(`/team/beurteilung?m=tm-clara&jahr=${YEAR}&id=ap-clara-review`);
+    await expect(page.getByTestId('sec-goals')).toBeVisible({ timeout: 15000 });
+    const bar = page.getByTestId('form-bar');
+    await expect(page.getByTestId('form-readonly')).toContainText('Lesemodus');
+    await expect(bar.getByRole('button', { name: 'Entwurf speichern' })).toHaveCount(0);
+    await expect(bar.getByRole('button', { name: 'Abschließen' })).toHaveCount(0);
+    const strength = page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ });
+    await expect(strength).toHaveJSProperty('readOnly', true);
+    await expect(page.getByTestId('goal-rows').getByRole('button', { name: /entfernen/i })).toHaveCount(0);
+    // Stufe anklicken ändert nichts
+    const komm = page.locator('[data-comp="komm"]');
+    const pressed = await komm.getByRole('button', { pressed: true }).first().textContent();
+    await komm.getByRole('group').getByRole('button').first().click({ force: true });
+    await expect(komm.getByRole('button', { pressed: true }).first()).toHaveText(pressed);
+    await axe(page);
+    // Bearbeiten: Felder offen, die gewohnten Knöpfe sind wieder da
+    await page.getByTestId('form-edit').click();
+    await expect(strength).toHaveJSProperty('readOnly', false);
+    await expect(bar.getByRole('button', { name: 'Entwurf speichern' })).toBeVisible();
+    await expect(bar.getByRole('button', { name: 'Abschließen' })).toBeVisible();
+    expect(await readDoc('teamAppraisals/ap-clara-review')).toEqual(before);
+    expect(guard.errors).toEqual([]);
+  });
+});

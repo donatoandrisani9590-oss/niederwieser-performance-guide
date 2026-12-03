@@ -33,7 +33,7 @@ import { Icon } from '@/ui/components/Icon'
 import { PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
 import { useUiStore } from '@/state/uiStore'
 import { DocReader } from '@/features/reader/DocReader'
-import { PdfButton, AuthorNote, Confirm, Field, FormBar, FormNotice, GoalsEditor, LevelPicker, ResultHint, FlowOutline, Section, StatusChip, gapTexts, useDirtyGuard, StepFlow } from './parts'
+import { PdfButton, AuthorNote, Confirm, Field, FormBar, FormNotice, GoalsEditor, LevelPicker, ResultHint, FlowOutline, Section, StatusChip, gapTexts, useDirtyGuard, StepFlow, ReadOnlyContext } from './parts'
 import { useFormContext } from './useFormContext'
 import { KiOpen, KiProvider, useKiForm } from '@/features/ki/Ki'
 import { isSelfSubmitted } from '@/domain/selfDoc'
@@ -103,7 +103,10 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     return () => { alive = false }
   }, [initial.employee, initial.existing, year, roles])
 
-  const change = (patch: Partial<ReviewState>) => { setS((old) => ({ ...old, ...patch })); setDirty(true) }
+  // Abgeschlossen heißt zuerst: nur lesen. „Bearbeiten“ entsperrt den Bogen; gespeichert wird danach wie bisher.
+  const [unlocked, setUnlocked] = useState(false)
+  const readOnly = ctx.existing?.status === 'completed' && !unlocked && !dirty
+  const change = (patch: Partial<ReviewState>) => { if (readOnly) return; setS((old) => ({ ...old, ...patch })); setDirty(true) }
   const fd = (patch: Partial<ReviewState['formData']>) => change({ formData: { ...s.formData, ...patch } })
   const rate = (key: 'core' | 'lead', i: number, patch: Partial<Rated>) => change({ [key]: s[key].map((c, k) => (k === i ? { ...c, ...patch } : c)) } as Partial<ReviewState>)
   const measure = (i: number, patch: Partial<DevMeasure>) => change({ devPlan: s.devPlan.map((d, k) => (k === i ? { ...d, ...patch } : d)) })
@@ -277,7 +280,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
                 <li key={i} data-testid="version-row">
                   <span className="flex items-center justify-between gap-2">
                     <span className="tnum text-ink">{f.versions.row(day(v.savedAt), fmt(Number(v.gpsScore) || 0))}</span>
-                    {!locked && <button type="button" data-testid="version-restore" onClick={() => setRestoreAsk(v)} className="inline-flex min-h-6 items-center rounded-sm text-xs font-medium text-nw-blue underline-offset-2 hover:underline max-sm:min-h-11">{f.versions.restore}</button>}
+                    {!locked && !readOnly && <button type="button" data-testid="version-restore" onClick={() => setRestoreAsk(v)} className="inline-flex min-h-6 items-center rounded-sm text-xs font-medium text-nw-blue underline-offset-2 hover:underline max-sm:min-h-11">{f.versions.restore}</button>}
                   </span>
                   {v.replacedByVersionOf ? <span className="block">{f.versions.replaced(day(v.replacedByVersionOf))}</span> : null}
                   {v.changeReason ? <span className="block text-ink" data-testid="version-reason">{f.versions.byHr(String(v.changedBy || ''), String(v.changeReason))}</span> : null}
@@ -314,6 +317,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       {peek && linked?.self && <SelfPeek doc={linked.self} name={who} ratings={peekRatings} onClose={() => setPeek(false)} />}
 
       {comments.state === 'ready' && <CommentsBar threads={comments.threads} onOpen={() => setCommentAt('all')} />}
+      <ReadOnlyContext.Provider value={readOnly}>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
         <div className="min-w-0">
           <StepFlow steps={[f.sections.talk, f.sections.goals, r.sections.comps, r.sections.strengths, r.sections.career, r.sections.feedback]}>
@@ -328,7 +332,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
             {linked && (
               <p className="mt-3 flex items-start gap-2 text-sm text-ink-60" data-testid="self-note">
                 <Icon name="info" size={16} className="mt-0.5 shrink-0" />
-                {linked.selfDraft ? r.self.draft(day(linked.selfDraft.updatedAt || linked.selfDraft.createdAt)) : !linked.self ? r.self.none : linked.self.status === 'draft' ? r.self.draft(day(linked.self.updatedAt || linked.self.createdAt)) : r.self.has(day(linked.self.submittedAt || linked.self.updatedAt || linked.self.createdAt))}
+                {linked.selfDraft ? r.self.draft(day(linked.selfDraft.updatedAt || linked.selfDraft.createdAt)) : !linked.self ? r.self.none : !isSelfSubmitted(linked.self) ? r.self.draftHr(day(linked.self.updatedAt || linked.self.createdAt)) : r.self.has(day(linked.self.submittedAt || linked.self.updatedAt || linked.self.createdAt))}
               </p>
             )}
           </Section>
@@ -339,7 +343,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
                 <span className="text-sm text-ink">
                   {!linked.agreement ? r.take.none(year) : taken ? r.take.taken(docYear(linked.agreement)) : r.take.has(docYear(linked.agreement), named(linked.agreement))}
                 </span>
-                {linked.agreement && !taken && <Button size="sm" onClick={() => (s.goals.some((g) => String(g.name || '').trim()) ? setAsk('replace') : takeGoals())}>{r.take.button}</Button>}
+                {linked.agreement && !taken && !readOnly && <Button size="sm" onClick={() => (s.goals.some((g) => String(g.name || '').trim()) ? setAsk('replace') : takeGoals())}>{r.take.button}</Button>}
               </div>
             )}
             <GoalsEditor goals={s.goals} onChange={(goals) => change({ goals })} withAchievement note={(g) => <>{by('goal:' + String(g.id))}{String(g.name || '').trim() ? <div>{cm('goal:' + String(g.id), f.comments.anchors.goal(String(g.name)), f.comments.anchors.percent(String(g.achievement ?? '-')))}</div> : null}</>} />
@@ -349,7 +353,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
                 <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-ink">{selfGoals.map((g, i) => <li key={i}>{String(g.name)}: <span className="font-semibold tnum">{String(g.achievement ?? 0)} %</span></li>)}</ul>
               </div>
             )}
-            {suggestions.length > 0 && (
+            {suggestions.length > 0 && !readOnly && (
               <ul className="mt-3 space-y-2" data-testid="goal-suggestions">
                 {suggestions.map((x) => (
                   <li key={x.name} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2 text-sm text-ink">
@@ -381,7 +385,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
             </div>
             {competencies('core', t.gps.coreNames)}
             <div className="mt-4 border-t border-line pt-4">
-              <Toggle checked={s.isLeader} onChange={(v) => change({ isLeader: v })} label={t.gps.leader} />
+              <Toggle checked={s.isLeader} disabled={readOnly} onChange={(v) => change({ isLeader: v })} label={t.gps.leader} />
               <p className="mt-1 text-xs text-ink-60">{t.gps.leaderHint}</p>
               {s.isLeader && <div className="mt-4"><h3 className="mb-2 text-sm font-semibold text-nw-blue">{t.gps.lead2}</h3>{competencies('lead', t.gps.leadNames)}</div>}
             </div>
@@ -426,7 +430,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
                 <li key={d.id} className="rounded-lg border border-line p-3">
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <span className="eyebrow">{r.measure.n(i + 1)}</span>
-                    <Button variant="ghost" size="sm" icon="trash" iconOnly aria-label={r.measure.remove(i + 1)} title={r.measure.remove(i + 1)} onClick={() => change({ devPlan: s.devPlan.filter((_, k) => k !== i) })} />
+                    {!readOnly && <Button variant="ghost" size="sm" icon="trash" iconOnly aria-label={r.measure.remove(i + 1)} title={r.measure.remove(i + 1)} onClick={() => change({ devPlan: s.devPlan.filter((_, k) => k !== i) })} />}
                   </div>
                   <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_200px_170px]">
                     <Field label={r.measure.measure} value={d.measure || ''} onChange={(v) => measure(i, { measure: v })} />
@@ -437,7 +441,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
               ))}
             </ol>
             {by('devPlan')}
-            <div className="mt-3"><Button icon="plus" onClick={() => change({ devPlan: [...s.devPlan, { id: Date.now(), measure: '', responsible: '', deadline: '' }] })}>{r.measure.add}</Button></div>
+            {!readOnly && <div className="mt-3"><Button icon="plus" onClick={() => change({ devPlan: [...s.devPlan, { id: Date.now(), measure: '', responsible: '', deadline: '' }] })}>{r.measure.add}</Button></div>}
           </Section>
 
           <Section n={5} title={r.sections.career} hint={labels.careerIntro} testid="sec-career">
@@ -445,7 +449,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
               {labels.careerOptions.map((label, i) => (
                 <li key={label}>
                   <label className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-lg border border-line px-3 py-2 text-sm text-ink transition-colors duration-150 hover:border-nw-blue-25">
-                    <input type="checkbox" className="h-4 w-4 accent-[#232f89]" checked={!!s.careerChecks[i]} onChange={(e) => change({ careerChecks: Array.from({ length: Math.max(s.careerChecks.length, i + 1) }, (_, k) => (k === i ? e.target.checked : !!s.careerChecks[k])) })} />
+                    <input type="checkbox" className="h-4 w-4 accent-[#232f89]" checked={!!s.careerChecks[i]} disabled={readOnly} onChange={(e) => change({ careerChecks: Array.from({ length: Math.max(s.careerChecks.length, i + 1) }, (_, k) => (k === i ? e.target.checked : !!s.careerChecks[k])) })} />
                     {label}
                   </label>
                 </li>
@@ -458,7 +462,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
                 {prevCareer.length > 0 && <ul className="mt-1 flex flex-wrap gap-1.5">{prevCareer.map((c) => <li key={c}><Chip tone="neutral">{c}</Chip></li>)}</ul>}
               </LastYear>
             )}
-            {selfWish && selfWish !== String(s.formData.wishesNextYear || '') && (
+            {selfWish && !readOnly && selfWish !== String(s.formData.wishesNextYear || '') && (
               <div className="mt-3 flex flex-wrap items-start justify-between gap-2 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2 text-sm" data-testid="self-wish">
                 <span className="min-w-0 text-ink"><span className="font-medium">{f.wishes.fromSelf}:</span> <span className="whitespace-pre-wrap">{selfWish}</span></span>
                 <Button size="sm" onClick={() => fd({ wishesNextYear: selfWish })}>{f.wishes.take}</Button>
@@ -488,8 +492,9 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
 
         <aside className="hidden lg:sticky lg:top-6 lg:block lg:self-start">{result}<FlowOutline /></aside>
       </div>
+      </ReadOnlyContext.Provider>
 
-      <FormBar dirty={dirty} saving={saving} savedText={savedAt ? t.selfForm.savedDraft(savedAt) : undefined} onDraft={() => (ctx.existing?.status === 'completed' ? setAsk('reopen') : save('draft'))} onComplete={() => setAsk(check.blockedTotal !== null ? 'blocked' : 'complete')} onClose={() => (dirty ? setAsk('leave') : router.push('/team'))} />
+      <FormBar readOnly={readOnly ? { note: locked ? f.read.locked : f.read.note, onEdit: locked ? undefined : () => setUnlocked(true) } : undefined} dirty={dirty} saving={saving} savedText={savedAt ? t.selfForm.savedDraft(savedAt) : undefined} onDraft={() => (ctx.existing?.status === 'completed' ? setAsk('reopen') : save('draft'))} onComplete={() => setAsk(check.blockedTotal !== null ? 'blocked' : 'complete')} onClose={() => (dirty ? setAsk('leave') : router.push('/team'))} />
 
       {ask === 'blocked' && <Confirm title={f.check.blockedTitle} text={f.check.blockedText(check.blockedTotal ?? 0)} note={f.check.blockedNote} okLabel={f.check.understood} cancelLabel={f.check.keep} onOk={() => setAsk(null)} onCancel={() => setAsk(null)} />}
       {ask === 'complete' && (() => { const gaps = gapTexts(check, f.check); return <Confirm title={f.check.title(f.reviewName)} text={gaps.length ? f.check.open : undefined} items={gaps} okLabel={gaps.length ? f.check.anyway : f.complete} cancelLabel={f.check.keep} onOk={() => save('completed')} onCancel={() => setAsk(null)} /> })()}

@@ -152,7 +152,7 @@ export const de = {
     gps: 'GPS', shared: 'Geteilt', act: { start: 'Beginnen', resume: 'Weiter bearbeiten', open: 'Öffnen', read: 'Lesen' }, clickHint: 'Ein Klick auf einen Stand öffnet den Bogen. Rechts steht je Person der nächste Schritt.', early: { start: 'Beurteilung schon beginnen', resume: 'Beurteilung weiter bearbeiten', hint: 'Du musst nicht auf die Selbstreflexion warten.' }, selfDraftHidden: 'Die Selbstreflexion ist noch ein Entwurf. Du siehst den Inhalt, sobald sie abgeschickt wurde.', sharedWithNames: (names: string, more: number) => (more > 0 ? `Geteilt mit ${names} +${more}` : `Geteilt mit ${names}`), sharedWithN: (n: number) => `Geteilt mit ${n}`, sharedWithList: (list: string) => `Geteilt mit: ${list}. Diese Führungskräfte sehen die Person in ihrem Team und können die Unterlagen lesen und bearbeiten.`, sharedOwner: (mail: string) => `Gehört zum Team von ${mail}.`, sharedHint: 'Diese Person gehört zum Team einer anderen Führungskraft und wurde mit dir geteilt.',
     next: {
       self: 'Selbstreflexion anfordern', reviewStart: 'Beurteilung beginnen', reviewFinish: 'Beurteilung abschließen', meeting: 'Gespräch führen',
-      goalsStart: (y: string) => `Ziele für ${y} vereinbaren`, goalsFinish: 'Zielvereinbarung abschließen', done: 'Alles erledigt',
+      goalsStart: (y: string) => `Ziele für ${y} vereinbaren`, goalsFinish: 'Zielvereinbarung abschließen', done: 'Alles erledigt', doneSelfDraft: 'Selbstreflexion blieb ein Entwurf',
     },
     stats: { reviews: 'Beurteilungen abgeschlossen', selfs: 'Selbstreflexionen da', goals: (y: string) => `Ziele ${y} vereinbart`, avg: 'GPS im Schnitt', of: (n: number) => `von ${n}` },
     emptyTitle: 'Du hast noch kein Team', emptyHint: 'Sobald dir Mitarbeiter zugeordnet sind, siehst du hier, wer wie weit ist.',
@@ -246,6 +246,7 @@ export const de = {
       title: (what: string) => `${what} abschließen?`, open: 'Noch offen:', noGoals: 'Keine Ziele eingetragen', unnamed: (n: number) => `${n} Ziel(e) mit Gewicht, aber ohne Bezeichnung`,
       noAch: (n: number, of: number) => `${n} von ${of} Zielen ohne Zielerreichung`, noDev: 'Keine Entwicklungsmaßnahme', anyway: 'Trotzdem abschließen', keep: 'Weiter bearbeiten',
     },
+    read: { note: 'Abgeschlossen. Du siehst den Bogen im Lesemodus.', locked: 'Abgeschlossen. Das Jahr ist gesperrt, der Bogen lässt sich nur lesen.', edit: 'Bearbeiten' },
     reopen: { title: 'Abgeschlossene Unterlage wieder öffnen?', text: '„Entwurf speichern“ setzt sie zurück auf Entwurf: Sie zählt dann nicht mehr als abgeschlossen, bis du sie erneut abschließt. Wenn du nur etwas korrigieren willst, nutze „Abschließen“.', ok: 'Zurück auf Entwurf setzen' },
     leave: { title: 'Bogen schließen?', text: 'Nicht gespeicherte Änderungen gehen verloren.', ok: 'Schließen ohne Speichern', keep: 'Weiter bearbeiten' },
     review: {
@@ -259,7 +260,7 @@ export const de = {
         replaceText: 'Die Ziele dieser Beurteilung werden durch die Ziele aus der Zielvereinbarung ersetzt. Bereits bewertete gleichnamige Ziele behalten ihre Erreichung.', replaceOk: 'Ziele ersetzen',
         toast: (n: number) => `${n} Ziele aus der Zielvereinbarung übernommen`,
       },
-      self: { label: 'Selbsteinschätzung', none: 'Für dieses Jahr liegt noch keine Selbstreflexion vor.', has: (when: string) => `Selbstreflexion vom ${when} liegt vor. Die Selbsteinschätzung steht neben jeder Kompetenz.`, draft: (when: string) => `Die Selbstreflexion ist noch ein Entwurf (zuletzt gespeichert am ${when}). Den Inhalt siehst du nach dem Abschicken.` },
+      self: { label: 'Selbsteinschätzung', none: 'Für dieses Jahr liegt noch keine Selbstreflexion vor.', has: (when: string) => `Selbstreflexion vom ${when} liegt vor. Die Selbsteinschätzung steht neben jeder Kompetenz.`, draft: (when: string) => `Die Selbstreflexion ist noch ein Entwurf (zuletzt gespeichert am ${when}). Den Inhalt siehst du nach dem Abschicken.`, draftHr: (when: string) => `Die Selbstreflexion ist noch ein Entwurf (zuletzt gespeichert am ${when}). Als HR siehst du den Zwischenstand; die Führungskraft sieht den Inhalt erst nach dem Abschicken.` },
       wlb: (n: number) => `Work-Life-Balance: ${n}`, versions: (n: number) => (n === 1 ? '1 frühere Fassung im Verlauf' : `${n} frühere Fassungen im Verlauf`),
     },
     wrong: { title: 'Dieser Bogen wurde nicht geöffnet', text: 'Die Unterlage passt nicht zu diesem Bogen oder gehört zu einer anderen Person. Es wurde nichts verändert.', missing: 'Der Mitarbeiter oder die Unterlage wurde nicht gefunden.', error: 'Der Bogen konnte nicht geladen werden. Prüfe deine Verbindung und versuch es noch einmal.', back: 'Zurück zum Team' },
@@ -391,6 +392,7 @@ export const de = {
     lineTitle: 'Berichtslinie', manager: 'Führungskraft', sharedWith: 'Geteilt mit', history: 'Verlauf', change: (from: string, to: string) => `von ${from} zu ${to}`,
   },
   tour: {
+    offer: 'Neu auf dieser Seite? Ein kurzer Rundgang zeigt dir das Wichtigste.', offerStart: 'Rundgang starten', offerClose: 'Hinweis schließen',
     replay: 'Rundgang zu dieser Seite', next: 'Weiter', back: 'Zurück', skip: 'Überspringen', done: 'Fertig', close: 'Rundgang beenden', count: (i: number, n: number) => `Schritt ${i} von ${n}`,
     pages: {
       start: { intro: ['Willkommen im Performance Manager', 'Hier siehst du auf einen Blick, was für dich ansteht. Der Rundgang zeigt dir kurz, wo du was findest.'], byRole: { employee: 'Hier siehst du, was für dich ansteht: deine Ziele, deine Selbstreflexion und deine Beurteilung. Der Rundgang zeigt dir kurz, wo du was findest.', manager: 'Hier siehst du, was für dich und dein Team ansteht: Selbstreflexionen, Beurteilungen, Gespräche und Zielvereinbarungen. Der Rundgang zeigt dir kurz, wo du was findest.', hr: 'Hier siehst du, was ansteht. Als HR erreichst du zusätzlich alle Unterlagen, Benutzer und Auswertungen. Der Rundgang zeigt dir kurz, wo du was findest.' }, steps: [['Hier wechselst du den Bereich', 'Über das Menü kommst du zu deinem Bereich und zum Wissen, je nach Rolle auch zu deinem Team und zu HR. Du siehst nur, was zu deiner Rolle gehört.'], ['Suche', 'Finde eine Seite oder einen Begriff, als Führungskraft oder HR auch eine Person. Am schnellsten mit Strg K.'], ['Jetzt dran', 'Hier steht, was als Nächstes zu tun ist. Ein Klick auf eine Zeile führt dich in den passenden Bereich.'], ['Der Ablauf im Jahr', 'Von der Zielvereinbarung bis zur Beurteilung: Hier siehst du die Schritte des Jahres und wo es gerade steht.'], ['Alle Bereiche', 'Dieselben Bereiche wie im Menü, mit einer kurzen Erklärung, was du dort findest.'], ['Rundgang noch einmal ansehen', 'Mit diesem Knopf startest du den Rundgang der Seite, auf der du gerade bist, jederzeit erneut.']] },
@@ -511,17 +513,17 @@ export const de = {
       tabs: { dist: 'Verteilung', bias: 'Rater-Bias', radar: 'Kompetenz-Radar' }, tabLabel: 'Auswertung', noData: 'Keine Unterlagen mit Ergebnis vorhanden.',
       dist: {
         includeAll: (n: number, all: number) => `Alle einbeziehen (${n} von ${all})`, type: 'Grundlage', types: { review: 'Beurteilungen', self: 'Selbstreflexionen', all: 'Alle' }, chart: 'Verteilung: IST gegen SOLL', row: (ist: string, n: number, soll: string) => `IST ${ist} % (${n}) · SOLL ${soll} %`,
-        grades: { 5: 'Note 5 · Herausragend', 4: 'Note 4 · Übertrifft Erwartungen', 3: 'Note 3 · Erfüllt Erwartungen', 2: 'Note 2 · Unter Erwartungen', 1: 'Note 1 · Unzureichend' } as Record<number, string>,
+        grades: { 5: 'Stufe 5 · Herausragend', 4: 'Stufe 4 · Übertrifft Erwartungen', 3: 'Stufe 3 · Erfüllt Erwartungen', 2: 'Stufe 2 · Unter Erwartungen', 1: 'Stufe 1 · Unzureichend' } as Record<number, string>,
         findingsTitle: 'Hinweise', need: { 1: 'Handlungsbedarf gering', 2: 'Handlungsbedarf mittel', 3: 'Handlungsbedarf hoch' } as Record<number, string>, over: (d: string) => `+${d} Punkte über SOLL`, under: (d: string) => `${d} Punkte unter SOLL (Mitte)`,
         findings: {
           insufficient_data: { title: 'Zu wenige Bewertungen', text: () => 'Für eine aussagekräftige Verteilung braucht es mindestens 3 Bewertungen.' },
-          leniency: { title: 'Milde-Tendenz', text: (a: string, e: string) => `Überdurchschnittlich viele Ergebnisse liegen ganz oben (Note 5): ${a} % statt erwarteter ${e} %. Prüfe: Waren die Ziele ambitioniert genug, oder wird kritisches Feedback vermieden?` },
-          strictness: { title: 'Strenge-Tendenz', text: (a: string, e: string) => `Der Anteil niedriger Ergebnisse (Noten 1 und 2) ist sehr hoch: ${a} % statt erwarteter ${e} %. Prüfe: Waren die Ziele erreichbar? Gab es äußere Einflüsse?` },
-          central: { title: 'Tendenz zur Mitte', text: (a: string, e: string) => `Die Ergebnisse häufen sich bei Note 3: ${a} % statt erwarteter ${e} %. Trau dich, stärker zu unterscheiden, damit Stärken und Entwicklungsbedarf sichtbar werden.` },
+          leniency: { title: 'Milde-Tendenz', text: (a: string, e: string) => `Überdurchschnittlich viele Ergebnisse liegen ganz oben (Stufe 5): ${a} % statt erwarteter ${e} %. Prüfe: Waren die Ziele ambitioniert genug, oder wird kritisches Feedback vermieden?` },
+          strictness: { title: 'Strenge-Tendenz', text: (a: string, e: string) => `Der Anteil niedriger Ergebnisse (Stufen 1 und 2) ist sehr hoch: ${a} % statt erwarteter ${e} %. Prüfe: Waren die Ziele erreichbar? Gab es äußere Einflüsse?` },
+          central: { title: 'Tendenz zur Mitte', text: (a: string, e: string) => `Die Ergebnisse häufen sich bei Stufe 3: ${a} % statt erwarteter ${e} %. Trau dich, stärker zu unterscheiden, damit Stärken und Entwicklungsbedarf sichtbar werden.` },
           polarization: { title: 'Polarisierung', text: (a: string, e: string) => `Es gibt sehr gute und schwache Ergebnisse, die Mitte fehlt (${a} % statt ${e} %). Prüfe, ob einzelne Mitarbeiter bevorzugt oder benachteiligt werden.` },
           balanced: { title: 'Ausgewogene Verteilung', text: () => 'Die Verteilung entspricht weitgehend der Erwartung. Die Bewertungen wirken gut unterschieden und abgestimmt.' },
         },
-        summary: { count: 'Bewertungen', top: 'Noten 4 und 5', middle: 'Note 3', bottom: 'Noten 1 und 2', avg: 'Ø GPS' }, note: 'Es gibt keine erzwungene Verteilung. Die SOLL-Werte sind eine Orientierung für das Gespräch, kein Ziel.',
+        summary: { count: 'Bewertungen', top: 'Stufen 4 und 5', middle: 'Stufe 3', bottom: 'Stufen 1 und 2', avg: 'Ø GPS' }, note: 'Es gibt keine erzwungene Verteilung. Die SOLL-Werte sind eine Orientierung für das Gespräch, kein Ziel.',
       },
       bias: {
         allEmployees: 'Alle Mitarbeiter', top: 'Obere 25 %', bottom: 'Untere 25 %', none: 'Keine', noneHint: 'Ohne Auswahl werden alle Beurteilungen gezeigt.', details: 'Beurteilungen der Auswahl', manager: 'Führungskraft', all: 'Alle', company: 'Unternehmen', selection: 'Auswahl', count: (n: number) => (n === 1 ? '1 Beurteilung' : `${n} Beurteilungen`), sigma: 'Streuung', delta: 'Abweichung',

@@ -153,7 +153,7 @@ export const it: Texts = {
     gps: 'GPS', shared: 'Condiviso', act: { start: 'Inizia', resume: 'Continua', open: 'Apri', read: 'Leggi' }, clickHint: 'Un clic su uno stato apre il modulo. A destra trovi il prossimo passo per ogni persona.', early: { start: 'Inizia già la valutazione', resume: 'Continua la valutazione', hint: 'Non devi aspettare l’autoriflessione.' }, selfDraftHidden: 'L’autoriflessione è ancora una bozza. Vedrai il contenuto non appena sarà inviata.', sharedWithNames: (names: string, more: number) => (more > 0 ? `Condiviso con ${names} +${more}` : `Condiviso con ${names}`), sharedWithN: (n: number) => `Condiviso con ${n}`, sharedWithList: (list: string) => `Condiviso con: ${list}. Questi responsabili vedono la persona nel loro team e possono leggere e modificare i documenti.`, sharedOwner: (mail: string) => `Fa parte del team di ${mail}.`, sharedHint: 'Questa persona appartiene al team di un altro responsabile ed è stata condivisa con te.',
     next: {
       self: 'Richiedere l’autovalutazione', reviewStart: 'Iniziare la valutazione', reviewFinish: 'Concludere la valutazione', meeting: 'Svolgere il colloquio',
-      goalsStart: (y: string) => `Concordare gli obiettivi ${y}`, goalsFinish: 'Concludere l’accordo sugli obiettivi', done: 'Tutto fatto',
+      goalsStart: (y: string) => `Concordare gli obiettivi ${y}`, goalsFinish: 'Concludere l’accordo sugli obiettivi', done: 'Tutto fatto', doneSelfDraft: 'L’autoriflessione è rimasta una bozza',
     },
     stats: { reviews: 'Valutazioni concluse', selfs: 'Autovalutazioni presenti', goals: (y: string) => `Obiettivi ${y} concordati`, avg: 'GPS medio', of: (n: number) => `su ${n}` },
     emptyTitle: 'Non hai ancora un team', emptyHint: 'Non appena ti vengono assegnati dei collaboratori, qui vedi chi è a che punto.',
@@ -247,6 +247,7 @@ export const it: Texts = {
       title: (what: string) => `Concludere: ${what}?`, open: 'Ancora aperto:', noGoals: 'Nessun obiettivo inserito', unnamed: (n: number) => `${n} obiettivo/i con peso ma senza nome`,
       noAch: (n: number, of: number) => `${n} di ${of} obiettivi senza raggiungimento`, noDev: 'Nessuna misura di sviluppo', anyway: 'Concludi comunque', keep: 'Continua a modificare',
     },
+    read: { note: 'Concluso. Vedi il modulo in sola lettura.', locked: 'Concluso. L’anno è bloccato, il modulo è in sola lettura.', edit: 'Modifica' },
     reopen: { title: 'Riaprire il documento concluso?', text: '«Salva bozza» lo riporta a bozza: non conta più come concluso finché non lo concludi di nuovo. Per una semplice correzione usa «Concludi».', ok: 'Riporta a bozza' },
     leave: { title: 'Chiudere la scheda?', text: 'Le modifiche non salvate andranno perse.', ok: 'Chiudi senza salvare', keep: 'Continua a modificare' },
     review: {
@@ -260,7 +261,7 @@ export const it: Texts = {
         replaceText: 'Gli obiettivi di questa valutazione saranno sostituiti da quelli dell’accordo. Gli obiettivi con lo stesso nome già valutati mantengono il raggiungimento.', replaceOk: 'Sostituisci obiettivi',
         toast: (n: number) => `${n} obiettivi ripresi dall’accordo`,
       },
-      self: { label: 'Autovalutazione', none: 'Per quest’anno non c’è ancora un’autovalutazione.', has: (when: string) => `È presente l’autovalutazione del ${when}. Il valore si trova accanto a ogni competenza.`, draft: (when: string) => `L’autovalutazione è ancora una bozza (ultimo salvataggio il ${when}).` },
+      self: { label: 'Autovalutazione', none: 'Per quest’anno non c’è ancora un’autovalutazione.', has: (when: string) => `È presente l’autovalutazione del ${when}. Il valore si trova accanto a ogni competenza.`, draft: (when: string) => `L’autovalutazione è ancora una bozza (ultimo salvataggio il ${when}).`, draftHr: (when: string) => `L’autoriflessione è ancora una bozza (ultimo salvataggio il ${when}). Come HR vedi lo stato attuale; il responsabile vede il contenuto solo dopo l’invio.` },
       wlb: (n: number) => `Equilibrio vita-lavoro: ${n}`, versions: (n: number) => (n === 1 ? '1 versione precedente nella cronologia' : `${n} versioni precedenti nella cronologia`),
     },
     wrong: { title: 'Questa scheda non è stata aperta', text: 'Il documento non corrisponde a questa scheda o appartiene a un’altra persona. Non è stato modificato nulla.', missing: 'Il collaboratore o il documento non è stato trovato.', error: 'Impossibile caricare la scheda. Controlla la connessione e riprova.', back: 'Torna al team' },
@@ -392,6 +393,7 @@ export const it: Texts = {
     lineTitle: 'Linea di riporto', manager: 'Responsabile', sharedWith: 'Condiviso con', history: 'Cronologia', change: (from: string, to: string) => `da ${from} a ${to}`,
   },
   tour: {
+    offer: 'Prima volta su questa pagina? Un breve tour ti mostra l’essenziale.', offerStart: 'Avvia il tour', offerClose: 'Chiudi il suggerimento',
     replay: 'Tour di questa pagina', next: 'Avanti', back: 'Indietro', skip: 'Salta', done: 'Fine', close: 'Chiudi la tour', count: (i: number, n: number) => `Passo ${i} di ${n}`,
     pages: {
       start: { intro: ['Benvenuto nel Performance Manager', 'Qui vedi a colpo d’occhio cosa c’è da fare. La tour ti mostra in breve dove trovi cosa.'], byRole: { employee: 'Qui vedi cosa c’è da fare per te: i tuoi obiettivi, la tua autoriflessione e la tua valutazione. La tour ti mostra in breve dove trovi cosa.', manager: 'Qui vedi cosa c’è da fare per te e per il tuo team: autoriflessioni, valutazioni, colloqui e accordi sugli obiettivi. La tour ti mostra in breve dove trovi cosa.', hr: 'Qui vedi cosa c’è da fare. Come HR raggiungi inoltre tutti i documenti, gli utenti e le analisi. La tour ti mostra in breve dove trovi cosa.' }, steps: [['Qui cambi area', 'Dal menu raggiungi la tua area e le informazioni e, secondo il ruolo, anche il tuo team e HR. Vedi solo ciò che è previsto per il tuo ruolo.'], ['Ricerca', 'Trova una pagina o un termine, come responsabile o HR anche una persona. Il modo più rapido è Ctrl K.'], ['Da fare ora', 'Qui trovi cosa c’è da fare adesso. Un clic su una riga ti porta nell’area giusta.'], ['Il ciclo dell’anno', 'Dall’accordo sugli obiettivi alla valutazione: qui vedi i passi dell’anno e a che punto siamo.'], ['Tutte le aree', 'Le stesse aree del menu, con una breve spiegazione di cosa trovi in ciascuna.'], ['Rivedi la tour', 'Con questo pulsante riavvii in qualsiasi momento la tour della pagina in cui ti trovi.']] },
@@ -512,17 +514,17 @@ export const it: Texts = {
       tabs: { dist: 'Distribuzione', bias: 'Bias del valutatore', radar: 'Radar competenze' }, tabLabel: 'Analisi', noData: 'Nessun documento con risultato.',
       dist: {
         includeAll: (n: number, all: number) => `Includi tutti (${n} di ${all})`, type: 'Base', types: { review: 'Valutazioni', self: 'Autoriflessioni', all: 'Tutti' }, chart: 'Distribuzione: effettivo e atteso', row: (ist: string, n: number, soll: string) => `Effettivo ${ist} % (${n}) · Atteso ${soll} %`,
-        grades: { 5: 'Voto 5 · Eccezionale', 4: 'Voto 4 · Supera le aspettative', 3: 'Voto 3 · Soddisfa le aspettative', 2: 'Voto 2 · Sotto le aspettative', 1: 'Voto 1 · Insufficiente' } as Record<number, string>,
+        grades: { 5: 'Livello 5 · Eccezionale', 4: 'Livello 4 · Supera le aspettative', 3: 'Livello 3 · Soddisfa le aspettative', 2: 'Livello 2 · Sotto le aspettative', 1: 'Livello 1 · Insufficiente' } as Record<number, string>,
         findingsTitle: 'Indicazioni', need: { 1: 'Necessità di intervento bassa', 2: 'Necessità di intervento media', 3: 'Necessità di intervento alta' } as Record<number, string>, over: (d: string) => `+${d} punti sopra l’atteso`, under: (d: string) => `${d} punti sotto l’atteso (centro)`,
         findings: {
           insufficient_data: { title: 'Troppe poche valutazioni', text: () => 'Per una distribuzione significativa servono almeno 3 valutazioni.' },
-          leniency: { title: 'Tendenza all’indulgenza', text: (a: string, e: string) => `Troppi risultati al massimo (voto 5): ${a} % invece del ${e} % atteso. Verifica: gli obiettivi erano abbastanza ambiziosi, o si evita il feedback critico?` },
-          strictness: { title: 'Tendenza alla severità', text: (a: string, e: string) => `La quota di risultati bassi (voti 1 e 2) è molto alta: ${a} % invece del ${e} % atteso. Verifica: gli obiettivi erano raggiungibili? Ci sono stati fattori esterni?` },
-          central: { title: 'Tendenza al centro', text: (a: string, e: string) => `I risultati si concentrano sul voto 3: ${a} % invece del ${e} % atteso. Differenzia di più, per rendere visibili punti di forza e bisogni di sviluppo.` },
+          leniency: { title: 'Tendenza all’indulgenza', text: (a: string, e: string) => `Troppi risultati al massimo (livello 5): ${a} % invece del ${e} % atteso. Verifica: gli obiettivi erano abbastanza ambiziosi, o si evita il feedback critico?` },
+          strictness: { title: 'Tendenza alla severità', text: (a: string, e: string) => `La quota di risultati bassi (livelli 1 e 2) è molto alta: ${a} % invece del ${e} % atteso. Verifica: gli obiettivi erano raggiungibili? Ci sono stati fattori esterni?` },
+          central: { title: 'Tendenza al centro', text: (a: string, e: string) => `I risultati si concentrano sul livello 3: ${a} % invece del ${e} % atteso. Differenzia di più, per rendere visibili punti di forza e bisogni di sviluppo.` },
           polarization: { title: 'Polarizzazione', text: (a: string, e: string) => `Ci sono risultati molto buoni e deboli, manca il centro (${a} % invece del ${e} %). Verifica se alcuni collaboratori vengono favoriti o penalizzati.` },
           balanced: { title: 'Distribuzione equilibrata', text: () => 'La distribuzione corrisponde in gran parte alle attese. Le valutazioni appaiono ben differenziate e calibrate.' },
         },
-        summary: { count: 'Valutazioni', top: 'Voti 4 e 5', middle: 'Voto 3', bottom: 'Voti 1 e 2', avg: 'Ø GPS' }, note: 'Non esiste una distribuzione forzata. I valori attesi sono un orientamento per il confronto, non un obiettivo.',
+        summary: { count: 'Valutazioni', top: 'Livelli 4 e 5', middle: 'Livello 3', bottom: 'Livelli 1 e 2', avg: 'Ø GPS' }, note: 'Non esiste una distribuzione forzata. I valori attesi sono un orientamento per il confronto, non un obiettivo.',
       },
       bias: {
         allEmployees: 'Tutti i collaboratori', top: '25 % superiore', bottom: '25 % inferiore', none: 'Nessuno', noneHint: 'Senza selezione vengono mostrate tutte le valutazioni.', details: 'Valutazioni della selezione', manager: 'Responsabile', all: 'Tutti', company: 'Azienda', selection: 'Selezione', count: (n: number) => (n === 1 ? '1 valutazione' : `${n} valutazioni`), sigma: 'Dispersione', delta: 'Scostamento',

@@ -84,12 +84,13 @@ function Line({ label, testid, chip, children }: { label: string; testid: string
   )
 }
 
-function YearPane({ y, current, t, view, lights, pct, unverified, onOpen }: { y: MyAreaYear; current: boolean; unverified: boolean; t: Texts['me']; view: string; lights: Texts['progress']['lights']; pct: (n: number) => string; onOpen: (doc: AppraisalDoc, kind: ReaderKind, year: string) => void }) {
+function YearPane({ y, current, t, view, selfAction, lights, pct, unverified, onOpen }: { y: MyAreaYear; current: boolean; unverified: boolean; t: Texts['me']; view: string; selfAction?: string; lights: Texts['progress']['lights']; pct: (n: number) => string; onOpen: (doc: AppraisalDoc, kind: ReaderKind, year: string) => void }) {
   const open = (doc: AppraisalDoc, kind: ReaderKind, label: string) => <button type="button" aria-label={`${label}: ${view}`} onClick={() => onOpen(doc, kind, y.year)} className="ml-2 inline-flex min-h-6 items-center rounded-sm font-medium text-nw-blue underline-offset-2 hover:underline">{view}</button>
   const goals = namedGoals(y.goals)
   // Zwischenstand der Führungskraft: Ampel, Datum und Fortschritt (die Notiz bleibt bei der Führungskraft)
   const progress = goalRows(y.goals)
   const gps = storedGps(y.review || undefined)
+  const selfLink = <Link href="/ich/selbstreflexion" data-testid="row-self-edit" className="ml-2 inline-flex min-h-6 items-center gap-1 rounded-sm font-semibold text-nw-blue underline-offset-2 hover:underline"><Icon name="pencil" size={13} />{selfAction}</Link>
   const selfWhen = y.self ? day(isSubmitted(y.self) ? y.self.submittedAt || y.self.updatedAt || y.self.createdAt : y.self.updatedAt || y.self.createdAt) : ''
   const selfDone = !!y.self && isSubmitted(y.self)
   const selfState: { tone: Tone; icon?: IconName } = selfDone || (!y.self && y.selfPdf) ? { tone: 'ok', icon: 'check' } : y.self ? { tone: 'warn', icon: 'pencil' } : { tone: 'neutral' }
@@ -126,8 +127,8 @@ function YearPane({ y, current, t, view, lights, pct, unverified, onOpen }: { y:
           </Line>
           <Line label={t.rows.self} testid="row-self" chip={selfState}>
             {!y.self
-              ? (y.selfPdf ? t.self.pdf : current ? t.self.notStarted : t.self.none)
-              : <><span className="text-ink">{selfDone ? t.self.submitted(selfWhen) : current ? t.self.draft(selfWhen) : t.self.oldDraft(selfWhen)}</span>{y.selfOthers > 0 && <span className="text-xs"> · {t.self.others(y.selfOthers)}</span>}{open(y.self, 'self', t.rows.self)}</>}
+              ? (y.selfPdf ? t.self.pdf : current ? <>{t.self.notStarted}{selfAction && selfLink}</> : t.self.none)
+              : <><span className="text-ink">{selfDone ? t.self.submitted(selfWhen) : current ? t.self.draft(selfWhen) : t.self.oldDraft(selfWhen)}</span>{y.selfOthers > 0 && <span className="text-xs"> · {t.self.others(y.selfOthers)}</span>}{current && selfAction && selfLink}{open(y.self, 'self', t.rows.self)}</>}
           </Line>
           <Line label={t.rows.review} testid="row-review" chip={y.review ? { tone: 'ok', icon: 'check' } : { tone: 'neutral' }}>
             {!y.review ? (unverified ? t.needsVerify : t.review.none) : (
@@ -174,6 +175,10 @@ export function MyAreaScreen() {
           <Chip tone="ok">{all.reader.sharedOn(day(d.sharedWithEmployeeAt))}</Chip>
           {d.employeeAcknowledgedAt ? <Chip tone="neutral">{all.reader.readOn(day(d.employeeAcknowledgedAt))}</Chip> : <Button size="sm" variant="primary" onClick={ack}>{all.reader.ack}</Button>}
         </div>
+      ) : opened.kind === 'self' && opened.year === cur && curSelf && d.id === curSelf.id ? (
+        <div className="no-print mb-4 flex flex-wrap items-center gap-2" data-testid="reader-self-edit">
+          <Link href="/ich/selbstreflexion" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-nw-blue px-3.5 text-sm font-medium text-white transition-colors duration-150 hover:bg-nw-blue-90 max-sm:h-11"><Icon name="pencil" size={14} />{isSubmitted(curSelf) ? all.selfForm.edit : all.selfForm.resume}</Link>
+        </div>
       ) : undefined} />
   }
 
@@ -192,7 +197,7 @@ export function MyAreaScreen() {
               <Link href="/ich/selbstreflexion" className="inline-flex h-9 shrink-0 items-center self-center rounded-lg bg-nw-blue px-3.5 text-sm font-medium text-white max-sm:h-11 max-sm:w-full max-sm:justify-center transition-colors duration-150 hover:bg-nw-blue-90">{!curSelf ? all.selfForm.start : isSubmitted(curSelf) ? all.selfForm.edit : all.selfForm.resume}</Link>
             </div>
             <YearBar years={years.map((y) => y.year)} value={year} current={cur} onChange={setPicked} hint={all.yearBar.me(year)} />
-            <YearPane key={shownYear.year} y={shownYear} current={shownYear.year === cur} unverified={area.unverified} t={t} view={all.reader.view} lights={all.progress.lights} pct={all.progress.pct} onOpen={(doc, kind, y) => setOpened({ doc, kind, year: y })} />
+            <YearPane key={shownYear.year} y={shownYear} current={shownYear.year === cur} unverified={area.unverified} t={t} view={all.reader.view} selfAction={!curSelf ? all.selfForm.start : isSubmitted(curSelf) ? all.selfForm.edit : all.selfForm.resume} lights={all.progress.lights} pct={all.progress.pct} onOpen={(doc, kind, y) => setOpened({ doc, kind, year: y })} />
             <AccountPane />
             <p className="mt-4 text-xs text-ink-60">{t.readOnly}</p>
           </div>

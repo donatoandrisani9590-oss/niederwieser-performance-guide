@@ -66,8 +66,8 @@ export function CalibrationScreen() {
                 <PaneHeader title={c.dist} />
                 <ul className="space-y-2 p-4" data-testid="cal-dist">
                   {cal.distribution.slice().reverse().map((d) => (
-                    <li key={d.level} className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)_2rem] items-center gap-3 text-sm">
-                      <span className="truncate text-ink">{c.distRow(d.level, t.levels.resultNames[d.level - 1])}</span>
+                    <li key={d.level} className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)_2rem] items-center gap-3 text-sm">
+                      <span className="leading-snug text-ink">{c.distRow(d.level, t.levels.resultNames[d.level - 1])}</span>
                       <span aria-hidden className="h-2 overflow-hidden rounded-full bg-nw-grey-40"><span className="block h-full rounded-full bg-nw-blue" style={{ width: `${(d.count / max) * 100}%` }} /></span>
                       <span className="text-right font-semibold tnum text-ink">{d.count}</span>
                     </li>

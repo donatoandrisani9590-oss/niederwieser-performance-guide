@@ -81,7 +81,7 @@ function Distribution({ docs, year }: { docs: AppraisalDoc[]; year: string }) {
             <ul className="space-y-3 p-4" data-testid="dist-chart">
               {r.buckets.map((b) => (
                 <li key={b.grade} data-grade={b.grade}>
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm"><span className="font-medium text-ink">{d.grades[b.grade]}</span><span className="tnum text-ink-60">{d.row(num(b.percent, 0), b.count, num(b.expectedPercent, 0))}</span></div>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm"><span className="font-medium text-ink">{t.comp.level(b.grade)} · {t.levels.resultNames[b.grade - 1]}</span><span className="tnum text-ink-60">{d.row(num(b.percent, 0), b.count, num(b.expectedPercent, 0))}</span></div>
                   <div aria-hidden className="relative mt-1 h-3 rounded-full bg-nw-grey-40">
                     <div className="absolute inset-y-0 left-0 rounded-full bg-nw-blue-25" style={{ width: `${(b.expectedPercent / (r.maxPercent || 1)) * 100}%` }} />
                     <div className="absolute inset-y-0 left-0 rounded-full bg-nw-blue" style={{ width: `${(b.percent / (r.maxPercent || 1)) * 100}%`, height: '50%', top: '25%' }} />

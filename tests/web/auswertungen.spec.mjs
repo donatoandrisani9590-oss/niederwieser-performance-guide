@@ -59,6 +59,13 @@ test('Auswertungen: Verteilung mit Hinweisen, Rater-Bias je Führungskraft, Rada
   const radar = page.getByTestId('stats-radar');
   await expect(radar.getByRole('status')).toHaveText('Bitte wähle mindestens 2 Unterlagen aus (0 von 5 gewählt).');
   const picks = radar.getByTestId('radar-pick').getByRole('checkbox');
+  // UX-Auftrag vom 03.12.2026, Punkt 23: Suchfeld über der Auswahl (filtert nur die Anzeige)
+  const total = await picks.count();
+  await radar.getByRole('searchbox').fill('zzz-niemand');
+  await expect(picks).toHaveCount(0);
+  await expect(radar.getByTestId('radar-none')).toBeVisible();
+  await radar.getByRole('searchbox').fill('');
+  await expect(picks).toHaveCount(total);
   await picks.nth(0).check();
   await expect(radar.getByTestId('radar-chart')).toHaveCount(0);
   await picks.nth(1).check();

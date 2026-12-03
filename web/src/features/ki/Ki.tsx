@@ -12,7 +12,7 @@ import { create } from 'zustand'
 import { formTexts } from '@/content/formTexts'
 import { askKi, KI_MAX, useKiAllowed, type KiAnswer, type KiMode } from '@/data/ki'
 import { kiMemberDocs, kiRecords, kiTeam } from '@/data/kiRecords'
-import { mentionedMembers, recordNames, recordsText, rosterText, type KiTextLabels } from '@/domain/kiText'
+import { greetingLine, mentionedMembers, recordNames, recordsText, rosterText, type KiTextLabels } from '@/domain/kiText'
 import { useAuth } from '@/features/auth/auth'
 import { useLang, useTexts } from '@/i18n'
 import type { Texts } from '@/i18n/de'
@@ -214,7 +214,8 @@ function AskTab({ form, role }: { form: FormHooks | null; role: string }) {
     add({ who: 'me', text }); setQuestion(''); setBusy(true); input.current?.focus({ preventScroll: true })
     // Die KI merkt sich nichts: Der bisherige Verlauf geht als Kontext mit, damit Nachfragen verstanden werden.
     const history = msgs.filter((m) => !m.error).slice(-6).map((m) => `${m.who === 'me' ? t.chat.you : t.title}: ${m.text}`).join('\n').slice(-3000)
-    const parts = [`${t.records.role}: ${role || '-'}. ${t.records.page}: ${document.title}`, history ? `${t.chat.history}:\n${history}` : '']
+    // Gruß mit Vornamen nur, solange es in diesem Gespräch noch keine Antwort gibt
+    const parts = [greetingLine(displayName, msgs.some((m) => m.who === 'ki' && !m.error)), `${t.records.role}: ${role || '-'}. ${t.records.page}: ${document.title}`, history ? `${t.chat.history}:\n${history}` : '']
     const extra: string[] = []
     if (withForm) {
       if (form) parts.push(`${t.records.form}:\n${form.context().slice(0, 8000)}`)

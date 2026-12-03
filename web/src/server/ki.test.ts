@@ -159,3 +159,13 @@ test('Sprache im Chat: Der Assistent antwortet in der Sprache der Frage, die Sch
   assert.match(systemPrompt('write', 'it'), /Antworte auf Italienisch\.$/)
   assert.match(systemPrompt('coach', 'en'), /Antworte auf Englisch\.$/)
 })
+
+test('Chat: ganze Antwort in einer Sprache, Fachbegriffe in drei Sprachen, Gruß nur mit Zeile im Kontext', () => {
+  const s = systemPrompt('copilot', 'en')
+  assert.match(s, /jedes Wort/)
+  assert.match(s, /Selbstreflexion \| Self-reflection \| Autovalutazione/)
+  assert.match(s, /Begrüßung:/)
+  assert.match(s, /Fehlt diese Zeile, grüßt du nicht/)
+  assert.doesNotMatch(systemPrompt('write', 'en'), /Begrüßung/)
+  assert.doesNotMatch(systemPrompt('coach', 'it'), /Fachbegriffe je Sprache/)
+})

@@ -96,3 +96,16 @@ export function rosterText(members: KiMember[], more: (n: number) => string, max
   if (members.length > shown.length) lines.push(more(members.length - shown.length))
   return { text: lines.join('\n'), names: shown.map((m) => m.name).filter((n) => n.length >= 3 && n.length <= 80) }
 }
+
+/** Vorname für den Gruß des Assistenten: aus „Anna Muster“ oder „Muster, Anna“. Leer, wenn der Name eine Adresse ist. */
+export function firstName(displayName: string): string {
+  const raw = String(displayName || '').trim()
+  if (!raw || raw.includes('@')) return ''
+  const part = raw.includes(',') ? raw.split(',')[1] : raw
+  return (part || '').trim().split(/\s+/)[0] || ''
+}
+/** Zeile im Kontext, an der der Assistent erkennt, dass er grüßen soll (nur vor der ersten Antwort eines Gesprächs). */
+export const greetingLine = (displayName: string, answered: boolean): string => {
+  const name = answered ? '' : firstName(displayName)
+  return name ? `Begrüßung: erste Nachricht des Gesprächs, Vorname ${name}` : ''
+}

@@ -467,3 +467,12 @@ jemandem wegzunehmen:
 
 Kein neues Feld, keine neue Sammlung, keine Unterlage wird angefasst. Ein Wechsel der zuständigen Führungskraft bleibt
 bewusst unter Berichtslinien. Test: `tests/web/teams.spec.mjs`.
+
+## KI-Assistent: eine Sprache je Antwort, Gruß mit Vornamen (03.12.2026, Meldung des Auftraggebers)
+
+- In englischen und italienischen Antworten standen deutsche Wörter. Die feste Anweisung verlangt jetzt die ganze
+  Antwort in der Sprache der Frage und enthält die Fachbegriffe in Deutsch, Englisch und Italienisch. Wörtliche Zitate
+  aus Unterlagen bleiben unverändert.
+- Vor der ersten Antwort eines Gesprächs schickt die Oberfläche eine Zeile „Begrüßung: … Vorname …“ im Kontext mit;
+  der Assistent grüßt dann kurz mit dem Vornamen. Bei jeder weiteren Nachricht fehlt die Zeile.
+- Keine Änderung an Daten, Schnittstelle oder Grenzen des Assistenten.

@@ -54,3 +54,14 @@ test('Team in der Frage: volle Namen zuerst, Akzente und Großschreibung egal, h
   assert.equal(r.text, '- David Muster (Teamleiter)\n- Clara Beispiel\nund 2 weitere')
   assert.deepEqual(r.names, ['David Muster', 'Clara Beispiel'])
 })
+
+test('Gruß: Vorname aus dem Anzeigenamen, nur vor der ersten Antwort', async () => {
+  const { firstName, greetingLine } = await import('./kiText.ts')
+  assert.equal(firstName('Anna Muster'), 'Anna')
+  assert.equal(firstName('Muster, Anna Maria'), 'Anna')
+  assert.equal(firstName('a.muster@niederwiesergroup.com'), '')
+  assert.equal(firstName(''), '')
+  assert.equal(greetingLine('Anna Muster', false), 'Begrüßung: erste Nachricht des Gesprächs, Vorname Anna')
+  assert.equal(greetingLine('Anna Muster', true), '')
+  assert.equal(greetingLine('', false), '')
+})

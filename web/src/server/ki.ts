@@ -117,9 +117,33 @@ const TASK: Record<KiMode, string> = {
 /** Feste Anweisung an das Modell. Liegt nur auf dem Server; der Browser kann sie weder lesen noch ändern. */
 // Regel des Auftraggebers vom 03.12.2026: Im Chat antwortet der Assistent in der Sprache, in der die Frage gestellt
 // ist, unabhängig von der Sprache der Oberfläche. Die Sprache der App gilt nur, wenn die Frage keine erkennen lässt.
-export const systemPrompt = (mode: KiMode, lang: KiLang) => `${COMMON}\n\n${TASK[mode]}\n\n${mode === 'copilot'
-  ? `Sprache: Antworte immer in der Sprache, in der die letzte Frage gestellt ist, auch wenn Handbuch, Kontext oder frühere Antworten in einer anderen Sprache stehen. Nur wenn sich die Sprache der Frage nicht erkennen lässt, antworte auf ${LANG[lang]}.`
-  : `Antworte auf ${LANG[lang]}.`}`
+// Meldung des Auftraggebers vom 03.12.2026: In englischen und italienischen Antworten standen deutsche Wörter. Diese
+// Anweisungen sind deutsch; deshalb stehen die Fachbegriffe hier in allen drei Sprachen, und die Regel verlangt die
+// ganze Antwort in einer Sprache. Wörtliche Zitate aus Unterlagen bleiben, wie sie eingetragen wurden.
+const TERMS = [
+  'Fachbegriffe je Sprache (Deutsch | Englisch | Italienisch):',
+  'Zielvereinbarung | Goal agreement | Accordo sugli obiettivi',
+  'Selbstreflexion | Self-reflection | Autovalutazione',
+  'Beurteilung | Review | Valutazione',
+  'Entwicklungsgespräch | Development talk | Colloquio di sviluppo',
+  'Führungskraft | Manager | Responsabile',
+  'Mitarbeiter | Employee | Collaboratore',
+  'Stufe | Level | Livello',
+  'Kompetenz | Competency | Competenza',
+  'Zielerreichung | Goal achievement | Raggiungimento degli obiettivi',
+  'Geschäftsjahr | Financial year | Anno d’esercizio',
+  'Mein Bereich | My area | La mia area',
+  'Mein Team | My team | Il mio team',
+  'Entwurf | Draft | Bozza',
+  'Stufen 1 bis 5: Erfüllt nicht | Does not meet | Non soddisfa; Verbesserungsbedarf | Needs improvement | Da migliorare; Baseline | Baseline | Baseline; Übertrifft | Exceeds | Supera; Herausragend | Outstanding | Eccellente',
+].join('\n')
+const CHAT_RULES = (lang: KiLang) => [
+  `Sprache: Antworte immer in der Sprache, in der die letzte Frage gestellt ist, auch wenn Handbuch, Kontext oder frühere Antworten in einer anderen Sprache stehen. Nur wenn sich die Sprache der Frage nicht erkennen lässt, antworte auf ${LANG[lang]}.`,
+  'Die ganze Antwort steht in dieser einen Sprache, jedes Wort. Deutsche Begriffe aus diesen Anweisungen, aus dem Handbuch oder aus den Beschriftungen im Kontext übersetzt du; nimm dafür die Fachbegriffe unten. Namen von Seiten und Knöpfen nennst du so, wie sie im Handbuch stehen; steht das Handbuch in einer anderen Sprache als deine Antwort, übersetzt du sie. Ausnahmen: wörtliche Zitate aus Unterlagen (die gibst du unverändert wieder), Eigennamen und die Abkürzungen GPS, WAS, WIE, BARS und SMART.',
+  TERMS,
+  'Begrüßung: Steht im Kontext eine Zeile, die mit „Begrüßung:“ beginnt, beginnst du die Antwort mit einem kurzen Gruß in der Sprache der Antwort und dem dort genannten Vornamen (zum Beispiel „Hallo Anna,“, „Hi Anna,“ oder „Ciao Anna,“) und antwortest danach sofort. Fehlt diese Zeile, grüßt du nicht.',
+].join('\n')
+export const systemPrompt = (mode: KiMode, lang: KiLang) => `${COMMON}\n\n${TASK[mode]}\n\n${mode === 'copilot' ? CHAT_RULES(lang) : `Antworte auf ${LANG[lang]}.`}`
 
 /** Die Nachricht an das Modell: Material klar abgegrenzt, damit es nicht als Anweisung gelesen wird. */
 export const userMessage = (input: { text: string; context: string }) =>

@@ -1,5 +1,5 @@
 'use client'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@/features/auth/auth'
 import { useMyArea } from '@/data/myArea'
@@ -153,6 +153,18 @@ export function MyAreaScreen() {
   const years = myAreaYears(area.docs, cur)
   const curSelf = years.find((y) => y.year === cur)?.self || null
   const [opened, setOpened] = useState<{ doc: AppraisalDoc; kind: ReaderKind; year: string } | null>(null)
+  // Die Lese-Ansicht hat keine eigene Adresse. Damit „Zurück“ im Browser wieder zu „Mein Bereich“ führt (und nicht zur
+  // Seite davor), bekommt sie einen Eintrag im Verlauf auf derselben Adresse. Keine neue Route, kein neuer Parameter.
+  const openDoc = (o: { doc: AppraisalDoc; kind: ReaderKind; year: string }) => {
+    setOpened(o)
+    try { window.history.pushState({ ...(window.history.state || {}), nwReader: true }, '') } catch { /* ohne Verlauf bleibt es beim Knopf „Zurück“ der Ansicht */ }
+  }
+  const closeDoc = () => { if ((window.history.state as { nwReader?: boolean } | null)?.nwReader) window.history.back(); else setOpened(null) }
+  useEffect(() => {
+    const pop = () => setOpened(null)
+    window.addEventListener('popstate', pop)
+    return () => window.removeEventListener('popstate', pop)
+  }, [])
   // Gezeigt wird ein Geschäftsjahr zur Zeit; vorgewählt ist das laufende
   const [picked, setPicked] = useState<string | null>(null)
   const range = yearRange(years.map((y) => y.year), cur)
@@ -169,7 +181,7 @@ export function MyAreaScreen() {
         useUiStore.getState().showToast(all.reader.ackDone, 'success')
       } catch { useUiStore.getState().showToast(all.reader.ackFailed, 'error') }
     }
-    return <DocReader doc={d} kind={opened.kind} year={opened.year} onBack={() => setOpened(null)}
+    return <DocReader doc={d} kind={opened.kind} year={opened.year} onBack={closeDoc}
       extra={opened.kind === 'review' ? (
         <div className="no-print mb-4 flex flex-wrap items-center gap-2" data-testid="reader-shared">
           <Chip tone="ok">{all.reader.sharedOn(day(d.sharedWithEmployeeAt))}</Chip>
@@ -198,7 +210,7 @@ export function MyAreaScreen() {
             </div>
             <h2 className="eyebrow mb-2">{t.docsHead}</h2>
             <YearBar years={years.map((y) => y.year)} value={year} current={cur} onChange={setPicked} hint={all.yearBar.me(year)} />
-            <YearPane key={shownYear.year} y={shownYear} current={shownYear.year === cur} unverified={area.unverified} t={t} view={all.reader.view} selfAction={!curSelf ? all.selfForm.start : isSubmitted(curSelf) ? all.selfForm.edit : all.selfForm.resume} lights={all.progress.lights} pct={all.progress.pct} onOpen={(doc, kind, y) => setOpened({ doc, kind, year: y })} />
+            <YearPane key={shownYear.year} y={shownYear} current={shownYear.year === cur} unverified={area.unverified} t={t} view={all.reader.view} selfAction={!curSelf ? all.selfForm.start : isSubmitted(curSelf) ? all.selfForm.edit : all.selfForm.resume} lights={all.progress.lights} pct={all.progress.pct} onOpen={(doc, kind, y) => openDoc({ doc, kind, year: y })} />
             <h2 className="eyebrow mb-2 mt-8" data-testid="my-account-head">{t.accountHead}</h2>
             <AccountPane />
             <p className="mt-4 text-xs text-ink-60">{t.readOnly}</p>

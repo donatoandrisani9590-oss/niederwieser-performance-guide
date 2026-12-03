@@ -40,21 +40,32 @@ Genaue Klickwege: `docs/konzept/EINSCHALTEN-SCHRITT-FUER-SCHRITT.md`.
 | 4 | Regeln `tests/rules/vorschlag.rules` einspielen (Teil B) | schaltet interne Notiz, Jahr abschließen, Austragen frei; sperrt niemanden aus | 5 min | 02.12.2026 (Meldung Auftraggeber) |
 | 5 | Dienst-Schlüssel als Vercel-Secret `NW_SERVICE_ACCOUNT` (Teil F) | für „Adresse bestätigen“ und „Konto löschen“ durch HR | 10 min | |
 | 6 | Link auf der SharePoint-Seite auf die neue Adresse setzen | sonst landen alle in der bisherigen App | 5 min | |
-| 7 | Wort für das Ausrollen des aktuellen Stands auf die Live-Adresse | Rundgang, neue Anmeldeseite, Suche, Mein Konto, Vorjahr | 1 Satz | |
+| 7 | Wort für das Ausrollen des aktuellen Stands auf die Live-Adresse | Rundgang, neue Anmeldeseite, Suche, Mein Konto, Vorjahr | 1 Satz | 03.12.2026 (ja), ausgerollt |
 
 Nicht für morgen, aber bald: Adressen bestätigen (Teil C), dann Regeln Stufe 1c und 2 (Teil D, E). Erst Stufe 2
 verhindert, dass ein angemeldetes Konto über direkte Anfragen fremde Unterlagen lesen kann (siehe `docs/SICHERHEIT.md`).
 
 ## 4. Prüfergebnisse
 
-Werden nach dem Gesamtlauf eingetragen (siehe `docs/TESTMATRIX.md`).
+Ausgerollt am 03.12.2026 morgens, mit Freigabe des Auftraggebers.
+
+| Was | Stand |
+|---|---|
+| Live-Adresse | `https://nw-performance-next.vercel.app`, Stand `cb2f3a6` (Branch `claude/go-live`), Deployment `dpl_9FKbvADtibzquQ1StH83bq3fuqdb` |
+| Lesende Prüfung nach dem Ausrollen | Anmeldeseite antwortet (200), neue Anmeldeseite, Schutz-Header gesetzt. Keine Anmeldung, keine Eingabe. |
+| Vorheriger Stand (für den Rückfall) | `2ad8e14`, Deployment `dpl_6UJKHoozLf9MYtPsx3jnXUV9fEfs` |
+| Browser-Tests | 150 von 150 bestanden, Einzelheiten in `docs/TESTMATRIX.md` |
+| Schutzbereich, Platz-Prüfung | unverändert, bestanden |
+
+Neu gegenüber dem vorherigen Stand: Rundgang, neue Anmeldeseite, Suche, Mein Konto, Vorjahr in der
+Selbstreflexion, Schutz-Header, geprüfte PDF-Anzeige, zwei behobene Fehler in „Mein Team“.
 
 ## 5. Rückfall in 5 Minuten
 
 | Lage | Schritt | Wirkung |
 |---|---|---|
 | Neue App zeigt einen Fehler, Daten sind in Ordnung | Allen die Adresse der bisherigen App nennen (SharePoint-Link zurückstellen) | Arbeit geht in der bisherigen App weiter, dieselben Daten |
-| Neuer Stand der neuen App macht Probleme | Vercel → Projekt `nw-performance-next` → Deployments → vorherigen Eintrag „Production“ → drei Punkte → „Promote“ bzw. „Rollback“ | vorheriger Stand ist in etwa einer Minute wieder live |
+| Neuer Stand der neuen App macht Probleme | Vercel → Projekt `nw-performance-next` → Deployments → vorherigen Eintrag „Production“ (Stand `2ad8e14`) → drei Punkte → „Promote“ bzw. „Rollback“ | vorheriger Stand ist in etwa einer Minute wieder live |
 | Neue App soll nichts mehr schreiben | Vercel → Settings → Environment Variables → `NEXT_PUBLIC_NW_WRITE` löschen → Redeploy | neue App ist Leseprobe, jede Schreibaktion gesperrt |
 | Neue Regeln sperren jemanden aus | Firebase → Firestore → Regeln → aufgehobenen alten Text einfügen → Veröffentlichen | alter Zustand, Daten unberührt |
 | Daten sind beschädigt | Firestore-Import aus dem Export (Nr. 1) | Stand vom Export |

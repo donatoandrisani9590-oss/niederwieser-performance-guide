@@ -34,8 +34,8 @@ Vorschau zeigen, veröffentlichen nur nach seiner Freigabe.
 | 1 | Knopf (Abschnitt 4) | führt in die bisherige App | Link auf `https://nw-performance-next.vercel.app` |
 | 2 | Begrüßung DE und IT | beschreibt den Stand von 2025: „Simuliere deinen GPS-Score … erstelle dein PDF direkt im Browser“. Heute: Anmeldung, gespeicherte Daten, „Mein Bereich“, „Mein Team“, Selbstreflexion online | neuer Text, siehe Abschnitt 5 |
 | 3 | Begrüßung | „warum wir den neuen GPS einführen“ klingt nach Einführung, der GPS läuft im zweiten Jahr | neuer Text |
-| 4 | Pilot-Hinweis DE | „derzeit ausschließlich als Pilotprojekt für Führungskräfte … Mitbestimmung des Betriebsrats“, Stand Dezember 2025, dazu ein Satzfehler („befindet im Führungsbereich befindet“) | **nicht eigenmächtig ändern**, Frage 1 unten |
-| 5 | Pilot-Hinweis IT | „lancio ufficiale per tutti i dipendenti previsto per l'anno prossimo“, Stand Dezember 2025 | **nicht eigenmächtig ändern**, Frage 1 unten |
+| 4 | Pilot-Hinweis DE | „derzeit ausschließlich als Pilotprojekt für Führungskräfte … Mitbestimmung des Betriebsrats“, Stand Dezember 2025, dazu ein Satzfehler („befindet im Führungsbereich befindet“) | veraltet (Auftraggeber, 03.12.2026: zweites Jahr). Im Entwurf entfernen, siehe Abschnitt 6 |
+| 5 | Pilot-Hinweis IT | „lancio ufficiale per tutti i dipendenti previsto per l'anno prossimo“, Stand Dezember 2025 | veraltet, im Entwurf entfernen, siehe Abschnitt 6 |
 | 6 | Leitfäden (Word) | beschreiben Anmeldung und Ablauf der bisherigen App | prüfen; bis dahin als „bisherige App“ kennzeichnen oder durch die Kurzanleitung ersetzen (`docs/rollout/KURZANLEITUNG.md`) |
 | 7 | Anrede | Deutsch mischt „Sie“ und „du“ | einheitlich „du“ wie in der App |
 | 8 | fehlt | Englisch, Termine, „Was ist neu“, häufige Fragen, Kontakt | ergänzen |
@@ -108,14 +108,26 @@ Ansprechperson und Adresse von HR (Frage 3 unten).
 
 ## 6. Fragen an den Auftraggeber
 
-1. **Pilot-Hinweise** (Deutschland: nur Führungskräfte, Mitbestimmung; Italien: Pilot, für Führungskräfte Pflicht):
-   Gelten sie für den Lauf 2026 noch wörtlich, in geänderter Form oder gar nicht mehr?
+1. **Pilot-Hinweise:** Der Auftraggeber hat am 03.12.2026 bestätigt, dass sie veraltet sind (der Ablauf läuft im
+   zweiten Jahr). Im Entwurf fallen beide Hinweise weg. Offen bleibt nur eine Zeile, die niemand außer HR
+   formulieren kann: **Für wen gilt der Lauf 2026?** Vorschlag, bis HR etwas anderes sagt:
+   DE „Der Performance Review 2026 läuft für alle, die von ihrer Führungskraft dazu eingeladen werden.“ /
+   IT «La Performance Review 2026 riguarda tutte le persone invitate dal proprio responsabile.» /
+   EN "The 2026 Performance Review covers everyone invited by their manager."
+   Der frühere Satz zur Mitbestimmung in Deutschland wird nicht ersetzt. Falls dazu weiter ein Hinweis nötig ist,
+   liefert HR den Wortlaut.
 2. **Termine** für Selbstreflexion, Beurteilung und Gespräch, Kalibrierung, Zielvereinbarung.
 3. **Kontakt** für Hilfe (Name, Adresse, eventuell Teams-Kanal).
 4. **Leitfäden** (Word, Deutsch und Italienisch): überarbeiten, ersetzen durch die Kurzanleitung oder kennzeichnen?
 5. **Englisch** als dritter Block auf derselben Seite oder als eigene Seite?
 
-## 7. Ablauf, sobald der Rechner verbunden ist
+## 7. Warum die Seite noch nicht bearbeitet ist
+
+Die Sitzung läuft in der Cloud. Ihr Browser-Werkzeug hat keine Anmeldung bei SharePoint und erreicht die Adresse
+nicht; der Microsoft-Zugang der Sitzung kann Seiten nur lesen. Bearbeiten geht nur aus einer Sitzung auf dem Rechner
+des Auftraggebers (dort ist der Browser bei SharePoint angemeldet) oder von Hand mit den Texten aus Abschnitt 5.
+
+## 8. Ablauf, sobald der Rechner verbunden ist
 
 1. Vorher-Bild der veröffentlichten Seite.
 2. „Bearbeiten“, Änderungen einsetzen, **„Als Entwurf speichern“** (nicht „Erneut veröffentlichen“).

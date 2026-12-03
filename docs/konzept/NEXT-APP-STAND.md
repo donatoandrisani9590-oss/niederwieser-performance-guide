@@ -411,3 +411,34 @@ Dabei fielen zwei Lücken auf.
   - Der doppelte Eintrag liegt danach im Papierkorb. Rückweg: Eintrag aus dem Papierkorb wiederherstellen und bei den
     im Protokoll (`members_merged_by_hr`, `movedDocs`) genannten Unterlagen `employeeId` auf `mergedFromEmployeeId` setzen.
   - Wer schreibt: nur HR.
+
+## Kommentare zur Beurteilung, Team-Wissen der KI, Seitenbreite (03.12.2026, Wünsche des Auftraggebers)
+
+**Kommentare wie in einem Word-Dokument.** Im Beurteilungsbogen steht an jedem Ziel, an jeder Kompetenz und an den
+Stärken eine Marke „Kommentieren“. Führungskräfte, die eine Person gemeinsam führen, schreiben dort, was sie anders
+sehen („Sehe ich anders“ mit Begründung und freiwilligem Vorschlag einer Stufe, oder „Hinweis“), antworten einander
+und markieren den Kommentar als erledigt (wieder öffnen geht). Oben im Bogen steht, wie viele Kommentare offen und wie
+viele neu sind. Vorbild für Aufbau und Regeln: Thread-Modell von Liveblocks (Anker als Daten am Faden), Regeln von
+Outline (eine Antwort-Ebene, erledigt mit Person und Zeit); nachgebaut, keine neue Abhängigkeit.
+
+- Neue Sammlung **`reviewComments`**, ein Eintrag je Kommentar-Faden: `appraisalId`, `employeeId`,
+  `anchor { key, label }`, `valueAtCreate`, `kind`, `proposal`, `status`, `resolvedAt`, `resolvedBy`, `createdByUid`,
+  `createdBy`, `createdByName`, `createdAt`, `updatedAt`, `posts[]`, `readBy{}`.
+- Geschrieben wird nur von der neuen App, von Führungskräften der Person (eigene oder geteilte) und HR.
+- Die Beurteilung selbst wird nie angefasst (im Test Feld für Feld verglichen); ein Vorschlag wird nie von selbst
+  übernommen. Kommentare werden nicht gedruckt und stehen nicht in der Lese-Fassung des Mitarbeiters.
+- Braucht eine neue Regel (in `tests/rules/vorschlag-2.rules` und `vorschlag-2b.rules`, Block `reviewComments`):
+  lesen und schreiben nur, wer die Person führt, und HR; Verknüpfung nach dem Anlegen fest; löschen nie.
+  **Solange die Regel nicht eingespielt ist, bleibt die Funktion in der App unsichtbar** (die Sammlung lässt sich
+  dann nicht lesen). Das ist der Schalter.
+
+**KI kennt das eigene Team.** Fragt eine Führungskraft (oder HR) im Chat außerhalb eines Bogens, gehen mit: wer
+angemeldet ist, die Liste des eigenen Teams (eigene und geteilte Mitarbeiter, höchstens 30 Zeilen) und, sobald ein
+Name aus dem Team in der Frage steht, die Unterlagen dieser Person aus allen Jahren (höchstens drei Personen je Frage;
+eine Selbstreflexion im Entwurf bleibt verborgen). Gelesen wird mit den Rechten der angemeldeten Person, geschrieben
+wird nichts. Alle Namen werden wie bisher vor dem Aufruf ersetzt; dafür nimmt die eigene Server-Route jetzt bis zu
+40 Namen an (bisher 10). Schalter und Pilotgruppe der KI gelten unverändert.
+
+**Darstellung.** Seiten und Bögen nutzen die ganze Seitenbreite. „Mein Team“: „Geteilt mit“ steht ruhig unter der
+Position, der frühe Beginn der Beurteilung ist ein kleiner Textlink. „Mein Bereich“: In der Zeile der Selbstreflexion
+und in ihrer Ansicht steht direkt „Weiter ausfüllen“ (bzw. „Selbstreflexion starten“, „Ändern“).

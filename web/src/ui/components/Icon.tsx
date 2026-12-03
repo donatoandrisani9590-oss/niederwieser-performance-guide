@@ -356,6 +356,11 @@ const GLYPHS = {
       <path d="m21.85 2.15-10.94 10.94" />
     </>
   ),
+  message: (
+    <>
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>
 
 // Ohne Namen ist das Symbol Schmuck (aria-hidden). Mit title oder

@@ -10,6 +10,8 @@ import { goalRows, measureRows } from '@/domain/progress'
 import { canWriteYear } from '@/domain/notes'
 import { useClosedYears } from '@/data/notes'
 import { InternalNote } from './InternalNote'
+import { CommentMark, CommentsBar, CommentsDialog, type CommentAnchor } from './Comments'
+import { useComments } from '@/data/comments'
 import { FlowNumber } from '@/ui/components/FlowNumber'
 import { CompetencyRating } from './LevelGuide'
 import { LastYear } from './LastYear'
@@ -177,6 +179,11 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     return a ? <AuthorNote text={f.authors.by(a.by === me ? f.authors.you : a.name || a.by, day(a.at))} /> : null
   }
   const team = contributors(authors)
+  // Kommentare (eigene Sammlung): erst am gespeicherten Bogen; lässt sich die Sammlung nicht lesen, bleibt alles unsichtbar
+  const employeeId = String(ctx.employee.id || '')
+  const comments = useComments(ctx.appraisalId, employeeId, !!ctx.existing)
+  const [commentAt, setCommentAt] = useState<CommentAnchor | 'all' | null>(null)
+  const cm = (key: string, label: string, value = '', scale = false) => (comments.state === 'ready' ? <CommentMark threads={comments.threads} anchor={{ key, label, value, scale }} onOpen={setCommentAt} /> : null)
 
   const selfScores = (key: 'selfCoreScores' | 'selfLeaderScores') => ((linked?.self?.[key] && typeof linked.self[key] === 'object' ? linked.self[key] : {}) as Record<string, unknown>)
   const selfComments = (key: 'selfCoreComments' | 'selfLeaderComments') => ((linked?.self?.[key] && typeof linked.self[key] === 'object' ? linked.self[key] : {}) as Record<string, unknown>)
@@ -235,6 +242,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
             {last > 0 && <LastYear label={`${prevTag}: ${t.form.lastYear.level(last)}`} text={lastNote} testid="last-comp">{!lastNote && <span className="sr-only">{names[i]}</span>}</LastYear>}
             <Field className="mt-2" label={r.comment} optional={f.fields.optional} rows={2} value={c.comment} onChange={(v) => rate(key, i, { comment: v })} />
             {by(`${key}:${c.id}`, `${key}Note:${c.id}`)}
+            <div>{cm(`${key}:${c.id}`, names[i], c.rating ? f.comments.anchors.level(c.rating) : '', true)}</div>
           </li>
         )
       })}
@@ -299,6 +307,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       )}
       {peek && linked?.self && <SelfPeek doc={linked.self} name={who} ratings={peekRatings} onClose={() => setPeek(false)} />}
 
+      {comments.state === 'ready' && <CommentsBar threads={comments.threads} onOpen={() => setCommentAt('all')} />}
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
         <div className="min-w-0">
           <StepFlow steps={[f.sections.talk, f.sections.goals, r.sections.comps, r.sections.strengths, r.sections.career, r.sections.feedback]}>
@@ -327,7 +336,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
                 {linked.agreement && !taken && <Button size="sm" onClick={() => (s.goals.some((g) => String(g.name || '').trim()) ? setAsk('replace') : takeGoals())}>{r.take.button}</Button>}
               </div>
             )}
-            <GoalsEditor goals={s.goals} onChange={(goals) => change({ goals })} withAchievement note={(g) => by('goal:' + String(g.id))} />
+            <GoalsEditor goals={s.goals} onChange={(goals) => change({ goals })} withAchievement note={(g) => <>{by('goal:' + String(g.id))}{String(g.name || '').trim() ? <div>{cm('goal:' + String(g.id), f.comments.anchors.goal(String(g.name)), f.comments.anchors.percent(String(g.achievement ?? '-')))}</div> : null}</>} />
             {selfGoals.length > 0 && (
               <div className="mt-3 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2 text-sm" data-testid="self-goals">
                 <div className="text-xs font-semibold text-nw-blue">{t.form.selfPeek.goalsInline}</div>
@@ -379,12 +388,14 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
               <div>
                 <Field label={labels.strengthsProfessional} rows={3} value={s.formData.strengths1} onChange={(v) => fd({ strengths1: v })} />
                 {by('fd:strengths1')}
+                <div>{cm('fd:strengths1', labels.strengthsProfessional)}</div>
                 {String(selfFd.strengths1 || '').trim() && <LastYear label={t.form.selfPeek.strengthsInline} text={selfFd.strengths1} testid="self-strength" />}
                 {prev && <LastYear label={prevTag} text={prevFd.strengths1} />}
               </div>
               <div>
                 <Field label={labels.strengthsPersonal} rows={3} value={s.formData.strengths2} onChange={(v) => fd({ strengths2: v })} />
                 {by('fd:strengths2')}
+                <div>{cm('fd:strengths2', labels.strengthsPersonal)}</div>
                 {String(selfFd.strengths2 || '').trim() && <LastYear label={t.form.selfPeek.strengthsInline} text={selfFd.strengths2} testid="self-strength" />}
                 {prev && <LastYear label={prevTag} text={prevFd.strengths2} />}
               </div>
@@ -465,6 +476,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
             </div>
           </Section>
           </StepFlow>
+          {commentAt && <CommentsDialog threads={comments.threads} anchor={commentAt === 'all' ? null : commentAt} appraisalId={ctx.appraisalId} employeeId={employeeId} onClose={() => setCommentAt(null)} />}
           <InternalNote appraisalId={ctx.appraisalId} employeeId={String(ctx.employee.id || '')} saved={!!ctx.existing} />
         </div>
 

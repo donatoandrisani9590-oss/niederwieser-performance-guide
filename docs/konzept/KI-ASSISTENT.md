@@ -77,7 +77,7 @@ entfernen und neu ausrollen. Die Werte kommen nie in den Chat und nie ins Reposi
 | Funktion | Für wen | Wo | Modell | Was sie tut |
 |---|---|---|---|---|
 | Schreibhilfe | alle | Textfelder in Selbstreflexion, Beurteilung, Zielvereinbarung | `claude-haiku-5-5` | Eigenen Text klarer, kürzer oder konkreter fassen; Rechtschreibung; in DE, IT oder EN |
-| Copilot | Führungskraft, HR | Seitenleiste im Bogen | `claude-haiku-5-5` | Fragen zum Verfahren beantworten („Was bedeutet Stufe 3 bei Zusammenarbeit?“), SMART-Prüfung eines Ziels, Hinweis auf fehlende Beispiele. Grundlage sind die Inhalte der App (Stufen, Kompetenzen, Ablauf) |
+| Copilot | alle (seit 03.12.2026) | Chat-Fenster auf jeder Seite | `claude-sonnet-5-5`, Aufwand `medium` (seit 03.12.2026, vorher `claude-haiku-5-5`) | Fragen zum Verfahren beantworten („Was bedeutet Stufe 3 bei Zusammenarbeit?“), SMART-Prüfung eines Ziels, Hinweis auf fehlende Beispiele. Grundlage sind die Inhalte der App (Stufen, Kompetenzen, Ablauf) |
 | Coach | Führungskraft | Vorbereitung des Gesprächs | `claude-sonnet-5-5`, Denken adaptiv, Aufwand `medium` | Gesprächsleitfaden aus dem eigenen Entwurf: Einstieg, heikle Punkte, Fragen, Formulierungen ohne Bewertungsfehler |
 
 Der Coach schlägt nie eine Stufe vor. Wird danach gefragt, erklärt er die Verhaltensanker und verweist auf die
@@ -179,6 +179,20 @@ gegenprüfen. Haiku 5.5: 0,10 $ je Million Eingabe-Token, 0,50 $ je Million Ausg
 Pilot mit 15 Personen, lebhafte Nutzung: unter 5 $ im Monat. Alle 150 Personen an der Obergrenze der Tageslimits,
 jeden Arbeitstag: rund 1.100 $ im Monat, fast alles davon Coach. Das ist die theoretische Obergrenze, realistisch
 ist ein Bruchteil. **Im Anthropic-Konto ein monatliches Ausgabenlimit setzen** (Vorschlag für den Pilot: 25 $).
+
+### Nachtrag 03.12.2026: Copilot als Chat mit Handbuch und Unterlagen
+
+Entscheidung des Auftraggebers vom 03.12.2026: „Sonnet und vollständig ausrollen“. Seitdem gilt für den Copilot:
+
+- Modell `claude-sonnet-5-5`, Aufwand `medium`, bis 60.000 Zeichen je Frage, bis 4.000 Token Antwort, 30 Fragen je
+  Person und Tag.
+- Jede Frage bekommt ein Handbuch der App mit (Ablauf, Stufen, GPS, Rollen, Seiten, Kompetenzen). Es ist für den
+  Zwischenspeicher markiert und kostet bei Folgefragen nur einen Bruchteil.
+- Auf Wunsch gehen die Unterlagen mit, die die fragende Person selbst sehen darf (alle Jahre). Gehalts- und
+  Bonusfelder, E-Mail-Adressen und Kennungen werden vorher entfernt, Namen durch Platzhalter ersetzt.
+- Kosten je Frage grob 0,02 bis 0,10 $, je nach Länge der Unterlagen. Theoretische Obergrenze, wenn alle 150
+  Personen jeden Arbeitstag 30 lange Fragen stellen: rund 9.000 $ im Monat. Realistisch ist ein kleiner Bruchteil.
+  Das monatliche Ausgabenlimit im Anthropic-Konto ist damit wichtiger als vorher.
 
 ## 8. Tests
 

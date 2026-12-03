@@ -42,6 +42,10 @@ test('Wer darf: ohne Anmeldung, Gast ohne Adresse, fremde Adresse und nicht in d
     assert.equal(calls.length, 0); assert.deepEqual(counts, {})
   }
   assert.equal(inPilot('Anna@NiederwieserGroup.com', 'x@niederwiesergroup.com;\n anna@niederwiesergroup.com'), true)
+  assert.equal(inPilot('anna@niederwiesergroup.com', '@niederwiesergroup.com'), true)
+  assert.equal(inPilot('anna@niederwiesergroup.com.evil.org', '@niederwiesergroup.com'), false)
+  assert.equal(inPilot('anna@andere.com', '@niederwiesergroup.com'), false)
+  assert.equal(inPilot('anna@niederwiesergroup.com', '@'), false)
 })
 
 test('Eingabe: unbekannte Funktion, leerer Text, zu langer Text und falsche Namen-Liste werden abgelehnt', async () => {

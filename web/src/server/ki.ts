@@ -14,11 +14,13 @@ export const isKiLang = (v: unknown): v is KiLang => v === 'de' || v === 'it' ||
 
 /** Der Schalter auf dem Server. Alles außer genau „on“ heißt aus. */
 export const kiEnabled = (raw: string | undefined) => raw === 'on'
-/** Pilotgruppe: Liste von Adressen (Komma, Semikolon oder Zeilenumbruch). Leere Liste = niemand. */
+/** Pilotgruppe: Liste von Adressen (Komma, Semikolon oder Zeilenumbruch). Leere Liste = niemand.
+ *  Ein Eintrag, der mit „@“ beginnt, gilt für alle Adressen dieser Domain (z. B. „@niederwiesergroup.com“ = ganze Firma). */
 export function inPilot(email: string, raw: string | undefined): boolean {
   const mail = String(email || '').trim().toLowerCase()
   if (!mail) return false
-  return String(raw || '').split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean).includes(mail)
+  return String(raw || '').split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean)
+    .some((e) => (e.startsWith('@') ? e.length > 1 && mail.endsWith(e) : e === mail))
 }
 
 export type KiInput = { mode: KiMode; text: string; context: string; names: string[]; lang: KiLang }

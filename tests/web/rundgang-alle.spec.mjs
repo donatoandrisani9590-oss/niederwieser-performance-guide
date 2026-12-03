@@ -49,7 +49,9 @@ async function walk(page, id, lang, role, where) {
       shown.push(i);
       await expect(page.getByTestId('tour-spot'), where).toBeVisible();
       // erst messen, wenn die Seite zur Stelle gerollt ist
-      await expect.poll(async () => { const a = await card(page).boundingBox(); await page.waitForTimeout(120); const b = await card(page).boundingBox(); return a && b && a.y === b.y && a.x === b.x; }, { message: where + ': Karte steht still' }).toBe(true);
+      // Die Karte steht an festen Plätzen und bewegt sich beim Rollen nicht mehr mit: Ruhe heißt, dass auch die Stelle stillsteht.
+      const both = async () => { const c = await card(page).boundingBox(), s = await page.getByTestId('tour-spot').boundingBox(); return c && s ? [c.x, c.y, s.x, s.y, s.height].map(Math.round).join() : ''; };
+      await expect.poll(async () => { const a = await both(); await page.waitForTimeout(160); const b = await both(); return !!a && a === b; }, { message: where + ': Karte und Stelle stehen still' }).toBe(true);
       const c = await card(page).boundingBox(), s = await page.getByTestId('tour-spot').boundingBox();
       const cut = Math.max(0, Math.min(c.x + c.width, s.x + s.width) - Math.max(c.x, s.x)) * Math.max(0, Math.min(c.y + c.height, s.y + s.height) - Math.max(c.y, s.y));
       // Nur wo neben, über oder unter der Stelle Platz für die Karte ist, muss sie die Stelle freilassen
@@ -78,6 +80,13 @@ async function run(page, role, lang, pages) {
     await page.evaluate(() => localStorage.removeItem('nw_web_tour_seen'));
     await page.goto(path);
     const where = `${role}/${lang} ${path.split('?')[0]}`;
+    // UX-Auftrag vom 03.12.2026, Punkt 9: kein Fenster mit nur einem Schritt. Wo es außer der Einleitung keine Stelle
+    // gibt (Mindestzahl 0), wird der Rundgang nicht mehr angeboten; er bleibt über „Rundgang“ im Menü startbar.
+    if (min === 0 && !(await card(page).waitFor({ state: 'visible', timeout: 6000 }).then(() => true, () => false))) {
+      await expect(page.getByTestId('tour-offer'), where).toHaveCount(0);
+      log.push({ role, lang, view: page.viewportSize().width, id, shown: [], of: TEXTS[lang].pages[id].steps.length, offered: false });
+      continue;
+    }
     const shown = await walk(page, id, lang, role, where);
     log.push({ role, lang, view: page.viewportSize().width, id, shown, of: TEXTS[lang].pages[id].steps.length });
     expect.soft(shown.length, where + ': gezeigte Stellen').toBeGreaterThanOrEqual(min);
@@ -88,7 +97,9 @@ async function prepare(page) {
   await seed();
   await createUser({ email: DAVID.email, password: DAVID.password, name: DAVID.name, verified: true });
   await patchDoc('teamMembers/' + DAVID.id, { email: DAVID.email });
-  await page.addInitScript(() => { window.__nwTourAuto = true; });
+  // Seit 03.12.2026 startet der Rundgang nicht mehr von selbst als Fenster: Ein Hinweis am Rand bietet ihn an.
+  // Die Tests nehmen das Angebot gleich an.
+  await page.addInitScript(() => { window.__nwTourAuto = true; new MutationObserver(() => { if (!window.__nwOfferManual) document.querySelector('[data-testid="tour-offer-start"]')?.click(); }).observe(document, { childList: true, subtree: true }); });
 }
 
 test('Die Texte aller drei Sprachen sind vollständig: jede Seite, jede Stelle, jede Rollen-Fassung', () => {

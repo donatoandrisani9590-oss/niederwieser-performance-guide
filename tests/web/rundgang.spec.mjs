@@ -2,7 +2,9 @@
 // Automatisch gesteuerte Browser bekommen ihn nicht von selbst (sonst läge er über jedem Test); hier wird er eingeschaltet.
 import { test, expect, seed, USERS, login, axe } from './helpers.mjs';
 
-test.beforeEach(async ({ page }) => { await seed(); await page.addInitScript(() => { window.__nwTourAuto = true; }); });
+// Seit 03.12.2026 (UX-Auftrag, Punkt 9) startet der Rundgang nicht mehr von selbst als Fenster: Ein Hinweis am Rand
+// bietet ihn an. Die Tests nehmen das Angebot gleich an (außer dort, wo der Hinweis selbst geprüft wird).
+test.beforeEach(async ({ page }) => { await seed(); await page.addInitScript(() => { window.__nwTourAuto = true; new MutationObserver(() => { if (!window.__nwOfferManual) document.querySelector('[data-testid="tour-offer-start"]')?.click(); }).observe(document, { childList: true, subtree: true }); }); });
 const card = (page) => page.getByTestId('tour-card');
 const title = (page) => card(page).getByRole('heading');
 const skip = async (page) => { await card(page).getByRole('button', { name: 'Rundgang beenden' }).click(); await expect(card(page)).toHaveCount(0); };
@@ -35,7 +37,8 @@ test('Führungskraft: erster Besuch startet den Rundgang, Schritt für Schritt, 
   // bis zum Ende durchgehen
   const seen = [];
   for (let i = 0; i < 12 && await card(page).count(); i++) { seen.push(await title(page).textContent()); await page.getByTestId('tour-next').click(); }
-  expect(seen).toEqual(['Hier wechselst du den Bereich', 'Suche', 'Jetzt dran', 'Der Ablauf im Jahr', 'Alle Bereiche', 'Rundgang noch einmal ansehen']);
+  // „Alle Bereiche“ entfällt am großen Bildschirm (UX-Auftrag 03.12.2026, Punkt 14): Die Liste wiederholte dort die Seitenleiste
+  expect(seen).toEqual(['Hier wechselst du den Bereich', 'Suche', 'Jetzt dran', 'Der Ablauf im Jahr', 'Rundgang noch einmal ansehen']);
   await expect(card(page)).toHaveCount(0);
 
   // nach dem Neuladen kommt er nicht wieder
@@ -69,6 +72,9 @@ test('HR: jede Seite hat einen Rundgang mit eigener Einleitung', async ({ page, 
     ['/wissen', 'Wissen'], ['/wissen/gps', 'So entsteht dein GPS'], ['/wissen/stufen', 'Die fünf Stufen'], ['/wissen/kompetenzen', 'Kompetenzen'], ['/wissen/ablauf', 'Ablauf im Jahr'], ['/wissen/glossar', 'Glossar']];
   for (const [path, name] of pages) {
     await page.goto(path);
+    // UX-Auftrag vom 03.12.2026, Punkt 9: Seiten, auf denen es außer der Einleitung nichts zu zeigen gibt (hier: HR ohne
+    // eigenes Team, leerer Papierkorb, Wissen-Übersicht), bieten keinen Rundgang mehr an (kein Fenster mit einem Schritt).
+    if (['/team', '/team/kalibrierung', '/hr/papierkorb', '/wissen'].includes(path) && !(await card(page).waitFor({ state: 'visible', timeout: 6000 }).then(() => true, () => false))) continue;
     await expect(title(page), path).toHaveText(name, { timeout: 20000 });
     // jede vorhandene Stelle wird erreicht, die Karte bleibt bedienbar
     for (let i = 0; i < 10 && await card(page).count(); i++) await page.getByTestId('tour-next').click();
@@ -141,6 +147,36 @@ test('Stelle fest am Fensterrand: Die Knopfleiste des Bogens wird gezeigt, ohne 
   await page.getByTestId('tour-next').click();
   await expect(title(page)).toHaveText('Entwurf oder Abschicken');
   expect(await settled()).toBe(y);
+});
+
+test.describe('Hinweis statt Fenster', () => {
+  test.beforeEach(async ({ page }) => { await page.addInitScript(() => { window.__nwOfferManual = true; }); });
+  test('Erster Besuch: dezenter Hinweis, die Seite bleibt bedienbar; „Schließen“ merkt es sich, „Rundgang starten“ öffnet ihn', async ({ page, guard }) => {
+    await login(page, USERS.managerA);
+    const offer = page.getByTestId('tour-offer');
+    await expect(offer).toBeVisible({ timeout: 15000 });
+    await expect(card(page)).toHaveCount(0);
+    await expect(page.getByTestId('tour-spot')).toHaveCount(0);
+    expect(await axe(page)).toEqual([]);
+    // Die Seite darunter ist nicht gesperrt
+    await page.getByTestId('search-open').click();
+    await page.keyboard.press('Escape');
+    await expect(offer).toBeVisible();
+    await page.getByTestId('tour-offer-start').click();
+    await expect(title(page)).toHaveText('Willkommen im Performance Manager');
+    await skip(page);
+    // andere Seite: Hinweis schließen, danach kommt er dort nicht wieder
+    await page.goto('/team');
+    await expect(offer).toBeVisible({ timeout: 15000 });
+    await offer.getByRole('button', { name: 'Hinweis schließen' }).click();
+    await expect(offer).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByTestId('team-table')).toBeVisible({ timeout: 15000 });
+    await page.waitForTimeout(2500);
+    await expect(offer).toHaveCount(0);
+    await expect(card(page)).toHaveCount(0);
+    expect(guard.errors).toEqual([]);
+  });
 });
 
 test.describe('Handy', () => {

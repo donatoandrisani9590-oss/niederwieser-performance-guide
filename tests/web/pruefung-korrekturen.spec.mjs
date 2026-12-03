@@ -56,7 +56,7 @@ test('Kein Doppel: Adresse ohne Kennung öffnet die vorhandene Beurteilung; neue
   // David hat schon einen Entwurf: Die Adresse ohne Kennung öffnet ihn
   await page.goto(`/team/beurteilung?m=tm-david&jahr=${YEAR}`);
   await expect(page.getByTestId('goal-rows')).toBeVisible({ timeout: 15000 });
-  await page.getByTestId('sec-strengths').getByLabel(/Fachliche Stärken/).fill('Im vorhandenen Entwurf ergänzt');
+  await page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ }).fill('Im vorhandenen Entwurf ergänzt');
   await page.getByRole('button', { name: 'Entwurf speichern' }).first().click();
   await expect.poll(async () => (await readDoc('teamAppraisals/ap-david-draft'))?.formData?.strengths1).toBe('Im vorhandenen Entwurf ergänzt');
   expect(await reviewsOf('tm-david')).toEqual(davidBefore);
@@ -65,12 +65,12 @@ test('Kein Doppel: Adresse ohne Kennung öffnet die vorhandene Beurteilung; neue
   const emilBefore = (await reviewsOf('tm-emil')).length;
   await page.goto(`/team/beurteilung?m=tm-emil&jahr=${YEAR}`);
   await expect(page.getByTestId('goal-rows')).toBeVisible({ timeout: 15000 });
-  await page.getByTestId('sec-strengths').getByLabel(/Fachliche Stärken/).fill('Erster Stand');
+  await page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ }).fill('Erster Stand');
   await page.getByRole('button', { name: 'Entwurf speichern' }).first().click();
   await expect.poll(async () => (await reviewsOf('tm-emil')).length).toBe(emilBefore + 1);
   await page.reload();
-  await expect(page.getByTestId('sec-strengths').getByLabel(/Fachliche Stärken/)).toHaveValue('Erster Stand', { timeout: 15000 });
-  await page.getByTestId('sec-strengths').getByLabel(/Fachliche Stärken/).fill('Zweiter Stand');
+  await expect(page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ })).toHaveValue('Erster Stand', { timeout: 15000 });
+  await page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ }).fill('Zweiter Stand');
   await page.getByRole('button', { name: 'Entwurf speichern' }).first().click();
   await expect(page.getByRole('status').filter({ hasText: 'als Entwurf gespeichert' }).first()).toBeVisible();
   await page.waitForTimeout(800);
@@ -91,7 +91,7 @@ test('Zwei Fenster: Die spätere Speicherung warnt, statt still zu überschreibe
   // das Hinweis-Fenster „Als Entwurf gespeichert“ auch im zweiten Fenster von selbst bestätigen
   await second.addLocatorHandler(second.getByTestId('draft-info'), async (box) => { await box.getByRole('button').click(); });
   await page.goto(url); await second.goto(url);
-  const field = (p) => p.getByTestId('sec-strengths').getByLabel(/Fachliche Stärken/);
+  const field = (p) => p.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ });
   await expect(field(page)).toBeVisible({ timeout: 15000 }); await expect(field(second)).toBeVisible({ timeout: 15000 });
   await field(page).fill('Fenster 1');
   await page.getByRole('button', { name: 'Entwurf speichern' }).first().click();
@@ -154,7 +154,7 @@ test('Protokoll: Anlegen, Gespräch geführt, Abschluss, Änderung nach Abschlus
 
   // abgeschlossene Beurteilung ändern und erneut abschließen
   await page.goto(`/team/beurteilung?m=tm-clara&jahr=${YEAR}&id=ap-clara-review`);
-  const field = page.getByTestId('sec-strengths').getByLabel(/Fachliche Stärken/);
+  const field = page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ });
   await expect(field).toBeVisible({ timeout: 15000 });
   await field.fill('Nachträglich korrigiert');
   await page.getByRole('button', { name: 'Abschließen' }).first().click();

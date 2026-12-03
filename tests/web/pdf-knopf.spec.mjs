@@ -9,7 +9,7 @@ test('Beurteilung und Zielvereinbarung: PDF-Knopf im Kopf, zeigt den gespeichert
   await page.goto('/team');
   await expect(row(page, 'tm-david')).toBeVisible({ timeout: 15000 });
   await row(page, 'tm-david').getByRole('link', { name: /^Beurteilung: David Muster/ }).click();
-  const s1 = page.getByTestId('sec-strengths').getByLabel(/Fachliche Stärken/);
+  const s1 = page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ });
   await expect(s1).toBeVisible({ timeout: 15000 });
   const pdf = page.getByTestId('form-pdf');
   await expect(pdf).toBeVisible();
@@ -27,7 +27,7 @@ test('Beurteilung und Zielvereinbarung: PDF-Knopf im Kopf, zeigt den gespeichert
   await expect(reader).toContainText('David Muster');
   await expect(reader.getByTestId('reader-print')).toHaveText('Drucken oder als PDF speichern');
   await reader.getByRole('button', { name: 'Zurück' }).click();
-  await expect(page.getByTestId('sec-strengths').getByLabel(/Fachliche Stärken/)).toHaveValue('Steht nach dem Speichern im PDF');
+  await expect(page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ })).toHaveValue('Steht nach dem Speichern im PDF');
 
   // Zielvereinbarung: derselbe Knopf an derselben Stelle
   await page.goto('/team');

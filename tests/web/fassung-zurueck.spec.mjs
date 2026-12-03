@@ -20,7 +20,7 @@ test('Beurteilung: frühere Fassung zurückholen, speichern, der Stand davor ble
   };
   // anders überlegt: Erreichung und Stärke ändern, abschließen
   await goals.nth(0).getByLabel('Erreichung in %').fill('60');
-  await page.getByTestId('sec-strengths').getByLabel(/Fachliche Stärken/).fill('Doch etwas anderes');
+  await page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ }).fill('Doch etwas anderes');
   await complete();
   const changed = await readDoc('teamAppraisals/ap-clara-review');
   expect([changed.goals[0].achievement, changed.versionHistory.length]).toEqual([60, 1]);
@@ -35,7 +35,7 @@ test('Beurteilung: frühere Fassung zurückholen, speichern, der Stand davor ble
   await expect(dialog).toContainText('Der jetzige Stand geht nicht verloren');
   await dialog.getByRole('button', { name: 'Fassung zurückholen' }).click();
   await expect(goals.nth(0).getByLabel('Erreichung in %')).toHaveValue('110');
-  await expect(page.getByTestId('sec-strengths').getByLabel(/Fachliche Stärken/)).toHaveValue('Verhandlungsgeschick');
+  await expect(page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ })).toHaveValue('Verhandlungsgeschick');
   await expect(visible(page, 'version-pending')).toContainText('noch nicht gespeichert');
   // bis zum Speichern ist nichts geschrieben
   expect((await readDoc('teamAppraisals/ap-clara-review')).goals[0].achievement).toBe(60);
@@ -55,7 +55,7 @@ test('Selbstreflexion: gespeicherte Stände stehen im Verlauf und lassen sich zu
   await login(page, p);
   await nav(page).getByRole('link', { name: 'Mein Bereich' }).click();
   await page.getByTestId('my-next').getByRole('link', { name: 'Weiter ausfüllen' }).click();
-  const strength = page.getByTestId('sec-strengths').getByLabel(/Fachliche Stärken/);
+  const strength = page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ });
   await expect(strength).toHaveValue('Planung', { timeout: 15000 });
   await expect(page.getByTestId('self-versions')).toHaveCount(0); // noch nichts zum Zurückholen
   const fach = page.getByTestId('self-core').locator('[data-comp="fach"]');

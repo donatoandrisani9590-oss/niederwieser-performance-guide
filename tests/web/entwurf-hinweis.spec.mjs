@@ -33,7 +33,7 @@ test('Führungskraft: Entwurf der Selbstreflexion ist sichtbar als Stand, aber n
 test('Beurteilung als Entwurf speichern: Fenster erklärt, dass der Mitarbeiter sie nicht sieht', async ({ page, guard }) => {
   await login(page, USERS.managerA);
   await page.goto(`/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`);
-  const field = page.getByTestId('sec-strengths').getByLabel(/Fachliche Stärken/);
+  const field = page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ });
   await expect(field).toBeVisible({ timeout: 15000 });
   await field.fill('Zwischenstand');
   await page.getByRole('button', { name: 'Entwurf speichern' }).first().click();

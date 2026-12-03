@@ -35,7 +35,7 @@ test('Mit zwei Führungskräften teilen; jede sieht den Entwurf und wer was eing
 
   // Anna trägt etwas ein und speichert den Entwurf
   await row(page, 'tm-david').getByRole('link', { name: /^Beurteilung: David Muster/ }).click();
-  const s1 = page.getByTestId('sec-strengths').getByLabel(/Fachliche Stärken/), s2 = page.getByTestId('sec-strengths').getByLabel(/Persönliche Stärken/);
+  const s1 = page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ }), s2 = page.getByTestId('sec-strengths').getByRole('textbox', { name: /Persönliche Stärken/ });
   await expect(s1).toBeVisible({ timeout: 15000 });
   await s1.fill('Von Anna: plant vorausschauend');
   await page.getByRole('button', { name: 'Entwurf speichern' }).first().click();

@@ -42,7 +42,7 @@ test('Neue Beurteilung: Ziele aus der Vereinbarung, Ergebnis rechnet mit, abschl
   await expect(fach.getByTestId('anchor')).toContainText('Herausragend');
   await fach.getByLabel('Begründung').fill('Fachliche Instanz im Werk');
   await expect(page.getByTestId('review-gps').filter({ visible: true })).toHaveText('3,70');
-  await page.getByTestId('sec-strengths').getByLabel(/Fachliche Stärken/).fill('Kennt jede Anlage');
+  await page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ }).fill('Kennt jede Anlage');
   await page.getByTestId('sec-career').getByLabel('Strebe Fachkarriere an').check();
 
   await page.getByRole('button', { name: 'Abschließen' }).click();
@@ -79,7 +79,7 @@ test('Beurteilung aus der bisherigen App: öffnen, Selbsteinschätzung daneben, 
   const goals = page.getByTestId('goal-rows').getByRole('listitem');
   await expect(goals.nth(0).getByLabel('Ziel', { exact: true })).toHaveValue('Lieferantenbasis erweitern');
   await expect(goals.nth(0).getByLabel('Erreichung in %')).toHaveValue('110');
-  await expect(page.getByTestId('sec-strengths').getByLabel(/Fachliche Stärken/)).toHaveValue('Verhandlungsgeschick');
+  await expect(page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ })).toHaveValue('Verhandlungsgeschick');
   await expect(page.getByTestId('measures').getByLabel('Maßnahme', { exact: true })).toHaveValue('Schulung SAP MM');
   await expect(page.getByTestId('self-note')).toContainText('Selbstreflexion vom');
   await expect(page.getByTestId('comp-core').locator('[data-comp="fach"]').getByTestId('self-rating')).toContainText('Selbsteinschätzung:');
@@ -87,7 +87,7 @@ test('Beurteilung aus der bisherigen App: öffnen, Selbsteinschätzung daneben, 
   // die bestehende Unterlage wird nie automatisch mit Zielen überschrieben
   await expect(page.getByTestId('form-dirty')).toHaveCount(0);
 
-  await page.getByTestId('sec-strengths').getByLabel(/Persönliche Stärken/).fill('Bleibt ruhig unter Druck');
+  await page.getByTestId('sec-strengths').getByRole('textbox', { name: /Persönliche Stärken/ }).fill('Bleibt ruhig unter Druck');
   await page.getByRole('button', { name: 'Abschließen' }).click();
   await page.getByRole('dialog').getByRole('button', { name: /abschließen/i }).click();
   await expect(page).toHaveURL(/\/team$/);

@@ -122,7 +122,7 @@ export function HrScreen() {
             <div className="mb-5 grid gap-3 md:grid-cols-3" data-testid="hr-tools">
               {([
                 [h.toolGroups.analyse, [['/hr/auswertungen', h.stats.open, 'sliders'], ['/hr/versionen', h.versions.open, 'history'], ['/hr/protokoll', h.audit.open, 'shield-check']]],
-                [h.toolGroups.people, [['/hr/benutzer', h.users.open, 'users'], ['/hr/zugaenge', h.access.open, 'user-plus'], ['/hr/zuordnung', h.lines.open, 'network']]],
+                [h.toolGroups.people, [['/hr/benutzer', h.users.open, 'users'], ['/hr/zugaenge', h.access.open, 'user-plus'], ['/hr/zuordnung', h.lines.open, 'network'], ['/hr/teams', h.teams.open, 'users']]],
                 [h.toolGroups.data, [['/hr/sicherung', h.backupPage.open, 'upload'], ['/hr/papierkorb', h.trash.open, 'trash']]],
               ] as [string, [string, string, IconName][]][]).map(([title, links], g) => (
                 <div key={title} className="rounded-card border border-line bg-white p-2 shadow-card">

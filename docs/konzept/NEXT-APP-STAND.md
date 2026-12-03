@@ -454,3 +454,16 @@ und in ihrer Ansicht steht direkt „Weiter ausfüllen“ (bzw. „Selbstreflexi
   setzt nach der ersten Anmeldung ihr eigenes Passwort und damit `mustChangePassword` auf falsch (Sperrseite
   „Lege dein eigenes Passwort fest“). Protokoll: `initial_password_set`, `account_created_by_hr`, `initial_password_changed`.
 - Vorhandene Felder und Unterlagen werden nicht verändert.
+
+## Teams der Führungskräfte (03.12.2026, Auftrag des Auftraggebers)
+
+Neue HR-Seite `/hr/teams` (Kachel unter HR, Werkzeuge, Personen; auch über die Suche). HR wählt eine Führungskraft und
+sieht ihre eigenen und die mit ihr geteilten Mitarbeiter. Ein bestehender Mitarbeiter lässt sich dazunehmen, ohne ihn
+jemandem wegzunehmen:
+
+- **Teilen**: hängt nur die Adresse der Führungskraft an `sharedWith` (dieselbe Funktion wie unter Berichtslinien).
+- **Allein zuordnen**: nur möglich, wenn die Person keine zuständige Führungskraft mit Konto hat. Schreibt `userId`,
+  `ownerEmail` und einen Eintrag in `managerHistory` (dieselbe Funktion wie „Neu zuordnen“).
+
+Kein neues Feld, keine neue Sammlung, keine Unterlage wird angefasst. Ein Wechsel der zuständigen Führungskraft bleibt
+bewusst unter Berichtslinien. Test: `tests/web/teams.spec.mjs`.

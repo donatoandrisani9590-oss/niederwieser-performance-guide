@@ -3,7 +3,7 @@ import { test, expect, seed, USERS, login, axe } from './helpers.mjs';
 
 test.use({ viewport: { width: 390, height: 844 } });
 test.beforeEach(async () => { await seed(); });
-const PAGES = ['/', '/ich', '/team', '/team/kalibrierung', '/hr', '/hr/zuordnung', '/hr/benutzer', '/hr/zugaenge', '/hr/auswertungen', '/hr/versionen', '/hr/sicherung', '/hr/papierkorb', '/gehalt', '/ziele', '/wissen', '/wissen/glossar'];
+const PAGES = ['/', '/ich', '/team', '/team/kalibrierung', '/hr', '/hr/zuordnung', '/hr/teams', '/hr/benutzer', '/hr/zugaenge', '/hr/auswertungen', '/hr/versionen', '/hr/sicherung', '/hr/papierkorb', '/gehalt', '/ziele', '/wissen', '/wissen/glossar'];
 
 test('Handy: jede Seite passt in die Breite und ist barrierearm', async ({ page, guard }) => {
   test.setTimeout(180000);

@@ -32,6 +32,7 @@ const KEYWORDS: Record<string, string> = {
   '/hr/benutzer': 'konto konten passwort sperren löschen rolle user account',
   '/hr/zugaenge': 'einladung import zugang liste excel csv',
   '/hr/zuordnung': 'führungskraft wechsel vorgesetzter berichtslinie neu zuordnen',
+  '/hr/teams': 'team führungskraft wer führt wen teilen dazunehmen zuordnen',
   '/hr/versionen': 'verlauf historie fassung änderung',
   '/hr/sicherung': 'backup wiederherstellen restore datei',
   '/hr/papierkorb': 'gelöscht entfernt wiederherstellen trash',

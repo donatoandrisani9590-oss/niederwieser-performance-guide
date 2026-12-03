@@ -152,3 +152,10 @@ test('Copilot kennt das Verfahren; Schreibhilfe und Coach bekommen dieses Wissen
   assert.match(systemPrompt('copilot', 'de'), /Welche Stufe passt, sagst du nie/)
   assert.doesNotMatch(systemPrompt('write', 'de'), /3 Baseline/)
 })
+
+test('Sprache im Chat: Der Assistent antwortet in der Sprache der Frage, die Schreibhilfe in der Sprache der App', () => {
+  assert.match(systemPrompt('copilot', 'de'), /in der Sprache, in der die letzte Frage gestellt ist/)
+  assert.doesNotMatch(systemPrompt('copilot', 'it'), /Antworte auf Italienisch\.$/)
+  assert.match(systemPrompt('write', 'it'), /Antworte auf Italienisch\.$/)
+  assert.match(systemPrompt('coach', 'en'), /Antworte auf Englisch\.$/)
+})

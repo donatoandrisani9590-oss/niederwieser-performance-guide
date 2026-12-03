@@ -1,5 +1,5 @@
 'use client'
-import { cleanReason, reviewContentChanged } from '@/domain/documents'
+import { cleanReason, reviewContentChanged, reviewStateFromVersion } from '@/domain/documents'
 import { logHrChange } from '@/data/documents'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { bonusPayout } from '@/domain/gps'
@@ -125,6 +125,16 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const [reasonFor, setReasonFor] = useState<DocStatus | null>(null)
   const [reason, setReason] = useState('')
   const [conflict, setConflict] = useState<{ status: DocStatus; why?: string; by: string; at: string } | null>(null)
+  // Frühere Fassung zurückholen: erst in den Bogen, übernommen wird sie mit dem nächsten Speichern
+  const [restoreAsk, setRestoreAsk] = useState<Record<string, unknown> | null>(null)
+  const [restored, setRestored] = useState<string | null>(null)
+  const restore = (v: Record<string, unknown>) => {
+    setRestoreAsk(null)
+    setS((old) => reviewStateFromVersion(ctx, old, v))
+    setDirty(true)
+    setRestored(String(v.savedAt || ''))
+    useUiStore.getState().showToast(f.versions.loaded(day(v.savedAt)), 'success')
+  }
   async function save(status: DocStatus, why?: string, force = false) {
     if (locked) { useUiStore.getState().showToast(f.locked.blocked(year), 'error'); return }
     if (!user) return
@@ -133,7 +143,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     setReasonFor(null)
     setSaving(true)
     try {
-      const saved = await saveDocument(buildReviewDoc(ctx, s, status, new Date(), why ? { reason: why, by: user.email || '' } : undefined), user, { opened: ctx.existing, force, hrReason: !!why })
+      const saved = await saveDocument(buildReviewDoc(ctx, s, status, new Date(), why ? { reason: why, by: user.email || '' } : undefined, restored || undefined), user, { opened: ctx.existing, force, hrReason: !!why })
       if (why) void logHrChange(user, saved, why, ctx.existing)
       const keys = changedKeys(opened.current, s)
       if (keys.length > 0) {
@@ -142,6 +152,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       }
       opened.current = s
       setDirty(false)
+      setRestored(null)
       if (status === 'draft') {
         setCtx({ ...ctx, appraisalId: saved.id, existing: saved })
         useUiStore.getState().showToast(f.savedDraft(f.reviewName, who, new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })), 'success')
@@ -247,12 +258,17 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
             <summary className="cursor-pointer">{r.versions(history)}</summary>
             <ol className="mt-2 space-y-1.5">
               {(ctx.existing!.versionHistory as Record<string, unknown>[]).map((v, i) => (
-                <li key={i}>
-                  <span className="tnum text-ink">{f.versions.row(day(v.savedAt), fmt(Number(v.gpsScore) || 0))}</span>
+                <li key={i} data-testid="version-row">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="tnum text-ink">{f.versions.row(day(v.savedAt), fmt(Number(v.gpsScore) || 0))}</span>
+                    {!locked && <button type="button" data-testid="version-restore" onClick={() => setRestoreAsk(v)} className="inline-flex min-h-6 items-center rounded-sm text-xs font-medium text-nw-blue underline-offset-2 hover:underline max-sm:min-h-11">{f.versions.restore}</button>}
+                  </span>
+                  {v.replacedByVersionOf ? <span className="block">{f.versions.replaced(day(v.replacedByVersionOf))}</span> : null}
                   {v.changeReason ? <span className="block text-ink" data-testid="version-reason">{f.versions.byHr(String(v.changedBy || ''), String(v.changeReason))}</span> : null}
                 </li>
               ))}
             </ol>
+            {restored && <p className="mt-2 text-ink" role="status" data-testid="version-pending">{f.versions.pending(day(restored))}</p>}
           </details>
         )}
       </div>
@@ -475,6 +491,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
           </div>
         </Modal>
       )}
+      {restoreAsk && <Confirm title={f.versions.askTitle(day(restoreAsk.savedAt))} text={f.versions.askText} note={dirty ? f.versions.askUnsaved : undefined} okLabel={f.versions.ok} onOk={() => restore(restoreAsk)} onCancel={() => setRestoreAsk(null)} />}
       {ask === 'replace' && <Confirm title={r.take.replaceTitle} text={r.take.replaceText} okLabel={r.take.replaceOk} onOk={takeGoals} onCancel={() => setAsk(null)} />}
     </>
   )

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import type { AppraisalDoc } from './placement.ts'
 import { CORE_IDS, LEAD_IDS } from './gps.ts'
 import {
-  agreementGoalsAsRows, buildGoalsDoc, buildReviewDoc, completionCheck, displayNameOf, goalsStateFrom, nextVersionHistory, reviewStateFrom,
+  agreementGoalsAsRows, buildGoalsDoc, buildReviewDoc, completionCheck, displayNameOf, goalsStateFrom, nextVersionHistory, reviewStateFrom, reviewStateFromVersion,
   scheduleFromForm, withSaveMeta, type FormContext, cleanReason, reviewContentChanged, devGoalsFromMeasures, latestReview, measuresOf } from './documents.ts'
 
 const NOW = new Date('2026-11-29T10:00:00.000Z')
@@ -160,4 +160,49 @@ test('HR ändert eine abgeschlossene Beurteilung: nur inhaltliche Änderungen z�
   const h = nextVersionHistory({ ...ex, versionHistory: [{ gpsScore: 3.5, goals: ex.goals, coreScores: ex.coreScores }] }, NOW, { reason: 'Tippfehler im Ziel korrigiert', by: 'hr@x' }) as Record<string, unknown>[]
   assert.equal(h.length, 2) // ohne Begründung wäre der gleiche Stand nicht noch einmal gesichert worden
   assert.deepEqual([h[0].changeReason, h[0].changedBy, h[0].changedByRole, h[1].changeReason], ['Tippfehler im Ziel korrigiert', 'hr@x', 'hr', undefined])
+})
+
+test('Frühere Fassung zurückholen: Bogen zeigt die Fassung, der Stand davor bleibt im Verlauf, nichts geht verloren', () => {
+  // erste Fassung speichern, dann ändern und wieder speichern
+  const s1 = reviewStateFrom(ctx(null, { appraisalId: 'rev_1' }), NOW)
+  s1.goals = [{ id: 1, name: 'Umsatz', weight: 100, achievement: 80 }]
+  s1.core[0] = { ...s1.core[0], rating: 2, comment: 'erste Sicht' }
+  s1.formData.strengths1 = 'Ausdauer'
+  const d1 = buildReviewDoc(ctx(null, { appraisalId: 'rev_1' }), s1, 'draft', NOW)
+  const s2 = reviewStateFrom(ctx(d1), NOW)
+  s2.goals = [{ id: 1, name: 'Umsatz', weight: 100, achievement: 120 }]
+  s2.core[0] = { ...s2.core[0], rating: 5, comment: 'zweite Sicht' }
+  s2.formData.strengths1 = 'Tempo'
+  const d2 = buildReviewDoc(ctx(d1), s2, 'draft', new Date('2026-11-30T10:00:00.000Z'))
+  const hist = d2.versionHistory as Record<string, unknown>[]
+  assert.equal(hist.length, 1)
+  // zurückholen: Der Bogen trägt wieder die erste Fassung, Führungs-Schalter und Stammdaten bleiben
+  const back = reviewStateFromVersion(ctx(d2), reviewStateFrom(ctx(d2), NOW), hist[0])
+  assert.equal(back.goals[0].achievement, 80)
+  assert.deepEqual([back.core[0].rating, back.core[0].comment, back.formData.strengths1], [2, 'erste Sicht', 'Ausdauer'])
+  assert.equal(back.formData.employee, 'Clara Beispiel')
+  assert.notEqual(back.goals, hist[0].goals) // Kopie, der Verlauf wird nicht mitverändert
+  // speichern: Der Stand vor dem Zurückholen steht vorn im Verlauf und trägt den Vermerk; die alte Fassung bleibt
+  const d3 = buildReviewDoc(ctx(d2), back, 'draft', new Date('2026-12-01T10:00:00.000Z'), undefined, String(hist[0].savedAt))
+  const h3 = d3.versionHistory as Record<string, unknown>[]
+  assert.equal(h3.length, 2)
+  assert.equal(h3[0].replacedByVersionOf, hist[0].savedAt)
+  assert.deepEqual((h3[0].coreScores as Record<string, unknown>)[s1.core[0].id], 5)
+  assert.deepEqual(h3[1], hist[0])
+  assert.equal((d3.coreScores as Record<string, unknown>)[s1.core[0].id], 2)
+  // auch wenn sich nur ein Text unterscheidet, bleibt der Stand davor erhalten
+  const onlyText = reviewStateFrom(ctx(d3), NOW); onlyText.formData.strengths1 = 'nur Text'
+  const d4 = buildReviewDoc(ctx(d3), onlyText, 'draft', NOW)
+  const d5 = buildReviewDoc(ctx(d4), reviewStateFromVersion(ctx(d4), reviewStateFrom(ctx(d4), NOW), h3[1]), 'draft', NOW, undefined, String(h3[1].savedAt))
+  assert.equal(((d5.versionHistory as Record<string, unknown>[])[0].formData as Record<string, unknown>).strengths1, 'nur Text')
+})
+
+test('Frühere Fassung ohne Karriere und Maßnahmen (ältere Einträge): diese Teile bleiben, wie sie im Bogen stehen', () => {
+  const s = reviewStateFrom(ctx(null, { appraisalId: 'rev_2' }), NOW)
+  s.careerChecks = [true, false, false, false, false]; s.devPlan = [{ id: 201, measure: 'Kurs', responsible: 'HR', deadline: '' }]
+  const back = reviewStateFromVersion(ctx(null, { appraisalId: 'rev_2' }), s, { savedAt: NOW.toISOString(), goals: [{ id: 1, name: 'Alt', weight: 100, achievement: 100 }], coreScores: { [s.core[0].id]: 4 }, careerChecks: null, devPlan: null })
+  assert.deepEqual(back.careerChecks, [true, false, false, false, false])
+  assert.equal(back.devPlan[0].measure, 'Kurs')
+  assert.equal(back.goals[0].name, 'Alt')
+  assert.equal(back.core[0].rating, 4)
 })

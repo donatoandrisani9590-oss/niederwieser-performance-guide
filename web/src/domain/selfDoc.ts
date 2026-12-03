@@ -114,6 +114,43 @@ export function buildSelfDoc(owner: SelfOwner, s: SelfState, status: 'draft' | '
   return data
 }
 
+// Frühere Fassungen der Selbstreflexion (neues, optionales Feld versionHistory an der Selbstreflexion; die neueste zuerst,
+// höchstens 15). Weil Entwürfe automatisch gespeichert werden, hält der Verlauf Stände fest, die ausdrücklich
+// gespeichert oder abgeschickt wurden, nicht jeden Zwischenstand.
+// selfCoreScores usw. gehören dazu: Ältere Unterlagen tragen nur diese Stufen, keine Liste
+const SNAP_KEYS = ['formData', 'goals', 'noGoalsMode', 'coreList', 'leadList', 'devPlan', 'careerChecks', 'isManager', 'selfCoreScores', 'selfCoreComments', 'selfLeaderScores', 'selfLeaderComments'] as const
+export interface SelfVersion { savedAt: string; savedStatus: string; finalGPS: number; [key: string]: unknown }
+const snapshot = (data: Record<string, unknown>, at: string): SelfVersion => {
+  const v: SelfVersion = { savedAt: at, savedStatus: String(data.status || 'draft'), finalGPS: Number(data.finalGPS) || 0 }
+  for (const k of SNAP_KEYS) if (data[k] !== undefined) v[k] = JSON.parse(JSON.stringify(data[k]))
+  return v
+}
+const sameContent = (a: Record<string, unknown>, b: Record<string, unknown>) => SNAP_KEYS.every((k) => JSON.stringify(a[k] ?? null) === JSON.stringify(b[k] ?? null))
+export const selfVersions = (history: unknown): SelfVersion[] => (Array.isArray(history) ? (history as SelfVersion[]).filter((v) => v && typeof v === 'object' && v.savedAt) : [])
+
+/**
+ * Verlauf nach einem ausdrücklichen Speichern. Der neue Stand kommt vorn dazu, wenn er sich vom letzten Eintrag
+ * unterscheidet. Hat die Unterlage noch keinen Verlauf, wird zuerst der Stand festgehalten, der beim Öffnen
+ * gespeichert war, damit auch er zurückgeholt werden kann.
+ */
+export function nextSelfHistory(history: unknown, opened: AppraisalDoc | null, data: Record<string, unknown>, now = new Date()): SelfVersion[] {
+  let list = selfVersions(history)
+  if (list.length === 0 && opened && (opened.formData || Array.isArray(opened.coreList))) list = [snapshot(opened, String(opened.updatedAt || opened.createdAt || now.toISOString()))]
+  const next = snapshot(data, now.toISOString())
+  if (list[0] && sameContent(list[0], next)) return list[0].savedStatus === next.savedStatus ? list : [{ ...list[0], savedStatus: next.savedStatus, savedAt: next.savedAt }, ...list.slice(1)]
+  return [next, ...list].slice(0, 15)
+}
+
+/** Eine frühere Fassung in den Bogen holen. Gespeichert wird erst mit dem nächsten Speichern oder Abschicken. */
+export function selfStateFromVersion(v: SelfVersion, member: MemberDoc | null, names: CompetencyNames): SelfState {
+  return selfStateFrom(JSON.parse(JSON.stringify({ ...v, id: '' })) as AppraisalDoc, member, names)
+}
+
+/** Frühere Fassungen, die sich vom Stand im Bogen unterscheiden (nur diese lohnen das Zurückholen). */
+export function otherSelfVersions(history: unknown, current: Record<string, unknown>): SelfVersion[] {
+  return selfVersions(history).filter((v) => !sameContent(v, current))
+}
+
 export const isSelfSubmitted = (doc: AppraisalDoc | null | undefined) => !!doc && (doc.status === 'completed' || doc.status === 'submitted_self')
 
 /** Die Selbstreflexion des laufenden Jahres, an der weitergearbeitet wird: die zuletzt bearbeitete. */

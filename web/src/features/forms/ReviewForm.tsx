@@ -32,6 +32,7 @@ import { PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
 import { useUiStore } from '@/state/uiStore'
 import { AuthorNote, Confirm, Field, FormBar, FormNotice, GoalsEditor, LevelPicker, Section, StatusChip, gapTexts, useDirtyGuard, StepFlow } from './parts'
 import { useFormContext } from './useFormContext'
+import { KiOpen, KiProvider, useKiForm } from '@/features/ki/Ki'
 import { isSelfSubmitted } from '@/domain/selfDoc'
 import { changedKeys, contributors, nextAuthors, type FieldAuthors } from '@/domain/authors'
 import { loadAuthors, saveAuthors } from '@/data/authors'
@@ -184,6 +185,23 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const peekRatings: PeekRating[] = !linked?.self ? [] : ([['core', 'selfCoreScores', 'selfCoreComments', t.gps.coreNames], ['lead', 'selfLeaderScores', 'selfLeaderComments', t.gps.leadNames]] as const).flatMap(([key, sc, co, names]) =>
     s[key].map((c, i) => ({ name: names[i], rating: Number(selfScores(sc)[c.id]) || 0, comment: String(selfComments(co)[c.id] || '').trim(), anchor: labels.anchors[c.id as keyof typeof labels.anchors]?.[(Number(selfScores(sc)[c.id]) || 0) - 1] || '' })).filter((c) => c.rating > 0 && (key === 'core' || !!linked.self?.isManager || s.isLeader)))
 
+  // Stand des Bogens als Text für Copilot und Coach. Ohne Bonus und ohne Kennungen; Namen ersetzt der Server.
+  const kiDraft = () => {
+    const p = t.ki.coach.parts, line = (label: string, v: unknown) => (String(v ?? '').trim() ? `${label}: ${String(v).trim()}` : '')
+    const comps = (key: 'core' | 'lead', names: string[]) => s[key].map((c, i) => `- ${names[i]}: ${p.level} ${c.rating}${c.comment.trim() ? `. ${p.comment}: ${c.comment.trim()}` : ''}`)
+    return [
+      line(p.person, who), line(p.position, ctx.employee.position), line(p.year, year),
+      `\n${p.goals}:`, ...s.goals.filter((g) => String(g.name || '').trim()).map((g) => `- ${String(g.name)}: ${p.achievement} ${String(g.achievement ?? '-')} %${String(g.comment || '').trim() ? `. ${p.comment}: ${String(g.comment).trim()}` : ''}`),
+      `\n${p.comps}:`, ...comps('core', t.gps.coreNames), ...(s.isLeader ? comps('lead', t.gps.leadNames) : []),
+      `\n${p.strengths}:`, s.formData.strengths1, s.formData.strengths2,
+      `\n${p.measures}:`, ...s.devPlan.filter((d) => String(d.measure || '').trim()).map((d) => `- ${d.measure}`),
+      line(`\n${p.career}`, s.formData.careerComment), line(p.wishes, s.formData.wishesNextYear),
+      selfFd.strengths1 || selfFd.strengths2 ? `\n${p.self}: ${[selfFd.strengths1, selfFd.strengths2, selfFd.development1, selfFd.development2].map((x) => String(x || '').trim()).filter(Boolean).join(' | ')}` : '',
+    ].filter((x) => String(x || '').trim()).join('\n')
+  }
+
+  useKiForm(kiDraft, true, String(ctx.employee.id || ''))
+
   const competencies = (key: 'core' | 'lead', names: string[]) => (
     <ol className="divide-y divide-line" data-testid={`comp-${key}`}>
       {s[key].map((c, i) => {
@@ -243,7 +261,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
 
   return (
     <>
-      <PageHeader title={f.reviewTitle(year)} meta={<><span className="font-medium text-ink">{who}</span>{ctx.employee.position && <><span aria-hidden>·</span><span>{ctx.employee.position}</span></>}</>} actions={<StatusChip status={ctx.existing?.status as string | undefined} />} />
+      <PageHeader title={f.reviewTitle(year)} meta={<><span className="font-medium text-ink">{who}</span>{ctx.employee.position && <><span aria-hidden>·</span><span>{ctx.employee.position}</span></>}</>} actions={<><KiOpen /><StatusChip status={ctx.existing?.status as string | undefined} /></>} />
       {locked && <div role="status" data-testid="year-locked" className="mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-white px-3 py-2.5 text-sm text-ink"><Icon name="lock" size={16} className="mt-0.5 shrink-0" /><span><span className="font-semibold">{f.locked.title(year)}.</span> {f.locked.text}</span></div>}
 
       {(linked?.self || linked?.prev) && (
@@ -466,5 +484,5 @@ export function ReviewFormScreen() {
   const load = useFormContext('review')
   if (load.status === 'loading') return <div aria-busy="true" className="space-y-3"><Skeleton className="h-10 w-1/2" /><Skeleton className="h-40 w-full" /><Skeleton className="h-64 w-full" /></div>
   if (load.status !== 'ready') return <FormNotice kind={load.status} />
-  return <Form key={load.stamp} ctx={load.ctx} />
+  return <KiProvider copilot names={[String(load.ctx.employee.name || ''), load.ctx.managerName]}><Form key={load.stamp} ctx={load.ctx} /></KiProvider>
 }

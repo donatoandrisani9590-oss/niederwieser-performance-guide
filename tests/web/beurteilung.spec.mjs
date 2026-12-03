@@ -105,6 +105,9 @@ test('Ziele ersetzen fragt nach; falsche Unterlage wird nicht geöffnet; Handy o
   await login(page, USERS.managerA);
   // David: Entwurf mit eigenem Ziel, Zielvereinbarung desselben Jahres vorhanden
   await page.goto(`/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`);
+  // Am Handy ist „Schritt für Schritt“ die Vorgabe (ein Abschnitt je Bildschirm); dieser Test prüft den ganzen Bogen
+  await expect(page.getByTestId('step-count')).toBeVisible();
+  await page.getByTestId('step-flow').getByRole('button', { name: 'Alles auf einer Seite' }).click();
   const goals = page.getByTestId('goal-rows').getByRole('listitem');
   await expect(goals).toHaveCount(1);
   await expect(page.getByTestId('take-goals')).toContainText(`Zielvereinbarung ${YEAR} mit 2 Zielen vorhanden`);

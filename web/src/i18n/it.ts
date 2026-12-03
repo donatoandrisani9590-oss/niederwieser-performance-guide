@@ -547,5 +547,27 @@ export const it: Texts = {
     level1: (name: string, gps: string) => `${name}: GPS ${gps}, ma almeno una volta livello 1. Necessità di sviluppo?`,
     emptyTitle: 'Ancora nessuna valutazione con risultato', emptyHint: 'Non appena una valutazione è salvata, compare qui.', toTeam: 'Vai al team',
   },
+  ki: {
+    records: { toggle: 'Invia anche i miei documenti', toggleForm: 'Invia anche questa scheda e i documenti precedenti', role: 'Ruolo', page: 'Pagina', form: 'Stato della scheda aperta', own: 'I miei documenti di tutti gli anni', member: 'Documenti della persona nella scheda aperta, tutti gli anni', failed: 'Non è stato possibile caricare i documenti precedenti.', kinds: { self: 'Autoriflessione', goals: 'Accordo sugli obiettivi', review: 'Valutazione' }, labels: { draft: 'bozza', done: 'conclusa', pdf: 'Caricato come PDF; l’assistente non può leggerne il contenuto.', none: 'Non ci sono documenti.', cut: 'I documenti più vecchi non entrano più nella richiesta e qui mancano.', selfAchievement: 'Valutazione propria', result: 'Risultato (GPS)' }, fields: { strengths1: 'Punti di forza professionali', strengths2: 'Punti di forza personali', development1: 'Area di sviluppo 1', development2: 'Area di sviluppo 2' } },
+    chat: { placeholder: 'Scrivi un messaggio …', you: 'Tu', history: 'Conversazione finora', log: 'Conversazione', hide: 'Nascondi', show: 'Mostra assistente IA', fresh: 'Nuova conversazione', move: 'Sposta finestra (tasti freccia)' },
+    title: 'Assistente IA', lead: 'Domande sulla procedura. Non viene salvato nulla.', leadForm: 'Domande sulla procedura o su questa scheda. Non viene salvato nulla.', tabs: { label: 'Sezione', ask: 'Domande', coach: 'Traccia del colloquio' },
+    note: 'Proposta dell’IA, da verificare. La valutazione la decidi tu.',
+    privacy: 'Prima dell’invio i nomi vengono sostituiti da segnaposto. I dati retributivi non vengono mai inviati. Non scrivere nulla su salute o vita privata.',
+    truncated: 'La risposta è stata abbreviata.', close: 'Chiudi',
+    write: { button: 'Migliora la formulazione', busy: 'L’IA sta formulando …', title: 'Proposta dell’IA', apply: 'Applica', discard: 'Scarta', applied: 'Proposta applicata. Viene salvata solo con «Salva bozza».' },
+    copilot: {
+      button: 'Copilot IA', title: 'Copilot IA', lead: 'Domande sulla procedura o su questa scheda. Non viene salvato nulla.', label: 'La tua domanda', ask: 'Chiedi', busy: 'L’IA sta rispondendo …', answer: 'Risposta',
+      withForm: 'Invia anche lo stato di questa scheda',
+      examples: ['Da cosa riconosco il livello 3?', 'Cosa rende SMART un obiettivo?', 'Come formulo una critica come osservazione?'], examplesForm: ['Dove mancano ancora esempi in questa scheda?', 'Da cosa riconosco il livello 3?', 'Come formulo una critica come osservazione?'],
+      smart: 'Verifica SMART', smartFor: (n: number) => `Verifica SMART dell’obiettivo ${n} con l’IA`, smartTitle: (n: number) => `Verifica SMART obiettivo ${n}`, smartQ: 'Verifica questo obiettivo secondo SMART e poni una domanda per ogni lacuna.', goal: 'Obiettivo', target: 'Valore target o indicatore', weight: 'Peso',
+    },
+    coach: {
+      button: 'Prepara il colloquio', title: 'Traccia del colloquio', lead: 'Dalla tua bozza nasce una traccia per il colloquio di sviluppo. Non viene salvato nulla.',
+      start: 'Crea la traccia', again: 'Crea di nuovo', busy: 'L’IA sta creando la traccia. Può richiedere fino a un minuto.', copy: 'Copia', copied: 'Traccia copiata.',
+      empty: 'Nella scheda c’è ancora troppo poco. Inserisci prima punti di forza, commenti agli obiettivi o alle competenze.',
+      parts: { person: 'Persona', position: 'Posizione', year: 'Anno', goals: 'Obiettivi', achievement: 'Raggiungimento', comps: 'Competenze', level: 'Livello', comment: 'Commento', strengths: 'Punti di forza', measures: 'Misure di sviluppo', career: 'Carriera', wishes: 'Desideri per il prossimo anno', self: 'Dall’autoriflessione' },
+    },
+    errors: { limit: 'Limite giornaliero raggiunto. Domani si continua.', tooLong: 'Il testo è troppo lungo per l’IA. Accorcialo o dividilo.', refused: 'Su questo l’IA non può proporre nulla. Formula tu il testo.', notReady: 'L’IA al momento non è disponibile.', notAllowed: 'L’IA non è abilitata per il tuo account.', failed: 'L’IA non ha risposto. Riprova.' },
+  },
   common: { notices: 'Notifiche', readOnly: { tag: 'Sola lettura', banner: 'Prova di lettura con dati reali: puoi vedere tutto. Nulla viene salvato, eliminato o inviato.', blocked: 'Prova di lettura: questa azione è bloccata. Non è stato salvato nulla.' }, offline: { title: 'Nessuna connessione.', text: 'Lascia aperta questa finestra e salva solo quando questo avviso sarà scomparso. I tuoi dati restano.' }, loading: 'Caricamento …', back: 'Indietro', open: 'Apri', oldApp: 'All’app attuale' },
 }

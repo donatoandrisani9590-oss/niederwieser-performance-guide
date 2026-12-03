@@ -36,7 +36,7 @@ export function GuestSelfScreen() {
     <div className="min-h-screen">
       <header className="no-print flex h-14 items-center gap-3 border-b border-line bg-white px-4 md:px-8">
         {/* eslint-disable-next-line @next/next/no-img-element -- SVG-Wortmarke, keine Bildoptimierung nötig */}
-        <img src="/nw-logo.svg" alt={t.app.company} width={140} height={33} className="h-auto w-[140px]" />
+        <img src="/nw-logo.svg" alt={t.app.company} width={140} height={33} className="h-auto w-[140px] max-sm:w-[116px]" />
         <span className="hidden text-sm font-semibold text-nw-blue sm:inline">{t.app.name}</span>
         {!IS_LIVE && <Tag tone="warn">{t.app.testData}</Tag>}
         <span className="ml-auto flex items-center gap-2">{formShown && <TourReplay pathname="/s" compact />}<LangSwitch /></span>

@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 // Die App hat ein helles Erscheinungsbild in den Niederwieser-Farben. „only light“ verhindert, dass ein Browser im
 // Dunkelmodus die Seite selbst umfärbt: Dabei wurde das NW-Blau (auch im Logo) zu Lila.
-export const viewport: Viewport = { colorScheme: 'only light' }
+export const viewport: Viewport = { colorScheme: 'only light', viewportFit: 'cover' }
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (

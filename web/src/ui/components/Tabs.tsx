@@ -94,7 +94,7 @@ export function Segmented<V extends string | number>({
     <div
       role="group"
       aria-label={ariaLabel}
-      className={`inline-flex shrink-0 gap-0.5 rounded-lg bg-nw-blue-12 p-[3px] ${size === 'sm' ? 'h-7' : 'h-8'} ${className ?? ''}`}
+      className={`inline-flex shrink-0 gap-0.5 rounded-lg bg-nw-blue-12 p-[3px] ${size === 'sm' ? 'h-7' : 'h-8'} max-sm:h-10 ${className ?? ''}`}
     >
       {options.map((o) => {
         const active = o.value === value

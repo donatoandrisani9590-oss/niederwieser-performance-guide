@@ -546,6 +546,28 @@ export const de = {
     level1: (name: string, gps: string) => `${name}: GPS ${gps}, aber mindestens einmal Stufe 1. Entwicklungsbedarf?`,
     emptyTitle: 'Noch keine Beurteilung mit Ergebnis', emptyHint: 'Sobald eine Beurteilung gespeichert ist, erscheint sie hier.', toTeam: 'Zum Team',
   },
+  ki: {
+    records: { toggle: 'Meine Unterlagen mitsenden', toggleForm: 'Bogen und frühere Unterlagen mitsenden', role: 'Rolle', page: 'Seite', form: 'Stand des geöffneten Bogens', own: 'Meine Unterlagen aus allen Jahren', member: 'Unterlagen der Person im geöffneten Bogen aus allen Jahren', failed: 'Die früheren Unterlagen konnten nicht geladen werden.', kinds: { self: 'Selbstreflexion', goals: 'Zielvereinbarung', review: 'Beurteilung' }, labels: { draft: 'Entwurf', done: 'abgeschlossen', pdf: 'Als PDF hochgeladen; der Inhalt ist für den Assistenten nicht lesbar.', none: 'Es gibt keine Unterlagen.', cut: 'Ältere Unterlagen passen nicht mehr in die Anfrage und fehlen hier.', selfAchievement: 'Eigene Einschätzung', result: 'Ergebnis (GPS)' }, fields: { strengths1: 'Fachliche Stärken', strengths2: 'Persönliche Stärken', development1: 'Entwicklungsfeld 1', development2: 'Entwicklungsfeld 2' } },
+    chat: { placeholder: 'Nachricht schreiben …', you: 'Du', history: 'Bisheriger Verlauf', log: 'Verlauf', hide: 'Ausblenden', show: 'KI-Assistent einblenden', fresh: 'Neues Gespräch', move: 'Fenster verschieben (Pfeiltasten)' },
+    title: 'KI-Assistent', lead: 'Fragen zum Verfahren. Es wird nichts gespeichert.', leadForm: 'Fragen zum Verfahren oder zu diesem Bogen. Es wird nichts gespeichert.', tabs: { label: 'Bereich', ask: 'Fragen', coach: 'Gesprächsleitfaden' },
+    note: 'KI-Vorschlag, bitte prüfen. Die Bewertung triffst du.',
+    privacy: 'Namen werden vor dem Senden durch Platzhalter ersetzt. Gehaltsdaten gehen nie mit. Schreib nichts zu Gesundheit oder Privatleben hinein.',
+    truncated: 'Die Antwort wurde gekürzt.', close: 'Schließen',
+    write: { button: 'Formulierung verbessern', busy: 'KI formuliert …', title: 'KI-Vorschlag', apply: 'Übernehmen', discard: 'Verwerfen', applied: 'Vorschlag übernommen. Gespeichert wird erst mit „Entwurf speichern“.' },
+    copilot: {
+      button: 'KI-Copilot', title: 'KI-Copilot', lead: 'Fragen zum Verfahren oder zu diesem Bogen. Es wird nichts gespeichert.', label: 'Deine Frage', ask: 'Fragen', busy: 'KI antwortet …', answer: 'Antwort',
+      withForm: 'Stand dieses Bogens mitsenden',
+      examples: ['Woran erkenne ich Stufe 3?', 'Was macht ein Ziel SMART?', 'Wie formuliere ich Kritik als Beobachtung?'], examplesForm: ['Wo fehlen in diesem Bogen noch Beispiele?', 'Woran erkenne ich Stufe 3?', 'Wie formuliere ich Kritik als Beobachtung?'],
+      smart: 'SMART prüfen', smartFor: (n: number) => `Ziel ${n} mit KI auf SMART prüfen`, smartTitle: (n: number) => `SMART-Prüfung Ziel ${n}`, smartQ: 'Prüfe dieses Ziel auf SMART und stelle je Lücke eine Rückfrage.', goal: 'Ziel', target: 'Zielwert oder Messgröße', weight: 'Gewicht',
+    },
+    coach: {
+      button: 'Gespräch vorbereiten', title: 'Gesprächsleitfaden', lead: 'Aus deinem Entwurf entsteht ein Leitfaden für das Entwicklungsgespräch. Es wird nichts gespeichert.',
+      start: 'Leitfaden erstellen', again: 'Neu erstellen', busy: 'Die KI erstellt den Leitfaden. Das dauert bis zu einer Minute.', copy: 'Kopieren', copied: 'Leitfaden kopiert.',
+      empty: 'Im Bogen steht noch zu wenig. Trag zuerst Stärken, Kommentare zu Zielen oder Kompetenzen ein.',
+      parts: { person: 'Person', position: 'Position', year: 'Jahr', goals: 'Ziele', achievement: 'Erreichung', comps: 'Kompetenzen', level: 'Stufe', comment: 'Kommentar', strengths: 'Stärken', measures: 'Entwicklungsmaßnahmen', career: 'Karriere', wishes: 'Wünsche für das nächste Jahr', self: 'Aus der Selbstreflexion' },
+    },
+    errors: { limit: 'Tageslimit erreicht. Morgen geht es weiter.', tooLong: 'Der Text ist zu lang für die KI. Kürze ihn oder teile ihn auf.', refused: 'Dazu kann die KI nichts vorschlagen. Bitte selbst formulieren.', notReady: 'Die KI ist gerade nicht verfügbar.', notAllowed: 'Die KI ist für dein Konto nicht freigeschaltet.', failed: 'Die KI hat nicht geantwortet. Bitte versuch es noch einmal.' },
+  },
   common: { notices: 'Meldungen', readOnly: { tag: 'Leseprobe', banner: 'Leseprobe mit echten Daten: Du kannst alles ansehen. Gespeichert, gelöscht oder verschickt wird nichts.', blocked: 'Leseprobe: Diese Aktion ist gesperrt. Es wurde nichts gespeichert.' }, offline: { title: 'Keine Internetverbindung.', text: 'Lass dieses Fenster offen und speichere erst wieder, wenn dieser Hinweis verschwunden ist. Deine Eingaben bleiben bis dahin stehen.' }, loading: 'Lädt …', back: 'Zurück', open: 'Öffnen', oldApp: 'Zur bisherigen App' },
 }
 

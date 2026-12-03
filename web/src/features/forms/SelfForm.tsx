@@ -26,6 +26,7 @@ import { Icon } from '@/ui/components/Icon'
 import { PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { useUiStore } from '@/state/uiStore'
+import { KiProvider } from '@/features/ki/Ki'
 import { Confirm, Field, FormNotice, GoalsEditor, LevelPicker, Section, StatusChip, useDirtyGuard, StepFlow } from './parts'
 
 // Selbstreflexion in „Mein Bereich“. Speichert in derselben Form wie die bisherige App (src/domain/selfDoc.ts).
@@ -329,12 +330,15 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
         </aside>
       </div>
 
-      <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t border-line bg-white/95 px-4 py-3 backdrop-blur md:-mx-8 md:px-8" data-testid="form-bar">
+      <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t border-line bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur md:-mx-8 md:px-8" data-testid="form-bar">
         <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-end gap-2">
-          <span className="mr-auto text-sm text-ink-60" data-testid="self-state">{dirty ? f.unsaved : autoAt ? sf.autosaved(autoAt) : ''}</span>
+          <div className="mr-auto flex items-center gap-3 max-sm:w-full max-sm:justify-between">
+            <span className="text-sm text-ink-60" data-testid="self-state">{dirty ? f.unsaved : autoAt ? sf.autosaved(autoAt) : ''}</span>
+            <span className="text-sm text-ink-60 lg:hidden" aria-hidden>GPS <span className="font-semibold tnum text-nw-blue"><FlowNumber value={scores.gps} /></span></span>
+          </div>
           {!guest && <Button variant="ghost" disabled={saving} onClick={() => (dirty ? setAsk('leave') : router.push('/ich'))}>{f.close}</Button>}
-          {!submitted && <Button onClick={saveDraft} loading={saving} disabled={saving}>{f.saveDraft}</Button>}
-          <Button variant="primary" onClick={trySubmit} disabled={saving}>{submitted ? sf.resubmit : sf.submit}</Button>
+          {!submitted && <Button className="max-sm:flex-1" onClick={saveDraft} loading={saving} disabled={saving}>{f.saveDraft}</Button>}
+          <Button className="max-sm:flex-1" variant="primary" onClick={trySubmit} disabled={saving}>{submitted ? sf.resubmit : sf.submit}</Button>
         </div>
       </div>
 
@@ -375,5 +379,5 @@ export function SelfFormScreen() {
   // Ohne geladenen Stand wird nichts angeboten: Ein Speichern würde sonst eine zweite Unterlage anlegen
   if (mine?.error) return <FormNotice kind="error" />
   if (!user || !mine?.ctx) return <div aria-busy="true" className="space-y-3"><Skeleton className="h-10 w-1/2" /><Skeleton className="h-40 w-full" /><Skeleton className="h-64 w-full" /></div>
-  return <SelfReflectionForm key={mine.stamp} ctx={mine.ctx} user={user} />
+  return <KiProvider names={[String(mine.ctx.member?.name || ''), user.displayName, mine.ctx.managerName]}><SelfReflectionForm key={mine.stamp} ctx={mine.ctx} user={user} /></KiProvider>
 }

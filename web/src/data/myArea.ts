@@ -25,7 +25,7 @@ export interface MyAreaData {
 
 const SELF_TYPES = ['self', 'self_assessment', 'self-reflection', 'self_assessment_standalone', 'self_pdf']
 
-async function load(user: User): Promise<Omit<MyAreaData, 'status'>> {
+export async function loadMyArea(user: User): Promise<Omit<MyAreaData, 'status'>> {
   const { db } = firebase()
   const get = async (name: string, ...parts: QueryConstraint[]) =>
     (await getDocsFromServer(query(collection(db, name), ...parts))).docs.map((d) => ({ ...d.data(), id: d.id }) as AppraisalDoc)
@@ -64,7 +64,7 @@ export function useMyArea(user: User | null | undefined): MyAreaData {
   useEffect(() => {
     if (!user) return
     let alive = true
-    load(user).then((data) => { if (alive) setState({ uid: user.uid, data, error: false }) })
+    loadMyArea(user).then((data) => { if (alive) setState({ uid: user.uid, data, error: false }) })
       .catch(() => { if (alive) setState({ uid: user.uid, data: null, error: true }) })
     return () => { alive = false }
   }, [user])

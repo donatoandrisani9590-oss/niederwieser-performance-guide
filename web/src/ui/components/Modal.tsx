@@ -133,7 +133,7 @@ export function Modal({
     // pointer-events allein ließe Enter auf fokussierten Knöpfen durch.
     <div
       inert={closing || undefined}
-      className={`fixed inset-0 z-40 grid place-items-center bg-ink/30 p-4 ${closing ? 'animate-fade-out' : 'animate-fade-in'}`}
+      className={`fixed inset-0 z-40 grid place-items-end bg-ink/30 sm:place-items-center sm:p-4 ${closing ? 'animate-fade-out' : 'animate-fade-in'}`}
       onPointerDown={(e) => {
         downOnBackdrop.current = e.target === e.currentTarget
       }}
@@ -149,10 +149,11 @@ export function Modal({
         aria-label={title}
         tabIndex={-1}
         onKeyDown={onPanelKeyDown}
-        className={`max-h-[90vh] w-full ${closing ? 'animate-pop-out' : 'animate-pop-in'} overflow-auto rounded-xl bg-white p-5 shadow-float outline-none ${
+        className={`max-h-[90dvh] w-full ${closing ? 'animate-pop-out' : 'animate-pop-in'} overflow-auto overscroll-contain rounded-xl bg-white p-5 shadow-float outline-none max-sm:rounded-b-none max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))] ${
           size === 'lg' ? 'max-w-2xl' : 'max-w-md'
         }`}
       >
+        <div aria-hidden className="mx-auto -mt-2 mb-3 h-1 w-9 rounded-full bg-line sm:hidden" />
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
             <h3 className="text-md font-semibold text-nw-blue">{title}</h3>
@@ -165,7 +166,7 @@ export function Modal({
             onClick={requestClose}
             aria-label={t.ux.close}
             title={t.ux.close}
-            className="-mr-1.5 -mt-1 grid h-7 w-7 shrink-0 place-items-center rounded-md text-ink-60 transition-[color,background-color,transform] duration-150 hover:scale-[1.02] hover:bg-nw-blue-06 hover:text-ink active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100"
+            className="-mr-1.5 -mt-1 grid h-7 w-7 shrink-0 max-sm:h-11 max-sm:w-11 place-items-center rounded-md text-ink-60 transition-[color,background-color,transform] duration-150 hover:scale-[1.02] hover:bg-nw-blue-06 hover:text-ink active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100"
           >
             <Icon name="x" size={16} />
           </button>
@@ -204,10 +205,10 @@ export function DialogButtons({
   return (
     <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
       {extra && <div className="mr-auto">{extra}</div>}
-      <Button variant="ghost" onClick={onCancel}>
+      <Button className="max-sm:flex-1" variant="ghost" onClick={onCancel}>
         {cancelLabel ?? t.common.cancel}
       </Button>
-      <Button variant={danger ? 'danger-primary' : 'primary'} onClick={onOk} disabled={okDisabled}>
+      <Button className="max-sm:flex-1" variant={danger ? 'danger-primary' : 'primary'} onClick={onOk} disabled={okDisabled}>
         {okLabel}
       </Button>
     </div>

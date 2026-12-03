@@ -1,0 +1,396 @@
+'use client'
+// KI-Assistent: ein ruhiger Einstieg je Ort statt vieler Knöpfe.
+//  - Textfeld: kleines Symbol oben rechts am Feld, sichtbar erst beim Hineinklicken oder Überfahren.
+//  - Ziel: kleines Symbol neben dem Papierkorb (SMART-Prüfung).
+//  - Bogen und überall sonst: ein Chat-Fenster „KI-Assistent“ (Fragen; in der Beurteilung zusätzlich der
+//    Gesprächsleitfaden). Es sperrt die Seite nicht, lässt sich verschieben und ein- und ausblenden.
+// Die KI speichert nichts und setzt nichts. Jede Übernahme ist ein eigener Klick; der Vorschlag steht getrennt vom
+// eigenen Text. Sichtbar nur, wenn der Server dieses Konto zulässt (Schalter, Pilotliste).
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
+import { create } from 'zustand'
+import { formTexts } from '@/content/formTexts'
+import { askKi, KI_MAX, useKiAllowed, type KiAnswer, type KiMode } from '@/data/ki'
+import { kiRecords } from '@/data/kiRecords'
+import { recordNames, recordsText, type KiTextLabels } from '@/domain/kiText'
+import { useAuth } from '@/features/auth/auth'
+import { useLang, useTexts } from '@/i18n'
+import type { Texts } from '@/i18n/de'
+import { Button } from '@/ui/components/Button'
+import { Toggle } from '@/ui/components/Field'
+import { Icon } from '@/ui/components/Icon'
+import { Segmented } from '@/ui/components/Tabs'
+import { useUiStore } from '@/state/uiStore'
+
+type Tab = 'ask' | 'coach'
+type FormHooks = { context: () => string; coach: (() => string) | null; memberId: string }
+type Msg = { who: 'me' | 'ki'; text: string; truncated?: boolean; error?: boolean }
+/** Zustand des Fensters. Der geöffnete Bogen meldet sich hier an (Stand als Text, Namen zum Ersetzen). */
+const usePanel = create<{ open: boolean; used: boolean; tab: Tab; form: FormHooks | null; names: string[]; msgs: Msg[]; show: (tab?: Tab) => void; hide: () => void; setForm: (form: FormHooks | null) => void; setNames: (names: string[]) => void; add: (msg: Msg) => void; clear: () => void }>((set) => ({
+  open: false, used: false, tab: 'ask', form: null, names: [], msgs: [],
+  show: (tab = 'ask') => set({ open: true, used: true, tab }), hide: () => set({ open: false }),
+  setForm: (form) => set({ form }), setNames: (names) => set({ names }),
+  add: (msg) => set((s) => ({ msgs: [...s.msgs, msg] })), clear: () => set({ msgs: [] }),
+}))
+
+const Ctx = createContext<{ on: boolean; copilot: boolean; names: string[] }>({ on: false, copilot: false, names: [] })
+
+/** Umschließt einen Bogen. names: Namen aus dem Bogen, die der Server vor dem Aufruf durch Platzhalter ersetzt. */
+export function KiProvider({ names, copilot = false, off = false, children }: { names: (string | undefined | null)[]; copilot?: boolean; off?: boolean; children: ReactNode }) {
+  const { user } = useAuth()
+  const on = useKiAllowed(off ? undefined : user?.uid)
+  const key = names.map((n) => String(n || '').trim()).filter((n) => n.length >= 3).slice(0, 10).join('\n')
+  const value = useMemo(() => ({ on, copilot: on && copilot, names: key ? key.split('\n') : [] }), [on, copilot, key])
+  const setNames = usePanel((s) => s.setNames)
+  useEffect(() => { setNames(key ? key.split('\n') : []); return () => setNames([]) }, [key, setNames])
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+}
+
+/** Der Bogen meldet seinen Stand an: Das Fenster kann ihn mitsenden und (mit withCoach) den Gesprächsleitfaden anbieten. */
+export function useKiForm(build: () => string, withCoach = false, memberId = '') {
+  const { copilot } = useContext(Ctx)
+  const latest = useRef(build)
+  useEffect(() => { latest.current = build })
+  const setForm = usePanel((s) => s.setForm)
+  useEffect(() => {
+    if (!copilot) return
+    setForm({ context: () => latest.current(), coach: withCoach ? () => latest.current() : null, memberId })
+    return () => setForm(null)
+  }, [copilot, withCoach, memberId, setForm])
+}
+
+const errorText = (code: string, t: Texts['ki']['errors']) =>
+  code === 'nw/ki-limit' ? t.limit : code === 'nw/ki-too-long' ? t.tooLong : code === 'nw/ki-refused' ? t.refused
+    : code === 'nw/ki-not-ready' ? t.notReady : code === 'nw/ki-not-in-pilot' || code === 'nw/ki-not-allowed' || code === 'nw/not-found' ? t.notAllowed : t.failed
+
+function useAsk(mode: KiMode) {
+  const t = useTexts().ki
+  const lang = useLang()
+  const inForm = useContext(Ctx).names
+  const [busy, setBusy] = useState(false)
+  const [answer, setAnswer] = useState<KiAnswer | null>(null)
+  const [error, setError] = useState('')
+  async function run(text: string, context = '') {
+    if (busy) return
+    if (text.length + context.length > KI_MAX[mode]) { setError(t.errors.tooLong); return }
+    setBusy(true); setError(''); setAnswer(null)
+    const names = inForm.length > 0 ? inForm : usePanel.getState().names
+    try { setAnswer(await askKi({ mode, text, context, names, lang })) } catch (err) { setError(errorText(String((err as { code?: string }).code || ''), t.errors)) } finally { setBusy(false) }
+  }
+  return { busy, answer, error, run, reset: () => { setAnswer(null); setError('') } }
+}
+
+/** Antwort der KI als Text: Überschriften und Aufzählungen schlicht gesetzt, nie als HTML ausgeführt. */
+function KiText({ text }: { text: string }) {
+  return (
+    <div className="space-y-1.5 text-sm text-ink" data-testid="ki-text">
+      {text.split('\n').map((raw, i) => {
+        const line = raw.trim()
+        if (!line) return null
+        const head = /^#{1,6}\s+(.*)$/.exec(line) || /^\*\*(.+?)\*\*:?$/.exec(line)
+        if (head) return <h3 key={i} className="pt-2 text-sm font-semibold text-nw-blue first:pt-0">{head[1].replace(/\*\*/g, '')}</h3>
+        const bullet = /^(?:[-*•]|\d+[.)])\s+(.*)$/.exec(line)
+        const body = (bullet ? bullet[1] : line).replace(/\*\*/g, '')
+        return bullet ? <p key={i} className="flex gap-2"><span aria-hidden className="text-ink-60">•</span><span className="min-w-0">{body}</span></p> : <p key={i}>{body}</p>
+      })}
+    </div>
+  )
+}
+
+function Note({ truncated }: { truncated?: boolean }) {
+  const t = useTexts().ki
+  return <p className="mt-2 flex items-start gap-1.5 text-xs text-ink-60" data-testid="ki-note"><Icon name="sparkles" size={12} className="mt-0.5 shrink-0" /><span>{truncated ? `${t.truncated} ` : ''}{t.note}</span></p>
+}
+const Failure = ({ text }: { text: string }) => (text ? <p role="alert" data-testid="ki-error" className="mt-1.5 text-xs text-danger">{text}</p> : null)
+const Card = ({ label, testid, children }: { label: string; testid: string; children: ReactNode }) => (
+  <div role="region" aria-label={label} data-testid={testid} className="animate-fade-in mt-2 rounded-lg border border-nw-blue-25 bg-nw-blue-06 p-3">
+    <div className="eyebrow mb-1">{label}</div>
+    {children}
+  </div>
+)
+
+/** Kleines Symbol am Rand eines Feldes oder einer Zeile. Ruhig: erscheint erst mit Fokus oder Zeiger im Feld. */
+function Spark({ label, busy, quiet, onClick, className, testid }: { label: string; busy: boolean; quiet?: boolean; onClick: () => void; className: string; testid: string }) {
+  return (
+    <button type="button" aria-label={label} title={label} aria-busy={busy || undefined} disabled={busy} onClick={onClick} data-testid={testid}
+      className={`no-print absolute grid h-6 w-6 place-items-center rounded-md text-nw-blue transition-[opacity,background-color] duration-150 hover:bg-nw-blue-06 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-nw-blue disabled:cursor-wait ${busy || !quiet ? 'opacity-100' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'} ${className}`}>
+      <Icon name="sparkles" size={14} className={busy ? 'animate-pulse motion-reduce:animate-none' : undefined} />
+    </button>
+  )
+}
+
+/**
+ * Schreibhilfe an einem Textfeld. Das Symbol sitzt oben rechts am Feld (die Hülle des Feldes braucht „group relative“)
+ * und erscheint erst, wenn etwas im Feld steht, das sich überarbeiten lässt. Der Vorschlag steht unter dem Feld.
+ */
+export function KiWrite({ value, onApply }: { value: string; onApply: (text: string) => void }) {
+  const t = useTexts().ki
+  const { on } = useContext(Ctx)
+  const { busy, answer, error, run, reset } = useAsk('write')
+  if (!on) return null
+  return (
+    <>
+      {value.trim().length >= 20 && !answer && <Spark quiet testid="ki-write" label={busy ? t.write.busy : t.write.button} busy={busy} onClick={() => run(value)} className="-top-1 right-0" />}
+      <Failure text={error} />
+      {answer && (
+        <Card label={t.write.title} testid="ki-suggestion">
+          <p className="whitespace-pre-wrap text-sm text-ink" data-testid="ki-suggestion-text">{answer.text}</p>
+          <Note truncated={answer.truncated} />
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button size="sm" variant="primary" onClick={() => { onApply(answer.text); reset(); useUiStore.getState().showToast(t.write.applied, 'success') }}>{t.write.apply}</Button>
+            <Button size="sm" variant="ghost" onClick={reset}>{t.write.discard}</Button>
+          </div>
+        </Card>
+      )}
+    </>
+  )
+}
+
+/** SMART-Prüfung eines Ziels: Symbol neben dem Papierkorb der Ziel-Zeile (die Zeile braucht „relative“), Rückfragen darunter. */
+export function KiSmart({ n, goal }: { n: number; goal: { name?: unknown; target?: unknown; weight?: unknown } }) {
+  const t = useTexts().ki
+  const { copilot } = useContext(Ctx)
+  const { busy, answer, error, run, reset } = useAsk('copilot')
+  const name = String(goal.name || '').trim(), target = String(goal.target || '').trim()
+  if (!copilot || !name) return null
+  return (
+    <div data-testid={`ki-smart-${n - 1}`}>
+      {!answer && <Spark testid="ki-smart" label={busy ? t.copilot.busy : t.copilot.smartFor(n)} busy={busy} className="right-12 top-3.5"
+        onClick={() => run(`${t.copilot.smartQ}\n\n${t.copilot.goal}: ${name}\n${t.copilot.target}: ${target || '-'}\n${t.copilot.weight}: ${String(goal.weight ?? '') || '-'} %`)} />}
+      <Failure text={error} />
+      {answer && (
+        <Card label={t.copilot.smartTitle(n)} testid="ki-smart-answer">
+          <KiText text={answer.text} />
+          <Note truncated={answer.truncated} />
+          <div className="mt-2"><Button size="sm" variant="ghost" onClick={reset}>{t.close}</Button></div>
+        </Card>
+      )}
+    </div>
+  )
+}
+
+/** Der eine Knopf im Kopf eines Bogens. */
+export function KiOpen() {
+  const t = useTexts().ki
+  const { copilot } = useContext(Ctx)
+  const { open, show, hide } = usePanel()
+  if (!copilot) return null
+  return <Button size="sm" icon="sparkles" className="no-print" aria-expanded={open} onClick={() => (open ? hide() : show('ask'))} data-testid="ki-open">{t.title}</Button>
+}
+
+/** Eintrag in der Seitenleiste: derselbe Assistent von jeder Seite aus. */
+export function KiNavEntry({ onOpen }: { onOpen?: () => void }) {
+  const t = useTexts().ki
+  const { user } = useAuth()
+  const on = useKiAllowed(user?.uid)
+  const show = usePanel((s) => s.show)
+  if (!on) return null
+  return (
+    <button type="button" data-testid="ki-nav" onClick={() => { onOpen?.(); show('ask') }}
+      className="mt-2 flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-ink-60 transition-colors duration-150 hover:bg-nw-blue-06 hover:text-nw-blue">
+      <Icon name="sparkles" size={16} className="shrink-0" />{t.title}
+    </button>
+  )
+}
+
+/** Der Chat: Verlauf oben, Eingabe unten. Der Verlauf lebt nur im Browser, bis das Gespräch geleert oder die Seite neu geladen wird. */
+function AskTab({ form, role }: { form: FormHooks | null; role: string }) {
+  const all = useTexts()
+  const t = all.ki
+  const lang = useLang()
+  const { user } = useAuth()
+  const id = useId()
+  const [question, setQuestion] = useState('')
+  const [withForm, setWithForm] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const msgs = usePanel((s) => s.msgs)
+  const end = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [msgs.length, busy])
+  async function ask(q: string) {
+    const text = q.trim()
+    if (!text || busy) return
+    const { add, names } = usePanel.getState()
+    add({ who: 'me', text }); setQuestion(''); setBusy(true); input.current?.focus({ preventScroll: true })
+    // Die KI merkt sich nichts: Der bisherige Verlauf geht als Kontext mit, damit Nachfragen verstanden werden.
+    const history = msgs.filter((m) => !m.error).slice(-6).map((m) => `${m.who === 'me' ? t.chat.you : t.title}: ${m.text}`).join('\n').slice(-3000)
+    const parts = [`${t.records.role}: ${role || '-'}. ${t.records.page}: ${document.title}`, history ? `${t.chat.history}:\n${history}` : '']
+    let extra: string[] = []
+    if (withForm) {
+      if (form) parts.push(`${t.records.form}:\n${form.context().slice(0, 8000)}`)
+      // frühere Unterlagen: nur was diese Person selbst sehen darf (eigene, oder die der Person im geöffneten Bogen)
+      if (user) try {
+        const docs = await kiRecords(user, form?.memberId || undefined)
+        const p = t.coach.parts, f = formTexts(lang), clean = (q: string) => q.replace(/^\d+\.\s*/, '')
+        const labels: KiTextLabels = { ...t.records.labels, kinds: t.records.kinds, year: p.year, goals: p.goals, target: t.copilot.target, weight: t.copilot.weight, achievement: p.achievement, comment: p.comment, comps: p.comps, level: p.level, measures: p.measures, core: all.gps.coreNames, lead: all.gps.leadNames,
+          fields: { ...t.records.fields, careerComment: p.career, wishesNextYear: p.wishes, feedbackQ1: clean(f.feedbackQ1), feedbackQ2: clean(f.feedbackQ2), feedbackQ3: clean(f.feedbackQ3), feedbackQ4: clean(f.feedbackQ4), feedbackQ5: clean(f.feedbackQ5), feedbackQ6: clean(f.feedbackQ6), feedbackQ7: clean(f.feedbackQ7) } }
+        parts.push(`${form?.memberId ? t.records.member : t.records.own}:\n${recordsText(docs, labels)}`)
+        extra = recordNames(docs)
+      } catch { parts.push(t.records.failed) }
+    }
+    const context = parts.filter(Boolean).join('\n\n').slice(0, Math.max(0, KI_MAX.copilot - text.length - 50))
+    const sendNames = [...new Set([...names, ...extra])].slice(0, 10)
+    try { const answer = await askKi({ mode: 'copilot', text, context, names: sendNames, lang }); add({ who: 'ki', text: answer.text, truncated: answer.truncated }) }
+    catch (err) { add({ who: 'ki', error: true, text: errorText(String((err as { code?: string }).code || ''), t.errors) }) }
+    finally { setBusy(false) }
+  }
+  const lastAnswer = msgs.reduce((at, m, i) => (m.who === 'ki' && !m.error ? i : at), -1)
+  return (
+    <div data-testid="ki-copilot" className="flex min-h-0 flex-1 flex-col">
+      <div role="log" aria-live="polite" aria-label={t.chat.log} className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-3 py-3">
+        {msgs.length === 0 && (
+          <div>
+            <p className="text-sm text-ink-60">{form ? t.leadForm : t.lead}</p>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {(form ? t.copilot.examplesForm : t.copilot.examples).map((q) => <button key={q} type="button" disabled={busy} onClick={() => ask(q)} className="rounded-full border border-line bg-white px-2.5 py-1 text-left text-xs text-ink-60 transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue max-sm:min-h-11">{q}</button>)}
+            </div>
+          </div>
+        )}
+        {msgs.map((m, i) => m.who === 'me'
+          ? <p key={i} data-testid="ki-chat-me" className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-lg bg-nw-blue px-3 py-2 text-sm text-white">{m.text}</p>
+          : m.error
+            ? <p key={i} role="alert" data-testid="ki-error" className="mr-8 rounded-lg border border-line bg-white px-3 py-2 text-xs text-danger">{m.text}</p>
+            : <div key={i} data-testid={i === lastAnswer ? 'ki-copilot-answer' : 'ki-chat-answer'} className="animate-fade-in mr-8 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2"><KiText text={m.text} />{(i === lastAnswer || m.truncated) && <Note truncated={m.truncated} />}</div>)}
+        {busy && <p data-testid="ki-chat-busy" className="mr-8 flex w-fit items-center gap-2 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2 text-sm text-ink-60"><Icon name="sparkles" size={14} className="animate-pulse text-nw-blue motion-reduce:animate-none" />{t.copilot.busy}</p>}
+        <div ref={end} />
+      </div>
+      <div className="border-t border-line px-3 pb-3 pt-2">
+        <Toggle className="mb-2" checked={withForm} onChange={setWithForm} label={form ? t.records.toggleForm : t.records.toggle} />
+        <div className="flex items-end gap-2">
+          <label htmlFor={id} className="sr-only">{t.copilot.label}</label>
+          <textarea ref={input} id={id} rows={2} maxLength={1500} value={question} placeholder={t.chat.placeholder} onChange={(e) => setQuestion(e.target.value)} data-ki-input
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); ask(question) } }} className="dlg-input min-w-0 flex-1 resize-none" />
+          <button type="button" aria-label={busy ? t.copilot.busy : t.copilot.ask} title={t.copilot.ask} disabled={busy || !question.trim()} onClick={() => ask(question)} data-testid="ki-chat-send"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-nw-blue text-white transition-[background-color,opacity] duration-150 hover:bg-nw-blue-90 disabled:cursor-not-allowed disabled:opacity-45 max-sm:h-11 max-sm:w-11">
+            <Icon name="send" size={16} />
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function CoachTab({ build }: { build: () => string }) {
+  const t = useTexts().ki
+  const [thin, setThin] = useState(false)
+  const { busy, answer, error, run } = useAsk('coach')
+  const start = () => { const text = build(); if (text.replace(/\s+/g, ' ').length < 200) { setThin(true); return } setThin(false); run(text.slice(0, KI_MAX.coach)) }
+  const copy = async () => { try { await navigator.clipboard.writeText(answer?.text || ''); useUiStore.getState().showToast(t.coach.copied, 'success') } catch { useUiStore.getState().showToast(t.errors.failed, 'error') } }
+  return (
+    <div data-testid="ki-coach" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3">
+      {!answer && <p className="text-sm text-ink">{busy ? t.coach.busy : t.coach.lead}</p>}
+      {thin && <p role="alert" data-testid="ki-coach-thin" className="mt-2 text-sm text-danger">{t.coach.empty}</p>}
+      <Failure text={error} />
+      {answer && <div aria-live="polite"><Card label={t.coach.title} testid="ki-coach-answer"><KiText text={answer.text} /><Note truncated={answer.truncated} /></Card></div>}
+      <div className="mt-4 flex flex-wrap justify-end gap-2">
+        {answer && <Button icon="copy" onClick={copy}>{t.coach.copy}</Button>}
+        <Button variant={answer ? 'secondary' : 'primary'} loading={busy} disabled={busy} onClick={start} data-testid="ki-coach-start">{answer ? t.coach.again : t.coach.start}</Button>
+      </div>
+    </div>
+  )
+}
+
+const POS_KEY = 'nw_web_ki_pos'
+const EDGE = 8
+type Pos = { x: number; y: number }
+const subscribePhone = (cb: () => void) => { const mq = window.matchMedia('(max-width: 639px)'); mq.addEventListener('change', cb); return () => mq.removeEventListener('change', cb) }
+const usePhone = () => useSyncExternalStore(subscribePhone, () => window.matchMedia('(max-width: 639px)').matches, () => false)
+
+/**
+ * Verschieben mit Zeiger (Maus, Stift, Finger) oder Pfeiltasten. Das Fenster bleibt immer ganz im sichtbaren Bereich,
+ * auch wenn das Browserfenster kleiner wird. Der Platz wird im Browser gemerkt (nur die zwei Zahlen).
+ */
+function useDrag(ref: RefObject<HTMLDivElement | null>) {
+  const [pos, setPos] = useState<Pos | null>(() => {
+    try { const p = JSON.parse(window.localStorage.getItem(POS_KEY) || 'null'); return p && Number.isFinite(p.x) && Number.isFinite(p.y) ? { x: Math.max(EDGE, Math.min(p.x, window.innerWidth - 120)), y: Math.max(EDGE, Math.min(p.y, window.innerHeight - 120)) } : null } catch { return null }
+  })
+  const grip = useRef<{ dx: number; dy: number } | null>(null)
+  const clamp = (x: number, y: number): Pos => {
+    const el = ref.current, w = el?.offsetWidth || 380, h = el?.offsetHeight || 520
+    return { x: Math.round(Math.min(Math.max(EDGE, x), Math.max(EDGE, window.innerWidth - w - EDGE))), y: Math.round(Math.min(Math.max(EDGE, y), Math.max(EDGE, window.innerHeight - h - EDGE))) }
+  }
+  const keep = (p: Pos) => { try { window.localStorage.setItem(POS_KEY, JSON.stringify(p)) } catch { /* ohne Speicher gilt der Platz bis zum Neuladen */ } }
+  useEffect(() => {
+    const onResize = () => setPos((p) => { if (!p) return p; const el = ref.current; if (!el || el.offsetWidth === 0) return p; const w = el.offsetWidth, h = el.offsetHeight; return { x: Math.min(Math.max(EDGE, p.x), Math.max(EDGE, window.innerWidth - w - EDGE)), y: Math.min(Math.max(EDGE, p.y), Math.max(EDGE, window.innerHeight - h - EDGE)) } })
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [ref])
+  const handle = {
+    onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => {
+      if (e.button !== 0 || (e.target as Element).closest('button, a, input, textarea')) return
+      const el = ref.current
+      if (!el) return
+      const box = el.getBoundingClientRect()
+      grip.current = { dx: e.clientX - box.left, dy: e.clientY - box.top }
+      e.currentTarget.setPointerCapture(e.pointerId)
+    },
+    onPointerMove: (e: ReactPointerEvent<HTMLDivElement>) => { if (grip.current) setPos(clamp(e.clientX - grip.current.dx, e.clientY - grip.current.dy)) },
+    onPointerUp: () => { if (!grip.current) return; grip.current = null; const b = ref.current?.getBoundingClientRect(); if (b) keep({ x: Math.round(b.left), y: Math.round(b.top) }) },
+    onPointerCancel: () => { grip.current = null },
+  }
+  const onMoveKey = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
+    const step = e.shiftKey ? 64 : 16
+    const d = e.key === 'ArrowLeft' ? [-step, 0] : e.key === 'ArrowRight' ? [step, 0] : e.key === 'ArrowUp' ? [0, -step] : e.key === 'ArrowDown' ? [0, step] : null
+    const el = ref.current
+    if (!d || !el) return
+    e.preventDefault()
+    const box = el.getBoundingClientRect(), next = clamp(box.left + d[0], box.top + d[1])
+    setPos(next); keep(next)
+  }
+  return { pos, handle, onMoveKey }
+}
+
+/**
+ * Das eine Fenster des Assistenten, einmal in der Hülle der App. Ein Chat-Fenster, das die Seite nicht sperrt:
+ * Man füllt den Bogen weiter aus, verschiebt das Fenster an der Kopfzeile dorthin, wo es nicht stört, und blendet es
+ * aus und wieder ein. Der Verlauf bleibt dabei stehen. Am Handy liegt es als Blatt am unteren Rand.
+ */
+export function KiPanel({ role = '' }: { role?: string }) {
+  const { user } = useAuth()
+  const on = useKiAllowed(user?.uid)
+  const used = usePanel((s) => s.used)
+  if (!on || !used) return null
+  return <KiWindow key={user?.uid} role={role} />
+}
+
+function KiWindow({ role }: { role: string }) {
+  const t = useTexts().ki
+  const { open, tab, form, msgs, show, hide, clear } = usePanel()
+  const phone = usePhone()
+  const box = useRef<HTMLDivElement>(null)
+  const { pos, handle, onMoveKey } = useDrag(box)
+  // Ein neues Konto beginnt ohne den Verlauf des vorigen (KiWindow hängt am Konto).
+  useEffect(() => () => usePanel.getState().clear(), [])
+  useEffect(() => { if (open) box.current?.querySelector<HTMLElement>('[data-ki-input]')?.focus({ preventScroll: true }) }, [open])
+  const current: Tab = tab === 'coach' && form?.coach ? 'coach' : 'ask'
+  const iconBtn = 'grid h-7 w-7 shrink-0 place-items-center rounded-md text-ink-60 transition-colors duration-150 hover:bg-nw-blue-06 hover:text-ink max-sm:h-11 max-sm:w-11'
+  return createPortal(
+    <>
+      {!open && msgs.length > 0 && (
+        <button type="button" data-testid="ki-show" data-modal-inert aria-label={t.chat.show} title={t.chat.show} onClick={() => show(tab)}
+          className="no-print animate-fade-in fixed bottom-24 right-4 z-30 grid h-11 w-11 place-items-center rounded-full bg-nw-blue text-white shadow-float transition-colors duration-150 hover:bg-nw-blue-90">
+          <Icon name="sparkles" size={18} />
+        </button>
+      )}
+      <div ref={box} role="dialog" aria-label={t.title} data-testid="ki-window" data-modal-inert
+        onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); hide() } }}
+        style={phone ? undefined : pos ? { left: pos.x, top: pos.y } : { right: 16, bottom: 96 }}
+        className={`no-print fixed z-30 flex-col overflow-hidden border border-line bg-white shadow-float max-sm:inset-x-0 max-sm:bottom-0 max-sm:h-[75dvh] max-sm:rounded-t-xl sm:h-[min(560px,calc(100dvh-1rem))] sm:w-[380px] sm:max-w-[calc(100vw-1rem)] sm:rounded-xl ${open ? 'animate-fade-in flex' : 'hidden'}`}>
+        <div {...(phone ? {} : handle)} data-testid="ki-drag" className="flex touch-none select-none items-center gap-1 border-b border-line py-1.5 pl-3 pr-1.5 sm:cursor-grab sm:active:cursor-grabbing">
+          <Icon name="sparkles" size={16} className="shrink-0 text-nw-blue" />
+          <h3 className="min-w-0 flex-1 truncate pl-1 text-md font-semibold text-nw-blue">{t.title}</h3>
+          <button type="button" aria-label={t.chat.move} title={t.chat.move} onKeyDown={onMoveKey} data-testid="ki-move" className={`${iconBtn} max-sm:hidden sm:cursor-grab`}><Icon name="chevrons-up-down" size={16} /></button>
+          {msgs.length > 0 && <button type="button" aria-label={t.chat.fresh} title={t.chat.fresh} onClick={() => { clear(); box.current?.querySelector<HTMLElement>('[data-ki-input]')?.focus({ preventScroll: true }) }} data-testid="ki-fresh" className={iconBtn}><Icon name="undo" size={16} /></button>}
+          <button type="button" aria-label={t.chat.hide} title={t.chat.hide} onClick={hide} data-testid="ki-hide" className={iconBtn}><Icon name="minus" size={16} /></button>
+        </div>
+        {form?.coach && <div className="border-b border-line px-3 py-2"><Segmented size="sm" ariaLabel={t.tabs.label} value={current} onChange={(v) => show(v)} options={[{ value: 'ask', label: t.tabs.ask }, { value: 'coach', label: t.tabs.coach }]} /></div>}
+        {/* beide Bereiche bleiben erhalten: Ein Wechsel oder das Ausblenden verwirft keine Antwort */}
+        <div className={current === 'ask' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}><AskTab form={form} role={role} /></div>
+        {form?.coach && <div className={current === 'coach' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}><CoachTab build={form.coach} /></div>}
+        {/* der Hinweis zum Datenschutz steht immer da, nicht nur beim ersten Öffnen */}
+        <p data-testid="ki-privacy" className="border-t border-line px-3 py-2 text-xs text-ink-60 max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))]">{t.privacy}</p>
+      </div>
+    </>,
+    document.body,
+  )
+}

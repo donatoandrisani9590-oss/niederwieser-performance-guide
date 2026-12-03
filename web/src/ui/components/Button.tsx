@@ -68,7 +68,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       aria-disabled={loading || undefined}
       disabled={disabled}
       onClick={loading ? (e) => e.preventDefault() : onClick}
-      className={`inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap border font-medium leading-none transition-[color,background-color,border-color,opacity,transform] duration-150 hover:scale-[1.02] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100 disabled:active:scale-100 ${loading ? 'pointer-events-none opacity-70' : ''} ${VARIANT[variant]} ${SIZE[size]} ${iconOnly ? ICON_ONLY[size] : ''} ${className ?? ''}`}
+      className={`inline-flex shrink-0 select-none max-sm:min-h-11 items-center justify-center whitespace-nowrap border font-medium leading-none transition-[color,background-color,border-color,opacity,transform] duration-150 hover:scale-[1.02] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100 disabled:active:scale-100 ${loading ? 'pointer-events-none opacity-70' : ''} ${VARIANT[variant]} ${SIZE[size]} ${iconOnly ? `${ICON_ONLY[size]} max-sm:min-w-11` : ''} ${className ?? ''}`}
       {...attrs}
     >
       {loading ? spinner : icon && <Icon name={icon} size={ICON_PX[size]} />}

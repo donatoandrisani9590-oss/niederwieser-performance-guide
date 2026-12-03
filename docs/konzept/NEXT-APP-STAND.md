@@ -304,3 +304,44 @@ In „Mein Bereich“ steht der Abschnitt „Mein Konto“.
 - Ein Schalter „Vorjahr einblenden“ blendet alles aus. Er erscheint nur, wenn es eine Vorjahres-Unterlage gibt.
 - Gilt für Mitarbeiter mit Konto, über den Einladungs-Link und für Konten ohne Mitarbeiter-Eintrag.
 - Nur Anzeige. Kein neues Feld, keine neue Sammlung, nichts wird übernommen oder geschrieben.
+
+## KI-Assistent, Phase 1 (03.12.2026, freigegeben am 02.12.2026: „3 ja zustimmung“)
+
+- **Ausgeschaltet.** Server-Route `/api/ki` (nur Server, keine Knöpfe in der Oberfläche). Ohne `NW_KI=on` bei
+  Vercel antwortet sie wie eine Adresse, die es nicht gibt. Konzept und Stand: `docs/konzept/KI-ASSISTENT.md`.
+- **Neue Abhängigkeit der neuen App:** `@anthropic-ai/sdk` (nur Server-Code).
+- **Neue Sammlung:** `aiUsage/<uid>_<JJJJ-MM-TT>` mit `uid`, `date`, `write`, `copilot`, `coach` (Zahlen),
+  `updatedAt`. Geschrieben wird nur vom Server mit dem Dienst-Schlüssel, und erst, wenn die KI eingeschaltet ist.
+  Browser haben keinen Zugriff (keine Regel = gesperrt). Bestehende und historische Daten bleiben unberührt.
+- Neue Umgebungsvariablen (alle noch nicht gesetzt): `NW_KI`, `NW_KI_PILOT`, `ANTHROPIC_API_KEY`.
+
+## KI-Assistent, Phase 2 bis 4 (03.12.2026, freigegeben am 03.12.2026: „komplett bauen“)
+
+- **Ausgeschaltet.** Schreibhilfe als Symbol an den Textfeldern, SMART-Prüfung je Ziel, ein Fenster „KI-Assistent“
+  (Fragen, in der Beurteilung zusätzlich Gesprächsleitfaden) über einen Knopf im Bogenkopf und einen Eintrag in
+  der Seitenleiste. Sichtbar nur mit `NEXT_PUBLIC_NW_KI=on` und nur für Konten, die der Server zulässt (Schalter `NW_KI`,
+  Pilotliste `NW_KI_PILOT`, Schlüssel hinterlegt). Einschalt-Anleitung: `docs/konzept/KI-ASSISTENT.md`.
+- **Kein neues Feld, keine neue Sammlung** gegenüber Phase 1. Geschrieben wird weiter nur der Tageszähler
+  `aiUsage/<uid>_<JJJJ-MM-TT>` durch den Server. Die KI speichert keinen Vorschlag und ändert keine Unterlage;
+  übernommen wird nur per Klick in das Feld, gespeichert erst mit „Entwurf speichern“ wie jede andere Eingabe.
+- Neue Route-Methode `GET /api/ki` (Auskunft für die Oberfläche; gibt weder Pilotliste noch Modell preis).
+- Neuer Browser-Schlüssel nur im Teststand: `nw_web_ki` in sessionStorage (schaltet die Knöpfe für Tests ein; mit
+  echten Daten ohne Wirkung). Neue Umgebungsvariable: `NEXT_PUBLIC_NW_KI`. Im Test zusätzlich `ANTHROPIC_BASE_URL`
+  auf den nachgebildeten Server (`tests/web/ki-mock.mjs`).
+
+## KI-Assistent als Chat mit Handbuch und Unterlagen (03.12.2026, Auftrag des Auftraggebers vom 03.12.2026)
+
+- **Chat-Fenster.** Der Assistent ist ein Fenster, das die Seite nicht sperrt: verschieben an der Kopfzeile (Zeiger
+  oder Pfeiltasten), aus- und einblenden, Verlauf bleibt bis „Neues Gespräch“ oder Neuladen. Am Handy ein Blatt am
+  unteren Rand. Der Hinweis zum Datenschutz steht dauerhaft im Fenster.
+- **Handbuch.** Der Server gibt dem Assistenten bei Fragen ein Handbuch mit, das aus den Texten der App entsteht
+  (`web/src/server/kiWissen.ts`): Ablauf im Jahr, Stufen, GPS, Glossar, Rollen, jede Seite mit ihren Rundgängen, alle
+  Kompetenzen mit Verhaltensankern. Keine Daten von Personen.
+- **Frühere Unterlagen.** Mit der Frage gehen die Unterlagen mit, die die fragende Person selbst sehen darf: ohne
+  geöffneten Bogen die eigenen (dieselben Abfragen wie „Mein Bereich“), im Bogen die der Person des Bogens (eine
+  Selbstreflexion im Entwurf bleibt verborgen). Abschaltbar je Frage. Es geht nur der fachliche Inhalt hinaus: keine
+  Kennungen, keine Adressen, kein Bonus, kein Gehalt; Namen ersetzt der Server (`web/src/domain/kiText.ts`).
+- **Datenmodell:** keine Ergänzung in der Datenbank, es wird nur gelesen. Neu im Browser: der Schlüssel
+  `nw_web_ki_pos` (Platz des Fensters, zwei Zahlen). Schnittstelle `/api/ki` unverändert; die Grenze für Fragen liegt
+  jetzt bei 60 000 Zeichen, das Modell für Fragen ist `claude-sonnet-5-5`.
+- **Offen:** Eine echte Antwort der KI ist nur im Test mit Nachbildung geprüft, nicht gegen Anthropic.

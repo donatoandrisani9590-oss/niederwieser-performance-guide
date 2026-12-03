@@ -547,5 +547,27 @@ export const en: Texts = {
     level1: (name: string, gps: string) => `${name}: GPS ${gps}, but level 1 at least once. Development need?`,
     emptyTitle: 'No review with a result yet', emptyHint: 'As soon as a review is saved, it appears here.', toTeam: 'Go to team',
   },
+  ki: {
+    records: { toggle: 'Send my documents along', toggleForm: 'Send this form and earlier documents along', role: 'Role', page: 'Page', form: 'Current state of the open form', own: 'My documents from all years', member: 'Documents of the person in the open form, all years', failed: 'The earlier documents could not be loaded.', kinds: { self: 'Self-reflection', goals: 'Goal agreement', review: 'Appraisal' }, labels: { draft: 'draft', done: 'completed', pdf: 'Uploaded as PDF; the assistant cannot read the content.', none: 'There are no documents.', cut: 'Older documents no longer fit into the request and are missing here.', selfAchievement: 'Own assessment', result: 'Result (GPS)' }, fields: { strengths1: 'Professional strengths', strengths2: 'Personal strengths', development1: 'Development area 1', development2: 'Development area 2' } },
+    chat: { placeholder: 'Write a message …', you: 'You', history: 'Conversation so far', log: 'Conversation', hide: 'Hide', show: 'Show AI assistant', fresh: 'New conversation', move: 'Move window (arrow keys)' },
+    title: 'AI assistant', lead: 'Questions about the process. Nothing is saved.', leadForm: 'Questions about the process or this form. Nothing is saved.', tabs: { label: 'Section', ask: 'Questions', coach: 'Conversation guide' },
+    note: 'AI suggestion, please check. The rating is your decision.',
+    privacy: 'Names are replaced by placeholders before sending. Salary data is never sent. Do not write anything about health or private life.',
+    truncated: 'The answer was shortened.', close: 'Close',
+    write: { button: 'Improve wording', busy: 'AI is writing …', title: 'AI suggestion', apply: 'Apply', discard: 'Discard', applied: 'Suggestion applied. It is only saved with “Save draft”.' },
+    copilot: {
+      button: 'AI copilot', title: 'AI copilot', lead: 'Questions about the process or this form. Nothing is saved.', label: 'Your question', ask: 'Ask', busy: 'AI is answering …', answer: 'Answer',
+      withForm: 'Send the current state of this form',
+      examples: ['How do I recognise level 3?', 'What makes a goal SMART?', 'How do I phrase criticism as an observation?'], examplesForm: ['Where are examples still missing in this form?', 'How do I recognise level 3?', 'How do I phrase criticism as an observation?'],
+      smart: 'Check SMART', smartFor: (n: number) => `Check goal ${n} against SMART with AI`, smartTitle: (n: number) => `SMART check goal ${n}`, smartQ: 'Check this goal against SMART and ask one question per gap.', goal: 'Goal', target: 'Target value or measure', weight: 'Weight',
+    },
+    coach: {
+      button: 'Prepare the conversation', title: 'Conversation guide', lead: 'Your draft becomes a guide for the development conversation. Nothing is saved.',
+      start: 'Create guide', again: 'Create again', busy: 'The AI is creating the guide. This can take up to a minute.', copy: 'Copy', copied: 'Guide copied.',
+      empty: 'There is not enough in the form yet. First enter strengths or comments on goals or competencies.',
+      parts: { person: 'Person', position: 'Position', year: 'Year', goals: 'Goals', achievement: 'Achievement', comps: 'Competencies', level: 'Level', comment: 'Comment', strengths: 'Strengths', measures: 'Development measures', career: 'Career', wishes: 'Wishes for next year', self: 'From the self-reflection' },
+    },
+    errors: { limit: 'Daily limit reached. Try again tomorrow.', tooLong: 'The text is too long for the AI. Shorten or split it.', refused: 'The AI cannot suggest anything here. Please write it yourself.', notReady: 'The AI is not available right now.', notAllowed: 'The AI is not enabled for your account.', failed: 'The AI did not answer. Please try again.' },
+  },
   common: { notices: 'Notifications', readOnly: { tag: 'Read-only trial', banner: 'Read-only trial with real data: you can view everything. Nothing is saved, deleted or sent.', blocked: 'Read-only trial: this action is blocked. Nothing was saved.' }, offline: { title: 'No internet connection.', text: 'Keep this window open and save again once this notice has disappeared. Your entries stay in place.' }, loading: 'Loading …', back: 'Back', open: 'Open', oldApp: 'To the current app' },
 }

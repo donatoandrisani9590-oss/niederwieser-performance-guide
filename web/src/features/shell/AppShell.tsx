@@ -19,6 +19,7 @@ import { Skeleton } from '@/ui/components/Layout'
 import { VerifyGate } from '@/features/auth/VerifyGate'
 import { activeEntry, crumbs, entriesFor, pageTitles } from './nav'
 import { TourLayer, TourReplay } from '@/features/tour/Tour'
+import { KiNavEntry, KiPanel } from '@/features/ki/Ki'
 
 // Hülle der App: Seitenleiste (Marke · Navigation · Konto), Wegweiser, Inhalt.
 // Am Handy eine schmale Kopfzeile, das Menü öffnet als Schublade.
@@ -130,6 +131,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="truncate text-xs text-ink-60">{role}</div>
         </div>
       </div>
+      <KiNavEntry onOpen={() => setOpen(false)} />
       <TourReplay pathname={pathname} onStart={() => setOpen(false)} />
       <button type="button" onClick={() => { setOpen(false); if (dirty) setLeaveTo(SIGN_OUT); else signOut() }}
         className="mt-0.5 flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-ink-60 transition-colors duration-150 hover:bg-nw-grey-40/60 hover:text-ink">
@@ -150,9 +152,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       </button>
 
       {/* Handy und Tablet: Kopfzeile */}
-      <header data-tour="head" className="no-print sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-white px-3 lg:hidden">
+      <header data-tour="head" className="no-print sticky top-0 z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2 border-b border-line bg-white px-3 pt-[env(safe-area-inset-top)] lg:hidden">
         <button type="button" onClick={() => setOpen(true)} aria-label={t.nav.open} aria-expanded={open}
-          className="grid h-10 w-10 place-items-center rounded-lg text-ink-60 hover:bg-nw-grey-40/60 hover:text-ink">
+          className="grid h-11 w-11 place-items-center rounded-lg text-ink-60 hover:bg-nw-grey-40/60 hover:text-ink">
           <Icon name="layout-grid" size={18} />
         </button>
         <span className="min-w-0 flex-1 truncate text-sm font-semibold text-nw-blue">{active?.label || t.app.name}</span>
@@ -174,7 +176,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Desktop: Seitenleiste im Fluss */}
       <aside className="no-print sticky top-0 hidden h-screen w-[264px] shrink-0 p-3 pr-0 lg:block">{side}</aside>
 
-      <main id="nw-main" tabIndex={-1} className="min-w-0 flex-1 px-4 pb-16 pt-5 focus:outline-none md:px-8 lg:pt-7">
+      <main id="nw-main" tabIndex={-1} className="min-w-0 flex-1 px-4 pb-[calc(4rem+env(safe-area-inset-bottom))] pt-5 focus:outline-none md:px-8 lg:pt-7">
         <div className="mx-auto w-full max-w-5xl animate-fade-in">
           {trail.length > 1 && (
             <nav aria-label={t.nav.here} data-testid="crumbs" className="no-print mb-3">
@@ -194,6 +196,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </main>
       <TourLayer pathname={pathname} role={roles[0]} />
+      <KiPanel role={role} />
       {leaveTo && (
         <Modal title={t.form.leave.title} onClose={() => setLeaveTo(null)}>
           <p className="text-sm text-ink">{t.form.leave.text}</p>

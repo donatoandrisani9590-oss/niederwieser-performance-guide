@@ -24,7 +24,15 @@ import { KiSmart, KiWrite } from '@/features/ki/Ki'
 // bleiben dabei im Bogen: Es geht nichts verloren, gespeichert und geprüft wird immer der ganze Bogen.
 type FlowMode = 'all' | 'steps'
 const MODE_KEY = 'nw_web_form_mode'
-const readMode = (): FlowMode => { try { return typeof window !== 'undefined' && window.localStorage.getItem(MODE_KEY) === 'steps' ? 'steps' : 'all' } catch { return 'all' } }
+// Am Handy ist „Schritt für Schritt“ die Vorgabe (ein Abschnitt je Bildschirm), solange niemand selbst gewählt hat
+const readMode = (): FlowMode => {
+  try {
+    if (typeof window === 'undefined') return 'all'
+    const kept = window.localStorage.getItem(MODE_KEY)
+    if (kept === 'steps' || kept === 'all') return kept
+    return window.matchMedia('(max-width: 639px)').matches ? 'steps' : 'all'
+  } catch { return 'all' }
+}
 const useFlowMode = create<{ mode: FlowMode; setMode: (mode: FlowMode) => void }>((set) => ({
   mode: readMode(),
   setMode: (mode) => { try { window.localStorage.setItem(MODE_KEY, mode) } catch { /* ohne Speicher gilt die Wahl bis zum Neuladen */ } set({ mode }) },
@@ -169,10 +177,10 @@ export function GoalsEditor({ goals, onChange, withAchievement, bonus = 0, note 
 /** Stufe 1 bis 5 wählen. */
 export function LevelPicker({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
   return (
-    <div role="group" aria-label={label} className="inline-flex items-center gap-1">
+    <div role="group" aria-label={label} className="inline-flex items-center gap-1 max-sm:flex max-sm:w-full max-sm:gap-2">
       {[1, 2, 3, 4, 5].map((n) => (
         <button key={n} type="button" aria-pressed={value === n} aria-label={`${label}: ${n}`} onClick={() => onChange(n)}
-          className={`grid h-9 w-9 place-items-center rounded-full border text-sm font-semibold tnum transition-colors duration-150 ${value === n ? 'border-nw-blue bg-nw-blue text-white' : 'border-line bg-white text-ink-60 hover:border-nw-blue-25 hover:text-nw-blue'}`}>
+          className={`grid h-9 w-9 place-items-center rounded-full border text-sm font-semibold tnum max-sm:h-11 max-sm:w-auto max-sm:flex-1 max-sm:text-base transition-colors duration-150 ${value === n ? 'border-nw-blue bg-nw-blue text-white' : 'border-line bg-white text-ink-60 hover:border-nw-blue-25 hover:text-nw-blue'}`}>
           {n}
         </button>
       ))}
@@ -218,12 +226,12 @@ export function useDirtyGuard(dirty: boolean) {
 export function FormBar({ dirty, saving, onDraft, onComplete, onClose }: { dirty: boolean; saving: boolean; onDraft: () => void; onComplete: () => void; onClose: () => void }) {
   const t = useTexts().form
   return (
-    <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t border-line bg-white/95 px-4 py-3 backdrop-blur md:-mx-8 md:px-8" data-testid="form-bar">
+    <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t border-line bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur md:-mx-8 md:px-8" data-testid="form-bar">
       <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-end gap-2">
         {dirty && <span className="mr-auto text-sm text-ink-60" data-testid="form-dirty">{t.unsaved}</span>}
         <Button variant="ghost" onClick={onClose} disabled={saving}>{t.close}</Button>
-        <Button onClick={onDraft} loading={saving} disabled={saving}>{t.saveDraft}</Button>
-        <Button variant="primary" onClick={onComplete} disabled={saving}>{t.complete}</Button>
+        <Button className="max-sm:flex-1" onClick={onDraft} loading={saving} disabled={saving}>{t.saveDraft}</Button>
+        <Button className="max-sm:flex-1" variant="primary" onClick={onComplete} disabled={saving}>{t.complete}</Button>
       </div>
     </div>
   )

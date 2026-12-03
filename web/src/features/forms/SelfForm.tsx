@@ -330,12 +330,15 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
         </aside>
       </div>
 
-      <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t border-line bg-white/95 px-4 py-3 backdrop-blur md:-mx-8 md:px-8" data-testid="form-bar">
+      <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t border-line bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur md:-mx-8 md:px-8" data-testid="form-bar">
         <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-end gap-2">
-          <span className="mr-auto text-sm text-ink-60" data-testid="self-state">{dirty ? f.unsaved : autoAt ? sf.autosaved(autoAt) : ''}</span>
+          <div className="mr-auto flex items-center gap-3 max-sm:w-full max-sm:justify-between">
+            <span className="text-sm text-ink-60" data-testid="self-state">{dirty ? f.unsaved : autoAt ? sf.autosaved(autoAt) : ''}</span>
+            <span className="text-sm text-ink-60 lg:hidden" aria-hidden>GPS <span className="font-semibold tnum text-nw-blue"><FlowNumber value={scores.gps} /></span></span>
+          </div>
           {!guest && <Button variant="ghost" disabled={saving} onClick={() => (dirty ? setAsk('leave') : router.push('/ich'))}>{f.close}</Button>}
-          {!submitted && <Button onClick={saveDraft} loading={saving} disabled={saving}>{f.saveDraft}</Button>}
-          <Button variant="primary" onClick={trySubmit} disabled={saving}>{submitted ? sf.resubmit : sf.submit}</Button>
+          {!submitted && <Button className="max-sm:flex-1" onClick={saveDraft} loading={saving} disabled={saving}>{f.saveDraft}</Button>}
+          <Button className="max-sm:flex-1" variant="primary" onClick={trySubmit} disabled={saving}>{submitted ? sf.resubmit : sf.submit}</Button>
         </div>
       </div>
 

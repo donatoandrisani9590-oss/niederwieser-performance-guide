@@ -76,15 +76,15 @@ export function CompetencyRating({ group, compId, name, anchors, value, onChange
           </div>
           <p className="mt-0.5 text-sm text-ink-60" data-testid="anchor">{short(value || 3)}</p>
         </div>
-        <div>
+        <div className="max-sm:w-full">
           {/* Beschreibung je Stufe als Tooltip (Radix): bleibt im Bild, hält beim Hinüberfahren offen, Esc schließt */}
           <Tooltip.Provider delayDuration={120} skipDelayDuration={400}>
-            <div role="group" aria-label={pickerLabel} className="inline-flex items-center gap-1">
+            <div role="group" aria-label={pickerLabel} className="inline-flex items-center gap-1 max-sm:flex max-sm:w-full max-sm:gap-2">
               {[1, 2, 3, 4, 5].map((n) => (
                 <Tooltip.Root key={n}>
                   <Tooltip.Trigger asChild>
                     <button type="button" aria-pressed={value === n} aria-label={`${pickerLabel}: ${n}`} onClick={() => onChange(n)}
-                      className={`relative grid h-9 w-9 place-items-center rounded-full border text-sm font-semibold tnum transition-colors duration-150 ${value === n ? 'border-nw-blue bg-nw-blue text-white' : 'border-line bg-white text-ink-60 hover:border-nw-blue-25 hover:text-nw-blue data-[state=delayed-open]:border-nw-blue data-[state=delayed-open]:bg-nw-blue-06 data-[state=delayed-open]:text-nw-blue data-[state=instant-open]:border-nw-blue data-[state=instant-open]:bg-nw-blue-06 data-[state=instant-open]:text-nw-blue'}`}>
+                      className={`relative grid h-9 w-9 place-items-center rounded-full border text-sm font-semibold tnum max-sm:h-11 max-sm:w-auto max-sm:flex-1 max-sm:text-base transition-colors duration-150 ${value === n ? 'border-nw-blue bg-nw-blue text-white' : 'border-line bg-white text-ink-60 hover:border-nw-blue-25 hover:text-nw-blue data-[state=delayed-open]:border-nw-blue data-[state=delayed-open]:bg-nw-blue-06 data-[state=delayed-open]:text-nw-blue data-[state=instant-open]:border-nw-blue data-[state=instant-open]:bg-nw-blue-06 data-[state=instant-open]:text-nw-blue'}`}>
                       {n}
                       {self === n && <span aria-hidden className="absolute -bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-nw-green ring-2 ring-white" />}
                       {last === n && <span aria-hidden className="absolute -top-1 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full border-2 border-nw-blue bg-white" />}

@@ -13,6 +13,8 @@ html { color-scheme: light only; }
   html, body { height: 100%; }
   /* Eingaben auf Touch-Geräten mindestens 16 px, sonst zoomt iOS beim Fokus */
   @media (pointer: coarse) { input, select, textarea { font-size: 16px; } }
+  /* Am Handy: kein grauer Tipp-Blitz, kein versehentliches Vergrößern der Schrift im Querformat */
+  html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 }
 
 /* Flächige Einblendungen dürfen nicht durch Abstands-Hilfen des Elterncontainers verrutschen */
@@ -31,3 +33,6 @@ html { color-scheme: light only; }
 
 /* Selbstreflexion neben dem Bogen: Am großen Bildschirm macht der Inhalt Platz für die Leiste */
 @media (min-width: 1280px) { body.nw-peek main { padding-right: 416px; } }
+
+/* Handy: Eingaben mit einer Tippfläche von mindestens 44 px */
+@media (max-width: 639px) { input.dlg-input, select.dlg-input { min-height: 44px; } }

@@ -113,7 +113,11 @@ const TASK: Record<KiMode, string> = {
   ].join('\n'),
 }
 /** Feste Anweisung an das Modell. Liegt nur auf dem Server; der Browser kann sie weder lesen noch ändern. */
-export const systemPrompt = (mode: KiMode, lang: KiLang) => `${COMMON}\n\n${TASK[mode]}\n\nAntworte auf ${LANG[lang]}.`
+// Regel des Auftraggebers vom 03.12.2026: Im Chat antwortet der Assistent in der Sprache, in der die Frage gestellt
+// ist, unabhängig von der Sprache der Oberfläche. Die Sprache der App gilt nur, wenn die Frage keine erkennen lässt.
+export const systemPrompt = (mode: KiMode, lang: KiLang) => `${COMMON}\n\n${TASK[mode]}\n\n${mode === 'copilot'
+  ? `Sprache: Antworte immer in der Sprache, in der die letzte Frage gestellt ist, auch wenn Handbuch, Kontext oder frühere Antworten in einer anderen Sprache stehen. Nur wenn sich die Sprache der Frage nicht erkennen lässt, antworte auf ${LANG[lang]}.`
+  : `Antworte auf ${LANG[lang]}.`}`
 
 /** Die Nachricht an das Modell: Material klar abgegrenzt, damit es nicht als Anweisung gelesen wird. */
 export const userMessage = (input: { text: string; context: string }) =>

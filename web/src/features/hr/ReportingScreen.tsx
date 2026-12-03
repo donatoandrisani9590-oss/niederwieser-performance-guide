@@ -9,6 +9,7 @@ import { isCompanyEmail } from '@/domain/roles'
 import type { MemberDoc } from '@/domain/placement'
 import { locale, useTexts } from '@/i18n'
 import { Button } from '@/ui/components/Button'
+import { Menu } from '@/ui/components/Menu'
 import { EmptyState, PageHeader, Pane, Skeleton } from '@/ui/components/Layout'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { useUiStore } from '@/state/uiStore'
@@ -50,6 +51,8 @@ export function ReportingScreen() {
   const rows = members.map((m) => ({ m, owner: ownerOf(m), history: managerHistory(m) }))
     .filter((r) => !q || String(r.m.name || '').toLowerCase().includes(q) || r.owner.name.toLowerCase().includes(q))
     .sort((a, b) => String(a.m.name || '').localeCompare(String(b.m.name || ''), 'de'))
+  // Die Spalte „Letzter Wechsel“ erscheint nur, wenn es überhaupt einen Wechsel gibt (sonst wäre sie leer)
+  const anyHistory = members.some((m) => managerHistory(m).length > 0)
   const open = (m: MemberDoc) => { setTo(''); setReason(''); setKeep(false); setPick(m) }
   const save = async () => {
     const target = accounts.find((p) => p.uid === to)
@@ -117,7 +120,7 @@ export function ReportingScreen() {
                       <th scope="col" className="px-4 py-2.5 font-medium">{h.cols.employee}</th>
                       <th scope="col" className="px-3 py-2.5 font-medium">{h.cols.manager}</th>
                       <th scope="col" className="px-3 py-2.5 font-medium">{h.cols.shared}</th>
-                      <th scope="col" className="px-3 py-2.5 font-medium">{h.cols.last}</th>
+                      {anyHistory && <th scope="col" className="px-3 py-2.5 font-medium">{h.cols.last}</th>}
                       <th scope="col" className="px-4 py-2.5"><span className="sr-only">{t.team.cols.actions}</span></th>
                     </tr>
                   </thead>
@@ -141,8 +144,17 @@ export function ReportingScreen() {
                               </ul>
                             )}
                           </td>
-                          <td className="px-3 py-3 text-ink-60" data-col="last">{last ? h.lastChange(day(last.at), last.fromName) : ''}</td>
-                          <td className="px-4 py-2.5 text-right"><span className="inline-flex flex-wrap justify-end gap-1.5"><Button size="sm" icon="user-plus" data-testid="lines-share" aria-label={h.shareFor(String(m.name || ''))} onClick={() => { setMails(''); setShare(m.id) }}>{h.share}</Button><Button size="sm" icon="users" aria-label={h.reassignFor(String(m.name || ''))} onClick={() => open(m)}>{h.reassign}</Button><Button size="sm" icon="pencil" data-testid="lines-edit" aria-label={h.editFor(String(m.name || ''))} onClick={() => setEdit({ id: m.id, name: String(m.name || ''), position: String(m.position || ''), email: String(m.email || ''), docs: true })}>{h.edit}</Button></span></td>
+                          {anyHistory && <td className="px-3 py-3 text-ink-60" data-col="last">{last ? h.lastChange(day(last.at), last.fromName) : '–'}</td>}
+                          <td className="px-4 py-2.5 text-right">
+                            {/* Ein Hauptschritt je Zeile; Teilen und Korrigieren stehen im Menü daneben */}
+                            <span className="inline-flex items-center justify-end gap-1">
+                              <Button size="sm" icon="users" aria-label={h.reassignFor(String(m.name || ''))} onClick={() => open(m)}>{h.reassign}</Button>
+                              <Menu trigger={<Button size="sm" variant="ghost" icon="more" iconOnly data-testid="lines-more" aria-label={h.moreFor(String(m.name || ''))} title={h.more} />} items={[
+                                { label: h.share, icon: 'user-plus', title: h.shareFor(String(m.name || '')), onSelect: () => { setMails(''); setShare(m.id) } },
+                                { label: h.edit, icon: 'pencil', title: h.editFor(String(m.name || '')), onSelect: () => setEdit({ id: m.id, name: String(m.name || ''), position: String(m.position || ''), email: String(m.email || ''), docs: true }) },
+                              ]} />
+                            </span>
+                          </td>
                         </tr>
                       )
                     })}

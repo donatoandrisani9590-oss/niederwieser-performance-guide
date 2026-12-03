@@ -21,6 +21,8 @@ async function openLines(page) {
   await expect(page.getByTestId('lines-table')).toBeVisible({ timeout: 15000 });
 }
 const line = (page, id) => page.getByTestId('lines-table').locator(`tr[data-member="${id}"]`);
+// UX-Auftrag vom 03.12.2026, Punkt 17: je Zeile ein Hauptknopf („Neu zuordnen“); Teilen und Korrigieren stehen im Menü daneben
+const more = async (page, id, item) => { await line(page, id).getByTestId('lines-more').click(); await page.getByRole('menuitem', { name: item, exact: true }).click(); };
 
 test('HR ordnet neu zu: Besitzer wechselt, Verlauf entsteht, keine Unterlage ändert sich, neuer Platz in beiden Apps', async ({ page, browser, guard }) => {
   // So sieht Anna Emil vor dem Wechsel
@@ -124,7 +126,7 @@ test('HR teilt ein Profil mit weiteren Führungskräften: nur die Teilen-Liste w
   const before = await readDoc('teamMembers/tm-emil');
 
   await openLines(page);
-  await line(page, 'tm-emil').getByRole('button', { name: 'Emil Probe mit weiteren Führungskräften teilen' }).click();
+  await more(page, 'tm-emil', 'Teilen');
   const dialog = page.getByRole('dialog', { name: 'Emil Probe teilen' });
   await expect(dialog).toContainText('Zuständig bleibt Anna Testleiterin.');
   const ok = dialog.getByRole('button', { name: 'Teilen', exact: true });
@@ -163,7 +165,7 @@ test('HR teilt ein Profil mit weiteren Führungskräften: nur die Teilen-Liste w
 
   // Teilen beenden: die Adresse verschwindet aus der Liste, sonst nichts
   await openLines(page);
-  await line(page, 'tm-emil').getByRole('button', { name: 'Emil Probe mit weiteren Führungskräften teilen' }).click();
+  await more(page, 'tm-emil', 'Teilen');
   await page.getByRole('dialog').getByRole('button', { name: 'Teilen mit dritte.leitung@niederwiesergroup.com beenden' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Nicht mehr geteilt mit dritte.leitung@niederwiesergroup.com' }).first()).toBeVisible();
   expect((await readDoc('teamMembers/tm-emil')).sharedWith).toEqual([USERS.managerB.email]);
@@ -183,7 +185,7 @@ test('HR korrigiert Stammdaten, entfernt eine Freigabe direkt in der Liste und f
 
   await openLines(page);
   // 1) Korrigieren: Name und Adresse; der alte Wert steht im Verlauf, die Unterlagen ziehen nach
-  await line(page, 'tm-emil').getByRole('button', { name: 'Name, Position oder E-Mail-Adresse von Emil Probe korrigieren' }).click();
+  await more(page, 'tm-emil', 'Korrigieren');
   let dialog = page.getByRole('dialog', { name: 'Emil Probe korrigieren' });
   await expect(dialog.getByRole('button', { name: 'Speichern', exact: true })).toBeDisabled();
   await expect(dialog.getByTestId('lines-twins')).toContainText('Eintrag bei Bernd');
@@ -201,7 +203,7 @@ test('HR korrigiert Stammdaten, entfernt eine Freigabe direkt in der Liste und f
   expect(edited.masterChanges[0].changes.name).toEqual({ from: 'Emil Probe', to: 'Emil Probe-Neu' });
   expect((await listDocs('teamAppraisals')).length).toBe(total);
   // zurück auf den alten Namen, damit der doppelte Eintrag wieder als derselbe Name gilt
-  await line(page, 'tm-emil').getByTestId('lines-edit').click();
+  await more(page, 'tm-emil', 'Korrigieren');
   dialog = page.getByRole('dialog', { name: 'Emil Probe-Neu korrigieren' });
   await expect(dialog.getByTestId('lines-twins')).toHaveCount(0);
   await dialog.getByLabel('Name', { exact: true }).fill('Emil Probe');
@@ -210,7 +212,7 @@ test('HR korrigiert Stammdaten, entfernt eine Freigabe direkt in der Liste und f
 
   // 2) Zusammenführen: die Unterlage des doppelten Eintrags kommt zu Emil, sonst unverändert; der doppelte Eintrag liegt im Papierkorb
   const docsBefore = await emilDocs();
-  await line(page, 'tm-emil').getByTestId('lines-edit').click();
+  await more(page, 'tm-emil', 'Korrigieren');
   dialog = page.getByRole('dialog', { name: 'Emil Probe korrigieren' });
   await dialog.getByRole('button', { name: 'Eintrag bei Bernd Testmann hierher zusammenführen' }).click();
   const ask = page.getByRole('dialog', { name: 'Einträge von Emil Probe zusammenführen?' });

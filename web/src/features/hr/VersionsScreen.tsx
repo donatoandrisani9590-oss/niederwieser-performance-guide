@@ -28,7 +28,7 @@ export function VersionsScreen() {
   const when = (raw: unknown) => { const d = new Date(String(raw || '')); return isNaN(d.getTime()) ? '–' : d.toLocaleString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }
   const num = (n: unknown, digits = 2) => (Number(n) || 0).toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })
   const nameOf = (d: AppraisalDoc) => String(d.employeeName || (d.formData as Record<string, unknown> | undefined)?.employee || '–')
-  const tone = (g: unknown) => ((Number(g) || 0) >= 4 ? 'ok' : (Number(g) || 0) >= 3 ? 'brand' : 'warn') as 'ok' | 'brand' | 'warn'
+  // GPS trägt überall dieselbe Farbe (NW-Blau, wie in „Mein Team“ und „Mein Bereich“): Die Zahl sagt, wie hoch er ist (Plaketten unten: tone="brand").
   const scores = (ids: readonly string[], values: Record<string, unknown> | undefined, comments: Record<string, unknown> | undefined, names: readonly string[]) =>
     ids.map((id, i) => ({ id, i })).filter(({ id }) => Number((values || {})[id]) > 0).map(({ id, i }) => ({ id, name: names[i] || id, score: Number((values || {})[id]), comment: String((comments || {})[id] || '') }))
 
@@ -51,7 +51,7 @@ export function VersionsScreen() {
                         <details className="group">
                           <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 px-4 py-3 hover:bg-nw-blue-06/60">
                             <span className="font-medium text-ink">{nameOf(d)}<span className="ml-2 text-xs font-normal text-ink-60">{when(d.updatedAt || d.createdAt)}</span></span>
-                            <span className="flex items-center gap-2">{Number(d.gpsScore) > 0 && <Chip tone={tone(d.gpsScore)}>GPS {num(d.gpsScore)}</Chip>}<Chip tone={versions.length ? 'brand' : 'neutral'}>{h.n(versions.length)}</Chip></span>
+                            <span className="flex items-center gap-2">{Number(d.gpsScore) > 0 && <Chip tone="brand">GPS {num(d.gpsScore)}</Chip>}<Chip tone={versions.length ? 'brand' : 'neutral'}>{h.n(versions.length)}</Chip></span>
                           </summary>
                           <div className="border-t border-line bg-nw-grey-40/30 px-4 py-3">
                             {versions.length === 0 ? <p className="text-sm text-ink-60">{h.none}</p> : (
@@ -62,7 +62,7 @@ export function VersionsScreen() {
                                     <li key={i} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-white px-3 py-2 text-sm">
                                       <span className="flex flex-wrap items-center gap-2">
                                         <span className="tnum font-medium text-ink">{when(v.savedAt)}</span>
-                                        <Chip tone={tone(v.gpsScore)}>GPS {num(v.gpsScore)}</Chip>
+                                        <Chip tone="brand">GPS {num(v.gpsScore)}</Chip>
                                         {Number(v.wasScore) > 0 && <span className="text-xs tnum text-ink-60">WAS {num(v.wasScore)}</span>}
                                         {Number(v.wieCoreScore) > 0 && <span className="text-xs tnum text-ink-60">WIE {num(v.wieCoreScore)}</span>}
                                         {Array.isArray(v.goals) && v.goals.length > 0 && <span className="text-xs text-ink-60">{h.goals(v.goals.length)}</span>}
@@ -98,7 +98,7 @@ export function VersionsScreen() {
         return (
           <Modal title={h.detailTitle} subtitle={`${nameOf(d)} · ${when(v.savedAt)}`} size="lg" onClose={() => setOpen(null)}>
             <div data-testid="version-detail">
-              <div className="flex flex-wrap gap-2"><Chip tone={tone(v.gpsScore)}>GPS {num(v.gpsScore)}</Chip>{Number(v.wasScore) > 0 && <Chip tone="neutral">WAS {num(v.wasScore)}</Chip>}{Number(v.wieCoreScore) > 0 && <Chip tone="neutral">WIE {num(v.wieCoreScore)}</Chip>}</div>
+              <div className="flex flex-wrap gap-2"><Chip tone="brand">GPS {num(v.gpsScore)}</Chip>{Number(v.wasScore) > 0 && <Chip tone="neutral">WAS {num(v.wasScore)}</Chip>}{Number(v.wieCoreScore) > 0 && <Chip tone="neutral">WIE {num(v.wieCoreScore)}</Chip>}</div>
               <section className="mt-4"><h3 className="mb-1 text-sm font-semibold text-nw-blue">{h.sections.goals}</h3>
                 {goals.length === 0 ? <p className="text-sm text-ink-60">{h.noGoals}</p> : (
                   <ol className="divide-y divide-line rounded-lg border border-line">{goals.map((g, i) => <li key={i} className="px-3 py-2 text-sm"><span className="text-ink">{i + 1}. {String(g.name)}</span><span className="mt-0.5 block text-xs tnum text-ink-60">{h.weight}: {String(g.weight || 0)} % · {h.achievement}: {String(g.achievement ?? '?')} %</span></li>)}</ol>

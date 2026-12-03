@@ -11,8 +11,8 @@ import { createPortal } from 'react-dom'
 import { create } from 'zustand'
 import { formTexts } from '@/content/formTexts'
 import { askKi, KI_MAX, useKiAllowed, type KiAnswer, type KiMode } from '@/data/ki'
-import { kiRecords } from '@/data/kiRecords'
-import { recordNames, recordsText, type KiTextLabels } from '@/domain/kiText'
+import { kiMemberDocs, kiRecords, kiTeam } from '@/data/kiRecords'
+import { mentionedMembers, recordNames, recordsText, rosterText, type KiTextLabels } from '@/domain/kiText'
 import { useAuth } from '@/features/auth/auth'
 import { useLang, useTexts } from '@/i18n'
 import type { Texts } from '@/i18n/de'
@@ -198,7 +198,7 @@ function AskTab({ form, role }: { form: FormHooks | null; role: string }) {
   const all = useTexts()
   const t = all.ki
   const lang = useLang()
-  const { user } = useAuth()
+  const { user, roles, displayName } = useAuth()
   const id = useId()
   const [question, setQuestion] = useState('')
   const [withForm, setWithForm] = useState(true)
@@ -215,21 +215,40 @@ function AskTab({ form, role }: { form: FormHooks | null; role: string }) {
     // Die KI merkt sich nichts: Der bisherige Verlauf geht als Kontext mit, damit Nachfragen verstanden werden.
     const history = msgs.filter((m) => !m.error).slice(-6).map((m) => `${m.who === 'me' ? t.chat.you : t.title}: ${m.text}`).join('\n').slice(-3000)
     const parts = [`${t.records.role}: ${role || '-'}. ${t.records.page}: ${document.title}`, history ? `${t.chat.history}:\n${history}` : '']
-    let extra: string[] = []
+    const extra: string[] = []
     if (withForm) {
       if (form) parts.push(`${t.records.form}:\n${form.context().slice(0, 8000)}`)
+      const p = t.coach.parts, f = formTexts(lang), clean = (q: string) => q.replace(/^\d+\.\s*/, '')
+      const labels: KiTextLabels = { ...t.records.labels, kinds: t.records.kinds, year: p.year, goals: p.goals, target: t.copilot.target, weight: t.copilot.weight, achievement: p.achievement, comment: p.comment, comps: p.comps, level: p.level, measures: p.measures, core: all.gps.coreNames, lead: all.gps.leadNames,
+        fields: { ...t.records.fields, careerComment: p.career, wishesNextYear: p.wishes, feedbackQ1: clean(f.feedbackQ1), feedbackQ2: clean(f.feedbackQ2), feedbackQ3: clean(f.feedbackQ3), feedbackQ4: clean(f.feedbackQ4), feedbackQ5: clean(f.feedbackQ5), feedbackQ6: clean(f.feedbackQ6), feedbackQ7: clean(f.feedbackQ7) } }
+      // Wer fragt, und wer gehört zum Team? Mit den Rechten der angemeldeten Person gelesen. Ist in der Frage (oder kurz
+      // davor) jemand aus dem Team genannt, gehen dessen Unterlagen aller Jahre mit.
+      let teamHits = 0
+      if (user && !form?.memberId && (roles.includes('manager') || roles.includes('hr'))) try {
+        const team = await kiTeam(user, roles.includes('hr'))
+        if (team.length > 0) {
+          const roster = rosterText(team, t.records.teamMore)
+          parts.push(`${t.records.me}: ${displayName}`, `${t.records.team(team.length)}:\n${roster.text}`)
+          const asked = [text, ...msgs.filter((m) => m.who === 'me').slice(-2).map((m) => m.text)].join(' ')
+          const hits = mentionedMembers(asked, team)
+          for (const m of hits) {
+            const docs = await kiMemberDocs(m.id)
+            parts.push(`${t.records.memberOf(m.name, m.position)}:\n${recordsText(docs, labels, 14000)}`)
+            extra.push(m.name, ...recordNames(docs))
+          }
+          teamHits = hits.length
+          extra.push(displayName, ...roster.names)
+        }
+      } catch { parts.push(t.records.teamFailed) }
       // frühere Unterlagen: nur was diese Person selbst sehen darf (eigene, oder die der Person im geöffneten Bogen)
       if (user) try {
         const docs = await kiRecords(user, form?.memberId || undefined)
-        const p = t.coach.parts, f = formTexts(lang), clean = (q: string) => q.replace(/^\d+\.\s*/, '')
-        const labels: KiTextLabels = { ...t.records.labels, kinds: t.records.kinds, year: p.year, goals: p.goals, target: t.copilot.target, weight: t.copilot.weight, achievement: p.achievement, comment: p.comment, comps: p.comps, level: p.level, measures: p.measures, core: all.gps.coreNames, lead: all.gps.leadNames,
-          fields: { ...t.records.fields, careerComment: p.career, wishesNextYear: p.wishes, feedbackQ1: clean(f.feedbackQ1), feedbackQ2: clean(f.feedbackQ2), feedbackQ3: clean(f.feedbackQ3), feedbackQ4: clean(f.feedbackQ4), feedbackQ5: clean(f.feedbackQ5), feedbackQ6: clean(f.feedbackQ6), feedbackQ7: clean(f.feedbackQ7) } }
-        parts.push(`${form?.memberId ? t.records.member : t.records.own}:\n${recordsText(docs, labels)}`)
-        extra = recordNames(docs)
+        parts.push(`${form?.memberId ? t.records.member : t.records.own}:\n${recordsText(docs, labels, teamHits > 0 ? 10000 : 40000)}`)
+        extra.unshift(...recordNames(docs))
       } catch { parts.push(t.records.failed) }
     }
     const context = parts.filter(Boolean).join('\n\n').slice(0, Math.max(0, KI_MAX.copilot - text.length - 50))
-    const sendNames = [...new Set([...names, ...extra])].slice(0, 10)
+    const sendNames = [...new Set([...names, ...extra])].slice(0, 40)
     try { const answer = await askKi({ mode: 'copilot', text, context, names: sendNames, lang }); add({ who: 'ki', text: answer.text, truncated: answer.truncated }) }
     catch (err) { add({ who: 'ki', error: true, text: errorText(String((err as { code?: string }).code || ''), t.errors) }) }
     finally { setBusy(false) }

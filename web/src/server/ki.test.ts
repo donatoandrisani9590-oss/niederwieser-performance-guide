@@ -52,7 +52,7 @@ test('Eingabe: unbekannte Funktion, leerer Text, zu langer Text und falsche Name
   const bad: [Record<string, unknown>, string][] = [
     [{ mode: 'rate' }, 'nw/ki-bad-mode'], [{ mode: undefined }, 'nw/ki-bad-mode'], [{ text: '   ' }, 'nw/ki-empty'], [{ text: 5 }, 'nw/ki-empty'],
     [{ text: 'x'.repeat(KI_MODES.write.maxInput + 1) }, 'nw/ki-too-long'], [{ text: 'x'.repeat(3000), context: 'y'.repeat(1001) }, 'nw/ki-too-long'],
-    [{ names: 'David' }, 'nw/bad-request'], [{ names: Array(11).fill('Name Lang') }, 'nw/bad-request'], [{ context: {} }, 'nw/bad-request'],
+    [{ names: 'David' }, 'nw/bad-request'], [{ names: Array(41).fill('Name Lang') }, 'nw/bad-request'], [{ context: {} }, 'nw/bad-request'],
   ]
   for (const [over, code] of bad) {
     const { d, calls } = deps()

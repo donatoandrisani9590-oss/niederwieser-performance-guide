@@ -195,6 +195,34 @@ test('Seitenleiste: derselbe Assistent von jeder Seite, dort ohne Bogen und ohne
   await expect(panel).toHaveCount(0);
 });
 
+test('Team-Wissen: die KI weiß, wer fragt und wer zum Team gehört; wird jemand genannt, gehen dessen Unterlagen mit, Namen bleiben ersetzt', async ({ page, request }) => {
+  // Wunsch des Auftraggebers vom 03.12.2026
+  const before = await snapshot();
+  await kiOn(page);
+  await login(page, USERS.managerA);
+  await page.getByTestId('ki-nav').filter({ visible: true }).click();
+  const panel = page.getByRole('dialog', { name: 'KI-Assistent' });
+  await panel.getByLabel('Deine Frage').fill('Wer gehört zu meinem Team?');
+  await panel.getByRole('button', { name: 'Fragen', exact: true }).click();
+  await expect(panel.getByTestId('ki-copilot-answer')).toBeVisible();
+  const first = JSON.stringify((await (await request.get(MOCK + '/last')).json()).last.messages);
+  expect(first).toContain('Angemeldet ist');
+  expect(first).toContain('Mein Team (4 Mitarbeiter, eigene und mit mir geteilte)');
+  expect(first).toContain('(Teamleiter Produktion)');
+  expect(first).not.toContain('Unterlagen von');
+  // Namen des Teams und der eigene Name gehen nie im Klartext hinaus
+  for (const name of ['Clara Beispiel', 'David Muster', 'Emil Probe', 'Frieda Geteilt', 'Anna Testleiterin']) expect(first).not.toContain(name);
+  await panel.getByLabel('Deine Frage').fill('Welche Stärken stehen in der Beurteilung von Clara Beispiel?');
+  await page.keyboard.press('Enter');
+  await expect(panel.getByTestId('ki-chat-answer')).toHaveCount(1);
+  const second = JSON.stringify((await (await request.get(MOCK + '/last')).json()).last.messages);
+  expect(second).toMatch(/Unterlagen von \[Person \d+\] \(Sachbearbeiterin Einkauf\) aus allen Jahren/);
+  expect(second).toContain('Beurteilung');
+  expect(second).not.toContain('Clara Beispiel');
+  // gelesen wird nur; keine Unterlage ändert sich
+  expect(await snapshot()).toBe(before);
+});
+
 test('Chat-Fenster: sperrt die Seite nicht, lässt sich verschieben, aus- und einblenden; der Verlauf bleibt und geht bei Nachfragen mit', async ({ page, request }) => {
   await kiOn(page);
   await openReview(page);

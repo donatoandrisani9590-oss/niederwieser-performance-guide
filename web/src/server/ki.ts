@@ -25,6 +25,8 @@ export function inPilot(email: string, raw: string | undefined): boolean {
 
 export type KiInput = { mode: KiMode; text: string; context: string; names: string[]; lang: KiLang }
 /** Prüft die Anfrage. Gibt die bereinigte Eingabe zurück oder den Fehler-Code. */
+/** Höchstzahl der Namen, die vor dem Aufruf ersetzt werden (seit 03.12.2026 auch die Namen des eigenen Teams). */
+export const KI_MAX_NAMES = 40
 export function parseKiInput(body: unknown): { ok: true; input: KiInput } | { ok: false; code: string } {
   const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>
   if (!isKiMode(b.mode)) return { ok: false, code: 'nw/ki-bad-mode' }
@@ -32,7 +34,7 @@ export function parseKiInput(body: unknown): { ok: true; input: KiInput } | { ok
   if (b.context !== undefined && typeof b.context !== 'string') return { ok: false, code: 'nw/bad-request' }
   const context = String(b.context || '')
   if (b.text.length + context.length > KI_MODES[b.mode].maxInput) return { ok: false, code: 'nw/ki-too-long' }
-  if (b.names !== undefined && (!Array.isArray(b.names) || b.names.length > 10 || b.names.some((n) => typeof n !== 'string' || n.length > 80))) return { ok: false, code: 'nw/bad-request' }
+  if (b.names !== undefined && (!Array.isArray(b.names) || b.names.length > KI_MAX_NAMES || b.names.some((n) => typeof n !== 'string' || n.length > 80))) return { ok: false, code: 'nw/bad-request' }
   const names = ((b.names as string[] | undefined) || []).map((n) => n.trim()).filter((n) => n.length >= 3)
   return { ok: true, input: { mode: b.mode, text: b.text, context, names, lang: isKiLang(b.lang) ? b.lang : 'de' } }
 }

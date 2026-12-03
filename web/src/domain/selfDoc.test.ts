@@ -7,7 +7,7 @@ import type { AppraisalDoc } from './placement.ts'
 import { de } from '../i18n/de.ts'
 import { it } from '../i18n/it.ts'
 import { en } from '../i18n/en.ts'
-import { buildSelfDoc, currentSelfDoc, selfOpenPoints, selfScores, selfStateFrom, takeAgreedGoals, foreignGoals, type CompetencyNames } from './selfDoc.ts'
+import { nextSelfHistory, otherSelfVersions, selfStateFromVersion, buildSelfDoc, currentSelfDoc, selfOpenPoints, selfScores, selfStateFrom, takeAgreedGoals, foreignGoals, type CompetencyNames } from './selfDoc.ts'
 import { currentCycleYear } from './placement.ts'
 
 const NOW = new Date('2026-11-29T10:00:00.000Z')
@@ -115,4 +115,42 @@ test('Laufende Selbstreflexion: ein alter Entwurf ohne Anlagedatum aus dem Vorja
   const now = { id: 'neu', type: 'self_assessment_standalone', status: 'draft', period: cur, updatedAt: `${start}-11-05T10:00:00.000Z`, formData: { date: `${start}-11-05` } }
   assert.equal(currentSelfDoc([old], ['self_assessment_standalone']), null)
   assert.equal(currentSelfDoc([old, now], ['self_assessment_standalone'])?.id, 'neu')
+})
+
+test('Frühere Fassungen der Selbstreflexion: festhalten, zurückholen, nichts geht verloren', () => {
+  const owner = { mode: 'member' as const, member, user }
+  const s1 = selfStateFrom(null, member, names(de), NOW)
+  s1.formData.strengths1 = 'erste Fassung'; s1.core[0] = { ...s1.core[0], rating: 2 }
+  const d1 = buildSelfDoc(owner, s1, 'draft', '2026', NOW)
+  // erstes ausdrückliches Speichern: ein Eintrag; dasselbe noch einmal: kein zweiter
+  const h1 = nextSelfHistory(undefined, null, d1, NOW)
+  assert.equal(h1.length, 1)
+  assert.equal(nextSelfHistory(h1, null, d1, NOW).length, 1)
+  // geändert und abgeschickt: zweiter Eintrag vorn
+  const s2 = selfStateFrom({ ...d1, id: 'x' } as AppraisalDoc, member, names(de), NOW)
+  s2.formData.strengths1 = 'zweite Fassung'; s2.core[0] = { ...s2.core[0], rating: 5 }
+  const d2 = buildSelfDoc(owner, s2, 'completed', '2026', new Date('2026-11-30T10:00:00.000Z'))
+  const h2 = nextSelfHistory(h1, null, d2, new Date('2026-11-30T10:00:00.000Z'))
+  assert.deepEqual(h2.map((v) => [v.savedStatus, (v.formData as Record<string, unknown>).strengths1]), [['completed', 'zweite Fassung'], ['draft', 'erste Fassung']])
+  // angeboten wird nur, was sich vom Bogen unterscheidet
+  assert.deepEqual(otherSelfVersions(h2, d2).map((v) => v.savedAt), [h1[0].savedAt])
+  // zurückholen und speichern: erste Fassung steht im Bogen, beide Stände bleiben im Verlauf
+  const back = selfStateFromVersion(h2[1], member, names(de))
+  assert.deepEqual([back.formData.strengths1, back.core[0].rating, back.formData.employee], ['erste Fassung', 2, 'David Muster'])
+  const h3 = nextSelfHistory(h2, null, buildSelfDoc(owner, back, 'completed', '2026', NOW), new Date('2026-12-01T10:00:00.000Z'))
+  assert.equal(h3.length, 3)
+  assert.equal((h3[2].formData as Record<string, unknown>).strengths1, 'erste Fassung')
+  // höchstens 15 Einträge
+  let h: unknown = []
+  for (let i = 0; i < 20; i++) { const st = selfStateFrom(null, member, names(de), NOW); st.formData.strengths1 = `Stand ${i}`; h = nextSelfHistory(h, null, buildSelfDoc(owner, st, 'draft', '2026', NOW), NOW) }
+  assert.equal((h as unknown[]).length, 15)
+})
+
+test('Selbstreflexion ohne Verlauf (bestehende Unterlage): Der Stand beim Öffnen wird beim ersten Speichern mit festgehalten', () => {
+  const owner = { mode: 'member' as const, member, user }
+  const s0 = selfStateFrom(null, member, names(de), NOW); s0.formData.strengths1 = 'von früher'
+  const stored = { ...buildSelfDoc(owner, s0, 'completed', '2026', new Date('2026-10-01T08:00:00.000Z')), id: 'alt' } as AppraisalDoc
+  const s1 = selfStateFrom(stored, member, names(de), NOW); s1.formData.strengths1 = 'neu'
+  const h = nextSelfHistory(stored.versionHistory, stored, buildSelfDoc(owner, s1, 'completed', '2026', NOW), NOW)
+  assert.deepEqual(h.map((v) => [(v.formData as Record<string, unknown>).strengths1, v.savedAt]), [['neu', NOW.toISOString()], ['von früher', '2026-10-01T08:00:00.000Z']])
 })

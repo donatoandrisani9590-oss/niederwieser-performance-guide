@@ -157,7 +157,7 @@ export function reviewScores(s: Pick<ReviewState, 'goals' | 'core' | 'lead' | 'i
 }
 
 /** Versionsverlauf: Der bisherige Stand wird vor dem Überschreiben vorn angefügt, höchstens 15 Einträge. */
-export function nextVersionHistory(ex: AppraisalDoc | null, now = new Date(), change?: { reason: string; by: string }): unknown[] {
+export function nextVersionHistory(ex: AppraisalDoc | null, now = new Date(), change?: { reason: string; by: string }, restoredFrom?: string): unknown[] {
   let history = (Array.isArray(ex?.versionHistory) ? ex.versionHistory : []) as Record<string, unknown>[]
   if (!ex) return history
   const hasContent = Number(ex.gpsScore) > 0 || (Array.isArray(ex.goals) && ex.goals.length > 0) || !!ex.coreScores
@@ -177,11 +177,13 @@ export function nextVersionHistory(ex: AppraisalDoc | null, now = new Date(), ch
     JSON.stringify(last.goals) !== JSON.stringify(previous.goals) || JSON.stringify(last.coreScores) !== JSON.stringify(previous.coreScores)
   // Mit Begründung (HR ändert eine abgeschlossene Beurteilung) wird der bisherige Stand immer gesichert
   if (change?.reason) { previous.changeReason = change.reason; previous.changedBy = change.by; previous.changedByRole = 'hr' }
-  if (changed || change?.reason) history = [previous, ...history].slice(0, 15)
+  // Wird eine frühere Fassung zurückgeholt, bleibt der Stand davor immer erhalten (auch wenn sich nur Texte unterscheiden)
+  if (restoredFrom) previous.replacedByVersionOf = restoredFrom
+  if (changed || change?.reason || restoredFrom) history = [previous, ...history].slice(0, 15)
   return history
 }
 
-export function buildReviewDoc(ctx: FormContext, s: ReviewState, status: DocStatus, now = new Date(), change?: { reason: string; by: string }): AppraisalDoc {
+export function buildReviewDoc(ctx: FormContext, s: ReviewState, status: DocStatus, now = new Date(), change?: { reason: string; by: string }, restoredFrom?: string): AppraisalDoc {
   const ex = ctx.existing
   const iso = now.toISOString()
   const sc = reviewScores(s)
@@ -204,9 +206,32 @@ export function buildReviewDoc(ctx: FormContext, s: ReviewState, status: DocStat
     formData: s.formData,
     careerChecks: s.careerChecks,
     devPlan: s.devPlan,
-    versionHistory: nextVersionHistory(ex, now, change),
+    versionHistory: nextVersionHistory(ex, now, change, restoredFrom),
     managerId: (ex?.managerId as string | undefined) || ctx.managerId || null,
     managerName: str(ex?.managerName) || ctx.managerName || s.formData.manager || '',
+  }
+}
+
+/**
+ * Eine frühere Fassung in den Bogen holen (teamAppraisals.versionHistory). Es wird nichts gespeichert: Erst das
+ * nächste Speichern übernimmt sie, und der Stand davor wandert dabei selbst in den Verlauf. Was die Fassung nicht
+ * trägt (ältere Einträge ohne Karriere oder Maßnahmen), bleibt, wie es im Bogen steht.
+ */
+export function reviewStateFromVersion(ctx: FormContext, current: ReviewState, v: Record<string, unknown>): ReviewState {
+  const has = (k: string) => v[k] !== undefined && v[k] !== null
+  const copy = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T
+  const ex: AppraisalDoc = { ...(ctx.existing || { id: ctx.appraisalId || '' }) }
+  for (const k of ['goals', 'coreScores', 'coreComments', 'leaderScores', 'leaderComments', 'formData', 'careerChecks', 'devPlan']) if (has(k)) ex[k] = copy(v[k])
+  const next = reviewStateFrom({ ...ctx, existing: ex })
+  return {
+    ...next,
+    isLeader: current.isLeader,
+    goals: has('goals') ? next.goals : current.goals,
+    core: has('coreScores') ? next.core : current.core,
+    lead: has('leaderScores') ? next.lead : current.lead,
+    formData: has('formData') ? next.formData : current.formData,
+    careerChecks: has('careerChecks') ? next.careerChecks : current.careerChecks,
+    devPlan: has('devPlan') ? next.devPlan : current.devPlan,
   }
 }
 

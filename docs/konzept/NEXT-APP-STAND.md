@@ -345,3 +345,26 @@ In „Mein Bereich“ steht der Abschnitt „Mein Konto“.
   `nw_web_ki_pos` (Platz des Fensters, zwei Zahlen). Schnittstelle `/api/ki` unverändert; die Grenze für Fragen liegt
   jetzt bei 60 000 Zeichen, das Modell für Fragen ist `claude-sonnet-5-5`.
 - **Offen:** Eine echte Antwort der KI ist nur im Test mit Nachbildung geprüft, nicht gegen Anthropic.
+
+## Frühere Fassung zurückholen und Sprachregel im KI-Chat (03.12.2026, Auftrag des Auftraggebers)
+
+- **Beurteilung:** Im Verlauf („frühere Fassungen“ im Ergebnis-Kasten) hat jede Fassung „Zurückholen“. Die Fassung
+  kommt erst in den Bogen; übernommen wird sie mit dem nächsten Speichern. Der Stand davor wandert dabei immer in den
+  Verlauf (auch wenn sich nur Texte unterscheiden) und lässt sich genauso zurückholen. Vorbild ist das Zurückholen
+  der bisherigen App (`restoreVersion` in `index.html`): nichts wird gelöscht, der Verlauf wächst nur.
+- **Selbstreflexion:** Stände, die ausdrücklich gespeichert oder abgeschickt werden, stehen im Verlauf (nicht das
+  automatische Speichern). Hat eine bestehende Unterlage noch keinen Verlauf, wird beim ersten Speichern auch der
+  Stand festgehalten, der beim Öffnen gespeichert war.
+- **Ergänzung des Datenmodells (nur neue, optionale Angaben; bestehende Unterlagen bleiben unberührt):**
+  - `teamAppraisals.versionHistory[]` jetzt auch an Selbstreflexionen (`type` `self_assessment`,
+    `self_assessment_standalone`). Einträge: `savedAt`, `savedStatus`, `finalGPS`, dazu der Inhalt (`formData`,
+    `goals`, `noGoalsMode`, `coreList`, `leadList`, `devPlan`, `careerChecks`, `isManager`, `selfCoreScores`,
+    `selfCoreComments`, `selfLeaderScores`, `selfLeaderComments`). Höchstens 15. Es schreibt die Person selbst beim
+    Speichern oder Abschicken (neue App, angemeldet oder per Link).
+  - Eintrag im Verlauf einer Beurteilung: neuer, optionaler Schlüssel `replacedByVersionOf` (Zeitpunkt der
+    zurückgeholten Fassung). Es schreibt, wer die Beurteilung speichert.
+  - Hinweis: Wer die Selbstreflexion lesen darf (Führungskraft nach dem Abschicken, HR), kann technisch auch deren
+    Verlauf lesen. Die Oberfläche zeigt ihn nur der Person selbst.
+- **KI-Chat:** Der Assistent antwortet in der Sprache, in der die Frage gestellt ist, unabhängig von der Sprache der
+  Oberfläche (`systemPrompt` in `web/src/server/ki.ts`). Schreibhilfe und Gesprächsleitfaden bleiben bei der Sprache
+  der App.

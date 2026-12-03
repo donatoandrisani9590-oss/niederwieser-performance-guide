@@ -13,7 +13,7 @@ import type { DevMeasure } from '@/domain/documents'
 import { isCompanyEmail } from '@/domain/roles'
 import { currentCycleYear } from '@/domain/placement'
 import {
-  buildSelfDoc, foreignGoals, isSelfSubmitted, selfOpenPoints, selfScores, selfStateFrom, takeAgreedGoals,
+  buildSelfDoc, foreignGoals, isSelfSubmitted, nextSelfHistory, otherSelfVersions, selfOpenPoints, selfScores, selfStateFrom, selfStateFromVersion, takeAgreedGoals, type SelfVersion,
   type CompetencyNames, type SelfRated, type SelfState,
 } from '@/domain/selfDoc'
 import { locale, useLang, useTexts } from '@/i18n'
@@ -58,6 +58,9 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
   const [status, setStatus] = useState<string | undefined>(ctx.existing?.status as string | undefined)
   const [submittedAt, setSubmittedAt] = useState<string | null>(isSelfSubmitted(ctx.existing) ? String(ctx.existing?.submittedAt || ctx.existing?.updatedAt || '') : null)
   const [dirty, setDirty] = useState(false)
+  // Frühere Fassungen: Stände, die ausdrücklich gespeichert oder abgeschickt wurden (nicht das automatische Speichern)
+  const [history, setHistory] = useState<unknown>(ctx.existing?.versionHistory)
+  const [restoreAsk, setRestoreAsk] = useState<SelfVersion | null>(null)
   const [saving, setSaving] = useState(false)
   const [autoAt, setAutoAt] = useState<string | null>(null)
   const [ask, setAsk] = useState<null | 'submit' | 'leave' | 'take'>(null)
@@ -79,8 +82,8 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
   const toast = (msg: string, kind: 'success' | 'error' = 'success') => useUiStore.getState().showToast(msg, kind)
 
   // Immer den neuesten Stand speichern, auch aus dem Zeitgeber heraus
-  const latest = useRef({ s, docId, dirty, saving, submitted })
-  useEffect(() => { latest.current = { s, docId, dirty, saving, submitted } })
+  const latest = useRef({ s, docId, dirty, saving, submitted, history })
+  useEffect(() => { latest.current = { s, docId, dirty, saving, submitted, history } })
 
   async function write(next: 'draft' | 'completed', auto = false): Promise<boolean> {
     if (lockedRef.current) { if (!auto) toast(f.locked.blocked(year), 'error'); return false }
@@ -90,8 +93,10 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
     try {
       const data = buildSelfDoc(owner, cur.s, next, ctx.existing?.period)
       if (auto) data.isAutoSave = true
+      else data.versionHistory = nextSelfHistory(cur.history, ctx.existing, data)
       const id = await saveSelf(cur.docId, data)
       setDocId(id); setStatus(next); setDirty(false)
+      if (!auto) setHistory(data.versionHistory)
       if (next === 'completed') setSubmittedAt(String(data.submittedAt))
       return true
     } catch (err) {
@@ -124,6 +129,13 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
     const mail = String(s.formData.managerEmail || '').trim().toLowerCase()
     toast(ctx.mode === 'standalone' && mail ? sf.sentTo(mail) : sf.sent)
     if (guest) setThanks(true); else router.push('/ich')
+  }
+  // Frühere Fassung zurückholen: erst in den Bogen; übernommen wird sie mit dem nächsten Speichern oder Abschicken
+  const versions = otherSelfVersions(history, buildSelfDoc(owner, s, 'draft', ctx.existing?.period))
+  const restore = (v: SelfVersion) => {
+    setRestoreAsk(null)
+    change(selfStateFromVersion(v, ctx.member, names))
+    toast(f.versions.loaded(day(v.savedAt)))
   }
   const take = (keepOwn: boolean) => {
     setAsk(null)
@@ -325,6 +337,20 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
                 <div className="flex items-baseline justify-between gap-3"><dt className="text-ink-60">{t.gps.was}</dt><dd className="font-semibold tnum text-ink"><FlowNumber value={scores.was} /></dd></div>
                 <div className="flex items-baseline justify-between gap-3"><dt className="text-ink-60">{t.gps.wie}</dt><dd className="font-semibold tnum text-ink"><FlowNumber value={scores.wieCore} /></dd></div>
               </dl>
+              {versions.length > 0 && (
+                <details className="mt-3 border-t border-line pt-3 text-xs text-ink-60" data-testid="self-versions">
+                  <summary className="cursor-pointer">{f.versions.title(versions.length)}</summary>
+                  <p className="mt-2">{f.versions.selfHint}</p>
+                  <ol className="mt-2 space-y-1.5">
+                    {versions.map((v) => (
+                      <li key={v.savedAt} data-testid="version-row" className="flex items-center justify-between gap-2">
+                        <span className="tnum text-ink">{f.versions.selfRow(day(v.savedAt), v.savedStatus === 'completed', v.finalGPS.toFixed(2))}</span>
+                        {!locked && <button type="button" data-testid="version-restore" onClick={() => setRestoreAsk(v)} className="inline-flex min-h-6 items-center rounded-sm text-xs font-medium text-nw-blue underline-offset-2 hover:underline max-sm:min-h-11">{f.versions.restore}</button>}
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              )}
             </div>
           </Pane>
         </aside>
@@ -353,6 +379,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
         </Modal>
       )}
       {ask === 'submit' && <Confirm title={sf.check.title} text={openList.length ? sf.check.empty : sf.check.visible} items={openList} note={receivers} okLabel={sf.check.ok} cancelLabel={sf.check.keep} onOk={submit} onCancel={() => setAsk(null)} />}
+      {restoreAsk && <Confirm title={f.versions.askTitle(day(restoreAsk.savedAt))} text={f.versions.askText} note={dirty ? f.versions.askUnsaved : undefined} okLabel={f.versions.ok} onOk={() => restore(restoreAsk)} onCancel={() => setRestoreAsk(null)} />}
       {ask === 'leave' && <Confirm danger title={f.leave.title} text={f.leave.text} okLabel={f.leave.ok} cancelLabel={f.leave.keep} onOk={() => { setDirty(false); router.push('/ich') }} onCancel={() => setAsk(null)} />}
       {ask === 'take' && (
         <Modal title={sf.take.askTitle} onClose={() => setAsk(null)}>

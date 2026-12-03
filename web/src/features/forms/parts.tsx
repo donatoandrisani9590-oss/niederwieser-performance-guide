@@ -417,11 +417,12 @@ export function ResultHint({ empty }: { empty: boolean }) {
   return <p className="mt-3 text-xs text-ink-60" data-testid="result-hint">{empty ? t.resultEmpty : t.resultExplain}</p>
 }
 
-/** In jedem Bogen sichtbar: den gespeicherten Stand als PDF ansehen und drucken. Ungespeicherte Eingaben zuerst speichern. */
+/** In jedem Bogen sichtbar: den gespeicherten Stand als PDF ansehen und drucken. Ungespeicherte Eingaben zuerst speichern.
+ *  Der Knopf ist nie ausgegraut: Ohne gespeicherten Stand sagt er, was fehlt (vorher wirkte er wie „geht nicht“). */
 export function PdfButton({ saved, dirty, onOpen }: { saved: boolean; dirty: boolean; onOpen: () => void }) {
   const t = useTexts().form.pdf
-  return <Button size="sm" icon="download" data-testid="form-pdf" disabled={!saved} title={saved ? t.hint : t.needsSave}
-    onClick={() => (dirty ? useUiStore.getState().showToast(t.dirty, 'info') : onOpen())}>{t.button}</Button>
+  return <Button size="sm" icon="download" data-testid="form-pdf" title={saved ? t.hint : t.needsSave}
+    onClick={() => (!saved ? useUiStore.getState().showToast(t.needsSave, 'info') : dirty ? useUiStore.getState().showToast(t.dirty, 'info') : onOpen())}>{t.button}</Button>
 }
 
 export function StatusChip({ status }: { status: string | undefined }) {

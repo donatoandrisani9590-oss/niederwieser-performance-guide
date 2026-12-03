@@ -7,6 +7,7 @@ import { locale, useLang, useTexts } from '@/i18n'
 import { Chip } from '@/ui/components/Badge'
 import { Button } from '@/ui/components/Button'
 import { PageHeader, Pane, PaneHeader } from '@/ui/components/Layout'
+import { useUiStore } from '@/state/uiStore'
 
 // Lese-Ansicht einer Unterlage: Zielvereinbarung, Beurteilung oder Selbstreflexion. Zeigt nur, was gespeichert ist,
 // und rechnet nichts neu. Druck über den Browser („Als PDF speichern“).
@@ -15,8 +16,18 @@ const str = (v: unknown) => String(v == null ? '' : v).trim()
 const obj = (v: unknown) => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {})
 const list = <T,>(v: unknown) => (Array.isArray(v) ? (v as T[]) : [])
 
+// Drucken über den Browser. Der Seitentitel wird für die Dauer des Drucks zum Namen der Unterlage:
+// Der Browser schlägt ihn als Dateinamen des PDFs vor (Art, Jahr, Person).
+function printAs(name: string, onFail: () => void) {
+  const before = document.title
+  const restore = () => { document.title = before; window.removeEventListener('afterprint', restore) }
+  window.addEventListener('afterprint', restore)
+  document.title = name
+  try { window.print() } catch { restore(); onFail() }
+}
+
 function Block({ title, children }: { title: string; children: ReactNode }) {
-  return <Pane as="section" className="mb-4 break-inside-avoid"><PaneHeader title={title} /><div className="p-4 text-sm text-ink">{children}</div></Pane>
+  return <Pane as="section" className="mb-4 break-inside-avoid print:shadow-none"><PaneHeader title={title} /><div className="p-4 text-sm text-ink">{children}</div></Pane>
 }
 function Text({ label, value }: { label: string; value: unknown }) {
   if (!str(value)) return null
@@ -50,6 +61,17 @@ export function DocReader({ doc, kind, year, title, onBack, extra }: { doc: Appr
   const devGoals = list<Record<string, unknown>>(doc.devGoals).filter((d) => d && str(d.name))
   const career = list<boolean>(doc.careerChecks).map((on, i) => (on ? labels.careerOptions[i] : null)).filter((x): x is string => !!x)
 
+  // Druck: Kopf mit den Stammangaben; der Dateiname des PDFs nennt Art, Jahr und Person (für die Ablage in der Personalakte)
+  const p = r.paper
+  const person = str(doc.employeeName) || str(fd.employee)
+  const docTitle = r.title(r.kinds[kind], year)
+  const meta: [string, string][] = [
+    [p.employee, person], [p.position, str(doc.position || doc.employeePosition || fd.position)],
+    [f.fields.manager, str(fd.manager || doc.managerName)], [p.year, year],
+    [p.date, day(fd.date)], [p.status, doc.status === 'draft' ? f.status.draft : doc.status === 'completed' ? f.status.completed : ''],
+  ]
+  const print = () => printAs([docTitle, person].filter(Boolean).join(' – '), () => useUiStore.getState().showToast(p.failed, 'error'))
+
   const comps = (items: typeof core) => (
     <ul className="divide-y divide-line">
       {items.map((c) => (
@@ -66,9 +88,24 @@ export function DocReader({ doc, kind, year, title, onBack, extra }: { doc: Appr
     <div data-testid="doc-reader">
       <div className="no-print mb-3 flex flex-wrap items-center justify-between gap-2">
         <Button variant="ghost" size="sm" icon="arrow-left" onClick={onBack} className="-ml-2 text-nw-blue">{r.back}</Button>
-        <Button variant="primary" size="sm" icon="download" data-testid="reader-print" onClick={() => window.print()}>{r.print}</Button>
+        <Button variant="primary" size="sm" icon="download" data-testid="reader-print" onClick={print}>{r.print}</Button>
       </div>
-      <PageHeader title={title || r.title(r.kinds[kind], year)}
+      <p className="no-print mb-3 text-xs text-ink-60" data-testid="reader-print-hint">{p.hint}</p>
+
+      {/* Briefkopf nur im Druck: So ist das PDF eine Unterlage für die Personalakte, nicht ein Abbild des Bildschirms */}
+      <div className="hidden print:block" data-testid="paper-head">
+        <div className="flex items-end justify-between gap-4 border-b-2 border-nw-blue pb-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/nw-logo.svg" alt={t.app.company} width={150} height={50} className="h-auto w-[150px]" />
+          <div className="text-right text-xs text-ink-60"><div className="font-semibold text-nw-blue">{p.sub}</div><div>{p.confidential}</div></div>
+        </div>
+        <h1 className="mt-5 text-xl font-semibold text-nw-blue">{docTitle}</h1>
+        <dl className="mb-5 mt-3 grid grid-cols-2 border-l border-t border-line text-sm" data-testid="paper-meta">
+          {meta.map(([k, v]) => <div key={k} className="flex gap-2 border-b border-r border-line px-3 py-1.5"><dt className="w-32 shrink-0 text-xs text-ink-60">{k}</dt><dd className="min-w-0 break-words font-medium text-ink">{v || '–'}</dd></div>)}
+        </dl>
+      </div>
+
+      <PageHeader className="print:hidden" title={title || r.title(r.kinds[kind], year)}
         meta={<>
           <span className="font-medium text-ink">{str(doc.employeeName) || str(fd.employee)}</span>
           {str(doc.position || doc.employeePosition || fd.position) && <><span aria-hidden>·</span><span>{str(doc.position || doc.employeePosition || fd.position)}</span></>}
@@ -102,9 +139,9 @@ export function DocReader({ doc, kind, year, title, onBack, extra }: { doc: Appr
                 {goals.map((g, i) => (
                   <tr key={i} className="border-b border-line align-top last:border-0">
                     <th scope="row" className="py-2 pr-3 text-left font-normal">
-                      <span className="font-medium">{str(g.name)}</span>
-                      {str(g.target) && <span className="block text-xs text-ink-60">{f.goal.target}: {str(g.target)}</span>}
-                      {str(g.comment) && <span className="block text-xs text-ink-60">{str(g.comment)}</span>}
+                      <span className="whitespace-pre-line break-words font-medium">{str(g.name)}</span>
+                      {str(g.target) && <span className="block whitespace-pre-line break-words text-xs text-ink-60">{f.goal.target}: {str(g.target)}</span>}
+                      {str(g.comment) && <span className="block whitespace-pre-line break-words text-xs text-ink-60">{str(g.comment)}</span>}
                     </th>
                     <td className="px-2 py-2 text-right tnum">{str(g.weight) || '–'} %</td>
                     {rated && <td className="px-2 py-2 text-right tnum">{str(g.achievement) || '0'} %</td>}
@@ -160,6 +197,20 @@ export function DocReader({ doc, kind, year, title, onBack, extra }: { doc: Appr
           <Text label={t.selfForm.fields.feedbackManager} value={fd.feedbackManager} />
         </Block>
       ) : null}
+
+      {/* Unterschriften und Fußzeile nur im Druck */}
+      <div className="hidden break-inside-avoid print:block" data-testid="paper-sign">
+        <div className="mt-6 rounded-card border border-nw-blue-25 px-6 py-5">
+          <div className="text-center text-sm font-semibold text-nw-blue">{p.signatures}</div>
+          <p className="mt-1 text-center text-xs text-ink-60">{kind === 'self' ? p.signNoteSelf : p.signNote}</p>
+          <div className="mt-14 flex justify-between gap-10">
+            {(kind === 'self' ? [p.signEmp] : [p.signEmp, p.signMgr]).map((who) => (
+              <div key={who} className="w-[42%] text-center"><div className="border-b border-ink" /><div className="mt-1.5 text-xs text-ink">{who}</div><div className="text-xs text-ink-60">{p.dateSign}</div></div>
+            ))}
+          </div>
+        </div>
+        <p className="mt-6 border-t border-line pt-2 text-center text-xs text-ink-60">{t.app.company} · {p.sub} · {p.printed(new Date().toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }))} · {p.confidential}</p>
+      </div>
     </div>
   )
 }

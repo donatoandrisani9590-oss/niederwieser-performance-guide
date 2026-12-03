@@ -23,7 +23,13 @@ test('Mit zwei Führungskräften teilen; jede sieht den Entwurf und wer was eing
   await share(page, 'test.fk.carla@niederwiesergroup.com');
   // Auf einen Blick: mit wie vielen geteilt; die Adressen stehen im Hinweis und im Dialog
   const tag = row(page, 'tm-david').getByTestId('shared-with');
-  await expect(tag).toHaveText('Geteilt mit 2');
+  // seit 03.12.2026 stehen die Namen direkt in der Zeile; ein Klick zeigt die Liste, dort lässt sich jede Person entfernen
+  await expect(tag).toHaveText('Geteilt mit Test Fk Bernd, Test Fk Carla');
+  await tag.click();
+  const sharedDlg = page.getByRole('dialog', { name: 'David Muster ist geteilt mit' });
+  await expect(sharedDlg.getByTestId('shared-list').locator('li')).toHaveCount(2);
+  await expect(sharedDlg.getByRole('button', { name: 'Teilen mit test.fk.carla@niederwiesergroup.com beenden' })).toBeVisible();
+  await sharedDlg.getByRole('button', { name: 'Schließen' }).last().click();
   await expect(row(page, 'tm-david').locator('[title*="test.fk.carla@niederwiesergroup.com"]')).toHaveCount(1);
   expect((await readDoc('teamMembers/tm-david')).sharedWith).toEqual([USERS.managerB.email, 'test.fk.carla@niederwiesergroup.com']);
 

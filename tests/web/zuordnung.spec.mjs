@@ -1,7 +1,7 @@
 // Neue App, Etappe 3: Berichtslinien. HR ordnet einen Mitarbeiter neu zu; der Wechsel steht im Verlauf,
 // keine Unterlage wird verändert, und alles erscheint bei der neuen Führungskraft am selben Platz.
 import { test, expect, seed, USERS, nav, login, axe, readDoc, openOldApp, oldMemberRow } from './helpers.mjs';
-import { listDocs } from '../e2e/seed.mjs';
+import { listDocs, setDoc } from '../e2e/seed.mjs';
 
 test.beforeEach(async () => { await seed(); });
 const appraisals = async () => JSON.stringify(await listDocs('teamAppraisals'));
@@ -35,7 +35,7 @@ test('HR ordnet neu zu: Besitzer wechselt, Verlauf entsteht, keine Unterlage än
   await expect(page).toHaveTitle('Berichtslinien · Performance Manager · Niederwieser');
   await expect(page.getByTestId('lines-table').locator('tbody tr')).toHaveCount(4);
   await expect(line(page, 'tm-emil').locator('[data-col="manager"]')).toHaveText('Anna Testleiterin');
-  await expect(line(page, 'tm-frieda').locator('[data-col="shared"]')).toHaveText(USERS.managerA.email);
+  await expect(line(page, 'tm-frieda').locator('[data-col="shared"]')).toContainText(USERS.managerA.email);
   await line(page, 'tm-emil').getByRole('button', { name: 'Emil Probe neu zuordnen' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Bisherige Führungskraft: Anna Testleiterin.');
@@ -141,7 +141,10 @@ test('HR teilt ein Profil mit weiteren Führungskräften: nur die Teilen-Liste w
   await expect(page.getByRole('status').filter({ hasText: 'Emil Probe ist jetzt mit 2 weiteren Führungskräften geteilt' }).first()).toBeVisible();
   await expect(dialog.getByTestId('lines-share-list').locator('li')).toHaveText([USERS.managerB.email, 'dritte.leitung@niederwiesergroup.com']);
   await dialog.getByRole('button', { name: 'Abbrechen' }).click();
-  await expect(line(page, 'tm-emil').locator('[data-col="shared"]')).toHaveText(`${USERS.managerB.email}, dritte.leitung@niederwiesergroup.com`);
+  // je Adresse eine Zeile mit Name, Adresse und Entfernen-Knopf (seit 03.12.2026)
+  await expect(line(page, 'tm-emil').locator('[data-col="shared"] li')).toHaveCount(2);
+  await expect(line(page, 'tm-emil').locator('[data-col="shared"]')).toContainText(USERS.managerB.email);
+  await expect(line(page, 'tm-emil').locator('[data-col="shared"]')).toContainText('Dritte Leitung');
   await expect(line(page, 'tm-emil').locator('[data-col="manager"]')).toHaveText('Anna Testleiterin');
 
   // nur sharedWith hat sich geändert
@@ -166,4 +169,69 @@ test('HR teilt ein Profil mit weiteren Führungskräften: nur die Teilen-Liste w
   expect((await readDoc('teamMembers/tm-emil')).sharedWith).toEqual([USERS.managerB.email]);
   expect(await appraisals()).toBe(docsBefore);
   expect(guard.errors).toEqual([]);
+});
+
+test('HR korrigiert Stammdaten, entfernt eine Freigabe direkt in der Liste und führt einen doppelten Eintrag zusammen', async ({ page, guard }) => {
+  // doppelter Eintrag derselben Person bei Bernd, mit einer eigenen Unterlage aus einem anderen Jahr
+  const bernd = (await readDoc('teamMembers/tm-frieda')).userId;
+  await setDoc('teamMembers/tm-emil-doppelt', { userId: bernd, ownerEmail: USERS.managerB.email, name: 'Emil Probe', position: 'Monteur', email: '', sharedWith: ['dritte.leitung@niederwiesergroup.com'], createdAt: '2020-01-01T00:00:00.000Z' });
+  await setDoc('teamAppraisals/appr-doppelt', { userId: bernd, employeeId: 'tm-emil-doppelt', employeeName: 'Emil Probe', type: 'review', period: '2019', status: 'completed', gpsScore: 3.1, formData: { employee: 'Emil Probe', position: 'Monteur' }, goals: [], updatedAt: '2020-01-10T00:00:00.000Z' });
+  const emilDocs = async () => (await listDocs('teamAppraisals')).filter((d) => JSON.stringify(d).includes('tm-emil')).length;
+  const total = (await listDocs('teamAppraisals')).length;
+  const before = await readDoc('teamMembers/tm-emil');
+  const moved = await readDoc('teamAppraisals/appr-doppelt');
+
+  await openLines(page);
+  // 1) Korrigieren: Name und Adresse; der alte Wert steht im Verlauf, die Unterlagen ziehen nach
+  await line(page, 'tm-emil').getByRole('button', { name: 'Name, Position oder E-Mail-Adresse von Emil Probe korrigieren' }).click();
+  let dialog = page.getByRole('dialog', { name: 'Emil Probe korrigieren' });
+  await expect(dialog.getByRole('button', { name: 'Speichern', exact: true })).toBeDisabled();
+  await expect(dialog.getByTestId('lines-twins')).toContainText('Eintrag bei Bernd');
+  await axe(page);
+  await dialog.getByLabel('E-Mail-Adresse').fill('kaputt');
+  await expect(dialog).toContainText('Das ist keine gültige E-Mail-Adresse.');
+  await expect(dialog.getByRole('button', { name: 'Speichern', exact: true })).toBeDisabled();
+  await dialog.getByLabel('E-Mail-Adresse').fill('emil.probe@niederwiesergroup.com');
+  await dialog.getByLabel('Name', { exact: true }).fill('Emil Probe-Neu');
+  await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: /Emil Probe-Neu gespeichert/ }).first()).toBeVisible();
+  const edited = await readDoc('teamMembers/tm-emil');
+  expect([edited.name, edited.email, edited.userId, edited.position]).toEqual(['Emil Probe-Neu', 'emil.probe@niederwiesergroup.com', before.userId, before.position]);
+  expect(edited.masterChanges.length).toBe(1);
+  expect(edited.masterChanges[0].changes.name).toEqual({ from: 'Emil Probe', to: 'Emil Probe-Neu' });
+  expect((await listDocs('teamAppraisals')).length).toBe(total);
+  // zurück auf den alten Namen, damit der doppelte Eintrag wieder als derselbe Name gilt
+  await line(page, 'tm-emil').getByTestId('lines-edit').click();
+  dialog = page.getByRole('dialog', { name: 'Emil Probe-Neu korrigieren' });
+  await expect(dialog.getByTestId('lines-twins')).toHaveCount(0);
+  await dialog.getByLabel('Name', { exact: true }).fill('Emil Probe');
+  await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: /Emil Probe gespeichert/ }).first()).toBeVisible();
+
+  // 2) Zusammenführen: die Unterlage des doppelten Eintrags kommt zu Emil, sonst unverändert; der doppelte Eintrag liegt im Papierkorb
+  const docsBefore = await emilDocs();
+  await line(page, 'tm-emil').getByTestId('lines-edit').click();
+  dialog = page.getByRole('dialog', { name: 'Emil Probe korrigieren' });
+  await dialog.getByRole('button', { name: 'Eintrag bei Bernd Testmann hierher zusammenführen' }).click();
+  const ask = page.getByRole('dialog', { name: 'Einträge von Emil Probe zusammenführen?' });
+  await expect(ask).toContainText('Inhalt, Jahr und Art jeder Unterlage bleiben unverändert.');
+  await ask.getByRole('button', { name: 'Zusammenführen', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Emil Probe: 1 Unterlagen übernommen' }).first()).toBeVisible();
+  await expect(page.getByTestId('lines-table').locator('tr[data-member="tm-emil-doppelt"]')).toHaveCount(0);
+  expect(await readDoc('teamMembers/tm-emil-doppelt')).toBeNull();
+  const after = await readDoc('teamAppraisals/appr-doppelt');
+  expect(after.employeeId).toBe('tm-emil');
+  expect(after.mergedFromEmployeeId).toBe('tm-emil-doppelt');
+  expect({ ...after, employeeId: 0, mergedFromEmployeeId: 0, mergedAt: 0, mergedBy: 0 }).toEqual({ ...moved, employeeId: 0, mergedFromEmployeeId: 0, mergedAt: 0, mergedBy: 0 });
+  expect((await listDocs('teamAppraisals')).length).toBe(total);
+  expect(await emilDocs()).toBe(docsBefore);
+  expect((await readDoc('teamMembers/tm-emil')).sharedWith || []).toContain('dritte.leitung@niederwiesergroup.com');
+  const trash = (await listDocs('trash')).filter((d) => JSON.stringify(d).includes('tm-emil-doppelt'));
+  expect(trash.length).toBe(1);
+
+  // 3) Freigabe direkt in der Liste entfernen
+  await page.keyboard.press('Escape');
+  await line(page, 'tm-emil').getByRole('button', { name: 'Emil Probe nicht mehr mit dritte.leitung@niederwiesergroup.com teilen' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Nicht mehr geteilt mit dritte.leitung@niederwiesergroup.com' }).first()).toBeVisible();
+  expect((await readDoc('teamMembers/tm-emil')).sharedWith || []).not.toContain('dritte.leitung@niederwiesergroup.com');
 });

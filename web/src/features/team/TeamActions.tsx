@@ -5,13 +5,14 @@ import { useAuth } from '@/features/auth/auth'
 import type { TeamMember } from '@/data/team'
 import { addMember, clearSchedule, removeMember, saveMemberEmail, setMeeting, setSchedule, shareReview, shareWithManager, unshareManager } from '@/data/members'
 import { deletePdf, pdfViewUrl, uploadPdf } from '@/data/pdf'
-import { isEmail, nameConfirmed } from '@/domain/memberActions'
+import { isEmail, mailName, nameConfirmed } from '@/domain/memberActions'
 import { checkPdfFile, pdfPeriod, type PdfKind } from '@/domain/pdf'
 import { nameKey } from '@/domain/myArea'
 import type { AppraisalDoc, MemberStatus } from '@/domain/placement'
 import { useTexts } from '@/i18n'
 import { openOutlookDraft } from '@/features/common/outlook'
 import { Button } from '@/ui/components/Button'
+import { Icon } from '@/ui/components/Icon'
 import { Menu, type MenuItem } from '@/ui/components/Menu'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { useUiStore } from '@/state/uiStore'
@@ -324,6 +325,43 @@ export function BulkInvite({ people }: { people: TeamMember[] }) {
             })}
           </ul>
           <div className="mt-4 flex items-center justify-between gap-3"><span className="text-sm text-ink-60" role="status">{a.bulk.progress(done.length, people.length)}</span><Button onClick={() => setOpen(false)}>{t.form.close}</Button></div>
+        </Modal>
+      )}
+    </>
+  )
+}
+
+/** In der Team-Übersicht: mit wem ein eigener Mitarbeiter geteilt ist. Ein Klick zeigt die Liste; dort lässt sich jede Person wieder entfernen. */
+export function SharedWith({ m }: { m: TeamMember }) {
+  const t = useTexts()
+  const a = t.teamActions
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const list = (Array.isArray(m.sharedWith) ? (m.sharedWith as unknown[]) : []).map(String).filter(Boolean)
+  if (list.length === 0) return null
+  const names = list.slice(0, 3).map(mailName).join(', ')
+  const stop = async (mail: string) => {
+    setBusy(true)
+    try { await unshareManager(m, mail); toast(a.shareMgrStopped(mail)); if (list.length <= 1) setOpen(false) } catch { toast(a.failed, 'error') } finally { setBusy(false) }
+  }
+  return (
+    <>
+      <button type="button" data-testid="shared-with" title={t.team.sharedWithList(list.join(', '))} aria-label={a.sharedOpen(String(m.name || ''), list.length)} onClick={() => setOpen(true)}
+        className="inline-flex max-w-full items-center gap-1 rounded-full border border-line bg-white px-2 py-0.5 text-xs font-medium text-ink-60 transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">
+        <Icon name="users" size={12} /><span className="truncate">{t.team.sharedWithNames(names, list.length - Math.min(list.length, 3))}</span>
+      </button>
+      {open && (
+        <Modal title={a.sharedTitle(String(m.name || ''))} onClose={() => setOpen(false)} busy={busy}>
+          <p className="mb-3 text-sm text-ink">{a.sharedLead}</p>
+          <ul className="divide-y divide-line rounded-lg border border-line" data-testid="shared-list">
+            {list.map((mail) => (
+              <li key={mail} className="flex items-center justify-between gap-2 px-3 py-2 text-sm text-ink">
+                <span className="min-w-0"><span className="font-medium">{mailName(mail)}</span><span className="block truncate text-xs text-ink-60">{mail}</span></span>
+                <Button size="sm" icon="x" disabled={busy} aria-label={a.shareMgrStop(mail)} onClick={() => stop(mail)}>{a.sharedRemove}</Button>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-5 flex justify-end"><Button variant="primary" onClick={() => setOpen(false)}>{a.pdfClose}</Button></div>
         </Modal>
       )}
     </>

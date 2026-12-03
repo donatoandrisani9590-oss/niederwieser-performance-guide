@@ -30,7 +30,8 @@ import { Toggle } from '@/ui/components/Field'
 import { Icon } from '@/ui/components/Icon'
 import { PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
 import { useUiStore } from '@/state/uiStore'
-import { AuthorNote, Confirm, Field, FormBar, FormNotice, GoalsEditor, LevelPicker, Section, StatusChip, gapTexts, useDirtyGuard, StepFlow } from './parts'
+import { DocReader } from '@/features/reader/DocReader'
+import { PdfButton, AuthorNote, Confirm, Field, FormBar, FormNotice, GoalsEditor, LevelPicker, Section, StatusChip, gapTexts, useDirtyGuard, StepFlow } from './parts'
 import { useFormContext } from './useFormContext'
 import { KiOpen, KiProvider, useKiForm } from '@/features/ki/Ki'
 import { isSelfSubmitted } from '@/domain/selfDoc'
@@ -54,6 +55,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
   const [ask, setAsk] = useState<null | 'blocked' | 'complete' | 'reopen' | 'leave' | 'replace'>(null)
+  const [paper, setPaper] = useState(false)
   // self: nur die abgeschickte Selbstreflexion (ein Entwurf bleibt verborgen); selfDraft: nur für den Hinweis, dass es einen Entwurf gibt
   const [linked, setLinked] = useState<{ agreement?: AppraisalDoc; self?: AppraisalDoc; selfDraft?: AppraisalDoc; prev?: AppraisalDoc } | null>(null)
   const [draftInfo, setDraftInfo] = useState(false)
@@ -275,9 +277,11 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     </Pane>
   )
 
+  if (paper && ctx.existing) return <DocReader doc={ctx.existing} kind="review" year={year} title={`${f.reviewTitle(year)} · ${who}`} onBack={() => setPaper(false)} />
+
   return (
     <>
-      <PageHeader title={f.reviewTitle(year)} meta={<><span className="font-medium text-ink">{who}</span>{ctx.employee.position && <><span aria-hidden>·</span><span>{ctx.employee.position}</span></>}</>} actions={<><KiOpen /><StatusChip status={ctx.existing?.status as string | undefined} /></>} />
+      <PageHeader title={f.reviewTitle(year)} meta={<><span className="font-medium text-ink">{who}</span>{ctx.employee.position && <><span aria-hidden>·</span><span>{ctx.employee.position}</span></>}</>} actions={<><PdfButton saved={!!ctx.existing} dirty={dirty} onOpen={() => setPaper(true)} /><KiOpen /><StatusChip status={ctx.existing?.status as string | undefined} /></>} />
       {locked && <div role="status" data-testid="year-locked" className="mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-white px-3 py-2.5 text-sm text-ink"><Icon name="lock" size={16} className="mt-0.5 shrink-0" /><span><span className="font-semibold">{f.locked.title(year)}.</span> {f.locked.text}</span></div>}
 
       {(linked?.self || linked?.prev) && (

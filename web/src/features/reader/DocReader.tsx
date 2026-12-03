@@ -66,7 +66,7 @@ export function DocReader({ doc, kind, year, title, onBack, extra }: { doc: Appr
     <div data-testid="doc-reader">
       <div className="no-print mb-3 flex flex-wrap items-center justify-between gap-2">
         <Button variant="ghost" size="sm" icon="arrow-left" onClick={onBack} className="-ml-2 text-nw-blue">{r.back}</Button>
-        <Button size="sm" icon="download" onClick={() => window.print()}>{r.print}</Button>
+        <Button variant="primary" size="sm" icon="download" data-testid="reader-print" onClick={() => window.print()}>{r.print}</Button>
       </div>
       <PageHeader title={title || r.title(r.kinds[kind], year)}
         meta={<>

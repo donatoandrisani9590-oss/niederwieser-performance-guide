@@ -12,7 +12,7 @@ import type { Texts } from '@/i18n/de'
 import { Chip, Tag, type Tone } from '@/ui/components/Badge'
 import type { IconName } from '@/ui/components/Icon'
 import { EmptyState, PageHeader, Pane, Skeleton, StatCard } from '@/ui/components/Layout'
-import { AddMember, BulkInvite, RowActions } from './TeamActions'
+import { AddMember, BulkInvite, RowActions, SharedWith } from './TeamActions'
 import { YearBar } from '@/features/common/YearBar'
 
 // Mein Team: Wer ist wie weit? Je Mitarbeiter und Jahr dieselben Plätze wie in der bisherigen App
@@ -55,7 +55,7 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
       <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
         <span className="font-semibold text-ink">{m.name || '–'}</span>
         {m.shared && <Tag tone="brand" title={[t.sharedHint, m.ownerEmail ? t.sharedOwner(String(m.ownerEmail)) : ''].filter(Boolean).join(' ')}>{t.shared}</Tag>}
-        {!m.shared && sharedList.length > 0 && <Tag tone="neutral" title={t.sharedWithList(sharedList.join(', '))}><span data-testid="shared-with">{t.sharedWithN(sharedList.length)}</span></Tag>}
+        {!m.shared && sharedList.length > 0 && <SharedWith m={m} />}
       </span>
       {m.position && <span className="block text-xs font-normal text-ink-60">{m.position}</span>}
     </>

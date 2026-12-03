@@ -15,6 +15,7 @@ import { Icon } from '@/ui/components/Icon'
 import { EmptyState, Pane } from '@/ui/components/Layout'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { useFormGuard } from './guard'
+import { useUiStore } from '@/state/uiStore'
 import { KiSmart, KiWrite } from '@/features/ki/Ki'
 
 // Bausteine der Bögen: Abschnitt, Felder, Ziel-Zeilen mit Gewichts-Leiste, Fußleiste, Nachfragen.
@@ -235,6 +236,13 @@ export function FormBar({ dirty, saving, onDraft, onComplete, onClose }: { dirty
       </div>
     </div>
   )
+}
+
+/** In jedem Bogen sichtbar: den gespeicherten Stand als PDF ansehen und drucken. Ungespeicherte Eingaben zuerst speichern. */
+export function PdfButton({ saved, dirty, onOpen }: { saved: boolean; dirty: boolean; onOpen: () => void }) {
+  const t = useTexts().form.pdf
+  return <Button size="sm" icon="download" data-testid="form-pdf" disabled={!saved} title={saved ? t.hint : t.needsSave}
+    onClick={() => (dirty ? useUiStore.getState().showToast(t.dirty, 'info') : onOpen())}>{t.button}</Button>
 }
 
 export function StatusChip({ status }: { status: string | undefined }) {

@@ -27,7 +27,9 @@ import { PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { useUiStore } from '@/state/uiStore'
 import { KiProvider } from '@/features/ki/Ki'
-import { Confirm, Field, FormNotice, GoalsEditor, LevelPicker, Section, StatusChip, useDirtyGuard, StepFlow } from './parts'
+import { DocReader } from '@/features/reader/DocReader'
+import type { AppraisalDoc } from '@/domain/placement'
+import { PdfButton, Confirm, Field, FormNotice, GoalsEditor, LevelPicker, Section, StatusChip, useDirtyGuard, StepFlow } from './parts'
 
 // Selbstreflexion in „Mein Bereich“. Speichert in derselben Form wie die bisherige App (src/domain/selfDoc.ts).
 // Entwürfe werden zusätzlich automatisch gespeichert; abgeschickt wird nur ausdrücklich.
@@ -64,6 +66,8 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
   const [saving, setSaving] = useState(false)
   const [autoAt, setAutoAt] = useState<string | null>(null)
   const [ask, setAsk] = useState<null | 'submit' | 'leave' | 'take'>(null)
+  const [paper, setPaper] = useState(false)
+  const [savedDoc, setSavedDoc] = useState<AppraisalDoc | null>(ctx.existing || null)
   const [thanks, setThanks] = useState(false)
   useDirtyGuard(dirty)
 
@@ -95,7 +99,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
       if (auto) data.isAutoSave = true
       else data.versionHistory = nextSelfHistory(cur.history, ctx.existing, data)
       const id = await saveSelf(cur.docId, data)
-      setDocId(id); setStatus(next); setDirty(false)
+      setDocId(id); setStatus(next); setDirty(false); setSavedDoc({ ...(data as Record<string, unknown>), id } as AppraisalDoc)
       if (!auto) setHistory(data.versionHistory)
       if (next === 'completed') setSubmittedAt(String(data.submittedAt))
       return true
@@ -193,9 +197,11 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
   const otherReceivers = (Array.isArray(ctx.member?.sharedWith) ? (ctx.member!.sharedWith as unknown[]) : []).map(String).filter((x) => x && x.toLowerCase() !== ownerMail.toLowerCase())
   const receivers = sf.who.to(mainReceiver, otherReceivers)
 
+  if (paper && savedDoc) return <DocReader doc={savedDoc} kind="self" year={year} title={sf.title(year)} onBack={() => setPaper(false)} />
+
   return (
     <>
-      <PageHeader title={sf.title(year)} meta={sf.lead} actions={<StatusChip status={status} />} />
+      <PageHeader title={sf.title(year)} meta={sf.lead} actions={<><PdfButton saved={!!savedDoc} dirty={dirty} onOpen={() => setPaper(true)} /><StatusChip status={status} /></>} />
       {locked && <div role="status" data-testid="year-locked" className="mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-white px-3 py-2.5 text-sm text-ink"><Icon name="lock" size={16} className="mt-0.5 shrink-0" /><span><span className="font-semibold">{f.locked.title(year)}.</span> {f.locked.text}</span></div>}
       <div data-testid="self-who" className="no-print mb-5 rounded-card border border-line bg-white px-4 py-3.5 text-sm shadow-card">
         <div className="flex items-center gap-2 font-semibold text-nw-blue"><Icon name={submitted ? 'check-circle' : 'pencil'} size={16} />{submitted ? sf.who.sentTitle(day(submittedAt)) : sf.who.draftTitle}</div>

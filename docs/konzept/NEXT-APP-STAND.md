@@ -387,3 +387,27 @@ Dabei fielen zwei Lücken auf.
 - **Korrektur:** Teilt jemand, der nicht Besitzer ist, wird seine Adresse nicht mehr als `ownerEmail` nachgetragen.
 - **Anzeige:** Fehlt `ownerEmail` an einem Eintrag, zeigt die Berichtslinie die Adresse, die an anderen Einträgen
   derselben Führungskraft steht, statt „Ohne Zuordnung“. Gespeichert wird dabei nichts.
+
+## Korrigieren, Zusammenführen, Geteilt-mit und PDF-Knopf (03.12.2026, Auftrag des Auftraggebers)
+
+- **PDF in jedem Bogen:** Beurteilung, Zielvereinbarung und Selbstreflexion haben im Kopf den Knopf „PDF / Drucken“. Er
+  zeigt den gespeicherten Stand in der Lese-Ansicht; von dort drucken oder als PDF speichern. Ungespeicherte Eingaben:
+  Hinweis, zuerst zu speichern. Es wird nichts geschrieben.
+- **Geteilt mit:** In „Mein Team“ stehen die Namen direkt in der Zeile; ein Klick zeigt die Liste mit „Entfernen“.
+  In HR → Berichtslinien steht je Adresse Name, Adresse und ein Entfernen-Knopf.
+- **HR korrigiert Stammdaten** (Berichtslinien → „Korrigieren“): Name, Position, E-Mail-Adresse eines Eintrags.
+  - Was kommt dazu: `teamMembers.masterChanges` (neu, optional): Liste aus `{ at, by, changes: { feld: { from, to } } }`.
+  - Wo wird geschrieben: `teamMembers/{id}` (nur die geänderten Felder und der Verlauf). Auf Wunsch ziehen
+    `employeeName`, `formData.employee`, `formData.position` in den Unterlagen der Person nach, nur wo genau der
+    bisherige Wert steht; frühere Fassungen und die Lese-Fassung für den Mitarbeiter bleiben unberührt.
+  - Wer schreibt: nur HR. Protokoll: `member_edited_by_hr` mit alten und neuen Werten.
+- **HR führt doppelte Einträge zusammen** (im selben Dialog, nur bei gleichem Namen angeboten; ausdrücklicher Auftrag
+  des Auftraggebers): Die Unterlagen des doppelten Eintrags bekommen den bleibenden Eintrag.
+  - Was kommt dazu: `teamAppraisals.mergedFromEmployeeId`, `mergedAt`, `mergedBy` (neu, optional);
+    `trash.mergedInto`, `trash.movedDocs` (neu, optional).
+  - Was sich an bestehenden Feldern ändert: nur `employeeId` der gewanderten Unterlagen. Inhalt, Jahr, Art, Status und
+    Verfasser bleiben. Nichts wird überschrieben: Gibt es am bleibenden Eintrag schon dieselbe Art im selben Jahr, oder
+    hängt am doppelten Eintrag ein hochgeladenes PDF, passiert nichts.
+  - Der doppelte Eintrag liegt danach im Papierkorb. Rückweg: Eintrag aus dem Papierkorb wiederherstellen und bei den
+    im Protokoll (`members_merged_by_hr`, `movedDocs`) genannten Unterlagen `employeeId` auf `mergedFromEmployeeId` setzen.
+  - Wer schreibt: nur HR.

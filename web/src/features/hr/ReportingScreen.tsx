@@ -3,8 +3,8 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@/features/auth/auth'
 import { useHrData } from '@/data/hr'
-import { hrShareMember, hrUnshareMember, reassignMember } from '@/data/members'
-import { hrShareUpdate, managerHistory, parseEmails, type Person } from '@/domain/memberActions'
+import { hrEditMember, hrMergeMembers, hrShareMember, hrUnshareMember, MergeBlocked, reassignMember } from '@/data/members'
+import { hrShareUpdate, isEmail, mailName, managerHistory, masterUpdate, parseEmails, type Person } from '@/domain/memberActions'
 import { isCompanyEmail } from '@/domain/roles'
 import type { MemberDoc } from '@/domain/placement'
 import { locale, useTexts } from '@/i18n'
@@ -31,6 +31,8 @@ export function ReportingScreen() {
   const [busy, setBusy] = useState(false)
   const [share, setShare] = useState<string | null>(null)
   const [mails, setMails] = useState('')
+  const [edit, setEdit] = useState<{ id: string; name: string; position: string; email: string; docs: boolean } | null>(null)
+  const [merge, setMerge] = useState<string | null>(null)
 
   if (!isHr) return <Pane><div role="alert" data-testid="hr-denied"><EmptyState icon="lock" title={<span className="font-semibold text-ink">{t.hr.onlyHr}</span>} action={<Link href="/" className="text-sm font-medium text-nw-blue underline-offset-2 hover:underline">{t.hr.toStart}</Link>} /></div></Pane>
 
@@ -69,10 +71,32 @@ export function ReportingScreen() {
       toast(added.length ? h.shareDone(String(shareRow.name || ''), added.length) : h.shareNone, added.length ? 'success' : 'info'); setMails('')
     } catch { toast(h.failed, 'error') } finally { setBusy(false) }
   }
-  const stopShare = async (mail: string) => {
-    if (!user || !shareRow) return
+  const stopShare = async (mail: string, row: MemberDoc | null = shareRow) => {
+    if (!user || !row) return
     setBusy(true)
-    try { await hrUnshareMember(shareRow, mail, user); toast(h.shareStopped(mail)) } catch { toast(h.failed, 'error') } finally { setBusy(false) }
+    try { await hrUnshareMember(row, mail, user); toast(h.shareStopped(mail)) } catch { toast(h.failed, 'error') } finally { setBusy(false) }
+  }
+  // Stammdaten korrigieren und doppelte Einträge derselben Person (gleicher Name) zusammenführen
+  const editRow = edit ? members.find((m) => m.id === edit.id) || null : null
+  const same = (a: unknown, b: unknown) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase()
+  const twins = editRow ? members.filter((m) => m.id !== editRow.id && same(m.name, editRow.name)) : []
+  const editChange = editRow && edit ? masterUpdate(editRow, edit, user?.email || '') : null
+  const doEdit = async () => {
+    if (!user || !editRow || !edit) return
+    setBusy(true)
+    try {
+      const n = await hrEditMember(editRow, edit, edit.docs, user)
+      toast(n === null ? h.editNone : h.editDone(edit.name.trim(), n), n === null ? 'info' : 'success'); setEdit(null)
+    } catch { toast(h.failed, 'error') } finally { setBusy(false) }
+  }
+  const doMerge = async () => {
+    const source = members.find((m) => m.id === merge)
+    if (!user || !editRow || !source) return
+    setBusy(true)
+    try {
+      const n = await hrMergeMembers(source, editRow, user)
+      toast(h.mergeDone(String(editRow.name || ''), n)); setMerge(null)
+    } catch (err) { toast(err instanceof MergeBlocked ? (err.reason === 'pdf' ? h.mergePdf : h.mergeConflict) : h.failed, 'error'); setMerge(null) } finally { setBusy(false) }
   }
   const select = 'h-10 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink transition-[border-color,box-shadow] duration-150 focus:border-nw-blue focus:shadow-[0_0_0_3px_#f2f3f8] focus:outline-none'
   const pickedHistory = pick ? managerHistory(pick) : []
@@ -105,9 +129,20 @@ export function ReportingScreen() {
                         <tr key={m.id} data-member={m.id} className="border-b border-line align-top last:border-0">
                           <th scope="row" className="px-4 py-3 text-left font-medium text-ink">{String(m.name || '–')}<span className="block text-xs font-normal text-ink-60">{String(m.position || '')}</span></th>
                           <td className="px-3 py-3 text-ink" data-col="manager">{owner.name}</td>
-                          <td className="px-3 py-3 text-ink-60" data-col="shared">{shared.join(', ')}</td>
+                          <td className="px-3 py-2 text-ink" data-col="shared">
+                            {shared.length > 0 && (
+                              <ul className="flex flex-col gap-0.5">
+                                {shared.map((mail) => (
+                                  <li key={mail} className="flex items-center gap-1" data-shared={mail}>
+                                    <span className="min-w-0" title={mail}><span className="font-medium">{mailName(mail)}</span><span className="block truncate text-xs text-ink-60">{mail}</span></span>
+                                    <Button variant="ghost" size="sm" icon="x" iconOnly aria-label={h.shareStopFor(String(m.name || ''), mail)} title={h.shareStop(mail)} disabled={busy} onClick={() => stopShare(mail, m)} />
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </td>
                           <td className="px-3 py-3 text-ink-60" data-col="last">{last ? h.lastChange(day(last.at), last.fromName) : ''}</td>
-                          <td className="px-4 py-2.5 text-right"><span className="inline-flex flex-wrap justify-end gap-1.5"><Button size="sm" icon="user-plus" data-testid="lines-share" aria-label={h.shareFor(String(m.name || ''))} onClick={() => { setMails(''); setShare(m.id) }}>{h.share}</Button><Button size="sm" icon="users" aria-label={h.reassignFor(String(m.name || ''))} onClick={() => open(m)}>{h.reassign}</Button></span></td>
+                          <td className="px-4 py-2.5 text-right"><span className="inline-flex flex-wrap justify-end gap-1.5"><Button size="sm" icon="user-plus" data-testid="lines-share" aria-label={h.shareFor(String(m.name || ''))} onClick={() => { setMails(''); setShare(m.id) }}>{h.share}</Button><Button size="sm" icon="users" aria-label={h.reassignFor(String(m.name || ''))} onClick={() => open(m)}>{h.reassign}</Button><Button size="sm" icon="pencil" data-testid="lines-edit" aria-label={h.editFor(String(m.name || ''))} onClick={() => setEdit({ id: m.id, name: String(m.name || ''), position: String(m.position || ''), email: String(m.email || ''), docs: true })}>{h.edit}</Button></span></td>
                         </tr>
                       )
                     })}
@@ -144,6 +179,49 @@ export function ReportingScreen() {
               <p className="mt-3 text-sm text-ink-60">{h.note}</p>
             </div>
             <DialogButtons okLabel={h.shareOk} okDisabled={!fresh || busy} onOk={doShare} onCancel={() => setShare(null)} />
+          </Modal>
+        )
+      })()}
+      {editRow && edit && !merge && (
+        <Modal title={h.editTitle(String(editRow.name || ''))} onClose={() => setEdit(null)} busy={busy}>
+          <div data-testid="lines-edit-dialog">
+            <p className="text-sm text-ink">{h.editText}</p>
+            <label htmlFor="lines-edit-name" className="dlg-label mt-3">{t.teamActions.name}</label>
+            <input id="lines-edit-name" className="dlg-input w-full" value={edit.name} maxLength={120} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
+            <label htmlFor="lines-edit-pos" className="dlg-label mt-3">{t.teamActions.position}</label>
+            <input id="lines-edit-pos" className="dlg-input w-full" value={edit.position} maxLength={120} onChange={(e) => setEdit({ ...edit, position: e.target.value })} />
+            <label htmlFor="lines-edit-mail" className="dlg-label mt-3">{t.teamActions.email}</label>
+            <input id="lines-edit-mail" type="email" className="dlg-input w-full" value={edit.email} onChange={(e) => setEdit({ ...edit, email: e.target.value })} />
+            {edit.email.trim() !== '' && !isEmail(edit.email.trim()) && <p role="status" className="mt-1 text-xs text-warn">{h.editMailBad}</p>}
+            <label className="mt-3 flex items-start gap-2 text-sm text-ink"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-nw-blue" checked={edit.docs} onChange={(e) => setEdit({ ...edit, docs: e.target.checked })} /><span>{h.editDocs}</span></label>
+            {twins.length > 0 && (
+              <div className="mt-4" data-testid="lines-twins">
+                <div className="dlg-label">{h.mergeTitle}</div>
+                <p className="mb-2 text-sm text-ink-60">{h.mergeLead}</p>
+                <ul className="divide-y divide-line rounded-lg border border-line">
+                  {twins.map((tw) => (
+                    <li key={tw.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm text-ink">
+                      <span className="min-w-0"><span className="font-medium">{String(tw.name || '')}</span><span className="block truncate text-xs text-ink-60">{h.mergeOf(ownerOf(tw).name)}</span></span>
+                      <Button size="sm" disabled={busy} aria-label={h.mergeFor(ownerOf(tw).name)} onClick={() => setMerge(tw.id)}>{h.merge}</Button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+          <DialogButtons okLabel={h.editOk} okDisabled={!editChange || busy} onOk={doEdit} onCancel={() => setEdit(null)} />
+        </Modal>
+      )}
+      {editRow && merge && (() => {
+        const source = members.find((m) => m.id === merge)
+        if (!source) return null
+        return (
+          <Modal title={h.mergeAskTitle(String(editRow.name || ''))} onClose={() => setMerge(null)} busy={busy}>
+            <div data-testid="lines-merge-dialog">
+              <p className="text-sm text-ink">{h.mergeAskText(ownerOf(source).name, ownerOf(editRow).name)}</p>
+              <p className="mt-2 text-sm text-ink-60">{h.mergeAskNote}</p>
+            </div>
+            <DialogButtons okLabel={h.mergeOk} okDisabled={busy} onOk={doMerge} onCancel={() => setMerge(null)} />
           </Modal>
         )
       })()}

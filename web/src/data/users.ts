@@ -1,7 +1,7 @@
 'use client'
 // Benutzerverwaltung (nur HR) und der eigene Konto-Eintrag. Felder wie in der bisherigen App.
 import { addDoc, setDoc, updateDoc, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, updatePassword, updateProfile, serverGet, serverPost, isReadOnly, ReadOnlyError } from '@/data/write'
-import { collection, doc, getDoc, onSnapshot } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocs, onSnapshot, query, where } from 'firebase/firestore'
 import { EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth'
 import { firebase } from './firebase'
 import { lockUpdate, newAccountEntry, registeredEntry, renameUpdate, type UserRow } from '@/domain/users'
@@ -88,3 +88,13 @@ export async function changeOwnPassword(current: string, next: string) {
 }
 /** Link zum Zurücksetzen an die eigene Adresse (wenn das bisherige Passwort nicht mehr bekannt ist). */
 export const sendOwnReset = () => sendPasswordResetEmail(firebase().auth, me().email || '')
+
+/** Wann wurde je Konto zuletzt eine Reset-Mail gesendet? Aus dem Protokoll gelesen, nichts wird geschrieben. Schlüssel: Adresse (klein). */
+export async function loadLastResets(): Promise<Record<string, string>> {
+  const out: Record<string, string> = {}
+  try {
+    const snap = await getDocs(query(collection(firebase().db, 'auditLog'), where('action', '==', 'password_reset_sent')))
+    snap.forEach((d) => { const mail = String(d.data().targetEmail || '').toLowerCase(), at = String(d.data().at || ''); if (mail && at > (out[mail] || '')) out[mail] = at })
+  } catch { /* ohne Protokoll fehlt nur die Anzeige */ }
+  return out
+}

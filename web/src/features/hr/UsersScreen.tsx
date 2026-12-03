@@ -4,7 +4,8 @@ import Link from 'next/link'
 import { useAuth } from '@/features/auth/auth'
 import { downloadJson } from '@/data/backup'
 import { useHrData } from '@/data/hr'
-import { canDeleteAccounts, confirmEmails, deleteUserAccount, loadVerified, logExport, renameUser, sendReset, setUserLocked } from '@/data/users'
+import { canDeleteAccounts, confirmEmails, deleteUserAccount, loadLastResets, loadVerified, logExport, renameUser, sendReset, setUserLocked } from '@/data/users'
+import { useMasterData } from '@/data/flags'
 import { isReadOnly } from '@/data/write'
 import { isCompanyEmail } from '@/domain/roles'
 import { canLock, cleanFullName, filterUsers, userCounts, userExport, userRows, type UserFilter, type UserRow } from '@/domain/users'
@@ -37,6 +38,10 @@ export function UsersScreen() {
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
   const [server, setServer] = useState(false)
+  const master = useMasterData()
+  const [resets, setResets] = useState<Record<string, string> | null>(null)
+  const resetOpen = ask?.kind === 'reset'
+  useEffect(() => { if (!master || !resetOpen) return; let on = true; void loadLastResets().then((r) => { if (on) setResets(r) }); return () => { on = false } }, [master, resetOpen])
   useEffect(() => {
     if (!isHr || !user || isReadOnly()) return
     let on = true
@@ -149,6 +154,8 @@ export function UsersScreen() {
       {ask?.kind === 'reset' && (
         <Modal title={h.resetTitle(String(ask.row.u.email))} onClose={() => setAsk(null)} busy={busy}>
           <p className="text-sm text-ink">{h.resetText(ask.row.name)}</p>
+          <p className="mt-3 text-sm text-ink-60" data-testid="reset-hint">{h.resetHint}</p>
+          {master && resets && <p className="mt-3 text-sm text-ink" data-testid="reset-last">{resets[String(ask.row.u.email || '').toLowerCase()] ? t.hr.master.lastReset(new Date(resets[String(ask.row.u.email || '').toLowerCase()]).toLocaleString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })) : t.hr.master.neverReset}</p>}
           <DialogButtons okLabel={h.resetOk} okDisabled={busy} onOk={() => run(() => sendReset(ask.row, user!), h.resetSent(String(ask.row.u.email)), h.resetFailed)} onCancel={() => setAsk(null)} />
         </Modal>
       )}

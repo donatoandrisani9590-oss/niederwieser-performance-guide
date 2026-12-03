@@ -304,3 +304,31 @@ In „Mein Bereich“ steht der Abschnitt „Mein Konto“.
 - Ein Schalter „Vorjahr einblenden“ blendet alles aus. Er erscheint nur, wenn es eine Vorjahres-Unterlage gibt.
 - Gilt für Mitarbeiter mit Konto, über den Einladungs-Link und für Konten ohne Mitarbeiter-Eintrag.
 - Nur Anzeige. Kein neues Feld, keine neue Sammlung, nichts wird übernommen oder geschrieben.
+
+## HR-Stammdaten (03.12.2026, hinter Schalter, Standard: aus)
+
+Schalter: `NEXT_PUBLIC_NW_STAMMDATEN=on` bei Vercel (Production), danach neu ausrollen. Ohne Schalter sieht
+„Berichtslinien“ aus wie bisher. Anleitung und Rückweg: `docs/rollout/HR-STAMMDATEN.md`.
+
+- **Mehrere Personen auf einmal zuordnen:** Auswahl per Häkchen, eine neue Führungskraft, Vorschau je Person und
+  die Zahl der Unterlagen, die mitwandern. Ausgeführt wird je Person derselbe Schritt wie bei der Einzel-Zuordnung.
+- **Zuordnung aus Datei:** CSV mit Mitarbeiter (Adresse oder Name) und Adresse der neuen Führungskraft. Die Datei
+  wird nur im Browser gelesen und nirgends gespeichert. Vorschau je Zeile; ausgeführt werden nur eindeutige Zeilen.
+  Eine Führungskraft ohne Konto wird übersprungen (Entscheidung 03.12.2026: HR legt das Konto zuerst an).
+- **Letzten Wechsel zurücknehmen:** ordnet die Person wieder der vorherigen Führungskraft zu. Das ist ein neuer
+  Eintrag im Verlauf, der alte bleibt stehen.
+- **Stammdaten ändern:** E-Mail-Adresse, Stelle, Abteilung am Mitarbeiter-Eintrag. Eine Adresse, die schon bei einer
+  anderen Person steht, wird abgelehnt.
+- **Passwort-Reset:** Hinweis zum Link (eine Stunde gültig, Spam-Ordner) immer sichtbar; mit Schalter zusätzlich
+  „zuletzt gesendet“, gelesen aus dem Protokoll.
+
+Daten:
+
+- Was kommt dazu: am Eintrag `teamMembers/{id}` die optionalen Felder `masterChangedAt` und `masterChangedBy`.
+  `department`, `email`, `position`, `managerHistory` gab es schon. Im Protokoll die neue Art
+  `member_master_changed` (alter und neuer Wert je Feld).
+- Wo wird geschrieben: nur `teamMembers` und `auditLog`. **Keine Unterlage wird angefasst** (im Test für jeden
+  Ablauf geprüft). Unterlagen hängen an der Person und erscheinen nach dem Wechsel bei der neuen Führungskraft am
+  selben Platz, mit der ganzen Historie (Entscheidung 03.12.2026).
+- Wer schreibt: nur HR.
+- Fehlen die neuen Felder, verhält sich die App wie vorher. Regeln: keine Änderung nötig.

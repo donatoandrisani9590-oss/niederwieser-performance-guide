@@ -7,6 +7,7 @@ import { firebase } from './firebase'
 import { writeAccessLink } from './accessLinks'
 import { displayNameOf } from '@/domain/documents'
 import { reassignUpdate, type Person, shareWithManagerUpdate, trashHead, unshareManagerUpdate, emailUpdate, meetingUpdate, newAccessCode, newMemberDoc, scheduleClear, scheduleUpdate, shareUpdate } from '@/domain/memberActions'
+import { masterUpdate, type MasterInput } from '@/domain/masterData'
 import type { AppraisalDoc, MemberDoc } from '@/domain/placement'
 
 type Who = { uid: string; email?: string | null; displayName?: string | null }
@@ -79,5 +80,14 @@ export async function reassignMember(m: MemberDoc, from: Person, to: Person, opt
   if (!update) return false
   await updateDoc(member(m.id), update)
   await audit(user, { action: 'member_reassigned', target: 'teamMembers/' + m.id, employeeId: m.id, fromUserId: from.uid, toUserId: to.uid })
+  return true
+}
+
+/** HR ändert E-Mail, Stelle oder Abteilung. Geschrieben werden nur geänderte Felder; alt und neu stehen im Protokoll. False, wenn sich nichts ändert. */
+export async function saveMasterData(m: MemberDoc, input: MasterInput, user: Who): Promise<boolean> {
+  const r = masterUpdate(m, input, user.email || '')
+  if (!r) return false
+  await updateDoc(member(m.id), r.update)
+  await audit(user, { action: 'member_master_changed', target: 'teamMembers/' + m.id, employeeId: m.id, memberName: String(m.name || ''), reason: r.changes.map((c) => `${c.field}: ${c.from || '–'} → ${c.to || '–'}`).join('; ') })
   return true
 }

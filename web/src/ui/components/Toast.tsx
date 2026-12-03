@@ -1,4 +1,5 @@
 'use client'
+import { useSyncExternalStore } from 'react'
 import { Toaster, toast } from 'sonner'
 import { useTexts } from '@/i18n'
 import { Icon } from './Icon'
@@ -31,6 +32,11 @@ export function pushToast(message: string, kind: ToastKind = 'info', action?: To
 
 export function Toast() {
   const t = useTexts()
-  return <Toaster position="bottom-center" visibleToasts={3} gap={8} offset={24} mobileOffset={16} containerAriaLabel={t.common.notices}
+  // Am Handy stehen Meldungen oben unter der Kopfzeile: Unten liegen die Speicherleiste und die Fenster (Blatt von unten),
+  // deren Knöpfe eine Meldung sonst verdeckt.
+  const phone = useSyncExternalStore(
+    (on) => { const m = window.matchMedia('(max-width: 639px)'); m.addEventListener('change', on); return () => m.removeEventListener('change', on) },
+    () => window.matchMedia('(max-width: 639px)').matches, () => false)
+  return <Toaster position={phone ? 'top-center' : 'bottom-center'} visibleToasts={3} gap={8} offset={24} mobileOffset={{ top: 'calc(64px + env(safe-area-inset-top))', left: 16, right: 16 }} containerAriaLabel={t.common.notices}
     toastOptions={{ unstyled: true }} style={{ '--width': 'min(560px, calc(100vw - 32px))' } as React.CSSProperties} />
 }

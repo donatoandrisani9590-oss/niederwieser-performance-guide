@@ -110,6 +110,7 @@ export function TeamScreen() {
   const nextYear = String(Number(year) + 1)
   const rows = members.map((m) => ({ m, s: memberStatus(m, year, appraisals) }))
   const stats = teamStats(rows.map((r) => r.s))
+  const pct = (n: number) => (stats.total > 0 ? Math.round((n / stats.total) * 100) : 0)
 
   const meta = loading ? undefined : (
     <>
@@ -139,10 +140,10 @@ export function TeamScreen() {
     body = (
       <>
         <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="team-stats">
-          <StatCard label={t.stats.selfs} value={stats.selfsDone} unit={t.stats.of(stats.total)} />
-          <StatCard label={t.stats.reviews} value={stats.reviewsDone} unit={t.stats.of(stats.total)} />
-          <StatCard label={t.stats.goals(nextYear)} value={stats.goalsDone} unit={t.stats.of(stats.total)} />
-          <StatCard label={t.stats.avg} value={stats.avgGps === null ? '–' : fmt(stats.avgGps)} />
+          <StatCard icon="send" progress={pct(stats.selfsDone)} label={t.stats.selfs} value={stats.selfsDone} unit={t.stats.of(stats.total)} />
+          <StatCard icon="check-circle" progress={pct(stats.reviewsDone)} label={t.stats.reviews} value={stats.reviewsDone} unit={t.stats.of(stats.total)} />
+          <StatCard icon="file-text" progress={pct(stats.goalsDone)} label={t.stats.goals(nextYear)} value={stats.goalsDone} unit={t.stats.of(stats.total)} />
+          <StatCard icon="sparkles" label={t.stats.avg} value={stats.avgGps === null ? '–' : fmt(stats.avgGps)} />
         </div>
 
         <p className="mb-2 flex items-center gap-1.5 text-xs text-ink-60" data-testid="team-hint"><Icon name="info" size={14} />{t.clickHint}</p>

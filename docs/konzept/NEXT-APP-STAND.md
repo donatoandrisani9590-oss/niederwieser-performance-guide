@@ -551,3 +551,17 @@ angemeldeten Person.
   füllt nur das Eingabefeld vor, gesendet wird nichts.
 - Code: `web/src/domain/kiTermin.ts` (mit Test), `web/src/features/ki/Ki.tsx`, Anweisung in `web/src/server/ki.ts`.
   Test: `tests/web/ki.spec.mjs` (Gesprächstermin über die KI).
+
+## Startseite moderner, Karten leicht angehoben (03.12.2026, Wunsch des Auftraggebers)
+
+Nur Darstellung. Farben, Schriftgrößen und Radien stammen unverändert aus dem Designsystem; keine neue Abhängigkeit.
+Vorlage war das offene Projekt `Kiranism/next-shadcn-dashboard-starter` (Aufbau: Begrüßung, Kennzahlen-Kacheln,
+ruhige Karten). Kein Code übernommen. Das genannte Dribbble-Beispiel war aus der Arbeitsumgebung nicht abrufbar
+(Bot-Schutz der Seite) und ist deshalb nicht eingeflossen.
+
+- Startseite: Begrüßung als Kopfkarte mit der wichtigsten Aktion („Selbstreflexion ausfüllen“ oder „Zum Team“).
+- Führungskräfte: vier Kennzahlen-Kacheln (Team, Selbstreflexionen, Beurteilungen, Ziele des Folgejahres), dieselben
+  Zahlen wie unter Mein Team (`teamStats`), mit Symbol und Fortschrittsbalken.
+- KI-Assistent als eigene Kachel auf der Startseite (nur für Konten, die die KI nutzen dürfen).
+- Alle Karten (`Pane`, `StatCard`) tragen den vorhandenen Schatten `shadow-card`; Kacheln unter Mein Team haben
+  Symbol und Fortschrittsbalken.

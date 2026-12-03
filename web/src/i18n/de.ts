@@ -40,7 +40,7 @@ export const de = {
     hello: (name: string) => `Hallo ${name}`, lead: 'Das steht für dich an.',
     nowTitle: 'Jetzt dran', nowEmpty: 'Im Moment ist nichts zu tun.',
     nowEmptyHint: 'Sobald etwas für dich ansteht, erscheint es hier.',
-    mySelf: { open: 'Jetzt ausfüllen', title: (y: string) => `Deine Selbstreflexion ${y}`, notStarted: 'Noch nicht begonnen', draft: 'Als Entwurf gespeichert, noch nicht abgeschickt' }, toMe: 'Zu meinem Bereich',
+    statTeam: 'Mein Team', statYear: (y: string) => `Geschäftsjahr ${y}`, mySelf: { cta: 'Selbstreflexion ausfüllen', open: 'Jetzt ausfüllen', title: (y: string) => `Deine Selbstreflexion ${y}`, notStarted: 'Noch nicht begonnen', draft: 'Als Entwurf gespeichert, noch nicht abgeschickt' }, toMe: 'Zu meinem Bereich',
     nowTeam: (y: string) => `Dein Team im Jahr ${y}`, nowDone: (y: string) => `Dein Team ist für ${y} durch.`, nowDoneHint: 'Alle Selbstreflexionen, Beurteilungen, Gespräche und Zielvereinbarungen sind erledigt.',
     toTeam: 'Zum Team', more: (n: number) => `und ${n} weitere`,
     tasks: {
@@ -587,6 +587,7 @@ export const de = {
     privacy: 'Namen werden vor dem Senden durch Platzhalter ersetzt. Gehaltsdaten gehen nie mit. Schreib nichts zu Gesundheit oder Privatleben hinein.',
     truncated: 'Die Antwort wurde gekürzt.', close: 'Schließen',
     write: { button: 'Formulierung verbessern', busy: 'KI formuliert …', title: 'KI-Vorschlag', apply: 'Übernehmen', discard: 'Verwerfen', applied: 'Vorschlag übernommen. Gespeichert wird erst mit „Entwurf speichern“.' },
+    startCard: 'Fragen zum Ablauf, zu Stufen und zu deinen Unterlagen. Als Führungskraft kannst du hier auch Gesprächstermine eintragen.',
     termin: { hintTitle: 'Gesprächstermin eintragen', hint: 'Sag mir, mit wem und wann du sprichst. Ich bereite den Termin vor, du bestätigst ihn mit einem Klick.', example: 'Trag einen Gesprächstermin ein: mit … am … um … Uhr', title: 'Gesprächstermin', save: 'Termin speichern', dismiss: 'Nicht speichern', saved: 'Gespeichert. Der Termin steht jetzt unter Mein Team.', dismissed: 'Nicht gespeichert.', failed: 'Der Termin konnte nicht gespeichert werden. Trag ihn bitte unter Mein Team ein.', notFound: (n: string) => `„${n}“ finde ich nicht eindeutig in deinem Team. Trag den Termin bitte unter Mein Team ein.` },
     copilot: {
       button: 'KI-Copilot', title: 'KI-Copilot', lead: 'Fragen zum Verfahren oder zu diesem Bogen. Es wird nichts gespeichert.', label: 'Deine Frage', ask: 'Fragen', busy: 'KI antwortet …', answer: 'Antwort',

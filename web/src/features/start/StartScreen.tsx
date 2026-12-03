@@ -9,12 +9,13 @@ import { useMyArea } from '@/data/myArea'
 import { useTeam } from '@/data/team'
 import { isSubmitted, myAreaYears } from '@/domain/myArea'
 import { currentCycleYear, memberStatus } from '@/domain/placement'
-import { openSteps } from '@/domain/teamView'
+import { openSteps, teamStats } from '@/domain/teamView'
+import { KiStartCard } from '@/features/ki/Ki'
 import { dueFollowUps } from '@/domain/progress'
 import { YearCycle } from '@/features/common/YearCycle'
 import { entriesFor } from '@/features/shell/nav'
 import { locale, useTexts } from '@/i18n'
-import { EmptyState, PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
+import { EmptyState, Pane, PaneHeader, Skeleton, StatCard } from '@/ui/components/Layout'
 import type { IconName } from '@/ui/components/Icon'
 import { Icon } from '@/ui/components/Icon'
 import { Tag } from '@/ui/components/Badge'
@@ -26,7 +27,10 @@ export function StartScreen() {
   const team = useTeam(user?.uid, user?.email)
   const area = useMyArea(user)
   const year = currentCycleYear(), nextYear = String(Number(year) + 1)
-  const steps = openSteps(team.members.map((m) => ({ who: m.name || '–', status: memberStatus(m, year, team.appraisals) })))
+  const statuses = team.members.map((m) => ({ who: m.name || '–', status: memberStatus(m, year, team.appraisals) }))
+  const steps = openSteps(statuses)
+  const stats = teamStats(statuses.map((x) => x.status))
+  const pct = (n: number) => (stats.total > 0 ? Math.round((n / stats.total) * 100) : 0)
   // Fällige Wiedervorlagen zu Entwicklungsmaßnahmen (eigene Zeile je Mitarbeiter, führt zum Zwischenstand)
   const followUps = dueFollowUps(team.members, team.appraisals).slice(0, 5)
   const stepIcon: Record<(typeof steps)[number]['step'], IconName> = { self: 'send', reviewStart: 'pencil', reviewFinish: 'check-circle', meeting: 'calendar', goalsStart: 'file-text', goalsFinish: 'check-circle' }
@@ -51,7 +55,30 @@ export function StartScreen() {
 
   return (
     <>
-      <PageHeader eyebrow={`${new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${t.yearBar.label} ${year}`} title={t.start.hello(first.charAt(0).toUpperCase() + first.slice(1))} meta={t.start.lead} />
+      {/* Kopf der Startseite: Begrüßung und die wichtigste Aktion in einer ruhigen Fläche */}
+      <header className="mb-5 flex flex-col gap-4 rounded-card border border-nw-blue-12 bg-nw-blue-06 px-5 py-5 sm:flex-row sm:items-center sm:justify-between md:px-6" data-testid="start-hero">
+        <div className="min-w-0">
+          <div className="eyebrow mb-1">{new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · {t.yearBar.label} {year}</div>
+          <h1 className="text-2xl font-semibold tracking-[-.014em] text-nw-blue">{t.start.hello(first.charAt(0).toUpperCase() + first.slice(1))}</h1>
+          <p className="mt-1 text-sm text-ink-60">{t.start.lead}</p>
+        </div>
+        {!loading && (selfDue || steps.length > 0) && (
+          <Link href={selfDue ? '/ich/selbstreflexion' : '/team'} data-testid="start-cta" className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-nw-blue px-4 text-sm font-medium text-white transition-colors duration-150 hover:bg-nw-blue-90 max-sm:min-h-11">
+            {selfDue ? t.start.mySelf.cta : t.start.toTeam}<Icon name="arrow-right" size={16} />
+          </Link>
+        )}
+      </header>
+
+      {!loading && stats.total > 0 && (
+        <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="start-stats">
+          <StatCard icon="users" label={t.start.statTeam} value={stats.total} sub={t.start.statYear(year)} />
+          <StatCard icon="send" progress={pct(stats.selfsDone)} label={t.team.stats.selfs} value={stats.selfsDone} unit={t.team.stats.of(stats.total)} />
+          <StatCard icon="check-circle" progress={pct(stats.reviewsDone)} label={t.team.stats.reviews} value={stats.reviewsDone} unit={t.team.stats.of(stats.total)} />
+          <StatCard icon="file-text" progress={pct(stats.goalsDone)} label={t.team.stats.goals(nextYear)} value={stats.goalsDone} unit={t.team.stats.of(stats.total)} />
+        </div>
+      )}
+
+      <KiStartCard />
 
       {pending.length > 0 && (
         <Pane className="mb-5 p-4">

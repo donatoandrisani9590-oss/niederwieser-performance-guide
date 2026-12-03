@@ -41,7 +41,7 @@ export const it: Texts = {
     hello: (name: string) => `Ciao ${name}`, lead: 'Ecco cosa ti aspetta.',
     nowTitle: 'Da fare ora', nowEmpty: 'Al momento non c’è nulla da fare.',
     nowEmptyHint: 'Non appena c’è qualcosa da fare, compare qui.',
-    mySelf: { open: 'Compila ora', title: (y: string) => `La tua autovalutazione ${y}`, notStarted: 'Non ancora iniziata', draft: 'Salvata come bozza, non ancora inviata' }, toMe: 'Alla mia area',
+    statTeam: 'Il mio team', statYear: (y: string) => `Anno d’esercizio ${y}`, mySelf: { cta: 'Compila l’autovalutazione', open: 'Compila ora', title: (y: string) => `La tua autovalutazione ${y}`, notStarted: 'Non ancora iniziata', draft: 'Salvata come bozza, non ancora inviata' }, toMe: 'Alla mia area',
     nowTeam: (y: string) => `Il tuo team nell’anno ${y}`, nowDone: (y: string) => `Il tuo team ha completato il ${y}.`, nowDoneHint: 'Tutte le autovalutazioni, le valutazioni, i colloqui e gli accordi sugli obiettivi sono conclusi.',
     toTeam: 'Vai al team', more: (n: number) => `e altri ${n}`,
     tasks: {
@@ -588,6 +588,7 @@ export const it: Texts = {
     privacy: 'Prima dell’invio i nomi vengono sostituiti da segnaposto. I dati retributivi non vengono mai inviati. Non scrivere nulla su salute o vita privata.',
     truncated: 'La risposta è stata abbreviata.', close: 'Chiudi',
     write: { button: 'Migliora la formulazione', busy: 'L’IA sta formulando …', title: 'Proposta dell’IA', apply: 'Applica', discard: 'Scarta', applied: 'Proposta applicata. Viene salvata solo con «Salva bozza».' },
+    startCard: 'Domande su procedura, livelli e i tuoi documenti. Come responsabile puoi anche inserire qui le date dei colloqui.',
     termin: { hintTitle: 'Inserire la data del colloquio', hint: 'Dimmi con chi parli e quando. Preparo la data, tu la confermi con un clic.', example: 'Inserisci la data del colloquio: con … il … alle …', title: 'Data del colloquio', save: 'Salva la data', dismiss: 'Non salvare', saved: 'Salvato. La data ora è visibile in Il mio team.', dismissed: 'Non salvato.', failed: 'Non è stato possibile salvare la data. Inseriscila in Il mio team.', notFound: (n: string) => `Non trovo «${n}» in modo univoco nel tuo team. Inserisci la data in Il mio team.` },
     copilot: {
       button: 'Copilot IA', title: 'Copilot IA', lead: 'Domande sulla procedura o su questa scheda. Non viene salvato nulla.', label: 'La tua domanda', ask: 'Chiedi', busy: 'L’IA sta rispondendo …', answer: 'Risposta',

@@ -41,7 +41,7 @@ export const en: Texts = {
     hello: (name: string) => `Hello ${name}`, lead: 'Here is what is coming up for you.',
     nowTitle: 'Up next', nowEmpty: 'There is nothing to do right now.',
     nowEmptyHint: 'As soon as something is due for you, it appears here.',
-    mySelf: { open: 'Fill in now', title: (y: string) => `Your self-reflection ${y}`, notStarted: 'Not started yet', draft: 'Saved as a draft, not submitted yet' }, toMe: 'To my area',
+    statTeam: 'My team', statYear: (y: string) => `Financial year ${y}`, mySelf: { cta: 'Fill in self-reflection', open: 'Fill in now', title: (y: string) => `Your self-reflection ${y}`, notStarted: 'Not started yet', draft: 'Saved as a draft, not submitted yet' }, toMe: 'To my area',
     nowTeam: (y: string) => `Your team in ${y}`, nowDone: (y: string) => `Your team is done for ${y}.`, nowDoneHint: 'All self-reflections, reviews, meetings and goal agreements are complete.',
     toTeam: 'Go to team', more: (n: number) => `and ${n} more`,
     tasks: {
@@ -588,6 +588,7 @@ export const en: Texts = {
     privacy: 'Names are replaced by placeholders before sending. Salary data is never sent. Do not write anything about health or private life.',
     truncated: 'The answer was shortened.', close: 'Close',
     write: { button: 'Improve wording', busy: 'AI is writing …', title: 'AI suggestion', apply: 'Apply', discard: 'Discard', applied: 'Suggestion applied. It is only saved with “Save draft”.' },
+    startCard: 'Questions about the process, the levels and your documents. As a manager you can also add talk dates here.',
     termin: { hintTitle: 'Add a talk date', hint: 'Tell me who you are meeting and when. I prepare the date, you confirm it with one click.', example: 'Add a talk date: with … on … at …', title: 'Talk date', save: 'Save date', dismiss: 'Do not save', saved: 'Saved. The date now shows under My team.', dismissed: 'Not saved.', failed: 'The date could not be saved. Please enter it under My team.', notFound: (n: string) => `I cannot clearly find “${n}” in your team. Please enter the date under My team.` },
     copilot: {
       button: 'AI copilot', title: 'AI copilot', lead: 'Questions about the process or this form. Nothing is saved.', label: 'Your question', ask: 'Ask', busy: 'AI is answering …', answer: 'Answer',

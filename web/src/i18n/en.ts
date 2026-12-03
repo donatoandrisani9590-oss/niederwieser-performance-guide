@@ -548,6 +548,7 @@ export const en: Texts = {
     emptyTitle: 'No review with a result yet', emptyHint: 'As soon as a review is saved, it appears here.', toTeam: 'Go to team',
   },
   ki: {
+    records: { toggle: 'Send my documents along', toggleForm: 'Send this form and earlier documents along', role: 'Role', page: 'Page', form: 'Current state of the open form', own: 'My documents from all years', member: 'Documents of the person in the open form, all years', failed: 'The earlier documents could not be loaded.', kinds: { self: 'Self-reflection', goals: 'Goal agreement', review: 'Appraisal' }, labels: { draft: 'draft', done: 'completed', pdf: 'Uploaded as PDF; the assistant cannot read the content.', none: 'There are no documents.', cut: 'Older documents no longer fit into the request and are missing here.', selfAchievement: 'Own assessment', result: 'Result (GPS)' }, fields: { strengths1: 'Professional strengths', strengths2: 'Personal strengths', development1: 'Development area 1', development2: 'Development area 2' } },
     chat: { placeholder: 'Write a message …', you: 'You', history: 'Conversation so far', log: 'Conversation', hide: 'Hide', show: 'Show AI assistant', fresh: 'New conversation', move: 'Move window (arrow keys)' },
     title: 'AI assistant', lead: 'Questions about the process. Nothing is saved.', leadForm: 'Questions about the process or this form. Nothing is saved.', tabs: { label: 'Section', ask: 'Questions', coach: 'Conversation guide' },
     note: 'AI suggestion, please check. The rating is your decision.',

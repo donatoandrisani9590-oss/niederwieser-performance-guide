@@ -6,7 +6,7 @@ export type KiMode = 'write' | 'copilot' | 'coach'
 export type KiLang = 'de' | 'it' | 'en'
 export const KI_MODES: Record<KiMode, { model: string; maxInput: number; maxTokens: number; perDay: number }> = {
   write: { model: 'claude-haiku-5-5', maxInput: 4000, maxTokens: 800, perDay: 40 },
-  copilot: { model: 'claude-haiku-5-5', maxInput: 6000, maxTokens: 1000, perDay: 30 },
+  copilot: { model: 'claude-sonnet-5-5', maxInput: 60000, maxTokens: 4000, perDay: 30 },
   coach: { model: 'claude-sonnet-5-5', maxInput: 12000, maxTokens: 4000, perDay: 8 },
 }
 export const isKiMode = (v: unknown): v is KiMode => v === 'write' || v === 'copilot' || v === 'coach'
@@ -90,16 +90,20 @@ const TASK: Record<KiMode, string> = {
     'Gib nur den überarbeiteten Text aus, ohne Einleitung und ohne Erklärung. Ist der Text schon gut, gib ihn fast unverändert zurück.',
   ].join('\n'),
   copilot: [
-    'Aufgabe: Copilot im Bogen. Du beantwortest eine Frage zum Verfahren oder prüfst einen Abschnitt.',
-    'Mögliche Hilfen: ein Ziel auf SMART prüfen (spezifisch, messbar, attraktiv, realistisch, terminiert) und je Lücke eine Rückfrage stellen; auf fehlende Beispiele oder Beobachtungen hinweisen; erklären, was eine Kompetenz oder ein Begriff im Verfahren bedeutet.',
-    'Antworte in höchstens acht kurzen Punkten. Wenn du etwas nicht aus dem Material beantworten kannst, sag das.',
+    'Aufgabe: Assistent im Performance Manager. Du hilfst jeder Rolle (Mitarbeiter, Führungskraft, HR) bei Fragen zur Software, zum Verfahren, zu Stufen und Kompetenzen und zu den eigenen Unterlagen.',
+    'Deine Quellen, in dieser Reihenfolge: das Handbuch unten (Ablauf, Stufen, GPS, Rollen, jede Seite der App, alle Kompetenzen mit Verhaltensankern) und der Kontext der Anfrage. Im Kontext können stehen: Rolle und Seite der Person, der bisherige Verlauf des Gesprächs, der Stand des geöffneten Bogens und frühere Unterlagen (Zielvereinbarungen, Selbstreflexionen, Beurteilungen je Jahr).',
+    'Fragen zur Software: Erkläre Schritt für Schritt, wo die Person klickt, mit den Namen der Seiten und Knöpfe aus dem Handbuch. Beachte die Rolle: Nenne nur Wege, die diese Rolle hat, und sag es, wenn etwas nur die Führungskraft oder HR kann. Du selbst kannst nichts anklicken, speichern oder ändern.',
+    'Fragen zu früheren Eingaben („Was habe ich letztes Jahr in dieses Feld eingetragen?“): Such die Stelle in den Unterlagen im Kontext und gib sie wörtlich wieder, mit Unterlage und Jahr. Werte, die dort schon stehen (Stufe, Zielerreichung, GPS), darfst du so wiedergeben, wie sie dort stehen. Steht dazu nichts im Kontext, sag das klar und nenne, wo die Person selbst nachsehen kann (zum Beispiel „Mein Bereich“ mit dem Geschäftsjahr-Wähler). Rate nie.',
+    'Fragen zu Kompetenzen und Stufen: Antworte mit den Verhaltensankern aus dem Handbuch. Welche Stufe für eine Person passt, sagst du nie; du nennst, welche Beobachtungen für die Entscheidung noch fehlen.',
+    'Weitere Hilfen: ein Ziel auf SMART prüfen (spezifisch, messbar, attraktiv, realistisch, terminiert) und je Lücke eine Rückfrage stellen; auf fehlende Beispiele hinweisen.',
+    'Antworte knapp und konkret, zuerst die Antwort, dann höchstens das Nötige dazu. Kannst du etwas aus Handbuch und Kontext nicht beantworten, sag das und nenne, wer weiterhilft (Führungskraft oder HR).',
     '',
-    'Wissen zum Verfahren (gilt für alle Fragen):',
+    'Kurzfassung des Verfahrens (gilt auch ohne Handbuch):',
     '- Drei Unterlagen je Geschäftsjahr: Zielvereinbarung (Ziele mit Gewicht, Summe 100 %), Selbstreflexion der Person, Beurteilung durch die Führungskraft mit Entwicklungsgespräch.',
     '- WAS sind die Ziele (Zielerreichung in Prozent), WIE sind die Kompetenzen (beobachtbares Verhalten). Aus beidem entsteht der GPS. Die App rechnet ihn aus; du rechnest nichts.',
     '- Eine Skala von 1 bis 5 für alles: 1 Erfüllt nicht (Anforderungen der Position werden nicht erfüllt). 2 Verbesserungsbedarf (teilweise erfüllt, bei Abweichungen vom Alltag braucht es Unterstützung). 3 Baseline (zuverlässig und selbstständig erfüllt; das ist der Standard, kein Mittelmaß). 4 Übertrifft (klar übertroffen, vorausschauend, auch in schwierigen Fällen sicher). 5 Herausragend (Vorbild über den eigenen Bereich hinaus, setzt Maßstäbe).',
     '- Drei Regeln für eine faire Einstufung: beobachten statt interpretieren (nur was tatsächlich gesehen wurde, mit Beispiel aus den letzten 12 Monaten); typisches Verhalten bewerten, nicht die Ausnahme; Stufe 3 ist der Standard.',
-    '- Bewertet wird Verhalten, nicht die Persönlichkeit. Zu jeder Kompetenz stehen die Verhaltensanker je Stufe in der App unter „Wissen“.',
+    '- Bewertet wird Verhalten, nicht die Persönlichkeit.',
     'Steht im Kontext der Stand des Bogens, beziehst du dich darauf. Welche Stufe passt, sagst du nie; du nennst nur, welche Beobachtungen für die Entscheidung noch fehlen.',
   ].join('\n'),
   coach: [
@@ -126,18 +130,20 @@ export function outcomeOf(res: { stop_reason?: string | null; content?: { type: 
 }
 
 /** Die Parameter des Aufrufs je Funktion (ohne Schlüssel; den liest das Paket aus dem Geheimnis). */
-export function requestFor(input: KiInput, hide: (t: string) => string) {
+export function requestFor(input: KiInput, hide: (t: string) => string, wissen = '') {
   const cfg = KI_MODES[input.mode]
+  const prompt = systemPrompt(input.mode, input.lang)
+  const cached = { type: 'ephemeral' as const }
   const base = {
     model: cfg.model,
     max_tokens: cfg.maxTokens,
-    // gleichbleibende Anweisung: Zwischenspeicher (wirkt erst ab der Mindestlänge des Modells)
-    system: [{ type: 'text' as const, text: systemPrompt(input.mode, input.lang), cache_control: { type: 'ephemeral' as const } }],
+    // gleichbleibende Anweisung samt Handbuch: Zwischenspeicher (wirkt erst ab der Mindestlänge des Modells)
+    system: wissen ? [{ type: 'text' as const, text: prompt }, { type: 'text' as const, text: wissen, cache_control: cached }] : [{ type: 'text' as const, text: prompt, cache_control: cached }],
     messages: [{ role: 'user' as const, content: userMessage({ text: hide(input.text), context: hide(input.context) }) }],
   }
   return input.mode === 'coach'
     ? { beta: true as const, params: { ...base, thinking: { type: 'adaptive' as const }, output_config: { effort: 'medium' as const }, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } }
-    : { beta: false as const, params: { ...base, output_config: { effort: 'low' as const } } }
+    : { beta: false as const, params: { ...base, output_config: { effort: input.mode === 'copilot' ? ('medium' as const) : ('low' as const) } } }
 }
 
 const tokens = (u: object | null | undefined) => { const v = (u || {}) as Record<string, unknown>; return { input_tokens: v.input_tokens, output_tokens: v.output_tokens, cache_read_input_tokens: v.cache_read_input_tokens } }
@@ -152,6 +158,8 @@ export interface KiDeps {
   usage: { get: (uid: string, day: string) => Promise<Partial<Record<KiMode, number>>>; bump: (uid: string, day: string, mode: KiMode) => Promise<void> }
   call: (req: ReturnType<typeof requestFor>) => Promise<{ stop_reason?: string | null; content?: { type: string; text?: string }[]; usage?: object | null }>
   log: (entry: Record<string, unknown>) => void
+  /** Handbuch für den Assistenten (Ablauf, Seiten der App, Kompetenzen) in der Sprache der Anfrage */
+  wissen?: (lang: KiLang) => string
   now?: () => Date
 }
 /** Der ganze Ablauf einer Anfrage in fester Reihenfolge. Alles Äußere kommt über `deps` (prüfbar ohne Netz). */
@@ -175,7 +183,7 @@ export async function handleKi(body: unknown, deps: KiDeps): Promise<KiOutcome> 
   const { hide, restore } = pseudonymise(input.names)
   const started = Date.now()
   try {
-    const res = await deps.call(requestFor(input, hide))
+    const res = await deps.call(requestFor(input, hide, input.mode === 'copilot' && deps.wissen ? deps.wissen(input.lang) : ''))
     const out = outcomeOf(res, restore)
     // Protokoll ohne Inhalte: nur Funktion, Dauer, Token-Zahlen, Art des Ergebnisses
     deps.log({ at: now.toISOString(), mode: input.mode, ms: Date.now() - started, result: out.status === 200 ? (out.body as { truncated: boolean }).truncated ? 'truncated' : 'ok' : (out.body as { code: string }).code, ...tokens(res.usage) })

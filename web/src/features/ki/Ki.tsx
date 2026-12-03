@@ -9,7 +9,10 @@
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { create } from 'zustand'
+import { formTexts } from '@/content/formTexts'
 import { askKi, KI_MAX, useKiAllowed, type KiAnswer, type KiMode } from '@/data/ki'
+import { kiRecords } from '@/data/kiRecords'
+import { recordNames, recordsText, type KiTextLabels } from '@/domain/kiText'
 import { useAuth } from '@/features/auth/auth'
 import { useLang, useTexts } from '@/i18n'
 import type { Texts } from '@/i18n/de'
@@ -20,7 +23,7 @@ import { Segmented } from '@/ui/components/Tabs'
 import { useUiStore } from '@/state/uiStore'
 
 type Tab = 'ask' | 'coach'
-type FormHooks = { context: () => string; coach: (() => string) | null }
+type FormHooks = { context: () => string; coach: (() => string) | null; memberId: string }
 type Msg = { who: 'me' | 'ki'; text: string; truncated?: boolean; error?: boolean }
 /** Zustand des Fensters. Der geöffnete Bogen meldet sich hier an (Stand als Text, Namen zum Ersetzen). */
 const usePanel = create<{ open: boolean; used: boolean; tab: Tab; form: FormHooks | null; names: string[]; msgs: Msg[]; show: (tab?: Tab) => void; hide: () => void; setForm: (form: FormHooks | null) => void; setNames: (names: string[]) => void; add: (msg: Msg) => void; clear: () => void }>((set) => ({
@@ -44,16 +47,16 @@ export function KiProvider({ names, copilot = false, off = false, children }: { 
 }
 
 /** Der Bogen meldet seinen Stand an: Das Fenster kann ihn mitsenden und (mit withCoach) den Gesprächsleitfaden anbieten. */
-export function useKiForm(build: () => string, withCoach = false) {
+export function useKiForm(build: () => string, withCoach = false, memberId = '') {
   const { copilot } = useContext(Ctx)
   const latest = useRef(build)
   useEffect(() => { latest.current = build })
   const setForm = usePanel((s) => s.setForm)
   useEffect(() => {
     if (!copilot) return
-    setForm({ context: () => latest.current(), coach: withCoach ? () => latest.current() : null })
+    setForm({ context: () => latest.current(), coach: withCoach ? () => latest.current() : null, memberId })
     return () => setForm(null)
-  }, [copilot, withCoach, setForm])
+  }, [copilot, withCoach, memberId, setForm])
 }
 
 const errorText = (code: string, t: Texts['ki']['errors']) =>
@@ -191,9 +194,11 @@ export function KiNavEntry({ onOpen }: { onOpen?: () => void }) {
 }
 
 /** Der Chat: Verlauf oben, Eingabe unten. Der Verlauf lebt nur im Browser, bis das Gespräch geleert oder die Seite neu geladen wird. */
-function AskTab({ form }: { form: FormHooks | null }) {
-  const t = useTexts().ki
+function AskTab({ form, role }: { form: FormHooks | null; role: string }) {
+  const all = useTexts()
+  const t = all.ki
   const lang = useLang()
+  const { user } = useAuth()
   const id = useId()
   const [question, setQuestion] = useState('')
   const [withForm, setWithForm] = useState(true)
@@ -206,11 +211,26 @@ function AskTab({ form }: { form: FormHooks | null }) {
     const text = q.trim()
     if (!text || busy) return
     const { add, names } = usePanel.getState()
-    // Die KI merkt sich nichts: Der bisherige Verlauf geht als Kontext mit, damit Nachfragen verstanden werden.
-    const history = msgs.filter((m) => !m.error).slice(-6).map((m) => `${m.who === 'me' ? t.chat.you : t.title}: ${m.text}`).join('\n').slice(-1500)
-    const context = [history ? `${t.chat.history}:\n${history}` : '', form && withForm ? form.context() : ''].filter(Boolean).join('\n\n').slice(0, Math.max(0, KI_MAX.copilot - text.length - 50))
     add({ who: 'me', text }); setQuestion(''); setBusy(true); input.current?.focus({ preventScroll: true })
-    try { const answer = await askKi({ mode: 'copilot', text, context, names, lang }); add({ who: 'ki', text: answer.text, truncated: answer.truncated }) }
+    // Die KI merkt sich nichts: Der bisherige Verlauf geht als Kontext mit, damit Nachfragen verstanden werden.
+    const history = msgs.filter((m) => !m.error).slice(-6).map((m) => `${m.who === 'me' ? t.chat.you : t.title}: ${m.text}`).join('\n').slice(-3000)
+    const parts = [`${t.records.role}: ${role || '-'}. ${t.records.page}: ${document.title}`, history ? `${t.chat.history}:\n${history}` : '']
+    let extra: string[] = []
+    if (withForm) {
+      if (form) parts.push(`${t.records.form}:\n${form.context().slice(0, 8000)}`)
+      // frühere Unterlagen: nur was diese Person selbst sehen darf (eigene, oder die der Person im geöffneten Bogen)
+      if (user) try {
+        const docs = await kiRecords(user, form?.memberId || undefined)
+        const p = t.coach.parts, f = formTexts(lang), clean = (q: string) => q.replace(/^\d+\.\s*/, '')
+        const labels: KiTextLabels = { ...t.records.labels, kinds: t.records.kinds, year: p.year, goals: p.goals, target: t.copilot.target, weight: t.copilot.weight, achievement: p.achievement, comment: p.comment, comps: p.comps, level: p.level, measures: p.measures, core: all.gps.coreNames, lead: all.gps.leadNames,
+          fields: { ...t.records.fields, careerComment: p.career, wishesNextYear: p.wishes, feedbackQ1: clean(f.feedbackQ1), feedbackQ2: clean(f.feedbackQ2), feedbackQ3: clean(f.feedbackQ3), feedbackQ4: clean(f.feedbackQ4), feedbackQ5: clean(f.feedbackQ5), feedbackQ6: clean(f.feedbackQ6), feedbackQ7: clean(f.feedbackQ7) } }
+        parts.push(`${form?.memberId ? t.records.member : t.records.own}:\n${recordsText(docs, labels)}`)
+        extra = recordNames(docs)
+      } catch { parts.push(t.records.failed) }
+    }
+    const context = parts.filter(Boolean).join('\n\n').slice(0, Math.max(0, KI_MAX.copilot - text.length - 50))
+    const sendNames = [...new Set([...names, ...extra])].slice(0, 10)
+    try { const answer = await askKi({ mode: 'copilot', text, context, names: sendNames, lang }); add({ who: 'ki', text: answer.text, truncated: answer.truncated }) }
     catch (err) { add({ who: 'ki', error: true, text: errorText(String((err as { code?: string }).code || ''), t.errors) }) }
     finally { setBusy(false) }
   }
@@ -224,7 +244,6 @@ function AskTab({ form }: { form: FormHooks | null }) {
             <div className="mt-3 flex flex-wrap gap-1.5">
               {(form ? t.copilot.examplesForm : t.copilot.examples).map((q) => <button key={q} type="button" disabled={busy} onClick={() => ask(q)} className="rounded-full border border-line bg-white px-2.5 py-1 text-left text-xs text-ink-60 transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue max-sm:min-h-11">{q}</button>)}
             </div>
-            <p className="mt-3 text-xs text-ink-60">{t.privacy}</p>
           </div>
         )}
         {msgs.map((m, i) => m.who === 'me'
@@ -235,8 +254,8 @@ function AskTab({ form }: { form: FormHooks | null }) {
         {busy && <p data-testid="ki-chat-busy" className="mr-8 flex w-fit items-center gap-2 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2 text-sm text-ink-60"><Icon name="sparkles" size={14} className="animate-pulse text-nw-blue motion-reduce:animate-none" />{t.copilot.busy}</p>}
         <div ref={end} />
       </div>
-      <div className="border-t border-line px-3 pb-3 pt-2 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        {form && <Toggle className="mb-2" checked={withForm} onChange={setWithForm} label={t.copilot.withForm} />}
+      <div className="border-t border-line px-3 pb-3 pt-2">
+        <Toggle className="mb-2" checked={withForm} onChange={setWithForm} label={form ? t.records.toggleForm : t.records.toggle} />
         <div className="flex items-end gap-2">
           <label htmlFor={id} className="sr-only">{t.copilot.label}</label>
           <textarea ref={input} id={id} rows={2} maxLength={1500} value={question} placeholder={t.chat.placeholder} onChange={(e) => setQuestion(e.target.value)} data-ki-input
@@ -326,15 +345,15 @@ function useDrag(ref: RefObject<HTMLDivElement | null>) {
  * Man füllt den Bogen weiter aus, verschiebt das Fenster an der Kopfzeile dorthin, wo es nicht stört, und blendet es
  * aus und wieder ein. Der Verlauf bleibt dabei stehen. Am Handy liegt es als Blatt am unteren Rand.
  */
-export function KiPanel() {
+export function KiPanel({ role = '' }: { role?: string }) {
   const { user } = useAuth()
   const on = useKiAllowed(user?.uid)
   const used = usePanel((s) => s.used)
   if (!on || !used) return null
-  return <KiWindow key={user?.uid} />
+  return <KiWindow key={user?.uid} role={role} />
 }
 
-function KiWindow() {
+function KiWindow({ role }: { role: string }) {
   const t = useTexts().ki
   const { open, tab, form, msgs, show, hide, clear } = usePanel()
   const phone = usePhone()
@@ -366,8 +385,10 @@ function KiWindow() {
         </div>
         {form?.coach && <div className="border-b border-line px-3 py-2"><Segmented size="sm" ariaLabel={t.tabs.label} value={current} onChange={(v) => show(v)} options={[{ value: 'ask', label: t.tabs.ask }, { value: 'coach', label: t.tabs.coach }]} /></div>}
         {/* beide Bereiche bleiben erhalten: Ein Wechsel oder das Ausblenden verwirft keine Antwort */}
-        <div className={current === 'ask' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}><AskTab form={form} /></div>
+        <div className={current === 'ask' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}><AskTab form={form} role={role} /></div>
         {form?.coach && <div className={current === 'coach' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}><CoachTab build={form.coach} /></div>}
+        {/* der Hinweis zum Datenschutz steht immer da, nicht nur beim ersten Öffnen */}
+        <p data-testid="ki-privacy" className="border-t border-line px-3 py-2 text-xs text-ink-60 max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))]">{t.privacy}</p>
       </div>
     </>,
     document.body,

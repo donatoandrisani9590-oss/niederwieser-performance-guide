@@ -74,7 +74,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     } finally { setSaving(false) }
   }
 
-  useKiForm(() => [`${t.ki.coach.parts.goals}:`, ...s.goals.filter((g) => String(g.name || '').trim()).map((g, i) => `${i + 1}. ${String(g.name)} | ${t.ki.copilot.target}: ${String(g.target || '-')} | ${t.ki.copilot.weight}: ${String(g.weight ?? '-')} %`)].join('\n'))
+  useKiForm(() => [`${t.ki.coach.parts.goals}:`, ...s.goals.filter((g) => String(g.name || '').trim()).map((g, i) => `${i + 1}. ${String(g.name)} | ${t.ki.copilot.target}: ${String(g.target || '-')} | ${t.ki.copilot.weight}: ${String(g.weight ?? '-')} %`)].join('\n'), false, memberId)
   const onDraft = () => (ctx.existing?.status === 'completed' ? setAsk('reopen') : save('draft'))
   const onComplete = () => setAsk(check.blockedTotal !== null ? 'blocked' : 'complete')
   const onClose = () => (dirty ? setAsk('leave') : router.push('/team'))

@@ -88,13 +88,31 @@ test('Copilot und Coach: Antwort im Fenster, Bonus geht nicht mit, am Bogen änd
   await page.getByTestId('ki-open').click();
   const panel = page.getByRole('dialog', { name: 'KI-Assistent' });
   const copilot = panel.getByTestId('ki-copilot');
-  await expect(copilot.getByRole('checkbox', { name: 'Stand dieses Bogens mitsenden' })).toBeChecked();
+  await expect(copilot.getByRole('checkbox', { name: 'Bogen und frühere Unterlagen mitsenden' })).toBeChecked();
+  await expect(panel.getByTestId('ki-privacy')).toContainText('Namen werden vor dem Senden durch Platzhalter ersetzt.');
   await copilot.getByRole('button', { name: 'Woran erkenne ich Stufe 3?' }).click();
   await expect(copilot.getByTestId('ki-copilot-answer')).toContainText('Woran misst du den Erfolg?');
   let sent = (await (await request.get(MOCK + '/last')).json()).last;
-  expect(JSON.stringify(sent.system)).toContain('Aufgabe: Copilot');
-  expect(JSON.stringify(sent.messages)).toContain('<kontext>');
-  expect(JSON.stringify(sent.messages)).not.toContain('Clara');
+  expect(sent.model).toBe('claude-sonnet-5-5');
+  // der Assistent hat das Handbuch vor sich: Ablauf, Seiten der App und die Kompetenzen mit Verhaltensankern
+  const system = JSON.stringify(sent.system);
+  expect(system).toContain('Aufgabe: Assistent im Performance Manager');
+  expect(system).toContain('Handbuch Performance Manager');
+  expect(system).toContain('Jahr abschließen');
+  expect(system).toContain('Fachkompetenz & Anwendung');
+  expect(system).toContain('90 bis unter 111 %');
+  // mit der Frage gehen Rolle, Bogen und die früheren Unterlagen der Person mit: ohne Namen, ohne Kennungen, ohne Bonus
+  const asked = JSON.stringify(sent.messages);
+  expect(asked).toContain('<kontext>');
+  expect(asked).toContain('Rolle: Führungskraft');
+  expect(asked).toContain('Unterlagen der Person im geöffneten Bogen aus allen Jahren');
+  expect(asked).toContain('Fachliche Stärken: Marktkenntnis');
+  expect(asked).toContain('Rahmenverträge neu verhandeln');
+  expect(asked).toContain('Kennt die Warengruppen sehr gut');
+  expect(asked).not.toContain('Clara');
+  expect(asked).not.toContain('Testleiterin');
+  expect(asked).not.toContain('tm-clara');
+  expect(asked).not.toMatch(/Bonus|plannedBonus/i);
 
   await panel.getByRole('group', { name: 'Bereich' }).getByRole('button', { name: 'Gesprächsleitfaden' }).click();
   const coach = panel.getByTestId('ki-coach');
@@ -162,7 +180,17 @@ test('Seitenleiste: derselbe Assistent von jeder Seite, dort ohne Bogen und ohne
   await panel.getByRole('button', { name: 'Fragen', exact: true }).click();
   await expect(panel.getByTestId('ki-copilot-answer')).toBeVisible();
   const sent = (await (await request.get(MOCK + '/last')).json()).last;
-  expect(JSON.stringify(sent.messages)).not.toContain('<kontext>');
+  // ohne Bogen gehen die eigenen Unterlagen mit (hier gibt es keine); ausgeschaltet geht nur noch Rolle und Verlauf mit
+  expect(JSON.stringify(sent.messages)).toContain('Meine Unterlagen aus allen Jahren');
+  expect(JSON.stringify(sent.messages)).toContain('Es gibt keine Unterlagen.');
+  await panel.getByText('Meine Unterlagen mitsenden').click();
+  await expect(panel.getByRole('checkbox', { name: 'Meine Unterlagen mitsenden' })).not.toBeChecked();
+  await panel.getByLabel('Deine Frage').fill('Und was ist WAS?');
+  await page.keyboard.press('Enter');
+  await expect(panel.getByTestId('ki-chat-answer')).toHaveCount(1);
+  const second = JSON.stringify((await (await request.get(MOCK + '/last')).json()).last.messages);
+  expect(second).toContain('Rolle: Führungskraft');
+  expect(second).not.toContain('Meine Unterlagen aus allen Jahren');
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
 });

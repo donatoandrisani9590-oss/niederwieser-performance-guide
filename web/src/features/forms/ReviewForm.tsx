@@ -200,7 +200,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     ].filter((x) => String(x || '').trim()).join('\n')
   }
 
-  useKiForm(kiDraft, true)
+  useKiForm(kiDraft, true, String(ctx.employee.id || ''))
 
   const competencies = (key: 'core' | 'lead', names: string[]) => (
     <ol className="divide-y divide-line" data-testid={`comp-${key}`}>

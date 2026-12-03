@@ -4,6 +4,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { bumpCounter, callerOf, readCounters, state } from '@/server/google'
 import { handleKi, kiEnabled, kiStatus, type KiMode } from '@/server/ki'
+import { kiHandbook } from '@/server/kiWissen'
 import { isCompanyEmail } from '@/domain/roles'
 
 const json = (status: number, body: Record<string, unknown>) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } })
@@ -43,6 +44,7 @@ export async function POST(request: Request) {
       client ??= new Anthropic({ maxRetries: 1, timeout: 60_000 })
       return req.beta ? client.beta.messages.create(req.params) : client.messages.create(req.params)
     },
+    wissen: kiHandbook,
     log: (entry) => console.info('ki', JSON.stringify(entry)),
   })
   return json(out.status, out.body)

@@ -328,3 +328,20 @@ In „Mein Bereich“ steht der Abschnitt „Mein Konto“.
 - Neuer Browser-Schlüssel nur im Teststand: `nw_web_ki` in sessionStorage (schaltet die Knöpfe für Tests ein; mit
   echten Daten ohne Wirkung). Neue Umgebungsvariable: `NEXT_PUBLIC_NW_KI`. Im Test zusätzlich `ANTHROPIC_BASE_URL`
   auf den nachgebildeten Server (`tests/web/ki-mock.mjs`).
+
+## KI-Assistent als Chat mit Handbuch und Unterlagen (03.12.2026, Auftrag des Auftraggebers vom 03.12.2026)
+
+- **Chat-Fenster.** Der Assistent ist ein Fenster, das die Seite nicht sperrt: verschieben an der Kopfzeile (Zeiger
+  oder Pfeiltasten), aus- und einblenden, Verlauf bleibt bis „Neues Gespräch“ oder Neuladen. Am Handy ein Blatt am
+  unteren Rand. Der Hinweis zum Datenschutz steht dauerhaft im Fenster.
+- **Handbuch.** Der Server gibt dem Assistenten bei Fragen ein Handbuch mit, das aus den Texten der App entsteht
+  (`web/src/server/kiWissen.ts`): Ablauf im Jahr, Stufen, GPS, Glossar, Rollen, jede Seite mit ihren Rundgängen, alle
+  Kompetenzen mit Verhaltensankern. Keine Daten von Personen.
+- **Frühere Unterlagen.** Mit der Frage gehen die Unterlagen mit, die die fragende Person selbst sehen darf: ohne
+  geöffneten Bogen die eigenen (dieselben Abfragen wie „Mein Bereich“), im Bogen die der Person des Bogens (eine
+  Selbstreflexion im Entwurf bleibt verborgen). Abschaltbar je Frage. Es geht nur der fachliche Inhalt hinaus: keine
+  Kennungen, keine Adressen, kein Bonus, kein Gehalt; Namen ersetzt der Server (`web/src/domain/kiText.ts`).
+- **Datenmodell:** keine Ergänzung in der Datenbank, es wird nur gelesen. Neu im Browser: der Schlüssel
+  `nw_web_ki_pos` (Platz des Fensters, zwei Zahlen). Schnittstelle `/api/ki` unverändert; die Grenze für Fragen liegt
+  jetzt bei 60 000 Zeichen, das Modell für Fragen ist `claude-sonnet-5-5`.
+- **Offen:** Eine echte Antwort der KI ist nur im Test mit Nachbildung geprüft, nicht gegen Anthropic.

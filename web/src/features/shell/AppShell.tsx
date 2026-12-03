@@ -196,7 +196,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </main>
       <TourLayer pathname={pathname} role={roles[0]} />
-      <KiPanel />
+      <KiPanel role={role} />
       {leaveTo && (
         <Modal title={t.form.leave.title} onClose={() => setLeaveTo(null)}>
           <p className="text-sm text-ink">{t.form.leave.text}</p>

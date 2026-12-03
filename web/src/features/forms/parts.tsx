@@ -15,6 +15,7 @@ import { Icon } from '@/ui/components/Icon'
 import { EmptyState, Pane } from '@/ui/components/Layout'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { useFormGuard } from './guard'
+import { KiSmart, KiWrite } from '@/features/ki/Ki'
 
 // Bausteine der Bögen: Abschnitt, Felder, Ziel-Zeilen mit Gewichts-Leiste, Fußleiste, Nachfragen.
 
@@ -95,10 +96,10 @@ export function Field({ label, optional, value, onChange, type = 'text', placeho
 }) {
   const id = useId()
   return (
-    <div className={className}>
-      <label htmlFor={id} className="dlg-label">{label}{optional && <span className="ml-1 font-normal text-ink-60">{optional}</span>}</label>
+    <div className={rows ? `group relative ${className ?? ''}` : className}>
+      <label htmlFor={id} className={rows ? 'dlg-label pr-7' : 'dlg-label'}>{label}{optional && <span className="ml-1 font-normal text-ink-60">{optional}</span>}</label>
       {rows
-        ? <textarea id={id} rows={rows} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className="dlg-input w-full" />
+        ? <><textarea id={id} rows={rows} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className="dlg-input w-full" /><KiWrite value={String(value ?? '')} onApply={onChange} /></>
         : <input id={id} type={type} inputMode={inputMode} min={min} max={max} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className="dlg-input w-full" />}
     </div>
   )
@@ -137,7 +138,7 @@ export function GoalsEditor({ goals, onChange, withAchievement, bonus = 0, note 
     <>
       <ol className="space-y-3" data-testid="goal-rows">
         {goals.map((g, i) => (
-          <li key={g.id} className="rounded-lg border border-line p-3">
+          <li key={g.id} className="relative rounded-lg border border-line p-3">
             <div className="mb-2 flex items-center justify-between gap-2">
               <span className="eyebrow">{f.n(i + 1)}</span>
               <Button variant="ghost" size="sm" icon="trash" iconOnly aria-label={f.remove(i + 1)} title={f.remove(i + 1)} onClick={() => onChange(goals.filter((_, k) => k !== i))} />
@@ -154,6 +155,7 @@ export function GoalsEditor({ goals, onChange, withAchievement, bonus = 0, note 
             {!withAchievement && (String(g.name || '').trim() || String(g.target || '').trim()) && smartTips(g).length > 0 && <p className="mt-2 text-xs text-ink-60" data-testid={`smart-${i}`}><span className="font-medium">{t.form.smart.lead}</span> {smartTips(g).map((k) => t.form.smart[k]).join(' · ')}</p>}
             {!withAchievement && bonus > 0 && (parseFloat(String(g.weight)) || 0) > 0 && <p className="mt-1 text-xs tnum text-ink-60" data-testid={`goal-bonus-${i}`}>{t.form.bonusCalc.at100}: {Math.round(bonus * (parseFloat(String(g.weight)) || 0) / 100).toLocaleString(locale())} €</p>}
             {withAchievement && <Field className="mt-3" label={t.form.review.goalComment} optional={t.form.fields.optional} value={String(g.comment ?? '')} onChange={(v) => set(i, { comment: v })} />}
+            {!withAchievement && <KiSmart n={i + 1} goal={g} />}
             {note?.(g)}
           </li>
         ))}

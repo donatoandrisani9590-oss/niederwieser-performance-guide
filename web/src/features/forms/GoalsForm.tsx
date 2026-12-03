@@ -16,6 +16,7 @@ import { PageHeader, Skeleton } from '@/ui/components/Layout'
 import { useUiStore } from '@/state/uiStore'
 import { Confirm, Field, FormBar, FormNotice, GoalsEditor, Section, StatusChip, gapTexts, useDirtyGuard, StepFlow } from './parts'
 import { useFormContext } from './useFormContext'
+import { KiOpen, KiProvider, useKiForm } from '@/features/ki/Ki'
 
 // Zielvereinbarung: Gesprächsdaten, Ziele mit Gewichten, Entwicklungsziele. Speichert in derselben Form wie die
 // bisherige App (src/domain/documents.ts); Maßnahmen aus einer früheren Fassung (devPlan) bleiben unverändert erhalten.
@@ -73,13 +74,14 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     } finally { setSaving(false) }
   }
 
+  useKiForm(() => [`${t.ki.coach.parts.goals}:`, ...s.goals.filter((g) => String(g.name || '').trim()).map((g, i) => `${i + 1}. ${String(g.name)} | ${t.ki.copilot.target}: ${String(g.target || '-')} | ${t.ki.copilot.weight}: ${String(g.weight ?? '-')} %`)].join('\n'))
   const onDraft = () => (ctx.existing?.status === 'completed' ? setAsk('reopen') : save('draft'))
   const onComplete = () => setAsk(check.blockedTotal !== null ? 'blocked' : 'complete')
   const onClose = () => (dirty ? setAsk('leave') : router.push('/team'))
 
   return (
     <>
-      <PageHeader title={f.goalsTitle(year)} meta={<><span className="font-medium text-ink">{who}</span>{ctx.employee.position && <><span aria-hidden>·</span><span>{ctx.employee.position}</span></>}</>} actions={<StatusChip status={ctx.existing?.status as string | undefined} />} />
+      <PageHeader title={f.goalsTitle(year)} meta={<><span className="font-medium text-ink">{who}</span>{ctx.employee.position && <><span aria-hidden>·</span><span>{ctx.employee.position}</span></>}</>} actions={<><KiOpen /><StatusChip status={ctx.existing?.status as string | undefined} /></>} />
       {locked && <div role="status" data-testid="year-locked" className="mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-white px-3 py-2.5 text-sm text-ink"><Icon name="lock" size={16} className="mt-0.5 shrink-0" /><span><span className="font-semibold">{f.locked.title(year)}.</span> {f.locked.text}</span></div>}
 
       <StepFlow steps={[f.sections.talk, f.sections.goals, f.sections.devGoals]}>
@@ -145,5 +147,5 @@ export function GoalsFormScreen() {
   const load = useFormContext('goals')
   if (load.status === 'loading') return <div aria-busy="true" className="space-y-3"><Skeleton className="h-10 w-1/2" /><Skeleton className="h-40 w-full" /><Skeleton className="h-64 w-full" /></div>
   if (load.status !== 'ready') return <FormNotice kind={load.status} />
-  return <Form key={load.stamp} ctx={load.ctx} />
+  return <KiProvider copilot names={[String(load.ctx.employee.name || ''), load.ctx.managerName]}><Form key={load.stamp} ctx={load.ctx} /></KiProvider>
 }

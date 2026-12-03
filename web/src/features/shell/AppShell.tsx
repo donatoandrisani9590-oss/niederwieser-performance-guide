@@ -19,6 +19,7 @@ import { Skeleton } from '@/ui/components/Layout'
 import { VerifyGate } from '@/features/auth/VerifyGate'
 import { activeEntry, crumbs, entriesFor, pageTitles } from './nav'
 import { TourLayer, TourReplay } from '@/features/tour/Tour'
+import { KiNavEntry, KiPanel } from '@/features/ki/Ki'
 
 // Hülle der App: Seitenleiste (Marke · Navigation · Konto), Wegweiser, Inhalt.
 // Am Handy eine schmale Kopfzeile, das Menü öffnet als Schublade.
@@ -130,6 +131,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="truncate text-xs text-ink-60">{role}</div>
         </div>
       </div>
+      <KiNavEntry onOpen={() => setOpen(false)} />
       <TourReplay pathname={pathname} onStart={() => setOpen(false)} />
       <button type="button" onClick={() => { setOpen(false); if (dirty) setLeaveTo(SIGN_OUT); else signOut() }}
         className="mt-0.5 flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-ink-60 transition-colors duration-150 hover:bg-nw-grey-40/60 hover:text-ink">
@@ -194,6 +196,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </main>
       <TourLayer pathname={pathname} role={roles[0]} />
+      <KiPanel />
       {leaveTo && (
         <Modal title={t.form.leave.title} onClose={() => setLeaveTo(null)}>
           <p className="text-sm text-ink">{t.form.leave.text}</p>

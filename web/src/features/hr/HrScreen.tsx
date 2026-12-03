@@ -65,6 +65,8 @@ export function HrScreen() {
   const year = picked && years.includes(picked) ? picked : currentCycleYear()
   const next = String(Number(year) + 1)
   const yearClosed = locks.years.includes(year)
+  // Adressen, die in mehr als einem Eintrag stehen: Diese Personen bekommen ihre Selbstreflexion nicht zugeordnet
+  const dupMails = (() => { const n = new Map<string, number>(); for (const m of members) { const e = String(m.email || '').trim().toLowerCase(); if (e) n.set(e, (n.get(e) || 0) + 1) } return [...n].filter(([, c]) => c > 1).map(([e]) => e) })()
   const managers = managerRows(members, appraisals, users, year, h.process.unassigned)
   const total = managers.reduce((acc, r) => ({ n: acc.n + r.n, review: acc.review + r.review }), { n: 0, review: 0 })
   const all = docRows(members, appraisals, managers, year)
@@ -114,6 +116,13 @@ export function HrScreen() {
   return (
     <>
       <PageHeader title={h.title} meta={h.lead} />
+      {!loading && !error && dupMails.length > 0 && (
+        <div role="status" data-testid="hr-dup-mails" className="mb-4 flex flex-wrap items-start gap-2 rounded-lg border border-warn/30 bg-white px-3 py-2.5 text-sm text-ink">
+          <Icon name="alert-triangle" size={16} className="mt-0.5 shrink-0" />
+          <span className="min-w-0 flex-1"><span className="font-semibold">{h.dupMails.title(dupMails.length)}</span> {h.dupMails.text} <span className="text-ink-60">{dupMails.slice(0, 5).join(', ')}{dupMails.length > 5 ? ' …' : ''}</span></span>
+          <Link href="/hr/zuordnung" className="shrink-0 font-medium text-nw-blue underline-offset-2 hover:underline">{h.dupMails.open}</Link>
+        </div>
+      )}
       {!loading && !error && <YearBar years={years} value={year} current={currentCycleYear()} onChange={setPicked} hint={t.yearBar.team(year, next)} />}
       {error ? <Pane><EmptyState icon="alert-triangle" title={<span className="font-semibold text-ink">{h.errorTitle}</span>} hint={h.errorHint} /></Pane>
         : loading ? <div aria-busy="true" className="space-y-3"><Skeleton className="h-40 w-full" /><Skeleton className="h-64 w-full" /></div>

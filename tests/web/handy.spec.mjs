@@ -21,3 +21,17 @@ test('Handy: jede Seite passt in die Breite und ist barrierearm', async ({ page,
   expect(problems).toEqual([]);
   expect(guard.errors).toEqual([]);
 });
+
+test('Handy: Startseite zeigt vom Ablauf nur den aktuellen Schritt, der Rest klappt auf; der Kopf der Selbstreflexion steht untereinander', async ({ page, guard }) => {
+  await login(page, USERS.managerA);
+  await page.goto('/');
+  const steps = page.getByTestId('year-cycle').getByRole('listitem');
+  await expect(steps.filter({ visible: true })).toHaveCount(1, { timeout: 15000 });
+  await page.getByTestId('cycle-all').click();
+  await expect(steps.filter({ visible: true })).toHaveCount(5);
+  await page.goto('/ich/selbstreflexion');
+  const h1 = page.getByRole('heading', { level: 1 }).filter({ visible: true }).first();
+  await expect(h1).toBeVisible({ timeout: 15000 });
+  expect((await h1.boundingBox()).width).toBeGreaterThan(300);
+  expect(guard.errors).toEqual([]);
+});

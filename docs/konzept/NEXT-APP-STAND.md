@@ -494,3 +494,17 @@ Auftrag: „1 machen, 3 keine Tageslimits, 4 ok um zu verbessern für uns, 6 ja�
 - Bestehende Unterlagen werden nur gelesen (Selbstreflexion für den Abgleich, nur was die Person ohnehin sieht).
 - Tests: `web/src/server/ki.test.ts`, `tests/web/ki.spec.mjs` („Abgleich und Rückmeldung“).
 - **Offen:** Eine echte, mitlaufende Antwort ist nur im Test mit Nachbildung geprüft, nicht gegen Anthropic.
+
+## Handy-Ansicht aufgeräumt, Namen statt Adressen, Warnung bei doppelter Adresse (03.12.2026, Auftrag des Auftraggebers)
+
+Nur Darstellung, kein neues Feld, keine Unterlage wird angefasst.
+
+- Seitenkopf: Am Handy stehen Titel und Aktionen untereinander (vorher wurde der Titel neben den Knöpfen gequetscht).
+- Selbstreflexion: Empfänger als Namen statt Adressen (Adresse als Tooltip); der Regeltext zum Entwurf klappt am Handy auf.
+- Startseite am Handy: vom Ablauf nur der aktuelle Schritt (Rest aufklappbar), Bereiche kompakt, Texte unter „Jetzt dran“
+  brechen um statt abgeschnitten zu werden.
+- Hinweise auf die „bisherige App“ unter Mein Bereich und Mein Team entfernt.
+- HR-Startseite: Warnhinweis, wenn eine E-Mail-Adresse in mehreren Einträgen steht (diese Personen bekommen ihre
+  Selbstreflexion sonst nicht zugeordnet), mit Sprung zu den Berichtslinien.
+- Tests: `tests/web/handy.spec.mjs` (neu: Ablauf und Kopf am Handy), `tests/web/teilen-vermerke.spec.mjs` angepasst
+  (Namen statt Adressen, mit Begründung im Test).

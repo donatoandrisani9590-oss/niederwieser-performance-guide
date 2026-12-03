@@ -28,8 +28,8 @@ export function PageHeader({
 }) {
   return (
     <header className={`mb-4 ${className ?? ''}`}>
-      <div className="flex items-start gap-4">
-        <div className="min-w-0 flex-1">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-4">
+        <div className="min-w-0 sm:flex-1">
           {back && (
             <Button variant="ghost" size="sm" icon="arrow-left" onClick={back.onClick} className="-ml-2 mb-1 text-nw-blue">
               {back.label}
@@ -42,7 +42,7 @@ export function PageHeader({
         {/* Die rechte Ecke gehört den Aktionen des Bildschirms. Die App-Sprache
             saß hier kurzzeitig mit drin; sie wohnt seit dem 03.09.2026 in der
             Seitenleiste neben Start und Zurück — ein Ort für die ganze App. */}
-        {actions && <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 pt-0.5">{actions}</div>}
+        {actions && <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end sm:pt-0.5">{actions}</div>}
       </div>
       {children}
     </header>

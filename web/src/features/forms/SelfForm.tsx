@@ -1,4 +1,5 @@
 'use client'
+import { isEmail, mailName } from '@/domain/memberActions'
 import { CompetencyRating } from './LevelGuide'
 import { FlowNumber } from '@/ui/components/FlowNumber'
 import { LastYear } from './LastYear'
@@ -195,7 +196,11 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
   const typedMail = String(s.formData.managerEmail || '').trim().toLowerCase()
   const mainReceiver = ctx.mode === 'standalone' ? (isCompanyEmail(typedMail) ? typedMail : sf.who.typed) : ownerMail || sf.who.generic
   const otherReceivers = (Array.isArray(ctx.member?.sharedWith) ? (ctx.member!.sharedWith as unknown[]) : []).map(String).filter((x) => x && x.toLowerCase() !== ownerMail.toLowerCase())
-  const receivers = sf.who.to(mainReceiver, otherReceivers)
+  // Anzeige: Namen statt Adressen (die Adresse bleibt als Tooltip am Absatz)
+  const shown = (x: string) => (isEmail(x) ? mailName(x) : x)
+  const receivers = sf.who.to(shown(mainReceiver), otherReceivers.map(shown))
+  const receiverMails = [mainReceiver, ...otherReceivers].filter(isEmail).join(', ')
+  const whoRule = `${submitted ? sf.who.sentRule : `${sf.who.draftRule} ${sf.who.draftSeen}`} ${sf.who.hr}`
 
   if (paper && savedDoc) return <DocReader doc={savedDoc} kind="self" year={year} title={sf.title(year)} onBack={() => setPaper(false)} />
 
@@ -205,8 +210,9 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
       {locked && <div role="status" data-testid="year-locked" className="mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-white px-3 py-2.5 text-sm text-ink"><Icon name="lock" size={16} className="mt-0.5 shrink-0" /><span><span className="font-semibold">{f.locked.title(year)}.</span> {f.locked.text}</span></div>}
       <div data-testid="self-who" className="no-print mb-5 rounded-card border border-line bg-white px-4 py-3.5 text-sm shadow-card">
         <div className="flex items-center gap-2 font-semibold text-nw-blue"><Icon name={submitted ? 'check-circle' : 'pencil'} size={16} />{submitted ? sf.who.sentTitle(day(submittedAt)) : sf.who.draftTitle}</div>
-        <p className="mt-1.5 text-ink" data-testid="self-receivers">{receivers}</p>
-        <p className="mt-1 text-ink-60">{submitted ? sf.who.sentRule : `${sf.who.draftRule} ${sf.who.draftSeen}`} {sf.who.hr}</p>
+        <p className="mt-1.5 text-ink" data-testid="self-receivers" title={receiverMails || undefined}>{receivers}</p>
+        <p className="mt-1 hidden text-ink-60 sm:block">{whoRule}</p>
+        <details className="mt-1 text-ink-60 sm:hidden"><summary className="cursor-pointer text-sm font-medium text-nw-blue">{sf.who.more}</summary><p className="mt-1">{whoRule}</p></details>
       </div>
       {submitted && (
         <div role="status" data-testid="self-submitted" className="mb-5 flex gap-3 rounded-card border border-nw-blue-25 bg-nw-blue-06 px-4 py-3.5 text-sm text-ink">

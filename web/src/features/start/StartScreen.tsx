@@ -80,7 +80,7 @@ export function StartScreen() {
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-nw-blue-06 text-nw-blue"><Icon name="user" size={18} /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold text-ink">{t.start.mySelf.title(year)}</span>
-                    <span className="block truncate text-sm text-ink-60">{mySelf ? t.start.mySelf.draft : t.start.mySelf.notStarted}</span>
+                    <span className="block text-sm text-ink-60 sm:truncate">{mySelf ? t.start.mySelf.draft : t.start.mySelf.notStarted}</span>
                   </span>
                   <span className="hidden shrink-0 text-sm font-medium text-nw-blue sm:inline">{t.start.toMe}</span>
                   <Icon name="chevron-right" size={16} className="shrink-0 text-ink-60 transition-transform duration-150 group-hover:translate-x-0.5" />
@@ -93,7 +93,7 @@ export function StartScreen() {
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-nw-blue-06 text-nw-blue"><Icon name={stepIcon[g.step]} size={18} /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold text-ink">{t.start.tasks[g.step](g.who.length, nextYear)}</span>
-                    <span className="block truncate text-sm text-ink-60">{names(g.who)}</span>
+                    <span className="block text-sm text-ink-60 sm:truncate">{names(g.who)}</span>
                   </span>
                   <span className="hidden shrink-0 text-sm font-medium text-nw-blue sm:inline">{t.start.toTeam}</span>
                   <Icon name="chevron-right" size={16} className="shrink-0 text-ink-60 transition-transform duration-150 group-hover:translate-x-0.5" />
@@ -106,7 +106,7 @@ export function StartScreen() {
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-nw-blue-06 text-nw-blue"><Icon name="history" size={18} /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold text-ink">{t.progress.followUps(x.measures.length)}: {x.member.name || '–'}</span>
-                    <span className="block truncate text-sm text-ink-60">{x.measures.join(', ')}</span>
+                    <span className="block text-sm text-ink-60 sm:truncate">{x.measures.join(', ')}</span>
                   </span>
                   <span className="hidden shrink-0 text-sm font-medium text-nw-blue sm:inline">{t.progress.open}</span>
                   <Icon name="chevron-right" size={16} className="shrink-0 text-ink-60 transition-transform duration-150 group-hover:translate-x-0.5" />
@@ -119,21 +119,21 @@ export function StartScreen() {
 
       <section aria-labelledby="cycle-title" className="mb-6">
         <h2 id="cycle-title" className="mb-2 text-lg font-semibold tracking-[-.012em] text-nw-blue">{t.start.cycleTitle}</h2>
-        <YearCycle />
+        <YearCycle compact />
       </section>
 
       <section aria-labelledby="areas-title" data-tour="areas">
         <h2 id="areas-title" className="mb-2 text-lg font-semibold tracking-[-.012em] text-nw-blue">{t.start.areasTitle}</h2>
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul className="grid gap-2 sm:grid-cols-2 sm:gap-3">
           {areas.map((a) => (
             <li key={a.href}>
-              <Link href={a.href} className="group flex h-full items-start gap-3 rounded-card border border-line bg-white px-4 py-3.5 shadow-card transition-[border-color,box-shadow] duration-150 hover:border-nw-blue-25 hover:shadow-float">
+              <Link href={a.href} className="group flex h-full items-center gap-3 rounded-card border border-line bg-white px-4 py-2.5 shadow-card sm:items-start sm:py-3.5 transition-[border-color,box-shadow] duration-150 hover:border-nw-blue-25 hover:shadow-float">
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-nw-blue-06 text-nw-blue"><Icon name={a.icon} size={18} /></span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2 text-md font-semibold text-nw-blue">{a.label}{a.stage > 0 && <Tag tone="neutral">{t.soon.stage(a.stage)}</Tag>}</span>
-                  <span className="mt-0.5 block text-sm text-ink-60">{a.text}</span>
+                  <span className="mt-0.5 hidden text-sm text-ink-60 sm:block">{a.text}</span>
                 </span>
-                <Icon name="chevron-right" size={16} className="mt-1 shrink-0 text-ink-60 transition-transform duration-150 group-hover:translate-x-0.5" />
+                <Icon name="chevron-right" size={16} className="shrink-0 text-ink-60 sm:mt-1 transition-transform duration-150 group-hover:translate-x-0.5" />
               </Link>
             </li>
           ))}

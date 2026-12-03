@@ -97,10 +97,13 @@ test('Selbstreflexion sagt klar: Entwurf oder abgeschickt, und wer sie bekommt (
   await page.goto('/ich/selbstreflexion');
   const who = page.getByTestId('self-who');
   await expect(who).toContainText('Entwurf: noch nicht abgeschickt', { timeout: 20000 });
-  await expect(page.getByTestId('self-receivers')).toHaveText(`Empfänger: ${USERS.managerA.email} und ${USERS.managerB.email} (weitere Führungskräfte, die für dich zuständig sind).`);
+  // seit 03.12.2026 stehen dort Namen statt Adressen (Wunsch des Auftraggebers); die Adressen bleiben als Tooltip
+  const nm = (m) => m.split('@')[0].split(/[._-]+/).map((x) => (x.length === 1 ? x.toUpperCase() + '.' : x[0].toUpperCase() + x.slice(1))).join(' ');
+  await expect(page.getByTestId('self-receivers')).toHaveText(`Empfänger: ${nm(USERS.managerA.email)} und ${nm(USERS.managerB.email)} (weitere Führungskräfte, die für dich zuständig sind).`);
+  await expect(page.getByTestId('self-receivers')).toHaveAttribute('title', `${USERS.managerA.email}, ${USERS.managerB.email}`);
   await expect(who).toContainText('Als fertig gilt die Selbstreflexion erst mit „Abschicken“.');
   await page.getByRole('button', { name: 'Abschicken', exact: true }).click();
-  await expect(page.getByRole('dialog')).toContainText(`Empfänger: ${USERS.managerA.email} und ${USERS.managerB.email}`);
+  await expect(page.getByRole('dialog')).toContainText(`Empfänger: ${nm(USERS.managerA.email)} und ${nm(USERS.managerB.email)}`);
   await page.getByRole('dialog').getByRole('button').last().click();
   await expect(page).toHaveURL(/\/ich$/, { timeout: 15000 });
   await page.goto('/ich/selbstreflexion');

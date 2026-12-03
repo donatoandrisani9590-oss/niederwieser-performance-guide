@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { handleKi, inPilot, kiEnabled, KI_MODES, outcomeOf, parseKiInput, pseudonymise, requestFor, systemPrompt, type KiDeps, type KiMode } from './ki.ts'
+import { handleKi, inPilot, kiEnabled, kiStatus, KI_MODES, outcomeOf, parseKiInput, pseudonymise, requestFor, systemPrompt, type KiDeps, type KiMode } from './ki.ts'
 
 const company = (e: string) => e.endsWith('@niederwiesergroup.com')
 const ANNA = { uid: 'u-anna', email: 'anna@niederwiesergroup.com' }
@@ -64,11 +64,15 @@ test('Namen: werden vor dem Aufruf ersetzt und in der Antwort wieder eingesetzt;
   const out = await handleKi(body({ text: 'David Muster (david.muster@niederwiesergroup.com) verdient 52.000 € und David leitet mit Frau Muster das Team. Kennung tm8Kx92LmQp4Zr7Vb1Ns3.', context: 'Beurteilung für DAVID MUSTER' }), d)
   const sent = calls[0].params.messages[0].content
   assert.ok(!/David|Muster|MUSTER|@|52\.000|tm8Kx/.test(sent), sent)
-  assert.match(sent, /\[Person 1\] \(\[E-Mail\]\) verdient \[Betrag\] und \[Person 1\] leitet mit Frau \[Person 1\] das Team\. Kennung \[Kennung\]\./)
+  assert.match(sent, /\[Person 1\] \(\[E-Mail\]\) verdient \[Betrag\] und \[Person 1\.1\] leitet mit Frau \[Person 1\.2\] das Team\. Kennung \[Kennung\]\./)
   assert.match(sent, /<kontext>\nBeurteilung für \[Person 1\]\n<\/kontext>/)
   assert.deepEqual(out, { status: 200, body: { text: 'Vorschlag für David Muster.', truncated: false } })
   // Namensteile nur als ganzes Wort: „Mustermann“ bleibt stehen
-  assert.equal(pseudonymise(['Eva Muster']).hide('Herr Mustermann und Eva'), 'Herr Mustermann und [Person 1]')
+  assert.equal(pseudonymise(['Eva Muster']).hide('Herr Mustermann und Eva'), 'Herr Mustermann und [Person 1.1]')
+  // Nachname, der auch ein gewöhnliches Wort ist: geht als eigener Platzhalter hinaus und kommt als dasselbe Wort zurück
+  const clara = pseudonymise(['Clara Beispiel'])
+  assert.equal(clara.hide('Clara Beispiel liefert, zum Beispiel pünktlich. Clara auch.'), '[Person 1] liefert, zum [Person 1.2] pünktlich. [Person 1.1] auch.')
+  assert.equal(clara.restore('[Person 1] liefert, zum [Person 1.2] pünktlich. [Person 1.1] auch.'), 'Clara Beispiel liefert, zum Beispiel pünktlich. Clara auch.')
   assert.equal(pseudonymise(['Anna Li', 'David Muster']).hide('Anna Li und David Muster'), '[Person 1] und [Person 2]')
 })
 
@@ -123,4 +127,22 @@ test('Protokoll: nur Funktion, Dauer, Token-Zahlen und Art des Ergebnisses, nie 
   assert.ok(!/vertraulich|David|Muster|Vorschlag|anna@|u-anna/.test(all), all)
   assert.deepEqual(Object.keys(logs[0]).sort(), ['at', 'cache_read_input_tokens', 'input_tokens', 'mode', 'ms', 'output_tokens', 'result'])
   assert.equal(logs[0].result, 'ok'); assert.equal(x.logs[0].result, 'error')
+})
+
+test('Auskunft für die Oberfläche: gleiche Prüfungen wie beim Aufruf, ohne Zähler und ohne Aufruf', () => {
+  const base = { enabled: true, pilot: 'anna@niederwiesergroup.com', ready: true, caller: ANNA, isCompany: company }
+  assert.equal(kiStatus({ ...base, enabled: false }).status, 404)
+  assert.equal(kiStatus({ ...base, caller: null }).status, 401)
+  assert.deepEqual(kiStatus({ ...base, caller: { uid: 'g', email: '' } }), { status: 403, body: { code: 'nw/ki-not-allowed' } })
+  assert.deepEqual(kiStatus({ ...base, pilot: '' }), { status: 403, body: { code: 'nw/ki-not-in-pilot' } })
+  assert.equal(kiStatus({ ...base, ready: false }).body.ready, false)
+  const ok = kiStatus(base)
+  assert.equal(ok.status, 200); assert.equal(ok.body.ready, true)
+  assert.doesNotMatch(JSON.stringify(ok.body).replace(/copilot/g, ''), /pilot|anna|claude|niederwieser/i) // keine Pilotliste, keine Adresse, kein Modellname nach außen
+})
+
+test('Copilot kennt das Verfahren; Schreibhilfe und Coach bekommen dieses Wissen nicht doppelt', () => {
+  assert.match(systemPrompt('copilot', 'de'), /3 Baseline/)
+  assert.match(systemPrompt('copilot', 'de'), /Welche Stufe passt, sagst du nie/)
+  assert.doesNotMatch(systemPrompt('write', 'de'), /3 Baseline/)
 })

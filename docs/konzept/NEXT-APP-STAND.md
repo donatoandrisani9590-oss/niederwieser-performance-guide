@@ -304,3 +304,13 @@ In „Mein Bereich“ steht der Abschnitt „Mein Konto“.
 - Ein Schalter „Vorjahr einblenden“ blendet alles aus. Er erscheint nur, wenn es eine Vorjahres-Unterlage gibt.
 - Gilt für Mitarbeiter mit Konto, über den Einladungs-Link und für Konten ohne Mitarbeiter-Eintrag.
 - Nur Anzeige. Kein neues Feld, keine neue Sammlung, nichts wird übernommen oder geschrieben.
+
+## KI-Assistent, Phase 1 (03.12.2026, freigegeben am 02.12.2026: „3 ja zustimmung“)
+
+- **Ausgeschaltet.** Server-Route `/api/ki` (nur Server, keine Knöpfe in der Oberfläche). Ohne `NW_KI=on` bei
+  Vercel antwortet sie wie eine Adresse, die es nicht gibt. Konzept und Stand: `docs/konzept/KI-ASSISTENT.md`.
+- **Neue Abhängigkeit der neuen App:** `@anthropic-ai/sdk` (nur Server-Code).
+- **Neue Sammlung:** `aiUsage/<uid>_<JJJJ-MM-TT>` mit `uid`, `date`, `write`, `copilot`, `coach` (Zahlen),
+  `updatedAt`. Geschrieben wird nur vom Server mit dem Dienst-Schlüssel, und erst, wenn die KI eingeschaltet ist.
+  Browser haben keinen Zugriff (keine Regel = gesperrt). Bestehende und historische Daten bleiben unberührt.
+- Neue Umgebungsvariablen (alle noch nicht gesetzt): `NW_KI`, `NW_KI_PILOT`, `ANTHROPIC_API_KEY`.

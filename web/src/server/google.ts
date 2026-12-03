@@ -89,3 +89,20 @@ export async function patchExisting(path: string, data: Plain): Promise<boolean>
   try { return (await call(`${DOCS}/${path}?${mask}&currentDocument.exists=true`, 'PATCH', { fields: fields(data) })) !== null } catch { return false }
 }
 export const addEntry = (collection: string, data: Plain) => call(`${DOCS}/${collection}`, 'POST', { fields: fields(data) })
+
+// KI-Assistent: Tageszähler (neue Sammlung aiUsage, nur der Server schreibt). Sonst wird hier nichts gelesen oder geändert.
+/** Zahlen-Felder einer Unterlage, oder {} wenn es sie nicht gibt. */
+export async function readCounters(path: string): Promise<Record<string, number>> {
+  const data = await call(`${DOCS}/${path}`, 'GET')
+  const out: Record<string, number> = {}
+  for (const [k, v] of Object.entries((data?.fields || {}) as Record<string, { integerValue?: string }>)) if (v?.integerValue !== undefined) out[k] = Number(v.integerValue)
+  return out
+}
+/** Erhöht ein Zahlen-Feld um eins (legt die Unterlage bei Bedarf an) und setzt die genannten Text-Felder. */
+export async function bumpCounter(path: string, field: string, set: Record<string, string>): Promise<void> {
+  const name = `projects/${PROJECT}/databases/(default)/documents/${path}`
+  const res = await call(`${DOCS}:commit`, 'POST', { writes: [
+    { update: { name, fields: fields(set) }, updateMask: { fieldPaths: Object.keys(set) }, updateTransforms: [{ fieldPath: field, increment: { integerValue: '1' } }] },
+  ] })
+  if (!res) throw new Error('nw/google commit')
+}

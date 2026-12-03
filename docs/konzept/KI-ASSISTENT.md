@@ -1,7 +1,23 @@
-# KI-Assistent: Konzept (Phase 0, Stand 02.12.2026)
+# KI-Assistent: Konzept und Stand (Phase 1, Stand 03.12.2026)
 
-**Status: nur Konzept. Nichts ist gebaut, nichts ist eingeschaltet. Nächster Schritt erst nach Freigabe des
-Auftraggebers (Abschnitt 10).** Für den Start am 03.12.2026 bleibt der Schalter aus.
+**Status (03.12.2026): Phase 1 ist gebaut und ausgeschaltet.** Freigabe des Auftraggebers vom 02.12.2026 für
+Phase 1, das Paket `@anthropic-ai/sdk` und die Sammlung `aiUsage`. Es gibt die Server-Route `/api/ki` mit allen
+Prüfungen und 8 Tests mit nachgebildetem Anthropic. Es gibt noch **keine Knöpfe in der Oberfläche**, keinen
+Schlüssel und keinen echten Aufruf. Solange `NW_KI` bei Vercel nicht auf `on` steht, antwortet die Route wie eine
+Adresse, die es nicht gibt. Nächster Haltepunkt: Durchsicht und Entscheidung über Probeaufrufe mit erfundenen Texten.
+
+Stand der Umsetzung:
+
+| Teil | Datei | Stand |
+|---|---|---|
+| Regeln, Grenzen, Namen ersetzen, feste Anweisungen | `web/src/server/ki.ts` | fertig, geprüft |
+| Route | `web/src/app/api/ki/route.ts` | fertig, aus |
+| Tageszähler `aiUsage/<uid>_<JJJJ-MM-TT>` | `web/src/server/google.ts` (`readCounters`, `bumpCounter`) | fertig, gegen die Test-Datenbank geprüft |
+| Tests | `web/src/server/ki.test.ts` | 8 Tests: Schalter, Anmeldung, Gast, Pilotliste, Eingabe, Namen, Aufruf je Funktion, Limit, Antwort, Protokoll |
+
+Abweichung vom Konzept, bewusst: `claude-haiku-5-5` denkt von sich aus mit. Schreibhilfe und Copilot laufen deshalb
+mit Aufwand `low`, damit die Antwort in die Obergrenze passt. Ob 800 und 1.000 Token reichen, zeigt erst ein echter
+Probeaufruf (Haltepunkt nach Phase 1).
 
 ## 1. Grundsätze
 

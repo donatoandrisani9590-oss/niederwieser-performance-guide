@@ -56,6 +56,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const [s, setS] = useState<ReviewState>(() => reviewStateFrom(initial))
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [savedAt, setSavedAt] = useState('')
   const [ask, setAsk] = useState<null | 'blocked' | 'complete' | 'reopen' | 'leave' | 'replace'>(null)
   const [paper, setPaper] = useState(false)
   // self: nur die abgeschickte Selbstreflexion (ein Entwurf bleibt verborgen); selfDraft: nur für den Hinweis, dass es einen Entwurf gibt
@@ -159,7 +160,9 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       setRestored(null)
       if (status === 'draft') {
         setCtx({ ...ctx, appraisalId: saved.id, existing: saved })
-        useUiStore.getState().showToast(f.savedDraft(f.reviewName, who, new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })), 'success')
+        const at = new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
+        setSavedAt(at)
+        useUiStore.getState().showToast(f.savedDraft(f.reviewName, who, at), 'success')
         setDraftInfo(true)
       } else {
         useUiStore.getState().showToast(f.completed(f.reviewName, who), 'success')
@@ -486,7 +489,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
         <aside className="hidden lg:sticky lg:top-6 lg:block lg:self-start">{result}<FlowOutline /></aside>
       </div>
 
-      <FormBar dirty={dirty} saving={saving} onDraft={() => (ctx.existing?.status === 'completed' ? setAsk('reopen') : save('draft'))} onComplete={() => setAsk(check.blockedTotal !== null ? 'blocked' : 'complete')} onClose={() => (dirty ? setAsk('leave') : router.push('/team'))} />
+      <FormBar dirty={dirty} saving={saving} savedText={savedAt ? t.selfForm.savedDraft(savedAt) : undefined} onDraft={() => (ctx.existing?.status === 'completed' ? setAsk('reopen') : save('draft'))} onComplete={() => setAsk(check.blockedTotal !== null ? 'blocked' : 'complete')} onClose={() => (dirty ? setAsk('leave') : router.push('/team'))} />
 
       {ask === 'blocked' && <Confirm title={f.check.blockedTitle} text={f.check.blockedText(check.blockedTotal ?? 0)} note={f.check.blockedNote} okLabel={f.check.understood} cancelLabel={f.check.keep} onOk={() => setAsk(null)} onCancel={() => setAsk(null)} />}
       {ask === 'complete' && (() => { const gaps = gapTexts(check, f.check); return <Confirm title={f.check.title(f.reviewName)} text={gaps.length ? f.check.open : undefined} items={gaps} okLabel={gaps.length ? f.check.anyway : f.complete} cancelLabel={f.check.keep} onOk={() => save('completed')} onCancel={() => setAsk(null)} /> })()}

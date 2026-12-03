@@ -6,7 +6,7 @@ import { useMyArea } from '@/data/myArea'
 import { acknowledgeReview } from '@/data/documents'
 import { DocReader, type ReaderKind } from '@/features/reader/DocReader'
 import type { AppraisalDoc } from '@/domain/placement'
-import { Button } from '@/ui/components/Button'
+import { Button, linkButton } from '@/ui/components/Button'
 import { useUiStore } from '@/state/uiStore'
 import { AccountPane } from './AccountPane'
 import { isSubmitted, myAreaYears, namedGoals, type MyAreaYear } from '@/domain/myArea'
@@ -177,7 +177,7 @@ export function MyAreaScreen() {
         </div>
       ) : opened.kind === 'self' && opened.year === cur && curSelf && d.id === curSelf.id ? (
         <div className="no-print mb-4 flex flex-wrap items-center gap-2" data-testid="reader-self-edit">
-          <Link href="/ich/selbstreflexion" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-nw-blue px-3.5 text-sm font-medium text-white transition-colors duration-150 hover:bg-nw-blue-90 max-sm:h-11"><Icon name="pencil" size={14} />{isSubmitted(curSelf) ? all.selfForm.edit : all.selfForm.resume}</Link>
+          <Link href="/ich/selbstreflexion" className={linkButton('primary', 'lg')}><Icon name="pencil" size={14} />{isSubmitted(curSelf) ? all.selfForm.edit : all.selfForm.resume}</Link>
         </div>
       ) : undefined} />
   }
@@ -194,10 +194,12 @@ export function MyAreaScreen() {
             <div data-testid="my-next" className="mb-5 flex flex-wrap gap-3 rounded-card border border-nw-blue-25 bg-nw-blue-06 px-4 py-3.5">
               <Icon name={curSelf && isSubmitted(curSelf) ? 'check-circle' : 'pencil'} size={18} className="mt-0.5 shrink-0 text-nw-blue" />
               <div className="min-w-0 flex-1"><h2 className="text-sm font-semibold text-nw-blue">{t.nextTitle(cur)}</h2><p className="mt-0.5 text-sm text-ink">{next}</p></div>
-              <Link href="/ich/selbstreflexion" className="inline-flex h-9 shrink-0 items-center self-center rounded-lg bg-nw-blue px-3.5 text-sm font-medium text-white max-sm:h-11 max-sm:w-full max-sm:justify-center transition-colors duration-150 hover:bg-nw-blue-90">{!curSelf ? all.selfForm.start : isSubmitted(curSelf) ? all.selfForm.edit : all.selfForm.resume}</Link>
+              <Link href="/ich/selbstreflexion" className={`${linkButton('primary', 'lg')} self-center max-sm:w-full`}>{!curSelf ? all.selfForm.start : isSubmitted(curSelf) ? all.selfForm.edit : all.selfForm.resume}</Link>
             </div>
+            <h2 className="eyebrow mb-2">{t.docsHead}</h2>
             <YearBar years={years.map((y) => y.year)} value={year} current={cur} onChange={setPicked} hint={all.yearBar.me(year)} />
             <YearPane key={shownYear.year} y={shownYear} current={shownYear.year === cur} unverified={area.unverified} t={t} view={all.reader.view} selfAction={!curSelf ? all.selfForm.start : isSubmitted(curSelf) ? all.selfForm.edit : all.selfForm.resume} lights={all.progress.lights} pct={all.progress.pct} onOpen={(doc, kind, y) => setOpened({ doc, kind, year: y })} />
+            <h2 className="eyebrow mb-2 mt-8" data-testid="my-account-head">{t.accountHead}</h2>
             <AccountPane />
             <p className="mt-4 text-xs text-ink-60">{t.readOnly}</p>
           </div>

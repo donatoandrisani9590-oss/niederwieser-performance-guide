@@ -565,3 +565,10 @@ ruhige Karten). Kein Code übernommen. Das genannte Dribbble-Beispiel war aus de
 - KI-Assistent als eigene Kachel auf der Startseite (nur für Konten, die die KI nutzen dürfen).
 - Alle Karten (`Pane`, `StatCard`) tragen den vorhandenen Schatten `shadow-card`; Kacheln unter Mein Team haben
   Symbol und Fortschrittsbalken.
+
+## Gezielte UX-Optimierung, erster Schritt (03.12.2026)
+
+Liste mit Befund, Nutzen, Aufwand, Risiko und Stand: `docs/konzept/UX-OPTIMIERUNG.md`. Umgesetzt sind die Punkte 1
+bis 9 (Startseite als Aktionszentrale, Filter und Suche unter Mein Team, dauerhafter Speicherstand in Beurteilung und
+Zielvereinbarung, Abschnitte in Mein Bereich, einheitliche Link-Knöpfe, Handy-Korrekturen). Nur Darstellung; keine
+neuen Felder, nichts wird anders gespeichert.

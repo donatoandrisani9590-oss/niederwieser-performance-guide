@@ -41,6 +41,7 @@ export const en: Texts = {
     hello: (name: string) => `Hello ${name}`, lead: 'Here is what is coming up for you.',
     nowTitle: 'Up next', nowEmpty: 'There is nothing to do right now.',
     nowEmptyHint: 'As soon as something is due for you, it appears here.',
+    openCount: (n: number) => (n === 1 ? 'One item is waiting for you.' : `${n} items are waiting for you.`), allDone: 'Nothing is waiting for you right now.',
     statTeam: 'My team', statYear: (y: string) => `Financial year ${y}`, mySelf: { cta: 'Fill in self-reflection', open: 'Fill in now', title: (y: string) => `Your self-reflection ${y}`, notStarted: 'Not started yet', draft: 'Saved as a draft, not submitted yet' }, toMe: 'To my area',
     nowTeam: (y: string) => `Your team in ${y}`, nowDone: (y: string) => `Your team is done for ${y}.`, nowDoneHint: 'All self-reflections, reviews, meetings and goal agreements are complete.',
     toTeam: 'Go to team', more: (n: number) => `and ${n} more`,
@@ -148,6 +149,7 @@ export const en: Texts = {
     progress: 'Team progress', caption: (y: string) => `Status per employee in ${y}`,
     cols: { name: 'Employee', self: 'Self-reflection', review: 'Review', meeting: 'Meeting', goals: (y: string) => `Goal agreement ${y}`, next: 'Next step', actions: 'Actions' },
     state: { open: 'Open', draft: 'Draft', selfDone: 'Submitted', reviewDone: 'Completed', goalsDone: 'Agreed', pdf: 'As PDF', meetingDone: 'Held', planned: (d: string) => `Date ${d}` },
+    filter: { label: 'Filter the overview', all: (n: number) => `All (${n})`, mine: (n: number) => `Waiting for me (${n})`, waiting: (n: number) => `Waiting for employee (${n})`, done: (n: number) => `Done (${n})`, search: 'Search name or position', none: 'No employee matches this selection.', reset: 'Show all' },
     gps: 'GPS', shared: 'Shared', act: { start: 'Start', resume: 'Continue', open: 'Open', read: 'Read' }, clickHint: 'Click a status to open the form. The next step for each person is on the right.', early: { start: 'Start the appraisal now', resume: 'Continue the appraisal', hint: 'You do not have to wait for the self-reflection.' }, selfDraftHidden: 'The self-reflection is still a draft. You will see its content once it has been submitted.', sharedWithNames: (names: string, more: number) => (more > 0 ? `Shared with ${names} +${more}` : `Shared with ${names}`), sharedWithN: (n: number) => `Shared with ${n}`, sharedWithList: (list: string) => `Shared with: ${list}. These managers see the person in their team and can read and edit the documents.`, sharedOwner: (mail: string) => `Belongs to the team of ${mail}.`, sharedHint: 'This person belongs to another manager’s team and has been shared with you.',
     next: {
       self: 'Request self-reflection', reviewStart: 'Start review', reviewFinish: 'Complete review', meeting: 'Hold meeting',
@@ -159,6 +161,7 @@ export const en: Texts = {
     readOnly: 'This shows the status. Click a status to open the document.',
   },
   me: {
+    docsHead: 'My documents', accountHead: 'Account and sign-in',
     account: { title: 'My account', hint: 'You change your name and password yourself.', name: 'Name', email: 'E-mail address', emailHint: 'Your documents are linked to this address. Only HR can change it.', password: 'Password', passwordHint: 'Only you know it.', changeName: 'Change name', changePassword: 'Change password', nameLabel: 'First and last name', nameHint: 'This is how your name appears in the app and in new documents. Existing documents stay unchanged.', current: 'Current password', next: 'New password', rule: 'At least 6 characters.', sessions: 'You stay signed in on this browser. On other devices, sign in with the new password.', forgot: 'Forgot your current password?', save: 'Save', nameSaved: 'Your name has been changed.', passwordSaved: 'Your password has been changed.', resetSent: (mail: string) => `We have sent a reset link to ${mail}.`,
       errors: { current: 'The current password is not correct.', same: 'The new password must differ from the current one.', tooMany: 'Too many attempts. Please wait a few minutes and try again.', network: 'No connection. Check your internet and try again.', other: 'That did not work. Please try again.' } },
     title: 'My area', lead: 'Your goals, your self-reflection and your review, year by year.',

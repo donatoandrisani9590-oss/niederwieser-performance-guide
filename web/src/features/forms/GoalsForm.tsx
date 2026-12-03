@@ -32,6 +32,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const [s, setS] = useState<GoalsState>(() => goalsStateFrom(initial))
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [savedAt, setSavedAt] = useState('')
   const [ask, setAsk] = useState<null | 'blocked' | 'complete' | 'reopen' | 'leave'>(null)
   const [paper, setPaper] = useState(false)
   useDirtyGuard(dirty)
@@ -64,7 +65,9 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       setDirty(false)
       if (status === 'draft') {
         setCtx({ ...ctx, appraisalId: saved.id, existing: saved })
-        useUiStore.getState().showToast(f.savedDraft(f.goalsName, who, new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })), 'success')
+        const at = new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
+        setSavedAt(at)
+        useUiStore.getState().showToast(f.savedDraft(f.goalsName, who, at), 'success')
       } else {
         useUiStore.getState().showToast(f.completed(f.goalsName, who), 'success')
         router.push('/team')
@@ -136,7 +139,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       </Section>
       </StepFlow>
 
-      <FormBar dirty={dirty} saving={saving} onDraft={onDraft} onComplete={onComplete} onClose={onClose} />
+      <FormBar dirty={dirty} saving={saving} savedText={savedAt ? t.selfForm.savedDraft(savedAt) : undefined} onDraft={onDraft} onComplete={onComplete} onClose={onClose} />
 
       {ask === 'blocked' && <Confirm title={f.check.blockedTitle} text={f.check.blockedText(check.blockedTotal ?? 0)} note={f.check.blockedNote} okLabel={f.check.understood} cancelLabel={f.check.keep} onOk={() => setAsk(null)} onCancel={() => setAsk(null)} />}
       {ask === 'complete' && (() => { const gaps = gapTexts(check, f.check); return <Confirm title={f.check.title(f.goalsName)} text={gaps.length ? f.check.open : undefined} items={gaps} okLabel={gaps.length ? f.check.anyway : f.complete} cancelLabel={f.check.keep} onOk={() => save('completed')} onCancel={() => setAsk(null)} /> })()}

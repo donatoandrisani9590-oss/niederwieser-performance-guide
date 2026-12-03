@@ -91,3 +91,25 @@ test('Die Führungskraft liest die Selbstreflexion eines Mitarbeiters; es wird n
   await expect(page.getByTestId('form-notice')).toContainText('Die Selbstreflexion ist noch ein Entwurf.');
   expect(await snapshot()).toBe(before);
 });
+
+// 03.12.2026: Filter der Übersicht (nur Anzeige). Die Zahlen stehen im Filter, die Auswahl ändert nichts an den Daten.
+test('Filter: bei mir offen, wartet auf Mitarbeiter, fertig; leere Auswahl lässt sich zurücksetzen', async ({ page, guard }) => {
+  const before = await snapshot();
+  await openTeam(page, USERS.managerA);
+  const filter = page.getByTestId('team-filter');
+  await expect(filter.getByRole('button')).toHaveText(['Alle (4)', 'Bei mir offen (3)', 'Wartet auf Mitarbeiter (1)', 'Fertig (0)']);
+  await filter.getByRole('button', { name: 'Wartet auf Mitarbeiter (1)' }).click();
+  await expect(page.getByTestId('team-table').locator('tbody tr')).toHaveCount(1);
+  await expect(row(page, 'tm-emil')).toBeVisible();
+  await filter.getByRole('button', { name: 'Bei mir offen (3)' }).click();
+  await expect(page.getByTestId('team-table').locator('tbody tr')).toHaveCount(3);
+  await expect(row(page, 'tm-emil')).toHaveCount(0);
+  await filter.getByRole('button', { name: 'Fertig (0)' }).click();
+  await expect(page.getByTestId('team-none')).toContainText('Kein Mitarbeiter passt zu dieser Auswahl.');
+  await page.getByTestId('team-none').getByRole('button', { name: 'Alle anzeigen' }).click();
+  await expect(page.getByTestId('team-table').locator('tbody tr')).toHaveCount(4);
+  // die Kennzahlen zählen immer das ganze Team, nicht die Auswahl
+  await expect(page.getByTestId('team-stats')).toContainText('von 4');
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});

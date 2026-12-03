@@ -339,13 +339,15 @@ export function useDirtyGuard(dirty: boolean) {
   }, [dirty])
 }
 
-export function FormBar({ dirty, saving, onDraft, onComplete, onClose, completeLabel, stateText, stateId = 'form-dirty' }: {
+export function FormBar({ dirty, saving, onDraft, onComplete, onClose, completeLabel, stateText, stateId = 'form-dirty', savedText }: {
   dirty: boolean; saving: boolean; onDraft?: () => void; onComplete: () => void; onClose?: () => void
   /** Text der Hauptaktion (Vorgabe „Abschließen“), z. B. „Abschicken“ in der Selbstreflexion */
   completeLabel?: string
   /** Stand neben den Knöpfen (Vorgabe: „Nicht gespeichert“, wenn es ungespeicherte Eingaben gibt) */
   stateText?: string
   stateId?: string
+  /** Ruhiger Hinweis, wenn alles gespeichert ist (z. B. „Entwurf gespeichert · 14:32“); weicht dem Stand „nicht gespeichert“ */
+  savedText?: string
 }) {
   const t = useTexts().form
   const phone = usePhone()
@@ -361,7 +363,8 @@ export function FormBar({ dirty, saving, onDraft, onComplete, onClose, completeL
     ]
     return (
       <div className={bar} data-testid="form-bar">
-        {state && <p className="mb-2 text-center text-xs text-ink-60" data-testid={stateId}>{state}</p>}
+        {state ? <p className="mb-2 text-center text-xs text-ink-60" data-testid={stateId}>{state}</p>
+          : savedText && !dirty ? <p className="mb-2 flex items-center justify-center gap-1 text-xs text-ok" data-testid="form-saved"><Icon name="check" size={12} />{savedText}</p> : null}
         <div className="flex items-center gap-2">
           <Button size="lg" icon="chevron-left" iconOnly aria-label={t.flow.back} disabled={flow.current <= 1 || saving} onClick={() => flow.go(flow.current - 1)} />
           {flow.last
@@ -375,7 +378,8 @@ export function FormBar({ dirty, saving, onDraft, onComplete, onClose, completeL
   return (
     <div className={bar} data-testid="form-bar">
       <div className="flex w-full flex-wrap items-center justify-end gap-2">
-        {(state || stateText !== undefined) && <span className="mr-auto text-sm text-ink-60 max-sm:w-full" data-testid={stateId}>{state}</span>}
+        {(state || stateText !== undefined) ? <span className="mr-auto text-sm text-ink-60 max-sm:w-full" data-testid={stateId}>{state}</span>
+          : savedText && !dirty ? <span className="mr-auto inline-flex items-center gap-1.5 text-sm text-ok max-sm:w-full" data-testid="form-saved"><Icon name="check" size={14} />{savedText}</span> : null}
         {onClose && <Button variant="ghost" onClick={onClose} disabled={saving}>{t.close}</Button>}
         {onDraft && <Button className="max-sm:flex-1" onClick={onDraft} loading={saving} disabled={saving}>{t.saveDraft}</Button>}
         <Button className="max-sm:flex-1" variant="primary" onClick={onComplete} disabled={saving}>{done}</Button>

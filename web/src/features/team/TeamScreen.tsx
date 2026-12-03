@@ -14,6 +14,17 @@ import type { IconName } from '@/ui/components/Icon'
 import { EmptyState, PageHeader, Pane, Skeleton, StatCard } from '@/ui/components/Layout'
 import { AddMember, BulkInvite, RowActions, SharedWith } from './TeamActions'
 import { YearBar } from '@/features/common/YearBar'
+import { Button, linkButton } from '@/ui/components/Button'
+import { SearchField } from '@/ui/components/Field'
+import { Segmented } from '@/ui/components/Tabs'
+
+// Filter der Übersicht: nur Anzeige. „Bei mir offen“ = der nächste Schritt liegt bei der Führungskraft,
+// „Wartet auf Mitarbeiter“ = die Selbstreflexion fehlt noch, „Fertig“ = alle Schritte des Jahres erledigt.
+type TeamFilter = 'all' | 'mine' | 'waiting' | 'done'
+const FILTERS: TeamFilter[] = ['all', 'mine', 'waiting', 'done']
+const filterOf = (s: MemberStatus): Exclude<TeamFilter, 'all'> => { const n = nextStep(s); return n === 'done' ? 'done' : n === 'self' ? 'waiting' : 'mine' }
+/** Ab dieser Teamgröße erscheint das Suchfeld (darunter findet man jeden mit einem Blick) */
+const SEARCH_FROM = 8
 
 // Mein Team: Wer ist wie weit? Je Mitarbeiter und Jahr dieselben Plätze wie in der bisherigen App
 // (src/domain/placement.ts). In dieser Etappe nur lesen.
@@ -105,6 +116,8 @@ export function TeamScreen() {
   const { user } = useAuth()
   const { members, appraisals, loading, error } = useTeam(user?.uid, user?.email)
   const [picked, setPicked] = useState<string | null>(null)
+  const [filter, setFilter] = useState<TeamFilter>('all')
+  const [query, setQuery] = useState('')
   const years = reviewYears(appraisals)
   const year = picked && years.includes(picked) ? picked : currentCycleYear()
   const nextYear = String(Number(year) + 1)
@@ -136,7 +149,10 @@ export function TeamScreen() {
   else if (loading) body = <div aria-busy="true" className="space-y-3"><Skeleton className="h-20 w-full" /><Skeleton className="h-56 w-full" /></div>
   else if (members.length === 0) body = <Pane><EmptyState icon="users" title={<span className="font-semibold text-ink">{t.emptyTitle}</span>} hint={t.emptyHint} action={<AddMember />} /></Pane>
   else {
-    const cells = rows.map((r) => ({ id: r.m.id, ...rowCells({ ...r, year, t, shareLabel: all.teamActions.sharedChip, docs: appraisals.filter((a) => a.employeeId === r.m.id) }) }))
+    const q = query.trim().toLowerCase()
+    const shown = rows.filter((r) => (filter === 'all' || filterOf(r.s) === filter) && (!q || `${r.m.name || ''} ${r.m.position || ''}`.toLowerCase().includes(q)))
+    const count = (k: TeamFilter) => (k === 'all' ? rows.length : rows.filter((r) => filterOf(r.s) === k).length)
+    const cells = shown.map((r) => ({ id: r.m.id, ...rowCells({ ...r, year, t, shareLabel: all.teamActions.sharedChip, docs: appraisals.filter((a) => a.employeeId === r.m.id) }) }))
     body = (
       <>
         <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="team-stats">
@@ -146,10 +162,17 @@ export function TeamScreen() {
           <StatCard icon="sparkles" label={t.stats.avg} value={stats.avgGps === null ? '–' : fmt(stats.avgGps)} />
         </div>
 
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="team-filter">
+          <div className="max-w-full overflow-x-auto"><Segmented className="[&>button]:whitespace-nowrap" ariaLabel={t.filter.label} value={filter} onChange={setFilter} options={FILTERS.map((k) => ({ value: k, label: t.filter[k](count(k)) }))} /></div>
+          {rows.length >= SEARCH_FROM && <SearchField className="min-w-[200px] flex-1 sm:max-w-xs" value={query} onChange={setQuery} placeholder={t.filter.search} ariaLabel={t.filter.search} />}
+        </div>
+
         <p className="mb-2 flex items-center gap-1.5 text-xs text-ink-60" data-testid="team-hint"><Icon name="info" size={14} />{t.clickHint}</p>
 
+        {cells.length === 0 && <Pane><div data-testid="team-none"><EmptyState icon="search" title={<span className="font-semibold text-ink">{t.filter.none}</span>} action={<Button onClick={() => { setFilter('all'); setQuery('') }}>{t.filter.reset}</Button>} /></div></Pane>}
+
         {/* Ab Tablet: Tabelle */}
-        <Pane className="hidden md:block">
+        <Pane className={cells.length === 0 ? 'hidden' : 'hidden md:block'}>
           <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
             <table className="w-full text-sm" data-testid="team-table">
               <caption className="sr-only">{t.caption(year)}</caption>
@@ -208,7 +231,7 @@ export function TeamScreen() {
       {!loading && !error && members.length > 0 && <YearBar years={years} value={year} current={currentCycleYear()} onChange={setPicked} hint={all.yearBar.team(year, String(Number(year) + 1))} />}
       {!loading && !error && members.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center justify-end gap-2" data-testid="team-tools">
-          <Link href="/team/kalibrierung" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{all.cal.open}</Link>
+          <Link href="/team/kalibrierung" className={linkButton()}>{all.cal.open}</Link>
           <BulkInvite people={inviteCandidates(rows)} />
           <AddMember existing={members} />
         </div>

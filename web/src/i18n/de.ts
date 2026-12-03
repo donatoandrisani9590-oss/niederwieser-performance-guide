@@ -40,6 +40,7 @@ export const de = {
     hello: (name: string) => `Hallo ${name}`, lead: 'Das steht für dich an.',
     nowTitle: 'Jetzt dran', nowEmpty: 'Im Moment ist nichts zu tun.',
     nowEmptyHint: 'Sobald etwas für dich ansteht, erscheint es hier.',
+    openCount: (n: number) => (n === 1 ? 'Ein Punkt steht für dich an.' : `${n} Punkte stehen für dich an.`), allDone: 'Im Moment steht nichts für dich an.',
     statTeam: 'Mein Team', statYear: (y: string) => `Geschäftsjahr ${y}`, mySelf: { cta: 'Selbstreflexion ausfüllen', open: 'Jetzt ausfüllen', title: (y: string) => `Deine Selbstreflexion ${y}`, notStarted: 'Noch nicht begonnen', draft: 'Als Entwurf gespeichert, noch nicht abgeschickt' }, toMe: 'Zu meinem Bereich',
     nowTeam: (y: string) => `Dein Team im Jahr ${y}`, nowDone: (y: string) => `Dein Team ist für ${y} durch.`, nowDoneHint: 'Alle Selbstreflexionen, Beurteilungen, Gespräche und Zielvereinbarungen sind erledigt.',
     toTeam: 'Zum Team', more: (n: number) => `und ${n} weitere`,
@@ -147,6 +148,7 @@ export const de = {
     progress: 'Fortschritt des Teams', caption: (y: string) => `Stand je Mitarbeiter im Jahr ${y}`,
     cols: { name: 'Mitarbeiter', self: 'Selbstreflexion', review: 'Beurteilung', meeting: 'Gespräch', goals: (y: string) => `Zielvereinbarung ${y}`, next: 'Nächster Schritt', actions: 'Aktionen' },
     state: { open: 'Offen', draft: 'Entwurf', selfDone: 'Eingereicht', reviewDone: 'Abgeschlossen', goalsDone: 'Vereinbart', pdf: 'Als PDF', meetingDone: 'Geführt', planned: (d: string) => `Termin ${d}` },
+    filter: { label: 'Übersicht filtern', all: (n: number) => `Alle (${n})`, mine: (n: number) => `Bei mir offen (${n})`, waiting: (n: number) => `Wartet auf Mitarbeiter (${n})`, done: (n: number) => `Fertig (${n})`, search: 'Name oder Position suchen', none: 'Kein Mitarbeiter passt zu dieser Auswahl.', reset: 'Alle anzeigen' },
     gps: 'GPS', shared: 'Geteilt', act: { start: 'Beginnen', resume: 'Weiter bearbeiten', open: 'Öffnen', read: 'Lesen' }, clickHint: 'Ein Klick auf einen Stand öffnet den Bogen. Rechts steht je Person der nächste Schritt.', early: { start: 'Beurteilung schon beginnen', resume: 'Beurteilung weiter bearbeiten', hint: 'Du musst nicht auf die Selbstreflexion warten.' }, selfDraftHidden: 'Die Selbstreflexion ist noch ein Entwurf. Du siehst den Inhalt, sobald sie abgeschickt wurde.', sharedWithNames: (names: string, more: number) => (more > 0 ? `Geteilt mit ${names} +${more}` : `Geteilt mit ${names}`), sharedWithN: (n: number) => `Geteilt mit ${n}`, sharedWithList: (list: string) => `Geteilt mit: ${list}. Diese Führungskräfte sehen die Person in ihrem Team und können die Unterlagen lesen und bearbeiten.`, sharedOwner: (mail: string) => `Gehört zum Team von ${mail}.`, sharedHint: 'Diese Person gehört zum Team einer anderen Führungskraft und wurde mit dir geteilt.',
     next: {
       self: 'Selbstreflexion anfordern', reviewStart: 'Beurteilung beginnen', reviewFinish: 'Beurteilung abschließen', meeting: 'Gespräch führen',
@@ -158,6 +160,7 @@ export const de = {
     readOnly: 'Hier siehst du den Stand. Ein Klick auf einen Stand öffnet die Unterlage.',
   },
   me: {
+    docsHead: 'Meine Unterlagen', accountHead: 'Konto und Anmeldung',
     account: { title: 'Mein Konto', hint: 'Name und Passwort änderst du selbst.', name: 'Name', email: 'E-Mail-Adresse', emailHint: 'An dieser Adresse hängen deine Unterlagen. Ändern kann sie nur HR.', password: 'Passwort', passwordHint: 'Nur du kennst es.', changeName: 'Name ändern', changePassword: 'Passwort ändern', nameLabel: 'Vor- und Nachname', nameHint: 'So erscheint dein Name in der App und in neuen Unterlagen. Bestehende Unterlagen bleiben unverändert.', current: 'Bisheriges Passwort', next: 'Neues Passwort', rule: 'Mindestens 6 Zeichen.', sessions: 'In diesem Browser bleibst du angemeldet. Auf anderen Geräten meldest du dich mit dem neuen Passwort an.', forgot: 'Bisheriges Passwort vergessen?', save: 'Speichern', nameSaved: 'Dein Name ist geändert.', passwordSaved: 'Dein Passwort ist geändert.', resetSent: (mail: string) => `Wir haben einen Link zum Zurücksetzen an ${mail} gesendet.`,
       errors: { current: 'Das bisherige Passwort stimmt nicht.', same: 'Das neue Passwort muss sich vom bisherigen unterscheiden.', tooMany: 'Zu viele Versuche. Bitte warte ein paar Minuten und versuch es dann erneut.', network: 'Keine Verbindung. Prüfe dein Internet und versuch es erneut.', other: 'Das hat nicht geklappt. Bitte versuch es erneut.' } },
     title: 'Mein Bereich', lead: 'Deine Ziele, deine Selbstreflexion und deine Beurteilung, Jahr für Jahr.',

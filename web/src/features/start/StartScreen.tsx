@@ -1,7 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { claimPending, pendingName, usePendingSelf } from '@/data/pending'
-import { Button } from '@/ui/components/Button'
+import { Button, linkButton } from '@/ui/components/Button'
 import { useUiStore } from '@/state/uiStore'
 import Link from 'next/link'
 import { useAuth } from '@/features/auth/auth'
@@ -38,6 +38,7 @@ export function StartScreen() {
   const mySelf = myAreaYears(area.docs, year).find((y) => y.year === year)?.self || null
   const selfDue = area.status === 'ready' && !(mySelf && isSubmitted(mySelf))
   const loading = team.loading || area.status === 'loading'
+  const openCount = (selfDue ? 1 : 0) + steps.length + followUps.length
   const names = (who: string[]) => who.slice(0, 3).join(', ') + (who.length > 3 ? ' ' + t.start.more(who.length - 3) : '')
   const first = displayName.split(/[\s.]+/)[0] || displayName
   const pending = usePendingSelf(user?.uid, user?.email)
@@ -60,25 +61,14 @@ export function StartScreen() {
         <div className="min-w-0">
           <div className="eyebrow mb-1">{new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · {t.yearBar.label} {year}</div>
           <h1 className="text-2xl font-semibold tracking-[-.014em] text-nw-blue">{t.start.hello(first.charAt(0).toUpperCase() + first.slice(1))}</h1>
-          <p className="mt-1 text-sm text-ink-60">{t.start.lead}</p>
+          <p className="mt-1 text-sm text-ink-60" data-testid="start-lead">{loading ? t.start.lead : openCount > 0 ? t.start.openCount(openCount) : t.start.allDone}</p>
         </div>
         {!loading && (selfDue || steps.length > 0) && (
-          <Link href={selfDue ? '/ich/selbstreflexion' : '/team'} data-testid="start-cta" className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-nw-blue px-4 text-sm font-medium text-white transition-colors duration-150 hover:bg-nw-blue-90 max-sm:min-h-11">
+          <Link href={selfDue ? '/ich/selbstreflexion' : '/team'} data-testid="start-cta" className={linkButton('primary', 'lg')}>
             {selfDue ? t.start.mySelf.cta : t.start.toTeam}<Icon name="arrow-right" size={16} />
           </Link>
         )}
       </header>
-
-      {!loading && stats.total > 0 && (
-        <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="start-stats">
-          <StatCard icon="users" label={t.start.statTeam} value={stats.total} sub={t.start.statYear(year)} />
-          <StatCard icon="send" progress={pct(stats.selfsDone)} label={t.team.stats.selfs} value={stats.selfsDone} unit={t.team.stats.of(stats.total)} />
-          <StatCard icon="check-circle" progress={pct(stats.reviewsDone)} label={t.team.stats.reviews} value={stats.reviewsDone} unit={t.team.stats.of(stats.total)} />
-          <StatCard icon="file-text" progress={pct(stats.goalsDone)} label={t.team.stats.goals(nextYear)} value={stats.goalsDone} unit={t.team.stats.of(stats.total)} />
-        </div>
-      )}
-
-      <KiStartCard />
 
       {pending.length > 0 && (
         <Pane className="mb-5 p-4">
@@ -143,6 +133,17 @@ export function StartScreen() {
           </ul>
         )}
       </Pane>
+
+      {!loading && stats.total > 0 && (
+        <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="start-stats">
+          <StatCard icon="users" label={t.start.statTeam} value={stats.total} sub={t.start.statYear(year)} />
+          <StatCard icon="send" progress={pct(stats.selfsDone)} label={t.team.stats.selfs} value={stats.selfsDone} unit={t.team.stats.of(stats.total)} />
+          <StatCard icon="check-circle" progress={pct(stats.reviewsDone)} label={t.team.stats.reviews} value={stats.reviewsDone} unit={t.team.stats.of(stats.total)} />
+          <StatCard icon="file-text" progress={pct(stats.goalsDone)} label={t.team.stats.goals(nextYear)} value={stats.goalsDone} unit={t.team.stats.of(stats.total)} />
+        </div>
+      )}
+
+      <KiStartCard />
 
       <section aria-labelledby="cycle-title" className="mb-6">
         <h2 id="cycle-title" className="mb-2 text-lg font-semibold tracking-[-.012em] text-nw-blue">{t.start.cycleTitle}</h2>

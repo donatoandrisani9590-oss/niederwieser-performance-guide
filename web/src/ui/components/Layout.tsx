@@ -147,8 +147,8 @@ export function StatCard({
   return (
     <div className={`rounded-card border bg-white px-4 py-3.5 shadow-card transition-colors duration-300 ${border} ${className ?? ''}`}>
       <div className="flex items-start justify-between gap-2">
-        <div className={`eyebrow min-w-0 break-words transition-colors duration-300 ${labelColor}`}>{label}</div>
-        {icon && <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-nw-blue-06 text-nw-blue"><Icon name={icon} size={16} /></span>}
+        <div className={`eyebrow min-w-0 hyphens-auto [overflow-wrap:anywhere] transition-colors duration-300 ${labelColor}`}>{label}</div>
+        {icon && <span aria-hidden className="hidden h-8 w-8 shrink-0 place-items-center rounded-lg bg-nw-blue-06 text-nw-blue sm:grid"><Icon name={icon} size={16} /></span>}
       </div>
       <div className="mt-2 flex items-baseline gap-2">
         <span className={`text-xl font-semibold tracking-[-.02em] tnum transition-colors duration-300 ${valueColor}`}>{value}</span>

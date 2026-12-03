@@ -41,6 +41,7 @@ export const it: Texts = {
     hello: (name: string) => `Ciao ${name}`, lead: 'Ecco cosa ti aspetta.',
     nowTitle: 'Da fare ora', nowEmpty: 'Al momento non c’è nulla da fare.',
     nowEmptyHint: 'Non appena c’è qualcosa da fare, compare qui.',
+    openCount: (n: number) => (n === 1 ? 'Un punto ti aspetta.' : `${n} punti ti aspettano.`), allDone: 'Al momento non c’è nulla da fare.',
     statTeam: 'Il mio team', statYear: (y: string) => `Anno d’esercizio ${y}`, mySelf: { cta: 'Compila l’autovalutazione', open: 'Compila ora', title: (y: string) => `La tua autovalutazione ${y}`, notStarted: 'Non ancora iniziata', draft: 'Salvata come bozza, non ancora inviata' }, toMe: 'Alla mia area',
     nowTeam: (y: string) => `Il tuo team nell’anno ${y}`, nowDone: (y: string) => `Il tuo team ha completato il ${y}.`, nowDoneHint: 'Tutte le autovalutazioni, le valutazioni, i colloqui e gli accordi sugli obiettivi sono conclusi.',
     toTeam: 'Vai al team', more: (n: number) => `e altri ${n}`,
@@ -148,6 +149,7 @@ export const it: Texts = {
     progress: 'Avanzamento del team', caption: (y: string) => `Stato per collaboratore nell’anno ${y}`,
     cols: { name: 'Collaboratore', self: 'Autovalutazione', review: 'Valutazione', meeting: 'Colloquio', goals: (y: string) => `Obiettivi ${y}`, next: 'Prossimo passo', actions: 'Azioni' },
     state: { open: 'Aperto', draft: 'Bozza', selfDone: 'Inviata', reviewDone: 'Conclusa', goalsDone: 'Concordati', pdf: 'In PDF', meetingDone: 'Svolto', planned: (d: string) => `Data ${d}` },
+    filter: { label: 'Filtra la panoramica', all: (n: number) => `Tutti (${n})`, mine: (n: number) => `Tocca a me (${n})`, waiting: (n: number) => `In attesa del collaboratore (${n})`, done: (n: number) => `Completati (${n})`, search: 'Cerca nome o posizione', none: 'Nessun collaboratore corrisponde a questa selezione.', reset: 'Mostra tutti' },
     gps: 'GPS', shared: 'Condiviso', act: { start: 'Inizia', resume: 'Continua', open: 'Apri', read: 'Leggi' }, clickHint: 'Un clic su uno stato apre il modulo. A destra trovi il prossimo passo per ogni persona.', early: { start: 'Inizia già la valutazione', resume: 'Continua la valutazione', hint: 'Non devi aspettare l’autoriflessione.' }, selfDraftHidden: 'L’autoriflessione è ancora una bozza. Vedrai il contenuto non appena sarà inviata.', sharedWithNames: (names: string, more: number) => (more > 0 ? `Condiviso con ${names} +${more}` : `Condiviso con ${names}`), sharedWithN: (n: number) => `Condiviso con ${n}`, sharedWithList: (list: string) => `Condiviso con: ${list}. Questi responsabili vedono la persona nel loro team e possono leggere e modificare i documenti.`, sharedOwner: (mail: string) => `Fa parte del team di ${mail}.`, sharedHint: 'Questa persona appartiene al team di un altro responsabile ed è stata condivisa con te.',
     next: {
       self: 'Richiedere l’autovalutazione', reviewStart: 'Iniziare la valutazione', reviewFinish: 'Concludere la valutazione', meeting: 'Svolgere il colloquio',
@@ -159,6 +161,7 @@ export const it: Texts = {
     readOnly: 'Qui vedi lo stato. Un clic su uno stato apre il documento.',
   },
   me: {
+    docsHead: 'I miei documenti', accountHead: 'Account e accesso',
     account: { title: 'Il mio account', hint: 'Nome e password li modifichi tu.', name: 'Nome', email: 'Indirizzo e-mail', emailHint: 'A questo indirizzo sono collegati i tuoi documenti. Può modificarlo solo HR.', password: 'Password', passwordHint: 'La conosci solo tu.', changeName: 'Modifica nome', changePassword: 'Modifica password', nameLabel: 'Nome e cognome', nameHint: 'Così appare il tuo nome nell’app e nei nuovi documenti. I documenti esistenti restano invariati.', current: 'Password attuale', next: 'Nuova password', rule: 'Almeno 6 caratteri.', sessions: 'In questo browser resti connesso. Sugli altri dispositivi accedi con la nuova password.', forgot: 'Hai dimenticato la password attuale?', save: 'Salva', nameSaved: 'Il tuo nome è stato modificato.', passwordSaved: 'La tua password è stata modificata.', resetSent: (mail: string) => `Abbiamo inviato un link di reimpostazione a ${mail}.`,
       errors: { current: 'La password attuale non è corretta.', same: 'La nuova password deve essere diversa da quella attuale.', tooMany: 'Troppi tentativi. Attendi qualche minuto e riprova.', network: 'Nessuna connessione. Controlla Internet e riprova.', other: 'Non ha funzionato. Riprova.' } },
     title: 'La mia area', lead: 'I tuoi obiettivi, la tua autovalutazione e la tua valutazione, anno per anno.',

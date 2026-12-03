@@ -236,8 +236,8 @@ export function KiStartCard() {
   if (!on) return null
   return (
     <button type="button" data-testid="ki-start" onClick={() => show('ask')}
-      className="group mb-5 flex w-full items-center gap-3 rounded-card border border-nw-blue-25 bg-nw-blue-06 px-4 py-3 text-left shadow-card transition-[border-color,box-shadow] duration-150 hover:border-nw-blue hover:shadow-float">
-      <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white text-nw-blue"><Icon name="sparkles" size={18} /></span>
+      className="group mb-5 flex w-full items-center gap-3 rounded-card border border-line bg-white px-4 py-3 text-left shadow-card transition-[border-color,box-shadow] duration-150 hover:border-nw-blue-25 hover:shadow-float">
+      <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-nw-blue-06 text-nw-blue"><Icon name="sparkles" size={18} /></span>
       <span className="min-w-0 flex-1"><span className="block text-md font-semibold text-nw-blue">{t.title}</span><span className="block text-sm text-ink-60">{t.startCard}</span></span>
       <Icon name="chevron-right" size={16} className="shrink-0 text-ink-60 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none" />
     </button>

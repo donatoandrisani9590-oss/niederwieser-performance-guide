@@ -476,3 +476,21 @@ bewusst unter Berichtslinien. Test: `tests/web/teams.spec.mjs`.
 - Vor der ersten Antwort eines Gesprächs schickt die Oberfläche eine Zeile „Begrüßung: … Vorname …“ im Kontext mit;
   der Assistent grüßt dann kurz mit dem Vornamen. Bei jeder weiteren Nachricht fehlt die Zeile.
 - Keine Änderung an Daten, Schnittstelle oder Grenzen des Assistenten.
+
+## KI-Assistent: Antwort läuft mit, kein Tageslimit, Rückmeldung, Abgleich (03.12.2026, Auftrag des Auftraggebers)
+
+Auftrag: „1 machen, 3 keine Tageslimits, 4 ok um zu verbessern für uns, 6 ja“. Einzelheiten:
+`docs/konzept/KI-ASSISTENT.md`, Nachtrag 03.12.2026 (2).
+
+- **Neue Sammlung `kiFeedback`** (ein Eintrag je Daumen, Kennung vom Server vergeben): `at` (Zeitpunkt), `vote`
+  (`up`/`down`), `mode` (Funktion), `lang` (Sprache der Oberfläche), `reason` (leer oder einer von vier festen
+  Gründen). Kein Text der Frage oder Antwort, keine Person, keine Kennung. **Geschrieben und gelesen nur vom Server**
+  mit dem Dienst-Schlüssel (`/api/ki/feedback`: schreiben darf, wer die KI nutzen darf; lesen nur HR). Eine neue
+  Firestore-Regel ist nicht nötig.
+- **Kein Tageslimit:** `aiUsage` wird weiter gezählt, sperrt aber nicht mehr. Kein Feld geändert; für den Abgleich
+  kommt dort der neue, optionale Zähler `compare` dazu (schreibt nur der Server).
+- **Schnittstelle `/api/ki`:** neues optionales Feld `stream` in der Anfrage und neue Funktion `compare`. Ohne beides
+  verhält sich die Route wie vorher.
+- Bestehende Unterlagen werden nur gelesen (Selbstreflexion für den Abgleich, nur was die Person ohnehin sieht).
+- Tests: `web/src/server/ki.test.ts`, `tests/web/ki.spec.mjs` („Abgleich und Rückmeldung“).
+- **Offen:** Eine echte, mitlaufende Antwort ist nur im Test mit Nachbildung geprüft, nicht gegen Anthropic.

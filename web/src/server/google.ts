@@ -112,6 +112,12 @@ export async function patchExisting(path: string, data: Plain): Promise<boolean>
   try { return (await call(`${DOCS}/${path}?${mask}&currentDocument.exists=true`, 'PATCH', { fields: fields(data) })) !== null } catch { return false }
 }
 export const addEntry = (collection: string, data: Plain) => call(`${DOCS}/${collection}`, 'POST', { fields: fields(data) })
+/** Text-Felder der Einträge einer Sammlung (höchstens `limit`). Nur für Sammlungen, die der Server selbst schreibt. */
+export async function listEntries(collection: string, limit = 1000): Promise<Record<string, string>[]> {
+  const rows = await call(`${DOCS}:runQuery`, 'POST', { structuredQuery: { from: [{ collectionId: collection }], limit } })
+  if (!Array.isArray(rows)) return []
+  return rows.filter((r) => r.document).map((r) => Object.fromEntries(Object.entries((r.document.fields || {}) as Record<string, { stringValue?: string }>).filter(([, v]) => typeof v?.stringValue === 'string').map(([k, v]) => [k, v.stringValue as string])))
+}
 
 // KI-Assistent: Tageszähler (neue Sammlung aiUsage, nur der Server schreibt). Sonst wird hier nichts gelesen oder geändert.
 /** Zahlen-Felder einer Unterlage, oder {} wenn es sie nicht gibt. */

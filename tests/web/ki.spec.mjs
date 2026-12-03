@@ -134,6 +134,41 @@ test('Copilot und Coach: Antwort im Fenster, Bonus geht nicht mit, am Bogen änd
   expect(await snapshot()).toBe(before);
 });
 
+test('Abgleich und Rückmeldung: Selbstreflexion gegen Beurteilung im eigenen Reiter; Daumen speichert nur Zahlen, keine Inhalte', async ({ page, request }) => {
+  await kiOn(page);
+  await openReview(page);
+  const before = await snapshot();
+  await page.getByTestId('ki-open').click();
+  const panel = page.getByRole('dialog', { name: 'KI-Assistent' });
+  await panel.getByRole('group', { name: 'Bereich' }).getByRole('button', { name: 'Abgleich' }).click();
+  const compare = panel.getByTestId('ki-compare');
+  await compare.getByTestId('ki-compare-start').click();
+  const answer = compare.getByTestId('ki-compare-answer');
+  await expect(answer.getByRole('heading', { name: 'Deutliche Unterschiede' })).toBeVisible();
+  // der Name kam als Platzhalter in Stücken zurück und steht wieder richtig da
+  await expect(answer).toContainText('Fachkompetenz: Clara Beispiel sieht Stufe 4, die Führungskraft Stufe 3.');
+  const sent = (await (await request.get(MOCK + '/last')).json()).last;
+  expect(sent.stream).toBe(true);
+  expect(JSON.stringify(sent.system)).toContain('Aufgabe: Abgleich');
+  const asked = JSON.stringify(sent.messages);
+  expect(asked).toContain('Entwurf der Beurteilung (Sicht der Führungskraft)');
+  expect(asked).toContain('Selbstreflexion (Sicht der Person)');
+  expect(asked).toContain('Ich kenne mich gut aus');
+  expect(asked).not.toContain('Clara');
+  expect(asked).not.toMatch(/Bonus|plannedBonus/i);
+  // Rückmeldung: Daumen runter fragt nach dem Grund; gespeichert werden nur Funktion, Sprache, Daumen, Grund, Zeit
+  await answer.getByTestId('ki-vote-down').click();
+  await answer.getByTestId('ki-vote-language').click();
+  await expect(answer.getByTestId('ki-vote-thanks')).toHaveText('Danke für die Rückmeldung.');
+  await expect.poll(async () => (await listDocs('kiFeedback')).length).toBe(1);
+  const fb = await readDoc('kiFeedback/' + (await listDocs('kiFeedback'))[0].name.split('/').pop());
+  expect(Object.keys(fb).sort()).toEqual(['at', 'lang', 'mode', 'reason', 'vote']);
+  expect([fb.mode, fb.vote, fb.reason, fb.lang]).toEqual(['compare', 'down', 'language', 'de']);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('form-dirty')).toHaveCount(0);
+  expect(await snapshot()).toBe(before);
+});
+
 test('Zielvereinbarung: SMART-Prüfung je Ziel stellt Rückfragen und ändert das Ziel nicht', async ({ page }) => {
   await kiOn(page);
   await login(page, USERS.managerA);

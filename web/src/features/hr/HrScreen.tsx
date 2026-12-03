@@ -1,4 +1,5 @@
 'use client'
+import { KiFeedbackCard } from '@/features/ki/Ki'
 import { Icon } from '@/ui/components/Icon'
 import type { IconName } from '@/ui/components/Icon'
 import { useState } from 'react'
@@ -238,6 +239,7 @@ export function HrScreen() {
             </Pane>
           </>
         )}
+      <KiFeedbackCard />
       {del && (
         <Modal title={h.more.deleteTitle(del.label, del.name)} onClose={() => setDel(null)} busy={deleting}>
           <p className="text-sm text-ink">{h.more.deleteText}</p>

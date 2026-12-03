@@ -87,34 +87,34 @@ export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatu
   const meeting = (kind: 'review' | 'goal', on: boolean) => run(() => setMeeting(m, kind, on, year, user!), on ? a.meetingSaved(name, year) : a.meetingRemoved(name, year))
 
   const items: MenuItem[] = [
-    { label: s.scheduledAt ? a.scheduleChange : a.schedule, icon: 'calendar', onSelect: () => { setValue(localInput(s.scheduledAt)); setDialog('schedule') } },
+    { label: s.scheduledAt ? a.scheduleChange : a.schedule, icon: 'calendar', groupLabel: a.groups.meeting, onSelect: () => { setValue(localInput(s.scheduledAt)); setDialog('schedule') } },
     { label: s.meetingDone ? a.meetingUndo : a.meetingDone, icon: s.meetingDone ? 'undo' : 'check', onSelect: () => meeting('review', !s.meetingDone) },
     { label: s.goalMeetingDone ? a.goalUndo : a.goalDone, icon: s.goalMeetingDone ? 'undo' : 'check', onSelect: () => meeting('goal', !s.goalMeetingDone) },
   ]
   // Einladung: der persönliche Link zur Selbstreflexion (ohne Konto)
   if (m.accessCode && m.accessCode !== 'pending') {
-    items.push({ label: a.invite, icon: 'send', separatorBefore: true, onSelect: () => setDialog('invite') })
+    items.push({ label: a.invite, icon: 'send', groupLabel: a.groups.self, onSelect: () => setDialog('invite') })
     items.push({ label: a.copyLink, icon: 'copy', onSelect: () => {
       const link = `${window.location.origin}/s?accessCode=${encodeURIComponent(String(m.accessCode))}`
       navigator.clipboard.writeText(link).then(() => toast(a.linkCopied(name)), () => toast(a.linkFailed(link), 'info'))
     } })
   }
-  if (!String(m.email || '').trim()) items.push({ label: a.emailAdd, icon: 'send', onSelect: () => { setValue(''); setDialog('email') } })
+  if (!String(m.email || '').trim()) items.push({ label: a.emailAdd, icon: 'send', groupLabel: items.some((it) => it.groupLabel === a.groups.self) ? undefined : a.groups.self, onSelect: () => { setValue(''); setDialog('email') } })
   if (!m.shared && review) {
     const ready = review.status === 'completed'
     items.push(shared
-      ? { label: a.unshare, icon: 'lock', separatorBefore: true, onSelect: () => setDialog('unshare') }
-      : { label: a.share, icon: 'eye', separatorBefore: true, disabled: !ready || !String(m.email || '').trim(), title: !ready ? a.shareNeedsDone : !String(m.email || '').trim() ? a.shareNeedsEmail(name) : undefined, onSelect: () => setDialog('share') })
+      ? { label: a.unshare, icon: 'lock', groupLabel: a.groups.review, onSelect: () => setDialog('unshare') }
+      : { label: a.share, icon: 'eye', groupLabel: a.groups.review, disabled: !ready || !String(m.email || '').trim(), title: !ready ? a.shareNeedsDone : !String(m.email || '').trim() ? a.shareNeedsEmail(name) : undefined, onSelect: () => setDialog('share') })
   }
 
-  items.push({ label: t.file.title, icon: 'file-text', separatorBefore: true, onSelect: () => router.push(`/team/akte?m=${encodeURIComponent(m.id)}`) })
+  items.push({ label: t.file.title, icon: 'file-text', groupLabel: a.groups.docs, onSelect: () => router.push(`/team/akte?m=${encodeURIComponent(m.id)}`) })
   items.push({ label: t.progress.open, icon: 'sliders', onSelect: () => router.push(`/team/zwischenstand?m=${encodeURIComponent(m.id)}`) })
   items.push({ label: a.pdf, icon: 'upload', onSelect: () => setDialog('pdf') })
 
   // Mit einer zweiten Führungskraft teilen (nur die eigene Führungskraft), geteilte Person aus der Ansicht nehmen, entfernen
   const sharedList = (Array.isArray(m.sharedWith) ? m.sharedWith : []) as string[]
   if (!m.shared) {
-    items.push({ label: a.shareMgr, icon: 'user-plus', separatorBefore: true, onSelect: () => { setValue(''); setDialog('shareMgr') } })
+    items.push({ label: a.shareMgr, icon: 'user-plus', groupLabel: a.groups.team, onSelect: () => { setValue(''); setDialog('shareMgr') } })
     items.push({ label: a.remove, icon: 'trash', danger: true, separatorBefore: true, onSelect: () => { setValue(''); setDialog('remove') } })
   }
   // Geteilte Person: sich selbst austragen. Es wird nichts gelöscht, nur die eigene Adresse verlässt die Teilen-Liste.

@@ -36,6 +36,8 @@ export interface MenuItem {
   danger?: boolean
   hint?: string
   separatorBefore?: boolean
+  // Überschrift über diesem Eintrag: beginnt eine Gruppe (rein optisch, kein eigener Menüpunkt)
+  groupLabel?: string
 }
 
 interface DisclosureProps {
@@ -226,7 +228,8 @@ export function Menu({ trigger, items, align = 'right', className }: DisclosureP
           >
             {items.map((it, i) => (
               <div key={i}>
-                {it.separatorBefore && i > 0 && <div className="my-1 border-t border-line-2" />}
+                {(it.separatorBefore || it.groupLabel) && i > 0 && <div className="my-1 border-t border-line-2" />}
+                {it.groupLabel && <div role="presentation" className="eyebrow px-2.5 pb-0.5 pt-1.5">{it.groupLabel}</div>}
                 <button
                   type="button"
                   role="menuitem"

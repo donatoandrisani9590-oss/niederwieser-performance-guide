@@ -12,6 +12,7 @@ import { CommandSearch } from './CommandSearch'
 import { SIGN_OUT, useFormGuard } from '@/features/forms/guard'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { useLang, useTexts } from '@/i18n'
+import { shownName } from '@/domain/memberActions'
 import { IS_LIVE } from '@/data/firebase'
 import { Icon } from '@/ui/components/Icon'
 import { Tag } from '@/ui/components/Badge'
@@ -84,7 +85,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Handy und Tablet: Leiste unten mit den wichtigsten Bereichen. In einem Bogen gehört der Platz der Fußleiste des Bogens.
   const inForm = ['/ich/selbstreflexion', '/team/beurteilung', '/team/ziele'].some((x) => pathname === x || pathname.startsWith(x + '/'))
   const tabs = entries.slice(0, 4)
-  const initials = displayName.split(/[\s.]+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '?'
+  // Anzeige des eigenen Namens: überall dieselbe Regel (domain/memberActions.shownName)
+  const shown = shownName(user?.displayName, user?.email) || displayName
+  const initials = shown.split(/[\s.]+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '?'
 
   if (user && gate === 'verify') return <VerifyGate />
   if (user && gate === 'password') return <PasswordGate />
@@ -132,7 +135,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="flex items-center gap-2.5 px-1">
         <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-nw-blue text-xs font-semibold tracking-[.04em] text-white">{initials}</span>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-semibold text-ink">{displayName}</div>
+          <div className="truncate text-sm font-semibold text-ink">{shown}</div>
           <div className="truncate text-xs text-ink-60">{role}</div>
         </div>
       </div>

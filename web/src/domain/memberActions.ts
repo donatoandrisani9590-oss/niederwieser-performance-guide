@@ -124,6 +124,11 @@ export const mailName = (mail: string): string => {
   return parts.length ? parts.map((p) => (p.length === 1 ? p.toUpperCase() + '.' : p[0].toUpperCase() + p.slice(1))).join(' ') : String(mail || '')
 }
 
+/** Der Name, den die Oberfläche für ein Konto zeigt: der hinterlegte Name, sonst lesbar aus der Adresse
+ *  („d.muster@…“ wird „D. Muster“). Eine Quelle für Kopfzeile, Begrüßung und Konto. Nur für die Anzeige:
+ *  Gespeichert wird weiterhin, was im Konto steht. */
+export const shownName = (name: string | null | undefined, mail: string | null | undefined): string => String(name || '').trim() || mailName(String(mail || ''))
+
 /** Eine Korrektur der Stammdaten (teamMembers.masterChanges, neu und optional): was vorher stand und was jetzt steht. */
 export interface MasterChange { at: string; by: string; changes: Record<string, { from: string; to: string }> }
 export type MasterInput = { name: string; position: string; email: string }

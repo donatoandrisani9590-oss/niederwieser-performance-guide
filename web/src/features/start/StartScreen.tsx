@@ -15,6 +15,7 @@ import { dueFollowUps } from '@/domain/progress'
 import { YearCycle } from '@/features/common/YearCycle'
 import { entriesFor } from '@/features/shell/nav'
 import { locale, useTexts } from '@/i18n'
+import { shownName } from '@/domain/memberActions'
 import { EmptyState, Pane, PaneHeader, Skeleton, StatCard } from '@/ui/components/Layout'
 import type { IconName } from '@/ui/components/Icon'
 import { Icon } from '@/ui/components/Icon'
@@ -40,7 +41,9 @@ export function StartScreen() {
   const loading = team.loading || area.status === 'loading'
   const openCount = (selfDue ? 1 : 0) + steps.length + followUps.length
   const names = (who: string[]) => who.slice(0, 3).join(', ') + (who.length > 3 ? ' ' + t.start.more(who.length - 3) : '')
-  const first = displayName.split(/[\s.]+/)[0] || displayName
+  // Begrüßung mit dem Vornamen; steht im Konto kein Name, mit dem lesbaren Namen aus der Adresse („D. Muster“)
+  const nice = shownName(user?.displayName, user?.email) || displayName
+  const first = user?.displayName ? (displayName.split(/[\s.]+/)[0] || displayName) : nice
   const pending = usePendingSelf(user?.uid, user?.email)
   const [claiming, setClaiming] = useState(false)
   const claim = async () => {
@@ -150,7 +153,9 @@ export function StartScreen() {
         <YearCycle compact />
       </section>
 
-      <section aria-labelledby="areas-title" data-tour="areas">
+      {/* Die Bereiche stehen am großen Bildschirm schon fest in der Seitenleiste; dort wäre die Liste eine Wiederholung.
+          Auf Handy und Tablet (Menü eingeklappt) bleibt sie als Schnellzugriff. Was zu tun ist, steht oben unter „Jetzt dran“. */}
+      <section aria-labelledby="areas-title" data-tour="areas" className="lg:hidden">
         <h2 id="areas-title" className="mb-2 text-lg font-semibold tracking-[-.012em] text-nw-blue">{t.start.areasTitle}</h2>
         <ul className="grid gap-2 sm:grid-cols-2 sm:gap-3">
           {areas.map((a) => (

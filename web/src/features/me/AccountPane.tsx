@@ -4,6 +4,7 @@ import { useAuth } from '@/features/auth/auth'
 import { changeOwnPassword, renameSelf, sendOwnReset } from '@/data/users'
 import { cleanFullName } from '@/domain/users'
 import { useTexts } from '@/i18n'
+import { shownName } from '@/domain/memberActions'
 import { useUiStore } from '@/state/uiStore'
 import { Button } from '@/ui/components/Button'
 import { Pane, PaneHeader } from '@/ui/components/Layout'
@@ -62,7 +63,7 @@ export function AccountPane() {
         <dl>
           <div className={row}>
             <dt className="text-sm font-medium text-ink">{t.name}</dt>
-            <dd className="min-w-0 truncate text-sm text-ink" data-testid="account-name">{displayName}</dd>
+            <dd className="min-w-0 truncate text-sm text-ink" data-testid="account-name">{shownName(user.displayName, user.email) || displayName}</dd>
             <dd><Button size="sm" icon="pencil" onClick={() => { setName(user.displayName || ''); setAsk('name') }}>{t.changeName}</Button></dd>
           </div>
           <div className={row}>

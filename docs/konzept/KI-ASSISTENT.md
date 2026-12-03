@@ -1,23 +1,66 @@
-# KI-Assistent: Konzept und Stand (Phase 1, Stand 03.12.2026)
+# KI-Assistent: Konzept und Stand (Phase 1 bis 4 gebaut, Stand 03.12.2026)
 
-**Status (03.12.2026): Phase 1 ist gebaut und ausgeschaltet.** Freigabe des Auftraggebers vom 02.12.2026 für
-Phase 1, das Paket `@anthropic-ai/sdk` und die Sammlung `aiUsage`. Es gibt die Server-Route `/api/ki` mit allen
-Prüfungen und 8 Tests mit nachgebildetem Anthropic. Es gibt noch **keine Knöpfe in der Oberfläche**, keinen
-Schlüssel und keinen echten Aufruf. Solange `NW_KI` bei Vercel nicht auf `on` steht, antwortet die Route wie eine
-Adresse, die es nicht gibt. Nächster Haltepunkt: Durchsicht und Entscheidung über Probeaufrufe mit erfundenen Texten.
+**Status (03.12.2026): Schreibhilfe, Copilot und Coach sind gebaut und ausgeschaltet.** Freigaben des
+Auftraggebers: 02.12.2026 für Phase 1, das Paket `@anthropic-ai/sdk` und die Sammlung `aiUsage`; 03.12.2026
+„komplett bauen“ für Phase 2 bis 4. Es gab noch **keinen echten Aufruf** bei Anthropic: Alle Tests laufen gegen
+einen nachgebildeten Server. Offen ist nur Phase 5 (Pilot): Schlüssel, Pilotliste und Schalter bei Vercel, dazu die
+Checkliste in Abschnitt 9.
 
 Stand der Umsetzung:
 
 | Teil | Datei | Stand |
 |---|---|---|
-| Regeln, Grenzen, Namen ersetzen, feste Anweisungen | `web/src/server/ki.ts` | fertig, geprüft |
-| Route | `web/src/app/api/ki/route.ts` | fertig, aus |
+| Regeln, Grenzen, Namen ersetzen, feste Anweisungen, Verfahrenswissen für den Copilot | `web/src/server/ki.ts` | fertig, geprüft |
+| Route: `POST` (Aufruf) und `GET` (Auskunft, ob dieses Konto die KI nutzen darf) | `web/src/app/api/ki/route.ts` | fertig, aus |
 | Tageszähler `aiUsage/<uid>_<JJJJ-MM-TT>` | `web/src/server/google.ts` (`readCounters`, `bumpCounter`) | fertig, gegen die Test-Datenbank geprüft |
-| Tests | `web/src/server/ki.test.ts` | 8 Tests: Schalter, Anmeldung, Gast, Pilotliste, Eingabe, Namen, Aufruf je Funktion, Limit, Antwort, Protokoll |
+| Browser-Teil: Schalter, Auskunft, Aufruf der eigenen Route | `web/src/data/ki.ts` | fertig |
+| Oberfläche: Symbol am Feld, SMART-Prüfung, Fenster „KI-Assistent“ (Fragen, Gesprächsleitfaden) | `web/src/features/ki/Ki.tsx` | fertig, unsichtbar ohne Schalter |
+| Einbau in die Bögen und die Hülle | `web/src/features/forms/parts.tsx`, `SelfForm.tsx`, `GoalsForm.tsx`, `ReviewForm.tsx`, `web/src/features/shell/AppShell.tsx` | fertig |
+| Fachtests | `web/src/server/ki.test.ts` | 10 Tests |
+| Browser-Tests mit nachgebildetem Anthropic | `tests/web/ki.spec.mjs`, `tests/web/ki-mock.mjs` | 7 Tests |
 
-Abweichung vom Konzept, bewusst: `claude-haiku-5-5` denkt von sich aus mit. Schreibhilfe und Copilot laufen deshalb
-mit Aufwand `low`, damit die Antwort in die Obergrenze passt. Ob 800 und 1.000 Token reichen, zeigt erst ein echter
-Probeaufruf (Haltepunkt nach Phase 1).
+Was wo erscheint (nur für Konten der Pilotliste, nur mit beiden Schaltern). Grundsatz der Gestaltung nach
+Vorgabe des Auftraggebers vom 03.12.2026: **ein ruhiger Einstieg je Ort, keine Seite wird voller.**
+
+| Wo | Was |
+|---|---|
+| Selbstreflexion, Beurteilung: jedes mehrzeilige Textfeld | Ein kleines Funkel-Symbol oben rechts am Feld. Es erscheint erst, wenn mindestens 20 Zeichen im Feld stehen und das Feld den Fokus hat oder der Zeiger darüber ist. Der Vorschlag steht in einer eigenen Karte unter dem Feld; „Übernehmen“ ersetzt den Text im Feld, „Verwerfen“ lässt alles, wie es war. Gespeichert wird erst mit „Entwurf speichern“. |
+| Zielvereinbarung: je Ziel | Dasselbe Symbol neben dem Papierkorb des Ziels: SMART-Prüfung mit Rückfragen. Am Ziel ändert sich nichts. |
+| Zielvereinbarung und Beurteilung: Seitenkopf | Ein Knopf „KI-Assistent“ neben dem Status. Er öffnet ein Fenster mit „Fragen“ (Verfahren oder Bogen; der Stand des Bogens geht nur mit, wenn der Schalter im Fenster an ist) und in der Beurteilung zusätzlich „Gesprächsleitfaden“ (aus dem Entwurf, zum Kopieren). |
+| Jede Seite: Seitenleiste | Ein Eintrag „KI-Assistent“ über „Rundgang zu dieser Seite“. Er öffnet dasselbe Fenster, außerhalb eines Bogens nur mit Fragen zum Verfahren. |
+
+Im Fenster steht einmal der Hinweis zum Datenschutz, an jedem Vorschlag der Satz „KI-Vorschlag, bitte prüfen. Die
+Bewertung triffst du.“ Gäste über den Einladungs-Link und die Leseprobe sehen nichts von der KI. Die Gehaltsrunde
+hat keinen KI-Knopf; der geplante Bonus geht nie mit.
+
+Abweichungen vom Konzept, bewusst:
+
+- `claude-haiku-5-5` denkt von sich aus mit. Schreibhilfe und Copilot laufen deshalb mit Aufwand `low`, damit die
+  Antwort in die Obergrenze passt. Ob 800 und 1.000 Token reichen, zeigt erst ein echter Probeaufruf.
+- Copilot und Coach teilen sich ein Fenster („KI-Assistent“) statt einer Seitenleiste im Bogen: ein Einstieg, kein
+  zusätzlicher Platz auf der Seite. Das Wissen über Stufen und Ablauf steht fest in der Anweisung auf dem Server.
+- Fragen zum Verfahren stehen über die Seitenleiste allen Konten der Pilotliste offen, nicht nur Führungskräften
+  und HR. Der Stand eines Bogens und der Gesprächsleitfaden bleiben auf Zielvereinbarung und Beurteilung beschränkt.
+- Namensteile bekommen eigene Platzhalter (`[Person 1.1]`, `[Person 1.2]`). Heißt jemand „Beispiel“ oder „Koch“,
+  wird aus „zum Beispiel“ nach der Antwort wieder „zum Beispiel“ und nicht der ganze Name.
+- Wer Copilot und Coach sieht, entscheidet der Bogen: Zielvereinbarung und Beurteilung öffnen nur Führungskraft und
+  HR. Der Server prüft Schalter, Anmeldung, Firmen-Adresse, Pilotliste und Tageslimit, aber nicht die Rolle je
+  Funktion. Die KI liest dabei nichts aus der Datenbank; sie bekommt nur den Text, den die Person selbst schickt.
+
+### Einschalten (Phase 5, nur durch den Auftraggeber)
+
+Bei Vercel im Projekt `nw-performance-next` unter Settings, Environment Variables, jeweils für Production:
+
+| Name | Wert |
+|---|---|
+| `ANTHROPIC_API_KEY` | Schlüssel aus der Anthropic-Konsole, als „Sensitive“. Dort ein monatliches Ausgabenlimit setzen. |
+| `NW_SERVICE_ACCOUNT` | Inhalt der JSON-Datei des Firebase-Dienstkontos, als „Sensitive“. Ohne ihn bleibt die KI aus. |
+| `NW_KI_PILOT` | Firmen-Adressen der Pilotgruppe, mit Komma getrennt. Leer = niemand. |
+| `NW_KI` | `on` |
+| `NEXT_PUBLIC_NW_KI` | `on` |
+
+Danach neu ausrollen (die Einträge wirken erst im nächsten Build). Ausschalten: `NW_KI` oder `NEXT_PUBLIC_NW_KI`
+entfernen und neu ausrollen. Die Werte kommen nie in den Chat und nie ins Repository.
 
 ## 1. Grundsätze
 
@@ -162,10 +205,10 @@ ist ein Bruchteil. **Im Anthropic-Konto ein monatliches Ausgabenlimit setzen** (
 | Phase | Inhalt | Haltepunkt |
 |---|---|---|
 | 0 | Dieses Konzept | **STOPP: Freigabe für Phase 1, neue Abhängigkeit, neue Sammlung `aiUsage`** |
-| 1 | Server-Route mit allen Prüfungen, Tests mit nachgebildetem Anthropic, Schalter aus | STOPP: Durchsicht, Entscheidung über echte Probeaufrufe mit erfundenen Texten |
-| 2 | Schreibhilfe in der Oberfläche | STOPP: Vorführung |
-| 3 | Copilot | STOPP: Vorführung |
-| 4 | Coach | STOPP: Vorführung |
+| 1 | Server-Route mit allen Prüfungen, Tests mit nachgebildetem Anthropic, Schalter aus | gebaut; echte Probeaufrufe mit erfundenen Texten erst mit Schlüssel |
+| 2 | Schreibhilfe in der Oberfläche | gebaut am 03.12.2026, Vorführung gesammelt |
+| 3 | Copilot | gebaut am 03.12.2026, Vorführung gesammelt |
+| 4 | Coach | gebaut am 03.12.2026, Vorführung gesammelt |
 | 5 | Pilot: Schlüssel, Pilotliste, Schalter an für die Pilotgruppe | erst nach Checkliste Abschnitt 9 und ausdrücklicher Freigabe |
 
 ## 11. Offene Entscheidungen

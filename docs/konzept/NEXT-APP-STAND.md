@@ -314,3 +314,17 @@ In „Mein Bereich“ steht der Abschnitt „Mein Konto“.
   `updatedAt`. Geschrieben wird nur vom Server mit dem Dienst-Schlüssel, und erst, wenn die KI eingeschaltet ist.
   Browser haben keinen Zugriff (keine Regel = gesperrt). Bestehende und historische Daten bleiben unberührt.
 - Neue Umgebungsvariablen (alle noch nicht gesetzt): `NW_KI`, `NW_KI_PILOT`, `ANTHROPIC_API_KEY`.
+
+## KI-Assistent, Phase 2 bis 4 (03.12.2026, freigegeben am 03.12.2026: „komplett bauen“)
+
+- **Ausgeschaltet.** Schreibhilfe als Symbol an den Textfeldern, SMART-Prüfung je Ziel, ein Fenster „KI-Assistent“
+  (Fragen, in der Beurteilung zusätzlich Gesprächsleitfaden) über einen Knopf im Bogenkopf und einen Eintrag in
+  der Seitenleiste. Sichtbar nur mit `NEXT_PUBLIC_NW_KI=on` und nur für Konten, die der Server zulässt (Schalter `NW_KI`,
+  Pilotliste `NW_KI_PILOT`, Schlüssel hinterlegt). Einschalt-Anleitung: `docs/konzept/KI-ASSISTENT.md`.
+- **Kein neues Feld, keine neue Sammlung** gegenüber Phase 1. Geschrieben wird weiter nur der Tageszähler
+  `aiUsage/<uid>_<JJJJ-MM-TT>` durch den Server. Die KI speichert keinen Vorschlag und ändert keine Unterlage;
+  übernommen wird nur per Klick in das Feld, gespeichert erst mit „Entwurf speichern“ wie jede andere Eingabe.
+- Neue Route-Methode `GET /api/ki` (Auskunft für die Oberfläche; gibt weder Pilotliste noch Modell preis).
+- Neuer Browser-Schlüssel nur im Teststand: `nw_web_ki` in sessionStorage (schaltet die Knöpfe für Tests ein; mit
+  echten Daten ohne Wirkung). Neue Umgebungsvariable: `NEXT_PUBLIC_NW_KI`. Im Test zusätzlich `ANTHROPIC_BASE_URL`
+  auf den nachgebildeten Server (`tests/web/ki-mock.mjs`).

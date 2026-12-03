@@ -1,7 +1,7 @@
 'use client'
 import { smartTips } from '@/domain/smart'
 import { locale } from '@/i18n'
-import { createContext, useContext, useEffect, useId, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useId, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { create } from 'zustand'
 import { Segmented } from '@/ui/components/Tabs'
 import { useRouter } from 'next/navigation'
@@ -14,6 +14,7 @@ import { Button } from '@/ui/components/Button'
 import { Icon } from '@/ui/components/Icon'
 import { EmptyState, Pane } from '@/ui/components/Layout'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
+import { Menu, type MenuItem } from '@/ui/components/Menu'
 import { useFormGuard } from './guard'
 import { useUiStore } from '@/state/uiStore'
 import { KiSmart, KiWrite } from '@/features/ki/Ki'
@@ -34,43 +35,94 @@ const readMode = (): FlowMode => {
     return window.matchMedia('(max-width: 639px)').matches ? 'steps' : 'all'
   } catch { return 'all' }
 }
-const useFlowMode = create<{ mode: FlowMode; setMode: (mode: FlowMode) => void }>((set) => ({
-  mode: readMode(),
+const useFlowMode = create<{ mode: FlowMode; step: number; count: number; titles: string[]; setMode: (mode: FlowMode) => void; setStep: (step: number) => void; setCount: (count: number) => void; setTitles: (titles: string[]) => void }>((set) => ({
+  mode: readMode(), step: 1, count: 0, titles: [],
   setMode: (mode) => { try { window.localStorage.setItem(MODE_KEY, mode) } catch { /* ohne Speicher gilt die Wahl bis zum Neuladen */ } set({ mode }) },
+  setStep: (step) => set({ step }), setCount: (count) => set({ count }), setTitles: (titles) => set({ titles }),
 }))
 const FlowContext = createContext<{ mode: FlowMode; current: number } | null>(null)
 
+// Handy: schmaler als 640 px. Dort bekommt der Bogen einen eigenen Kopf und eine Fußleiste mit einer Hauptaktion.
+const PHONE = '(max-width: 639px)'
+const subscribePhone = (cb: () => void) => { const m = window.matchMedia(PHONE); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb) }
+export const usePhone = () => useSyncExternalStore(subscribePhone, () => window.matchMedia(PHONE).matches, () => false)
+/** Stand des geführten Ablaufs für Teile außerhalb des Ablaufs (Fußleiste, Ergebnis). */
+export function useFlow() {
+  const { mode, step, count, setStep } = useFlowMode()
+  const current = Math.min(Math.max(1, step), Math.max(1, count))
+  const go = (n: number) => { setStep(n); document.getElementById('step-flow')?.scrollIntoView({ block: 'start' }) }
+  return { mode, current, count, stepping: mode === 'steps' && count > 0, last: current >= count, go }
+}
+
 export function StepFlow({ steps, children }: { steps: string[]; children: ReactNode }) {
   const t = useTexts().form.flow
-  const { mode, setMode } = useFlowMode()
-  const [step, setStep] = useState(1)
-  const current = Math.min(Math.max(1, step), steps.length)
-  const go = (n: number) => { setStep(n); document.getElementById('step-flow')?.scrollIntoView({ block: 'start' }) }
+  const { mode, setMode, setStep, setCount, setTitles } = useFlowMode()
+  const phone = usePhone()
+  const [sheet, setSheet] = useState(false)
+  // Jeder Bogen beginnt bei Schritt 1; beim Verlassen ist kein Ablauf mehr aktiv
+  useEffect(() => { setStep(1); setCount(steps.length); return () => setCount(0) }, [steps.length, setStep, setCount])
+  const joined = steps.join('\n')
+  useEffect(() => { setTitles(joined.split('\n')); return () => setTitles([]) }, [joined, setTitles])
+  const { current, go } = useFlow()
+  const view = <Segmented size="sm" ariaLabel={t.label} value={mode} onChange={setMode} options={[{ value: 'all', label: t.all }, { value: 'steps', label: t.steps }]} />
   return (
     <FlowContext.Provider value={{ mode, current }}>
-      <div id="step-flow" data-testid="step-flow" className="no-print mb-4 scroll-mt-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Segmented size="sm" ariaLabel={t.label} value={mode} onChange={setMode} options={[{ value: 'all', label: t.all }, { value: 'steps', label: t.steps }]} />
-          {mode === 'steps' && <span className="text-sm text-ink-60" role="status" data-testid="step-count">{t.count(current, steps.length)}</span>}
+      {phone && mode === 'steps' ? (
+        // Handy: ein Kopf, der immer sichtbar bleibt. Er sagt, wo man ist, und öffnet die Liste aller Schritte.
+        <div id="step-flow" data-testid="step-flow" className="no-print sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 -mx-4 mb-4 scroll-mt-16 border-b border-line bg-white/95 px-4 pb-2.5 pt-2 backdrop-blur">
+          <button type="button" data-testid="step-open" aria-haspopup="dialog" onClick={() => setSheet(true)} className="flex min-h-11 w-full items-center justify-between gap-2 text-left">
+            <span className="min-w-0">
+              <span className="block text-xs text-ink-60" role="status" data-testid="step-count">{t.count(current, steps.length)}</span>
+              <span className="block truncate text-base font-semibold text-nw-blue">{steps[current - 1]}</span>
+            </span>
+            <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-nw-blue">{t.overview}<Icon name="chevron-down" size={16} /></span>
+          </button>
+          <div aria-hidden className="mt-1 flex gap-1">{steps.map((_, i) => <span key={i} className={`h-1 flex-1 rounded-full transition-colors duration-200 ${i < current ? 'bg-nw-blue' : 'bg-nw-blue-12'}`} />)}</div>
         </div>
-        {mode === 'steps' && (
-          <ol className="mt-3 flex gap-1.5 overflow-x-auto pb-1" aria-label={t.label}>
+      ) : (
+        <div id="step-flow" data-testid="step-flow" className="no-print mb-4 scroll-mt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {view}
+            {mode === 'steps' && <span className="text-sm text-ink-60" role="status" data-testid="step-count">{t.count(current, steps.length)}</span>}
+          </div>
+          {mode === 'steps' && (
+            <ol className="mt-3 flex gap-1.5 overflow-x-auto pb-1" aria-label={t.label}>
+              {steps.map((title, i) => {
+                const n = i + 1, on = n === current
+                return (
+                  <li key={n} className="shrink-0">
+                    <button type="button" aria-current={on ? 'step' : undefined} onClick={() => go(n)}
+                      className={`flex h-9 items-center gap-2 rounded-lg border px-2.5 text-sm font-medium transition-colors duration-150 ${on ? 'border-nw-blue bg-nw-blue text-white' : 'border-line bg-white text-ink hover:border-nw-blue-25 hover:text-nw-blue'}`}>
+                      <span aria-hidden className={`grid h-5 w-5 place-items-center rounded-full text-xs font-semibold tnum ${on ? 'bg-white text-nw-blue' : 'bg-nw-blue-06 text-nw-blue'}`}>{n}</span>{title}
+                    </button>
+                  </li>
+                )
+              })}
+            </ol>
+          )}
+        </div>
+      )}
+      {sheet && (
+        <Modal title={t.overview} onClose={() => setSheet(false)}>
+          <ol className="divide-y divide-line rounded-lg border border-line" data-testid="step-list">
             {steps.map((title, i) => {
               const n = i + 1, on = n === current
               return (
-                <li key={n} className="shrink-0">
-                  <button type="button" aria-current={on ? 'step' : undefined} onClick={() => go(n)}
-                    className={`flex h-9 items-center gap-2 rounded-lg border px-2.5 text-sm font-medium transition-colors duration-150 ${on ? 'border-nw-blue bg-nw-blue text-white' : 'border-line bg-white text-ink hover:border-nw-blue-25 hover:text-nw-blue'}`}>
-                    <span aria-hidden className={`grid h-5 w-5 place-items-center rounded-full text-xs font-semibold tnum ${on ? 'bg-white text-nw-blue' : 'bg-nw-blue-06 text-nw-blue'}`}>{n}</span>{title}
+                <li key={n}>
+                  <button type="button" aria-current={on ? 'step' : undefined} onClick={() => { setSheet(false); go(n) }} className="flex min-h-12 w-full items-center gap-3 px-3 text-left text-base text-ink">
+                    <span aria-hidden className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-semibold tnum ${on ? 'bg-nw-blue text-white' : 'bg-nw-blue-06 text-nw-blue'}`}>{n}</span>
+                    <span className={`min-w-0 flex-1 ${on ? 'font-semibold text-nw-blue' : ''}`}>{title}</span>
+                    {on && <Icon name="check" size={16} className="shrink-0 text-nw-blue" />}
                   </button>
                 </li>
               )
             })}
           </ol>
-        )}
-      </div>
+          <div className="mt-4 flex items-center justify-between gap-3"><span className="text-sm text-ink-60">{t.label}</span><Segmented size="sm" ariaLabel={t.label} value={mode} onChange={(m) => { setMode(m); setSheet(false) }} options={[{ value: 'all', label: t.all }, { value: 'steps', label: t.steps }]} /></div>
+        </Modal>
+      )}
       {children}
-      {mode === 'steps' && (
+      {mode === 'steps' && !phone && (
         <div className="no-print mb-5 flex items-center justify-between gap-2" data-testid="step-nav">
           <Button icon="chevron-left" disabled={current <= 1} onClick={() => go(current - 1)}>{t.back}</Button>
           <Button variant="primary" disabled={current >= steps.length} onClick={() => go(current + 1)}>{t.next}</Button>
@@ -80,18 +132,67 @@ export function StepFlow({ steps, children }: { steps: string[]; children: React
   )
 }
 
+/** Rechner: Inhalt des Bogens neben dem Formular. Zeigt, wo man ist, und springt zu jedem Abschnitt. */
+export function FlowOutline() {
+  const t = useTexts().form.flow
+  const { mode, titles } = useFlowMode()
+  const { current, go } = useFlow()
+  const [seen, setSeen] = useState(1)
+  useEffect(() => {
+    if (mode !== 'all' || !titles.length || typeof IntersectionObserver === 'undefined') return
+    const nodes = Array.from(document.querySelectorAll<HTMLElement>('[data-flow-sec]'))
+    const inView = new Set<number>()
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) { const n = Number((e.target as HTMLElement).dataset.flowSec); if (e.isIntersecting) inView.add(n); else inView.delete(n) }
+      if (inView.size) setSeen(Math.min(...inView))
+    }, { rootMargin: '-15% 0px -55% 0px' })
+    nodes.forEach((n) => io.observe(n))
+    return () => io.disconnect()
+  }, [mode, titles])
+  if (!titles.length) return null
+  const active = mode === 'steps' ? current : seen
+  const jump = (n: number) => {
+    if (mode === 'steps') return go(n)
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    document.getElementById(`flow-sec-${n}`)?.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
+  }
+  return (
+    <nav aria-label={t.outline} data-testid="flow-outline" className="no-print mt-4 hidden rounded-lg border border-line bg-white p-2 lg:block">
+      <div className="eyebrow px-2 pb-1 pt-1.5">{t.outline}</div>
+      <ol>
+        {titles.map((title, i) => {
+          const n = i + 1, on = n === active
+          return (
+            <li key={n}>
+              <button type="button" aria-current={on ? 'step' : undefined} onClick={() => jump(n)}
+                className={`flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2 text-left text-sm transition-colors duration-150 ${on ? 'bg-nw-blue-06 font-semibold text-nw-blue' : 'text-ink hover:bg-nw-blue-06 hover:text-nw-blue'}`}>
+                <span aria-hidden className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs font-semibold tnum ${on ? 'bg-nw-blue text-white' : 'bg-nw-blue-06 text-nw-blue'}`}>{n}</span>
+                <span className="min-w-0 truncate">{title}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+    </nav>
+  )
+}
+
 export function Section({ n, title, hint, children, testid }: { n: number; title: string; hint?: string; children: ReactNode; testid?: string }) {
   const flow = useContext(FlowContext)
+  const phone = usePhone()
   // Im geführten Ablauf ist nur der aktuelle Abschnitt zu sehen; im Druck immer alle
   const away = !!flow && flow.mode === 'steps' && flow.current !== n
+  // Handy im geführten Ablauf: Der Titel steht schon im Kopf. Die Karte beginnt deshalb gleich mit dem Inhalt.
+  const slim = phone && !!flow && flow.mode === 'steps'
   return (
-    <div className={away ? 'hidden print:block' : undefined}>
+    <div id={flow ? `flow-sec-${n}` : undefined} data-flow-sec={flow ? n : undefined} className={away ? 'hidden print:block' : 'scroll-mt-4'}>
       <Pane as="section" className="mb-5">
         <div data-testid={testid}>
-          <div className="flex items-start gap-3 border-b border-line px-4 py-3">
+          <div className={slim ? 'sr-only print:not-sr-only' : 'flex items-start gap-3 border-b border-line px-4 py-3'}>
             <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-nw-blue-06 text-sm font-semibold tnum text-nw-blue">{n}</span>
             <div className="min-w-0"><h2 className="text-base font-semibold text-nw-blue">{title}</h2>{hint && <p className="mt-0.5 text-sm text-ink-60">{hint}</p>}</div>
           </div>
+          {slim && hint && <p aria-hidden className="border-b border-line px-4 py-3 text-sm text-ink-60">{hint}</p>}
           <div className="p-4">{children}</div>
         </div>
       </Pane>
@@ -99,16 +200,30 @@ export function Section({ n, title, hint, children, testid }: { n: number; title
   )
 }
 
-export function Field({ label, optional, value, onChange, type = 'text', placeholder, className, inputMode, rows, min, max }: {
+export function Field({ label, optional, value, onChange, type = 'text', placeholder, className, inputMode, rows, min, max, foldable }: {
   label: string; optional?: string; value: string | number; onChange: (v: string) => void
   type?: 'text' | 'date' | 'number'; placeholder?: string; className?: string; inputMode?: 'decimal' | 'numeric'; rows?: number; min?: number; max?: number
+  /** Am Handy erst auf Antippen zeigen, solange das Feld leer ist (spart je Kompetenz einen Bildschirm Höhe). */
+  foldable?: boolean
 }) {
   const id = useId()
+  const t = useTexts().form.flow
+  const phone = usePhone()
+  const [opened, setOpened] = useState(false)
+  if (foldable && phone && !opened && !String(value ?? '').trim()) {
+    return (
+      <div className={className}>
+        <button type="button" data-testid="field-unfold" onClick={() => setOpened(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg text-sm font-medium text-nw-blue">
+          <Icon name="plus" size={16} />{t.addField(label)}
+        </button>
+      </div>
+    )
+  }
   return (
     <div className={rows ? `group relative ${className ?? ''}` : className}>
       <label htmlFor={id} className={rows ? 'dlg-label pr-7' : 'dlg-label'}>{label}{optional && <span className="ml-1 font-normal text-ink-60">{optional}</span>}</label>
       {rows
-        ? <><textarea id={id} rows={rows} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className="dlg-input w-full" /><KiWrite value={String(value ?? '')} onApply={onChange} /></>
+        ? <><textarea id={id} rows={rows} autoFocus={foldable && opened} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className="dlg-input w-full" /><KiWrite value={String(value ?? '')} onApply={onChange} /></>
         : <input id={id} type={type} inputMode={inputMode} min={min} max={max} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className="dlg-input w-full" />}
     </div>
   )
@@ -152,8 +267,8 @@ export function GoalsEditor({ goals, onChange, withAchievement, bonus = 0, note 
               <span className="eyebrow">{f.n(i + 1)}</span>
               <Button variant="ghost" size="sm" icon="trash" iconOnly aria-label={f.remove(i + 1)} title={f.remove(i + 1)} onClick={() => onChange(goals.filter((_, k) => k !== i))} />
             </div>
-            <div className={`grid gap-3 ${withAchievement ? 'md:grid-cols-[minmax(0,1fr)_110px_120px_70px]' : 'md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_110px]'}`}>
-              <Field label={f.name} value={String(g.name ?? '')} placeholder={f.namePh} onChange={(v) => set(i, { name: v })} />
+            <div className={`grid gap-3 ${withAchievement ? 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)_64px] md:grid-cols-[minmax(0,1fr)_110px_120px_70px]' : 'md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_110px]'}`}>
+              <Field className={withAchievement ? 'col-span-full md:col-span-1' : undefined} label={f.name} value={String(g.name ?? '')} placeholder={f.namePh} onChange={(v) => set(i, { name: v })} />
               {!withAchievement && <Field label={f.target} value={String(g.target ?? '')} placeholder={f.targetPh} onChange={(v) => set(i, { target: v })} />}
               <Field label={f.weight} type="number" inputMode="decimal" min={0} max={100} value={g.weight ?? ''} onChange={(v) => set(i, { weight: num(v, 100) })} />
               {withAchievement && <Field label={t.form.achievement} type="number" inputMode="decimal" min={0} max={300} value={g.achievement ?? ''} onChange={(v) => set(i, { achievement: num(v, 300) })} />}
@@ -163,7 +278,7 @@ export function GoalsEditor({ goals, onChange, withAchievement, bonus = 0, note 
             </div>
             {!withAchievement && (String(g.name || '').trim() || String(g.target || '').trim()) && smartTips(g).length > 0 && <p className="mt-2 text-xs text-ink-60" data-testid={`smart-${i}`}><span className="font-medium">{t.form.smart.lead}</span> {smartTips(g).map((k) => t.form.smart[k]).join(' · ')}</p>}
             {!withAchievement && bonus > 0 && (parseFloat(String(g.weight)) || 0) > 0 && <p className="mt-1 text-xs tnum text-ink-60" data-testid={`goal-bonus-${i}`}>{t.form.bonusCalc.at100}: {Math.round(bonus * (parseFloat(String(g.weight)) || 0) / 100).toLocaleString(locale())} €</p>}
-            {withAchievement && <Field className="mt-3" label={t.form.review.goalComment} optional={t.form.fields.optional} value={String(g.comment ?? '')} onChange={(v) => set(i, { comment: v })} />}
+            {withAchievement && <Field foldable className="mt-3" label={t.form.review.goalComment} optional={t.form.fields.optional} value={String(g.comment ?? '')} onChange={(v) => set(i, { comment: v })} />}
             {!withAchievement && <KiSmart n={i + 1} goal={g} />}
             {note?.(g)}
           </li>
@@ -224,18 +339,55 @@ export function useDirtyGuard(dirty: boolean) {
   }, [dirty])
 }
 
-export function FormBar({ dirty, saving, onDraft, onComplete, onClose }: { dirty: boolean; saving: boolean; onDraft: () => void; onComplete: () => void; onClose: () => void }) {
+export function FormBar({ dirty, saving, onDraft, onComplete, onClose, completeLabel, stateText, stateId = 'form-dirty' }: {
+  dirty: boolean; saving: boolean; onDraft?: () => void; onComplete: () => void; onClose?: () => void
+  /** Text der Hauptaktion (Vorgabe „Abschließen“), z. B. „Abschicken“ in der Selbstreflexion */
+  completeLabel?: string
+  /** Stand neben den Knöpfen (Vorgabe: „Nicht gespeichert“, wenn es ungespeicherte Eingaben gibt) */
+  stateText?: string
+  stateId?: string
+}) {
   const t = useTexts().form
+  const phone = usePhone()
+  const flow = useFlow()
+  const done = completeLabel || t.complete
+  const state = stateText ?? (dirty ? t.unsaved : '')
+  const bar = 'sticky bottom-0 z-10 -mx-4 mt-6 border-t border-line bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur md:-mx-8 md:px-8'
+  if (phone && flow.stepping) {
+    const items: MenuItem[] = [
+      ...(onDraft ? [{ label: t.saveDraft, icon: 'check' as const, onSelect: onDraft }] : []),
+      ...(!flow.last ? [{ label: done, icon: 'send' as const, onSelect: onComplete }] : []),
+      ...(onClose ? [{ label: t.close, icon: 'x' as const, separatorBefore: true, onSelect: onClose }] : []),
+    ]
+    return (
+      <div className={bar} data-testid="form-bar">
+        {state && <p className="mb-2 text-center text-xs text-ink-60" data-testid={stateId}>{state}</p>}
+        <div className="flex items-center gap-2">
+          <Button size="lg" icon="chevron-left" iconOnly aria-label={t.flow.back} disabled={flow.current <= 1 || saving} onClick={() => flow.go(flow.current - 1)} />
+          {flow.last
+            ? <Button size="lg" className="flex-1 justify-center" variant="primary" onClick={onComplete} disabled={saving} loading={saving}>{done}</Button>
+            : <Button size="lg" className="flex-1 justify-center" variant="primary" data-testid="step-next" onClick={() => flow.go(flow.current + 1)} disabled={saving}>{t.flow.next}</Button>}
+          {items.length > 0 && <Menu items={items} trigger={<Button size="lg" icon="more" iconOnly aria-label={t.flow.more} title={t.flow.more} disabled={saving} />} />}
+        </div>
+      </div>
+    )
+  }
   return (
-    <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t border-line bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur md:-mx-8 md:px-8" data-testid="form-bar">
+    <div className={bar} data-testid="form-bar">
       <div className="flex w-full flex-wrap items-center justify-end gap-2">
-        {dirty && <span className="mr-auto text-sm text-ink-60" data-testid="form-dirty">{t.unsaved}</span>}
-        <Button variant="ghost" onClick={onClose} disabled={saving}>{t.close}</Button>
-        <Button className="max-sm:flex-1" onClick={onDraft} loading={saving} disabled={saving}>{t.saveDraft}</Button>
-        <Button className="max-sm:flex-1" variant="primary" onClick={onComplete} disabled={saving}>{t.complete}</Button>
+        {(state || stateText !== undefined) && <span className="mr-auto text-sm text-ink-60 max-sm:w-full" data-testid={stateId}>{state}</span>}
+        {onClose && <Button variant="ghost" onClick={onClose} disabled={saving}>{t.close}</Button>}
+        {onDraft && <Button className="max-sm:flex-1" onClick={onDraft} loading={saving} disabled={saving}>{t.saveDraft}</Button>}
+        <Button className="max-sm:flex-1" variant="primary" onClick={onComplete} disabled={saving}>{done}</Button>
       </div>
     </div>
   )
+}
+
+/** Ergebnis-Zahl: erst zeigen, wenn etwas eingeschätzt ist. Vorher wäre es nur der Rechenwert leerer Felder. */
+export function ResultHint({ empty }: { empty: boolean }) {
+  const t = useTexts().form.flow
+  return <p className="mt-3 text-xs text-ink-60" data-testid="result-hint">{empty ? t.resultEmpty : t.resultExplain}</p>
 }
 
 /** In jedem Bogen sichtbar: den gespeicherten Stand als PDF ansehen und drucken. Ungespeicherte Eingaben zuerst speichern. */

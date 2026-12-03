@@ -5,7 +5,7 @@ export const de = {
   lang: { label: 'Sprache', names: { de: 'Deutsch', it: 'Italiano', en: 'English' } },
   app: { name: 'Performance Manager', company: 'Niederwieser', testData: 'Testdaten', skip: 'Zum Inhalt springen' },
   nav: {
-    label: 'Hauptnavigation', start: 'Start', me: 'Mein Bereich', team: 'Mein Team', hr: 'HR', salary: 'Gehaltsrunde', goals: 'Ziel-Dashboard', knowledge: 'Wissen',
+    more: 'Mehr', tabs: 'Schnellzugriff', label: 'Hauptnavigation', start: 'Start', me: 'Mein Bereich', team: 'Mein Team', hr: 'HR', salary: 'Gehaltsrunde', goals: 'Ziel-Dashboard', knowledge: 'Wissen',
     here: 'Du bist hier', open: 'Menü öffnen', close: 'Menü schließen', signOut: 'Abmelden', signedIn: 'Angemeldet',
     roles: { hr: 'HR', manager: 'Führungskraft', employee: 'Mitarbeiter' },
   },
@@ -17,7 +17,7 @@ export const de = {
     heroText: 'Zielvereinbarung, Selbstreflexion und Beurteilung an einem Ort. Die App führt dich Schritt für Schritt.',
     linkHint: 'Du hast einen persönlichen Link für deine Selbstreflexion bekommen? Dann brauchst du kein Konto: Öffne einfach den Link.',
     register: {
-      tabRegister: 'Konto erstellen', toRegister: 'Noch kein Konto? Jetzt registrieren', toLogin: 'Schon ein Konto? Zur Anmeldung', lead: 'Mit deiner Firmen-Adresse. Danach bestätigst du die Adresse über einen Link in einer E-Mail.',
+      hasAccess: 'Zugangsdaten per E-Mail bekommen? Dann melde dich einfach hier an. Registrieren musst du dich nicht.', tabRegister: 'Konto erstellen', toRegister: 'Noch kein Konto? Jetzt registrieren', toLogin: 'Schon ein Konto? Zur Anmeldung', lead: 'Mit deiner Firmen-Adresse. Danach bestätigst du die Adresse über einen Link in einer E-Mail.',
       name: 'Vollständiger Name', confirm: 'Passwort wiederholen', submit: 'Konto erstellen',
       errors: { name: 'Bitte gib Vor- und Nachname ein.', mismatch: 'Die beiden Passwörter stimmen nicht überein.', domain: 'Registrieren kannst du dich nur mit deiner Firmen-Adresse (@niederwiesergroup.com). Brauchst du eine Ausnahme, wende dich an HR.', exists: 'Für diese Adresse gibt es schon ein Konto. Melde dich an oder nutze „Passwort vergessen?“.', weak: 'Das Passwort ist zu kurz (mindestens 6 Zeichen).' },
     },
@@ -40,7 +40,7 @@ export const de = {
     hello: (name: string) => `Hallo ${name}`, lead: 'Das steht für dich an.',
     nowTitle: 'Jetzt dran', nowEmpty: 'Im Moment ist nichts zu tun.',
     nowEmptyHint: 'Sobald etwas für dich ansteht, erscheint es hier.',
-    mySelf: { title: (y: string) => `Deine Selbstreflexion ${y}`, notStarted: 'Noch nicht begonnen', draft: 'Als Entwurf gespeichert, noch nicht abgeschickt' }, toMe: 'Zu meinem Bereich',
+    mySelf: { open: 'Jetzt ausfüllen', title: (y: string) => `Deine Selbstreflexion ${y}`, notStarted: 'Noch nicht begonnen', draft: 'Als Entwurf gespeichert, noch nicht abgeschickt' }, toMe: 'Zu meinem Bereich',
     nowTeam: (y: string) => `Dein Team im Jahr ${y}`, nowDone: (y: string) => `Dein Team ist für ${y} durch.`, nowDoneHint: 'Alle Selbstreflexionen, Beurteilungen, Gespräche und Zielvereinbarungen sind erledigt.',
     toTeam: 'Zum Team', more: (n: number) => `und ${n} weitere`,
     tasks: {
@@ -198,7 +198,7 @@ export const de = {
     lastYear: { toggle: (y: string) => `Vorjahr ${y} einblenden`, tag: (y: string) => `Beurteilung ${y}`, level: (n: number) => `Stufe ${n}`, marker: 'Vorjahr', measures: 'Damals vereinbarte Maßnahmen', devGoals: (y: string) => `Entwicklungsziele aus der Zielvereinbarung ${y}`, career: 'Karriereperspektive', wishes: 'Wünsche', more: 'Mehr anzeigen', less: 'Weniger anzeigen', until: (d: string) => `bis ${d}` },
     levelGuide: { open: 'Stufen erklärt', close: 'Erklärung schließen', level: (n: number) => `Stufe ${n}`, choose: (n: number) => `Stufe ${n} wählen`, chosen: 'Gewählt', self: 'Selbsteinschätzung', examples: 'Beispiele aus dem Alltag', hint: 'Klick wählt diese Stufe', loading: 'Beschreibung wird geladen …' },
     selfPeek: { open: 'Selbstreflexion danebenlegen', title: 'Selbstreflexion', lead: (name: string) => `So sieht ${name} das eigene Jahr. Der Bogen bleibt daneben bearbeitbar.`, close: 'Selbstreflexion schließen', draft: 'Entwurf, noch nicht abgeschickt', sent: (d: string) => `Abgeschickt am ${d}`, goals: 'Ziele', achieved: 'Erreichung', comps: 'Kompetenzen', strengths: 'Stärken und Entwicklung', development: 'Entwicklungsfelder', career: 'Karriere und Wünsche', wishes: 'Wünsche für das nächste Jahr', feedback: 'Feedback', empty: 'Dazu wurde nichts eingetragen.', goalsInline: 'Selbsteinschätzung der Ziele', strengthsInline: 'Aus der Selbstreflexion' },
-    pdf: { button: 'PDF / Drucken', hint: 'Den gespeicherten Bogen ansehen, drucken oder als PDF speichern', needsSave: 'Verfügbar, sobald der Bogen einmal gespeichert ist.', dirty: 'Bitte zuerst speichern. Das PDF zeigt den gespeicherten Stand.' }, flow: { label: 'Ansicht des Bogens', all: 'Alles auf einer Seite', steps: 'Schritt für Schritt', count: (x: number, n: number) => `Schritt ${x} von ${n}`, back: 'Zurück', next: 'Weiter' },
+    pdf: { button: 'PDF / Drucken', hint: 'Den gespeicherten Bogen ansehen, drucken oder als PDF speichern', needsSave: 'Verfügbar, sobald der Bogen einmal gespeichert ist.', dirty: 'Bitte zuerst speichern. Das PDF zeigt den gespeicherten Stand.' }, flow: { outline: 'Inhalt', overview: 'Alle Schritte', more: 'Weitere Aktionen', done: 'Fertig', title: (x: number, n: number, s: string) => `${x} von ${n} · ${s}`, resultEmpty: 'Das Ergebnis erscheint, sobald ein Ziel oder eine Kompetenz eingeschätzt ist.', resultExplain: 'GPS ist das Gesamtergebnis von 1 bis 5. Es entsteht aus WAS (Zielerreichung) und WIE (Kompetenzen).', addField: (l: string) => `${l} hinzufügen`, label: 'Ansicht des Bogens', all: 'Alles auf einer Seite', steps: 'Schritt für Schritt', count: (x: number, n: number) => `Schritt ${x} von ${n}`, back: 'Zurück', next: 'Weiter' },
     comments: {
       add: 'Kommentieren', open: (n: number) => (n === 1 ? '1 offener Kommentar' : `${n} offene Kommentare`), done: (n: number) => (n === 1 ? '1 Kommentar, erledigt' : `${n} Kommentare, erledigt`), unread: 'Neu für dich',
       markLabel: (label: string, n: number) => `Kommentare zu ${label}${n ? `, ${n} offen` : ''}`,

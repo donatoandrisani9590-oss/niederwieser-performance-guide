@@ -76,13 +76,13 @@ export function StartScreen() {
           <ul data-testid="now-list">
             {selfDue && (
               <li className="border-b border-line last:border-0">
-                <Link href="/ich" className="group flex items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-nw-blue-06/60">
+                <Link href="/ich/selbstreflexion" data-testid="now-self" className="group flex items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-nw-blue-06/60">
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-nw-blue-06 text-nw-blue"><Icon name="user" size={18} /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold text-ink">{t.start.mySelf.title(year)}</span>
                     <span className="block text-sm text-ink-60 sm:truncate">{mySelf ? t.start.mySelf.draft : t.start.mySelf.notStarted}</span>
                   </span>
-                  <span className="hidden shrink-0 text-sm font-medium text-nw-blue sm:inline">{t.start.toMe}</span>
+                  <span className="hidden shrink-0 text-sm font-medium text-nw-blue sm:inline">{t.start.mySelf.open}</span>
                   <Icon name="chevron-right" size={16} className="shrink-0 text-ink-60 transition-transform duration-150 group-hover:translate-x-0.5" />
                 </Link>
               </li>

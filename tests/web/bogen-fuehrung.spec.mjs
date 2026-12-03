@@ -1,0 +1,45 @@
+// Neue App: Führung durch Selbstreflexion und Beurteilung (03.12.2026, Auftrag des Auftraggebers).
+// Rechner: Inhaltsverzeichnis neben dem Bogen. Handy: ein Schritt je Bildschirm mit einer Hauptaktion.
+// Das Ergebnis zeigt erst eine Zahl, wenn etwas eingeschätzt ist.
+import { test, expect, seed, USERS, login, readDoc } from './helpers.mjs';
+import { YEAR } from '../e2e/seed.mjs';
+
+test.beforeEach(async () => { await seed(); });
+const open = (page) => page.goto(`/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`);
+
+test('Rechner: Inhaltsverzeichnis springt zum Abschnitt; Ergebnis erst nach einer Einschätzung', async ({ page, guard }) => {
+  await login(page, USERS.managerA);
+  await open(page);
+  const outline = page.getByTestId('flow-outline');
+  await expect(outline.getByRole('button')).toHaveCount(6, { timeout: 20000 });
+  await outline.getByRole('button', { name: 'Kompetenzen' }).click();
+  await expect(page.getByTestId('comp-core')).toBeInViewport();
+  await expect(outline.getByRole('button', { name: 'Kompetenzen' })).toHaveAttribute('aria-current', 'step');
+  // Schritt für Schritt: derselbe Klick wechselt den Schritt
+  await page.getByTestId('step-flow').getByRole('button', { name: 'Schritt für Schritt' }).click();
+  await outline.getByRole('button', { name: 'Ziele' }).click();
+  await expect(page.getByTestId('step-count')).toHaveText('Schritt 2 von 6');
+  await expect(page.getByTestId('goal-rows')).toBeVisible();
+  expect((await readDoc('teamAppraisals/ap-david-draft')).status).toBe('draft'); // nichts gespeichert
+  expect(guard.errors).toEqual([]);
+});
+
+test('Handy: ein Schritt je Bildschirm, „Weiter“ als Hauptaktion, alle Aktionen bleiben erreichbar', async ({ page, guard }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, USERS.managerA);
+  await open(page);
+  await expect(page.getByTestId('step-count')).toHaveText('Schritt 1 von 6', { timeout: 20000 });
+  await expect(page.getByTestId('tab-bar')).toHaveCount(0); // im Bogen keine zweite Leiste
+  await page.getByTestId('step-next').click();
+  await expect(page.getByTestId('step-count')).toHaveText('Schritt 2 von 6');
+  await page.getByRole('button', { name: 'Weitere Aktionen' }).click();
+  for (const name of ['Entwurf speichern', 'Abschließen', 'Schließen']) await expect(page.getByRole('menuitem', { name, exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  // Liste aller Schritte: direkt zum letzten, dort ist „Abschließen“ die Hauptaktion
+  await page.getByTestId('step-open').click();
+  await page.getByTestId('step-list').getByRole('button').nth(5).click();
+  await expect(page.getByTestId('step-count')).toHaveText('Schritt 6 von 6');
+  await expect(page.getByTestId('form-bar').getByRole('button', { name: 'Abschließen', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  expect(guard.errors).toEqual([]);
+});

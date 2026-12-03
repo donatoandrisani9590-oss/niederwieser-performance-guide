@@ -33,7 +33,7 @@ import { Icon } from '@/ui/components/Icon'
 import { PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
 import { useUiStore } from '@/state/uiStore'
 import { DocReader } from '@/features/reader/DocReader'
-import { PdfButton, AuthorNote, Confirm, Field, FormBar, FormNotice, GoalsEditor, LevelPicker, Section, StatusChip, gapTexts, useDirtyGuard, StepFlow } from './parts'
+import { PdfButton, AuthorNote, Confirm, Field, FormBar, FormNotice, GoalsEditor, LevelPicker, ResultHint, FlowOutline, Section, StatusChip, gapTexts, useDirtyGuard, StepFlow } from './parts'
 import { useFormContext } from './useFormContext'
 import { KiOpen, KiProvider, useKiForm } from '@/features/ki/Ki'
 import { isSelfSubmitted } from '@/domain/selfDoc'
@@ -240,7 +240,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
             )}
             {self > 0 && Math.abs(c.rating - self) >= 2 && <p className="mt-1 text-xs text-warn" data-testid="deviation">{f.deviation(Math.abs(c.rating - self))}</p>}
             {last > 0 && <LastYear label={`${prevTag}: ${t.form.lastYear.level(last)}`} text={lastNote} testid="last-comp">{!lastNote && <span className="sr-only">{names[i]}</span>}</LastYear>}
-            <Field className="mt-2" label={r.comment} optional={f.fields.optional} rows={2} value={c.comment} onChange={(v) => rate(key, i, { comment: v })} />
+            <Field foldable className="mt-2" label={r.comment} optional={f.fields.optional} rows={2} value={c.comment} onChange={(v) => rate(key, i, { comment: v })} />
             {by(`${key}:${c.id}`, `${key}Note:${c.id}`)}
             <div>{cm(`${key}:${c.id}`, names[i], c.rating ? f.comments.anchors.level(c.rating) : '', true)}</div>
           </li>
@@ -249,20 +249,23 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     </ol>
   )
 
+  // Ergebnis erst zeigen, wenn ein Ziel oder eine Kompetenz eingeschätzt ist (vorher wäre es der Rechenwert leerer Felder)
+  const rated = s.goals.some((g) => String(g.name || '').trim() && Number(g.achievement) > 0) || [...s.core, ...(s.isLeader ? s.lead : [])].some((c) => Number(c.rating) !== 3 || String(c.comment || '').trim() !== '')
   const result = (
     <Pane>
       <PaneHeader title={r.sections.result} />
       <div className="p-4" aria-live="polite">
         <div className="text-center">
           <div className="eyebrow">GPS</div>
-          <div className="mt-1 text-[44px] font-semibold leading-none tracking-[-.02em] tnum text-nw-blue"><FlowNumber value={scores.gps} testid="review-gps" /></div>
+          <div className="mt-1 text-[44px] font-semibold leading-none tracking-[-.02em] tnum text-nw-blue">{rated ? <FlowNumber value={scores.gps} testid="review-gps" /> : <span data-testid="review-gps-empty" aria-label={f.flow.resultEmpty}>–</span>}</div>
         </div>
-        <dl className="mt-4 space-y-2 border-t border-line pt-3 text-sm">
+        {rated && (<dl className="mt-4 space-y-2 border-t border-line pt-3 text-sm">
           <div className="flex items-baseline justify-between gap-3"><dt className="text-ink-60">{t.gps.was}</dt><dd className="font-semibold tnum text-ink"><FlowNumber value={scores.was} testid="review-was" /></dd></div>
           <div className="flex items-baseline justify-between gap-3"><dt className="text-ink-60">{t.gps.wie}</dt><dd className="font-semibold tnum text-ink"><FlowNumber value={scores.wieCore} testid="review-wie" /></dd></div>
           {s.isLeader && <div className="flex items-baseline justify-between gap-3"><dt className="text-ink-60">{t.gps.wieLead}</dt><dd className="font-semibold tnum text-ink">{fmt(scores.wieLead)}</dd></div>}
-        </dl>
-        <Link href="/wissen/gps" className="mt-3 inline-flex items-center gap-1 rounded-sm text-sm font-medium text-nw-blue underline-offset-2 hover:underline">{t.knowledge.gps.title}<Icon name="arrow-right" size={14} /></Link>
+        </dl>)}
+        <ResultHint empty={!rated} />
+        <Link href="/wissen/gps" className="mt-2 inline-flex items-center gap-1 rounded-sm text-sm font-medium text-nw-blue underline-offset-2 hover:underline">{t.knowledge.gps.title}<Icon name="arrow-right" size={14} /></Link>
         {history > 0 && (
           <details className="mt-3 border-t border-line pt-3 text-xs text-ink-60" data-testid="review-versions">
             <summary className="cursor-pointer">{r.versions(history)}</summary>
@@ -480,7 +483,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
           <InternalNote appraisalId={ctx.appraisalId} employeeId={String(ctx.employee.id || '')} saved={!!ctx.existing} />
         </div>
 
-        <aside className="hidden lg:sticky lg:top-6 lg:block lg:self-start">{result}</aside>
+        <aside className="hidden lg:sticky lg:top-6 lg:block lg:self-start">{result}<FlowOutline /></aside>
       </div>
 
       <FormBar dirty={dirty} saving={saving} onDraft={() => (ctx.existing?.status === 'completed' ? setAsk('reopen') : save('draft'))} onComplete={() => setAsk(check.blockedTotal !== null ? 'blocked' : 'complete')} onClose={() => (dirty ? setAsk('leave') : router.push('/team'))} />

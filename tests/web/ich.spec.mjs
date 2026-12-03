@@ -79,14 +79,16 @@ test('Freigegebene Beurteilung: gezeigt wird die freigegebene Fassung, nicht der
   await expect(year(page, YEAR).getByTestId('row-review')).toContainText('Noch nicht freigegeben');
 });
 
-test('Startseite: die eigene Selbstreflexion steht unter „Jetzt dran“ und führt in den eigenen Bereich; abgeschickt verschwindet sie', async ({ page }) => {
+test('Startseite: die eigene Selbstreflexion steht unter „Jetzt dran“ und öffnet direkt den Bogen; abgeschickt verschwindet sie', async ({ page }) => {
   await account(DAVID);
   await login(page, DAVID);
   const now = page.getByTestId('now-list').getByRole('listitem');
   await expect(now).toHaveCount(1);
   await expect(now.first()).toContainText('Als Entwurf gespeichert, noch nicht abgeschickt');
   await now.first().getByRole('link').click();
-  await expect(page).toHaveURL(/\/ich$/);
+  // Angepasst (03.12.2026, Auftrag des Auftraggebers): Der Eintrag öffnet direkt den Bogen, ohne Umweg über Mein Bereich
+  await expect(page).toHaveURL(/\/ich\/selbstreflexion/);
+  await expect(page.getByTestId('sec-about')).toBeVisible({ timeout: 20000 });
   await page.getByRole('button', { name: 'Abmelden' }).click();
   await expect(page).toHaveURL(/\/anmelden$/);
   // Clara hat ihre Selbstreflexion abgeschickt: nichts mehr zu tun

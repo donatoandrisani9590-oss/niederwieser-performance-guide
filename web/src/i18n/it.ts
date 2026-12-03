@@ -6,7 +6,7 @@ export const it: Texts = {
   lang: { label: 'Lingua', names: { de: 'Deutsch', it: 'Italiano', en: 'English' } },
   app: { name: 'Performance Manager', company: 'Niederwieser', testData: 'Dati di test', skip: 'Vai al contenuto' },
   nav: {
-    label: 'Navigazione principale', start: 'Inizio', me: 'La mia area', team: 'Il mio team', hr: 'HR', salary: 'Revisione salariale', goals: 'Dashboard obiettivi', knowledge: 'Guida',
+    more: 'Altro', tabs: 'Accesso rapido', label: 'Navigazione principale', start: 'Inizio', me: 'La mia area', team: 'Il mio team', hr: 'HR', salary: 'Revisione salariale', goals: 'Dashboard obiettivi', knowledge: 'Guida',
     here: 'Ti trovi qui', open: 'Apri il menu', close: 'Chiudi il menu', signOut: 'Esci', signedIn: 'Accesso effettuato',
     roles: { hr: 'HR', manager: 'Responsabile', employee: 'Collaboratore' },
   },
@@ -18,7 +18,7 @@ export const it: Texts = {
     heroText: 'Accordo sugli obiettivi, autovalutazione e valutazione in un unico posto. L’app ti guida passo dopo passo.',
     linkHint: 'Hai ricevuto un link personale per la tua autovalutazione? Allora non ti serve un account: apri semplicemente il link.',
     register: {
-      tabRegister: 'Crea account', toRegister: 'Non hai un account? Registrati', toLogin: 'Hai già un account? Vai all’accesso', lead: 'Con il tuo indirizzo aziendale. Poi confermi l’indirizzo tramite un link in un’e-mail.',
+      hasAccess: 'Hai ricevuto i dati di accesso via e-mail? Allora accedi semplicemente qui. Non devi registrarti.', tabRegister: 'Crea account', toRegister: 'Non hai un account? Registrati', toLogin: 'Hai già un account? Vai all’accesso', lead: 'Con il tuo indirizzo aziendale. Poi confermi l’indirizzo tramite un link in un’e-mail.',
       name: 'Nome completo', confirm: 'Ripeti la password', submit: 'Crea account',
       errors: { name: 'Inserisci nome e cognome.', mismatch: 'Le due password non coincidono.', domain: 'Puoi registrarti solo con il tuo indirizzo aziendale (@niederwiesergroup.com). Per un’eccezione rivolgiti a HR.', exists: 'Esiste già un account per questo indirizzo. Accedi oppure usa «Password dimenticata?».', weak: 'La password è troppo corta (almeno 6 caratteri).' },
     },
@@ -41,7 +41,7 @@ export const it: Texts = {
     hello: (name: string) => `Ciao ${name}`, lead: 'Ecco cosa ti aspetta.',
     nowTitle: 'Da fare ora', nowEmpty: 'Al momento non c’è nulla da fare.',
     nowEmptyHint: 'Non appena c’è qualcosa da fare, compare qui.',
-    mySelf: { title: (y: string) => `La tua autovalutazione ${y}`, notStarted: 'Non ancora iniziata', draft: 'Salvata come bozza, non ancora inviata' }, toMe: 'Alla mia area',
+    mySelf: { open: 'Compila ora', title: (y: string) => `La tua autovalutazione ${y}`, notStarted: 'Non ancora iniziata', draft: 'Salvata come bozza, non ancora inviata' }, toMe: 'Alla mia area',
     nowTeam: (y: string) => `Il tuo team nell’anno ${y}`, nowDone: (y: string) => `Il tuo team ha completato il ${y}.`, nowDoneHint: 'Tutte le autovalutazioni, le valutazioni, i colloqui e gli accordi sugli obiettivi sono conclusi.',
     toTeam: 'Vai al team', more: (n: number) => `e altri ${n}`,
     tasks: {
@@ -199,7 +199,7 @@ export const it: Texts = {
     lastYear: { toggle: (y: string) => `Mostra l’anno precedente ${y}`, tag: (y: string) => `Valutazione ${y}`, level: (n: number) => `Livello ${n}`, marker: 'Anno precedente', measures: 'Misure concordate allora', devGoals: (y: string) => `Obiettivi di sviluppo dall’accordo ${y}`, career: 'Prospettiva di carriera', wishes: 'Desideri', more: 'Mostra di più', less: 'Mostra meno', until: (d: string) => `entro il ${d}` },
     levelGuide: { open: 'Livelli spiegati', close: 'Chiudi spiegazione', level: (n: number) => `Livello ${n}`, choose: (n: number) => `Scegli il livello ${n}`, chosen: 'Scelto', self: 'Autovalutazione', examples: 'Esempi quotidiani', hint: 'Clic per scegliere questo livello', loading: 'Caricamento della descrizione …' },
     selfPeek: { open: 'Affianca l’autovalutazione', title: 'Autovalutazione', lead: (name: string) => `Così ${name} vede il proprio anno. Il modulo resta modificabile accanto.`, close: 'Chiudi autovalutazione', draft: 'Bozza, non ancora inviata', sent: (d: string) => `Inviata il ${d}`, goals: 'Obiettivi', achieved: 'Raggiungimento', comps: 'Competenze', strengths: 'Punti di forza e sviluppo', development: 'Aree di sviluppo', career: 'Carriera e desideri', wishes: 'Desideri per il prossimo anno', feedback: 'Feedback', empty: 'Qui non è stato inserito nulla.', goalsInline: 'Autovalutazione degli obiettivi', strengthsInline: 'Dall’autovalutazione' },
-    pdf: { button: 'PDF / Stampa', hint: 'Visualizza il modulo salvato, stampalo o salvalo come PDF', needsSave: 'Disponibile dopo il primo salvataggio del modulo.', dirty: 'Salva prima. Il PDF mostra lo stato salvato.' }, flow: { label: 'Vista del modulo', all: 'Tutto in una pagina', steps: 'Passo dopo passo', count: (x: number, n: number) => `Passo ${x} di ${n}`, back: 'Indietro', next: 'Avanti' },
+    pdf: { button: 'PDF / Stampa', hint: 'Visualizza il modulo salvato, stampalo o salvalo come PDF', needsSave: 'Disponibile dopo il primo salvataggio del modulo.', dirty: 'Salva prima. Il PDF mostra lo stato salvato.' }, flow: { outline: 'Contenuto', overview: 'Tutti i passi', more: 'Altre azioni', done: 'Fatto', title: (x: number, n: number, s: string) => `${x} di ${n} · ${s}`, resultEmpty: 'Il risultato appare non appena è stato valutato un obiettivo o una competenza.', resultExplain: 'GPS è il risultato complessivo da 1 a 5. Nasce da COSA (raggiungimento degli obiettivi) e COME (competenze).', addField: (l: string) => `Aggiungi ${l.toLowerCase()}`, label: 'Vista del modulo', all: 'Tutto in una pagina', steps: 'Passo dopo passo', count: (x: number, n: number) => `Passo ${x} di ${n}`, back: 'Indietro', next: 'Avanti' },
     comments: {
       add: 'Commenta', open: (n: number) => (n === 1 ? '1 commento aperto' : `${n} commenti aperti`), done: (n: number) => (n === 1 ? '1 commento, risolto' : `${n} commenti, risolti`), unread: 'Nuovo per te',
       markLabel: (label: string, n: number) => `Commenti su ${label}${n ? `, ${n} aperti` : ''}`,

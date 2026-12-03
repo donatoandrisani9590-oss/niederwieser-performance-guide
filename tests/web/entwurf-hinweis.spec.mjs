@@ -57,7 +57,8 @@ test('Selbstreflexion als Entwurf speichern: Fenster erklärt, dass nichts gesen
   const box = page.getByRole('dialog', { name: 'Als Entwurf gespeichert' });
   await expect(box).toContainText('aber noch nicht an deine Führungskraft gesendet');
   await expect(box).toContainText('klicke auf „Abschicken“');
-  await expect(box).toContainText(`Empfänger: ${USERS.managerA.email}.`);
+  // Angepasst (03.12.2026): Empfänger stehen mit Namen da, nicht mehr mit der Adresse (wie im Bogen selbst)
+  await expect(box).toContainText('Empfänger: Test Fk Anna.');
   await box.getByRole('button', { name: 'Verstanden' }).click();
   expect((await readDoc('teamAppraisals/ap-david-self-draft')).status).toBe('draft');
   expect(guard.errors).toEqual([]);

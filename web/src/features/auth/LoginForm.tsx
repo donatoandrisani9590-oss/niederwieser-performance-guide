@@ -76,6 +76,7 @@ export function LoginForm() {
     <form onSubmit={submit} noValidate className="w-full max-w-sm">
       <h1 className="text-2xl font-semibold tracking-[-.02em] text-nw-blue">{mode === 'login' ? t.title : r.tabRegister}</h1>
       <p className="mt-1 text-sm text-ink-60">{mode === 'login' ? t.lead : r.lead}</p>
+      {mode === 'login' && <p data-testid="login-has-access" className="mt-3 flex items-start gap-2 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2 text-sm text-ink">{r.hasAccess}</p>}
 
       {mode === 'register' && <><label htmlFor="login-name" className="dlg-label mt-6">{r.name}</label>
         <input id="login-name" autoComplete="name" required value={fullName} onChange={(e) => setFullName(e.target.value)} className="dlg-input h-10" /></>}

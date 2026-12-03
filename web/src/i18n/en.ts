@@ -6,7 +6,7 @@ export const en: Texts = {
   lang: { label: 'Language', names: { de: 'Deutsch', it: 'Italiano', en: 'English' } },
   app: { name: 'Performance Manager', company: 'Niederwieser', testData: 'Test data', skip: 'Skip to content' },
   nav: {
-    label: 'Main navigation', start: 'Home', me: 'My area', team: 'My team', hr: 'HR', salary: 'Salary review', goals: 'Goal dashboard', knowledge: 'Guide',
+    more: 'More', tabs: 'Quick access', label: 'Main navigation', start: 'Home', me: 'My area', team: 'My team', hr: 'HR', salary: 'Salary review', goals: 'Goal dashboard', knowledge: 'Guide',
     here: 'You are here', open: 'Open menu', close: 'Close menu', signOut: 'Sign out', signedIn: 'Signed in',
     roles: { hr: 'HR', manager: 'Manager', employee: 'Employee' },
   },
@@ -18,7 +18,7 @@ export const en: Texts = {
     heroText: 'Goal agreement, self-reflection and review in one place. The app guides you step by step.',
     linkHint: 'Did you receive a personal link for your self-reflection? Then you do not need an account: just open the link.',
     register: {
-      tabRegister: 'Create account', toRegister: 'No account yet? Register now', toLogin: 'Already have an account? Back to sign-in', lead: 'With your company address. Afterwards you confirm the address via a link in an e-mail.',
+      hasAccess: 'Received your access details by e-mail? Then simply sign in here. You do not need to register.', tabRegister: 'Create account', toRegister: 'No account yet? Register now', toLogin: 'Already have an account? Back to sign-in', lead: 'With your company address. Afterwards you confirm the address via a link in an e-mail.',
       name: 'Full name', confirm: 'Repeat password', submit: 'Create account',
       errors: { name: 'Please enter first and last name.', mismatch: 'The two passwords do not match.', domain: 'You can only register with your company address (@niederwiesergroup.com). If you need an exception, contact HR.', exists: 'There is already an account for this address. Sign in or use “Forgot password?”.', weak: 'The password is too short (at least 6 characters).' },
     },
@@ -41,7 +41,7 @@ export const en: Texts = {
     hello: (name: string) => `Hello ${name}`, lead: 'Here is what is coming up for you.',
     nowTitle: 'Up next', nowEmpty: 'There is nothing to do right now.',
     nowEmptyHint: 'As soon as something is due for you, it appears here.',
-    mySelf: { title: (y: string) => `Your self-reflection ${y}`, notStarted: 'Not started yet', draft: 'Saved as a draft, not submitted yet' }, toMe: 'To my area',
+    mySelf: { open: 'Fill in now', title: (y: string) => `Your self-reflection ${y}`, notStarted: 'Not started yet', draft: 'Saved as a draft, not submitted yet' }, toMe: 'To my area',
     nowTeam: (y: string) => `Your team in ${y}`, nowDone: (y: string) => `Your team is done for ${y}.`, nowDoneHint: 'All self-reflections, reviews, meetings and goal agreements are complete.',
     toTeam: 'Go to team', more: (n: number) => `and ${n} more`,
     tasks: {
@@ -199,7 +199,7 @@ export const en: Texts = {
     lastYear: { toggle: (y: string) => `Show previous year ${y}`, tag: (y: string) => `Review ${y}`, level: (n: number) => `Level ${n}`, marker: 'Previous year', measures: 'Measures agreed back then', devGoals: (y: string) => `Development goals from the goal agreement ${y}`, career: 'Career perspective', wishes: 'Wishes', more: 'Show more', less: 'Show less', until: (d: string) => `by ${d}` },
     levelGuide: { open: 'Levels explained', close: 'Close explanation', level: (n: number) => `Level ${n}`, choose: (n: number) => `Choose level ${n}`, chosen: 'Selected', self: 'Self-assessment', examples: 'Everyday examples', hint: 'Click to choose this level', loading: 'Loading description …' },
     selfPeek: { open: 'Show self-reflection alongside', title: 'Self-reflection', lead: (name: string) => `This is how ${name} sees their own year. The form stays editable next to it.`, close: 'Close self-reflection', draft: 'Draft, not submitted yet', sent: (d: string) => `Submitted on ${d}`, goals: 'Goals', achieved: 'Achievement', comps: 'Competencies', strengths: 'Strengths and development', development: 'Development areas', career: 'Career and wishes', wishes: 'Wishes for next year', feedback: 'Feedback', empty: 'Nothing was entered here.', goalsInline: 'Self-assessment of the goals', strengthsInline: 'From the self-reflection' },
-    pdf: { button: 'PDF / Print', hint: 'View the saved form, print it or save it as PDF', needsSave: 'Available once the form has been saved.', dirty: 'Please save first. The PDF shows the saved state.' }, flow: { label: 'Form view', all: 'All on one page', steps: 'Step by step', count: (x: number, n: number) => `Step ${x} of ${n}`, back: 'Back', next: 'Next' },
+    pdf: { button: 'PDF / Print', hint: 'View the saved form, print it or save it as PDF', needsSave: 'Available once the form has been saved.', dirty: 'Please save first. The PDF shows the saved state.' }, flow: { outline: 'Contents', overview: 'All steps', more: 'More actions', done: 'Done', title: (x: number, n: number, s: string) => `${x} of ${n} · ${s}`, resultEmpty: 'The result appears as soon as a goal or a competency has been rated.', resultExplain: 'GPS is the overall result from 1 to 5. It combines WHAT (goal achievement) and HOW (competencies).', addField: (l: string) => `Add ${l.toLowerCase()}`, label: 'Form view', all: 'All on one page', steps: 'Step by step', count: (x: number, n: number) => `Step ${x} of ${n}`, back: 'Back', next: 'Next' },
     comments: {
       add: 'Comment', open: (n: number) => (n === 1 ? '1 open comment' : `${n} open comments`), done: (n: number) => (n === 1 ? '1 comment, resolved' : `${n} comments, resolved`), unread: 'New for you',
       markLabel: (label: string, n: number) => `Comments on ${label}${n ? `, ${n} open` : ''}`,

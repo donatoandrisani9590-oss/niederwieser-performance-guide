@@ -508,3 +508,26 @@ Nur Darstellung, kein neues Feld, keine Unterlage wird angefasst.
   Selbstreflexion sonst nicht zugeordnet), mit Sprung zu den Berichtslinien.
 - Tests: `tests/web/handy.spec.mjs` (neu: Ablauf und Kopf am Handy), `tests/web/teilen-vermerke.spec.mjs` angepasst
   (Namen statt Adressen, mit Begründung im Test).
+
+## Selbstreflexion und Beurteilung: Handy wie eine App, Rechner mit Inhaltsverzeichnis (03.12.2026, Auftrag des Auftraggebers)
+
+Nur Darstellung, kein neues Feld, keine Unterlage wird angefasst. Berechnung (GPS, WAS, WIE), Speichern und
+Abschicken sind unverändert. Alle bisherigen Funktionen bleiben erreichbar.
+
+- Handy, beide Bögen: ein Schritt je Bildschirm. Oben ein fester Kopf („Schritt 2 von 6“, Titel, Fortschrittsbalken),
+  ein Tipp darauf öffnet die Liste aller Schritte und die Wahl „Alles auf einer Seite“. Unten eine Leiste mit einer
+  Hauptaktion („Weiter“, im letzten Schritt „Abschicken“ bzw. „Abschließen“), Zurück-Pfeil und „Weitere Aktionen“
+  (Entwurf speichern, Abschicken/Abschließen, Schließen).
+- Handy: leere freiwillige Textfelder (Anmerkung, Kommentar) sind eingeklappt („Kommentar hinzufügen“); das Ergebnis
+  steht in der Selbstreflexion erst im letzten Schritt.
+- Handy, ganze App: Leiste unten mit den wichtigsten Bereichen und „Mehr“ (in den Bögen ausgeblendet).
+- Rechner, beide Bögen: rechts unter dem Ergebnis ein Inhaltsverzeichnis. Es zeigt den Abschnitt, in dem man gerade
+  ist, und springt per Klick zu jedem Abschnitt (in beiden Ansichten).
+- Ergebnis: Solange nichts eingeschätzt ist, steht „–“ statt 2,00, mit dem Satz, wann das Ergebnis erscheint. Danach
+  steht darunter in einem Satz, was GPS, WAS und WIE bedeuten, mit Sprung zu „So entsteht dein GPS“. Die gespeicherte
+  Zahl ist dieselbe wie vorher.
+- Startseite: „Deine Selbstreflexion“ unter „Jetzt dran“ öffnet direkt den Bogen (vorher Umweg über Mein Bereich).
+- Selbstreflexion: Der Hinweis „Ziele übernehmen“ erscheint nur noch, wenn vereinbarte Ziele im Bogen fehlen.
+- Anmeldung: Hinweis für Personen, die schon ein Initialpasswort bekommen haben, damit sie nicht in die Registrierung
+  laufen.
+- Bewusst nicht geändert (Entscheidung des Auftraggebers): Ein Bogen darf auch mit leeren Feldern abgeschickt werden.

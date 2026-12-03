@@ -118,11 +118,13 @@ test('Ohne Mitarbeiter-Eintrag: die Adresse der Führungskraft ist Pflicht; die 
   await expect(page.getByTestId('sec-about').getByLabel('E-Mail-Adresse deiner Führungskraft')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   await page.getByTestId('sec-about').getByLabel('Mitarbeiter').fill('Bernd Testmann');
-  await page.getByRole('button', { name: 'Abschicken' }).click();
+  // Angepasst (03.12.2026): Am Handy zeigt die Fußleiste „Weiter“; „Abschicken“ steht vor dem letzten Schritt unter „Weitere Aktionen“
+  const send = async () => { await page.getByRole('button', { name: 'Weitere Aktionen' }).click(); await page.getByRole('menuitem', { name: 'Abschicken' }).click(); };
+  await send();
   await expect(page.getByRole('status').filter({ hasText: 'Bitte trag die E-Mail-Adresse deiner Führungskraft ein' })).toBeVisible();
   expect(await selfIds()).toEqual(before);
   await page.getByTestId('sec-about').getByLabel('E-Mail-Adresse deiner Führungskraft').fill('Test.FK.Anna@niederwiesergroup.com');
-  await page.getByRole('button', { name: 'Abschicken' }).click();
+  await send();
   await page.getByRole('dialog').getByRole('button', { name: 'Jetzt abschicken' }).click();
   await expect(page).toHaveURL(/\/ich$/);
   const created = (await selfIds()).filter((id) => !before.includes(id));

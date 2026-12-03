@@ -107,7 +107,10 @@ test('Ziele ersetzen fragt nach; falsche Unterlage wird nicht geöffnet; Handy o
   await page.goto(`/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`);
   // Am Handy ist „Schritt für Schritt“ die Vorgabe (ein Abschnitt je Bildschirm); dieser Test prüft den ganzen Bogen
   await expect(page.getByTestId('step-count')).toBeVisible();
-  await page.getByTestId('step-flow').getByRole('button', { name: 'Alles auf einer Seite' }).click();
+  // Angepasst (03.12.2026): Am Handy steht die Wahl der Ansicht in der Liste „Alle Schritte“, nicht mehr über dem Bogen
+  await page.getByTestId('step-open').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Alles auf einer Seite' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   const goals = page.getByTestId('goal-rows').getByRole('listitem');
   await expect(goals).toHaveCount(1);
   await expect(page.getByTestId('take-goals')).toContainText(`Zielvereinbarung ${YEAR} mit 2 Zielen vorhanden`);

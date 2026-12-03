@@ -62,3 +62,28 @@ test('Server prüft selbst: Führungskraft darf nicht bestätigen; fremde Adress
   expect(await verifiedOf(OFFEN)).toBe(true);
   expect(await verifiedOf(FREMD)).toBe(false);
 });
+
+test('Konto aus der bisherigen App ohne Eintrag in der Liste: steht trotzdem in der Benutzerliste und wird mitbestätigt', async ({ page, guard }) => {
+  const ALT = { email: 'alt.konto@niederwiesergroup.com', password: 'Test-1234', name: 'Alma Alt' };
+  await createUser({ ...ALT, verified: false }); // kein Eintrag in registeredUsers
+  await login(page, USERS.hr);
+  await page.goto('/hr/benutzer');
+  await expect(row(page, ALT).locator('[data-col="status"]')).toContainText('Aus der bisherigen App', { timeout: 15000 });
+  await expect(row(page, ALT).locator('[data-col="status"]')).toContainText('Adresse nicht bestätigt');
+  await expect(page.getByTestId('verify-all')).toHaveText('Alle 2 Firmen-Adressen bestätigen');
+  // für so ein Konto gibt es nur, was ohne Eintrag geht
+  await row(page, ALT).getByRole('button', { name: /^Aktionen für/ }).click();
+  await expect(page.getByRole('menuitem').filter({ visible: true })).toHaveText(['Passwort-Reset senden', 'Adresse bestätigen']);
+  await page.keyboard.press('Escape');
+  const entriesBefore = (await listDocs('registeredUsers')).length;
+  await page.getByTestId('verify-all').click();
+  await expect(page.getByRole('dialog')).toContainText(ALT.email);
+  await page.getByRole('dialog').getByRole('button', { name: 'Als bestätigt eintragen' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '2 Adressen bestätigt' }).first()).toBeVisible();
+  await expect(row(page, ALT).locator('[data-col="status"]')).toContainText('Adresse bestätigt');
+  expect(await verifiedOf(ALT)).toBe(true);
+  expect(await verifiedOf(OFFEN)).toBe(true);
+  expect(await verifiedOf(FREMD)).toBe(false);
+  expect((await listDocs('registeredUsers')).length).toBe(entriesBefore);
+  expect(guard.errors).toEqual([]);
+});

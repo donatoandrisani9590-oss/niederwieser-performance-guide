@@ -1,7 +1,7 @@
 process.env.TZ = 'Europe/Rome'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { nameConfirmed, shareWithManagerUpdate, trashHead, unshareManagerUpdate, emailUpdate, isEmail, meetingUpdate, newAccessCode, newMemberDoc, scheduleClear, scheduleUpdate, shareUpdate, managerHistory, reassignUpdate } from './memberActions.ts'
+import { hrShareUpdate, parseEmails, nameConfirmed, shareWithManagerUpdate, trashHead, unshareManagerUpdate, emailUpdate, isEmail, meetingUpdate, newAccessCode, newMemberDoc, scheduleClear, scheduleUpdate, shareUpdate, managerHistory, reassignUpdate } from './memberActions.ts'
 
 const NOW = new Date('2026-11-29T10:00:00.000Z')
 
@@ -64,4 +64,19 @@ test('Neu zuordnen: Besitzer wechselt, Verlauf wird angehängt, sonst ändert si
   assert.deepEqual(u2.sharedWith, ['dora@x.com', 'bernd@x.com'])
   assert.deepEqual(managerHistory({ id: 'x' }), [])
   assert.deepEqual(managerHistory({ id: 'x', managerHistory: 'kaputt' }), [])
+})
+
+test('HR teilt ein Profil: nur neue Adressen kommen dazu, Besitzer und alles andere bleibt', () => {
+  const m = { id: 'm1', userId: 'u-sabine', ownerEmail: 's@firma.com', sharedWith: ['h@firma.com'] } as never
+  assert.deepEqual(hrShareUpdate(m, ['S@firma.com', 'h@firma.com', 'M@Firma.com', 'm@firma.com']), { sharedWith: ['h@firma.com', 'm@firma.com'] })
+  assert.equal(hrShareUpdate(m, ['h@firma.com', 's@firma.com']), null)
+  // Eintrag ohne ownerEmail: die Adresse der Führungskraft kommt von außen und wird ebenfalls übersprungen
+  assert.deepEqual(hrShareUpdate({ id: 'm2', userId: 'u-sabine' } as never, ['s@firma.com', 'x@firma.com'], 's@firma.com'), { sharedWith: ['x@firma.com'] })
+  assert.deepEqual(parseEmails(' A@firma.com, b@firma.com;\n a@firma.com  '), ['a@firma.com', 'b@firma.com'])
+})
+
+test('Teilen durch jemand anderen als den Besitzer trägt dessen Adresse nicht als Besitzer ein', () => {
+  const m = { id: 'm1', userId: 'u-sabine' } as never
+  assert.deepEqual(shareWithManagerUpdate(m, 'h@firma.com', 'hr@firma.com', 'u-hr'), { sharedWith: ['h@firma.com'] })
+  assert.deepEqual(shareWithManagerUpdate(m, 'h@firma.com', 's@firma.com', 'u-sabine'), { sharedWith: ['h@firma.com'], ownerEmail: 's@firma.com' })
 })

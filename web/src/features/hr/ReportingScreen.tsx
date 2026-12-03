@@ -3,8 +3,9 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@/features/auth/auth'
 import { useHrData } from '@/data/hr'
-import { reassignMember } from '@/data/members'
-import { managerHistory, type Person } from '@/domain/memberActions'
+import { hrShareMember, hrUnshareMember, reassignMember } from '@/data/members'
+import { hrShareUpdate, managerHistory, parseEmails, type Person } from '@/domain/memberActions'
+import { isCompanyEmail } from '@/domain/roles'
 import type { MemberDoc } from '@/domain/placement'
 import { locale, useTexts } from '@/i18n'
 import { Button } from '@/ui/components/Button'
@@ -13,7 +14,7 @@ import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { useUiStore } from '@/state/uiStore'
 
 // Berichtslinien (nur HR): Mitarbeiter einer anderen Führungskraft zuordnen. Geändert wird nur der Mitarbeiter-Eintrag;
-// jeder Wechsel steht im Verlauf. Unterlagen bleiben, wo sie sind.
+// jeder Wechsel steht im Verlauf. Unterlagen bleiben, wo sie sind. Teilen: weitere Führungskräfte sehen die Person mit.
 const toast = (msg: string, kind: 'success' | 'error' | 'info' = 'success') => useUiStore.getState().showToast(msg, kind)
 
 export function ReportingScreen() {
@@ -28,12 +29,20 @@ export function ReportingScreen() {
   const [reason, setReason] = useState('')
   const [keep, setKeep] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [share, setShare] = useState<string | null>(null)
+  const [mails, setMails] = useState('')
 
   if (!isHr) return <Pane><div role="alert" data-testid="hr-denied"><EmptyState icon="lock" title={<span className="font-semibold text-ink">{t.hr.onlyHr}</span>} action={<Link href="/" className="text-sm font-medium text-nw-blue underline-offset-2 hover:underline">{t.hr.toStart}</Link>} /></div></Pane>
 
   const accounts: Person[] = users.filter((u) => u.disabled !== true).map((u) => ({ uid: String(u.uid || u.id || ''), email: String(u.email || ''), name: String(u.name || u.fullName || u.email || '') })).filter((p) => p.uid).sort((a, b) => a.name.localeCompare(b.name, 'de'))
-  // die bisherige Führungskraft: aus dem Konto, sonst aus der Adresse am Eintrag
-  const ownerOf = (m: MemberDoc): Person => accounts.find((p) => p.uid === String(m.userId || '')) || { uid: String(m.userId || ''), email: String(m.ownerEmail || ''), name: String(m.ownerEmail || '') || t.hr.process.unassigned }
+  // Adresse je Führungskraft-Kennung, wie sie an anderen Einträgen derselben Führungskraft steht (ältere Einträge tragen sie nicht)
+  const mailByUid = new Map<string, string>()
+  for (const m of members) if (m.userId && m.ownerEmail && !mailByUid.has(String(m.userId))) mailByUid.set(String(m.userId), String(m.ownerEmail).toLowerCase())
+  // die bisherige Führungskraft: aus dem Konto, sonst aus der Adresse am Eintrag, sonst aus einem anderen Eintrag derselben Führungskraft
+  const ownerOf = (m: MemberDoc): Person => {
+    const uid = String(m.userId || ''), mail = String(m.ownerEmail || '') || mailByUid.get(uid) || ''
+    return accounts.find((p) => p.uid === uid) || { uid, email: mail, name: mail || t.hr.process.unassigned }
+  }
   const day = (raw: unknown) => { const d = new Date(String(raw || '')); return isNaN(d.getTime()) ? '–' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
   const q = search.trim().toLowerCase()
   const rows = members.map((m) => ({ m, owner: ownerOf(m), history: managerHistory(m) }))
@@ -48,6 +57,22 @@ export function ReportingScreen() {
       await reassignMember(pick, ownerOf(pick), target, { reason, keepAccess: keep }, user)
       toast(h.done(String(pick.name || ''), target.name)); setPick(null)
     } catch { toast(h.failed, 'error') } finally { setBusy(false) }
+  }
+  const shareRow = share ? members.find((m) => m.id === share) || null : null
+  const typed = parseEmails(mails)
+  const badMails = typed.filter((e) => !isCompanyEmail(e) || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))
+  const doShare = async () => {
+    if (!user || !shareRow) return
+    setBusy(true)
+    try {
+      const added = await hrShareMember(shareRow, typed, ownerOf(shareRow).email, user)
+      toast(added.length ? h.shareDone(String(shareRow.name || ''), added.length) : h.shareNone, added.length ? 'success' : 'info'); setMails('')
+    } catch { toast(h.failed, 'error') } finally { setBusy(false) }
+  }
+  const stopShare = async (mail: string) => {
+    if (!user || !shareRow) return
+    setBusy(true)
+    try { await hrUnshareMember(shareRow, mail, user); toast(h.shareStopped(mail)) } catch { toast(h.failed, 'error') } finally { setBusy(false) }
   }
   const select = 'h-10 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink transition-[border-color,box-shadow] duration-150 focus:border-nw-blue focus:shadow-[0_0_0_3px_#f2f3f8] focus:outline-none'
   const pickedHistory = pick ? managerHistory(pick) : []
@@ -82,7 +107,7 @@ export function ReportingScreen() {
                           <td className="px-3 py-3 text-ink" data-col="manager">{owner.name}</td>
                           <td className="px-3 py-3 text-ink-60" data-col="shared">{shared.join(', ')}</td>
                           <td className="px-3 py-3 text-ink-60" data-col="last">{last ? h.lastChange(day(last.at), last.fromName) : ''}</td>
-                          <td className="px-4 py-2.5 text-right"><Button size="sm" icon="users" aria-label={h.reassignFor(String(m.name || ''))} onClick={() => open(m)}>{h.reassign}</Button></td>
+                          <td className="px-4 py-2.5 text-right"><span className="inline-flex flex-wrap justify-end gap-1.5"><Button size="sm" icon="user-plus" data-testid="lines-share" aria-label={h.shareFor(String(m.name || ''))} onClick={() => { setMails(''); setShare(m.id) }}>{h.share}</Button><Button size="sm" icon="users" aria-label={h.reassignFor(String(m.name || ''))} onClick={() => open(m)}>{h.reassign}</Button></span></td>
                         </tr>
                       )
                     })}
@@ -92,6 +117,36 @@ export function ReportingScreen() {
             )}
           </Pane>
         )}
+      {shareRow && (() => {
+        const list = (Array.isArray(shareRow.sharedWith) ? shareRow.sharedWith : []) as string[]
+        const fresh = typed.length > 0 && badMails.length === 0 && !!hrShareUpdate(shareRow, typed, ownerOf(shareRow).email)
+        return (
+          <Modal title={h.shareTitle(String(shareRow.name || ''))} onClose={() => setShare(null)} busy={busy}>
+            <div data-testid="lines-share-dialog">
+              <p className="text-sm text-ink">{h.shareText(ownerOf(shareRow).name)}</p>
+              <label htmlFor="lines-share-mails" className="dlg-label mt-3">{h.shareLabel}</label>
+              <textarea id="lines-share-mails" rows={2} className="dlg-input w-full" value={mails} onChange={(e) => setMails(e.target.value)} aria-describedby="lines-share-hint" />
+              <p id="lines-share-hint" className="mt-1 text-xs text-ink-60">{h.shareHint}</p>
+              {badMails.length > 0 && <p role="status" className="mt-1 text-xs text-warn">{h.shareInvalid(badMails.join(', '))}</p>}
+              {list.length > 0 && (
+                <div className="mt-3">
+                  <div className="dlg-label">{h.shareNow}</div>
+                  <ul className="divide-y divide-line rounded-lg border border-line" data-testid="lines-share-list">
+                    {list.map((mail) => (
+                      <li key={mail} className="flex items-center justify-between gap-2 px-3 py-1.5 text-sm text-ink">
+                        <span className="min-w-0 truncate">{mail}</span>
+                        <Button variant="ghost" size="sm" icon="x" iconOnly aria-label={h.shareStop(mail)} title={h.shareStop(mail)} disabled={busy} onClick={() => stopShare(mail)} />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <p className="mt-3 text-sm text-ink-60">{h.note}</p>
+            </div>
+            <DialogButtons okLabel={h.shareOk} okDisabled={!fresh || busy} onOk={doShare} onCancel={() => setShare(null)} />
+          </Modal>
+        )
+      })()}
       {pick && (
         <Modal title={h.dialogTitle(String(pick.name || ''))} onClose={() => setPick(null)} busy={busy}>
           <p className="text-sm text-ink">{h.dialogText(ownerOf(pick).name)}</p>

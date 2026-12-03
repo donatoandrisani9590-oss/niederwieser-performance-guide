@@ -29,12 +29,20 @@ export async function sendReset(r: UserRow, user: Who) {
 export const canDeleteAccounts = async () => { try { return (await serverGet('/api/konten')).state === 'ready' } catch { return false } }
 /** Löscht das Anmelde-Konto über den Server (prüft dort: nur HR, kein eigenes, kein HR-Konto, kein Konto mit Team). */
 export const deleteUserAccount = (r: UserRow) => serverPost('/api/konten', { uid: r.uid, entryId: String(r.u.id || r.uid) })
-/** Stand „Adresse bestätigt“ je Konto (über den Server; null, wenn er nicht bereit ist). */
-export async function loadVerified(): Promise<Record<string, boolean> | null> {
-  try { const r = await serverGet('/api/konten/bestaetigen'); return r.state === 'ready' ? Object.fromEntries((r.accounts as { uid: string; verified: boolean }[]).map((a) => [a.uid, a.verified])) : null } catch { return null }
+/** Alle Anmelde-Konten mit Adresse und Stand „Adresse bestätigt“ (über den Server; null, wenn er nicht bereit ist). */
+export type AccountState = { uid: string; email: string; verified: boolean }
+export async function loadAccounts(): Promise<AccountState[] | null> {
+  try { const r = await serverGet('/api/konten/bestaetigen'); return r.state === 'ready' ? (r.accounts as { uid: string; email?: string; verified: boolean }[]).map((a) => ({ uid: a.uid, email: String(a.email || ''), verified: a.verified === true })) : null } catch { return null }
 }
-/** HR trägt die Adressen als bestätigt ein (der Server prüft: nur HR, nur Firmen-Adressen). */
-export const confirmEmails = (uids: string[]): Promise<{ confirmed: string[]; skipped: { uid: string; code: string }[] }> => serverPost('/api/konten/bestaetigen', { uids }) as unknown as Promise<{ confirmed: string[]; skipped: { uid: string; code: string }[] }>
+/** HR trägt die Adressen als bestätigt ein (der Server prüft: nur HR, nur Firmen-Adressen). In Päckchen, damit auch viele Konten sicher durchlaufen. */
+export async function confirmEmails(uids: string[]): Promise<{ confirmed: string[]; skipped: { uid: string; code: string }[] }> {
+  const out = { confirmed: [] as string[], skipped: [] as { uid: string; code: string }[] }
+  for (let i = 0; i < uids.length; i += 20) {
+    const r = await serverPost('/api/konten/bestaetigen', { uids: uids.slice(i, i + 20) }) as unknown as { confirmed?: string[]; skipped?: { uid: string; code: string }[] }
+    out.confirmed.push(...(r.confirmed || [])); out.skipped.push(...(r.skipped || []))
+  }
+  return out
+}
 export const logExport = (r: UserRow, user: Who, members: number, appraisals: number) => audit(user, 'user_exported', r, { members, appraisals })
 
 /** Nach der Anmeldung: Hat das Konto noch keinen Eintrag, wird er nachgetragen (wie bisher). Fehler stören die Anmeldung nicht. */

@@ -56,13 +56,29 @@ export function shareUpdate(member: MemberDoc, doc: AppraisalDoc, share: boolean
   return { sharedWithEmployee: true, sharedWithEmployeeAt: iso, sharedWithEmployeeBy: by, sharedEmployeeEmail: String(member.email).toLowerCase(), sharedSnapshot: JSON.parse(JSON.stringify(rest)) }
 }
 
-/** Mit einer zweiten Führungskraft teilen: Adresse an sharedWith anhängen; fehlt ownerEmail noch, jetzt setzen. Null, wenn schon geteilt. */
-export function shareWithManagerUpdate(member: MemberDoc, email: string, ownerEmail: string | null | undefined): Record<string, unknown> | null {
+/** Mit einer zweiten Führungskraft teilen: Adresse an sharedWith anhängen; fehlt ownerEmail noch, setzt der Besitzer sie jetzt. Null, wenn schon geteilt. */
+export function shareWithManagerUpdate(member: MemberDoc, email: string, ownerEmail: string | null | undefined, actorUid?: string): Record<string, unknown> | null {
   const list = (Array.isArray(member.sharedWith) ? member.sharedWith : []) as string[]
   if (list.map((e) => String(e).toLowerCase()).includes(email.toLowerCase())) return null
   const update: Record<string, unknown> = { sharedWith: [...list, email.toLowerCase()] }
-  if (!member.ownerEmail && ownerEmail) update.ownerEmail = ownerEmail
+  // die eigene Adresse nur am eigenen Mitarbeiter nachtragen (HR oder eine geteilte Führungskraft ist nicht der Besitzer)
+  if (!member.ownerEmail && ownerEmail && (actorUid === undefined || String(member.userId || '') === actorUid)) update.ownerEmail = ownerEmail
   return update
+}
+
+/** Adressen aus einer Eingabe lesen (Komma, Strichpunkt, Leerzeichen oder Zeilen), klein geschrieben, ohne Doppelte. */
+export const parseEmails = (raw: string): string[] => [...new Set(raw.split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean))]
+/**
+ * HR teilt einen Mitarbeiter mit weiteren Führungskräften: Adressen an sharedWith anhängen. Besitzer (userId, ownerEmail)
+ * und Unterlagen bleiben unberührt. Die Adresse des Besitzers und schon eingetragene Adressen werden übersprungen.
+ * Null, wenn nichts dazukommt.
+ */
+export function hrShareUpdate(member: MemberDoc, emails: string[], ownerEmail = ''): { sharedWith: string[] } | null {
+  const low = (v: unknown) => String(v || '').trim().toLowerCase()
+  const list = (Array.isArray(member.sharedWith) ? member.sharedWith : []) as string[]
+  const have = new Set([...list.map(low), low(member.ownerEmail), low(ownerEmail)].filter(Boolean))
+  const add = [...new Set(emails.map(low))].filter((e) => e && !have.has(e))
+  return add.length ? { sharedWith: [...list, ...add] } : null
 }
 
 /** Eine Adresse aus sharedWith nehmen (Teilen beenden, oder die geteilte Person aus der eigenen Ansicht entfernen). */

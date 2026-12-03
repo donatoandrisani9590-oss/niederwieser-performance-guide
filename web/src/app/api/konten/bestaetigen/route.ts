@@ -1,5 +1,5 @@
 // Server-Teil: E-Mail-Adressen durch HR als bestätigt eintragen (Entscheidung des Auftraggebers vom 02.12.2026).
-// GET: Stand je Konto. POST { uids: [...] }: trägt „bestätigt“ ein. Rechte werden HIER geprüft: nur HR, nur
+// GET: Stand je Konto (mit Adresse, damit HR auch Konten ohne Eintrag in registeredUsers sieht). POST { uids: [...] }: trägt „bestätigt“ ein. Rechte werden HIER geprüft: nur HR, nur
 // Firmen-Adressen. Am Konto ändert sich sonst nichts; Unterlagen werden nicht berührt.
 import { confirmVerdict } from '@/server/accountRules'
 import { accountOf, addEntry, callerOf, listAccounts, markEmailVerified, state } from '@/server/google'
@@ -13,7 +13,7 @@ export async function GET(request: Request) {
   if (!caller) return json(401, { code: 'nw/not-signed-in' })
   if (!isHrAdmin(caller.email)) return json(403, { code: 'nw/only-hr' })
   if (state() !== 'ready') return json(200, { state: state(), accounts: [] })
-  try { return json(200, { state: 'ready', accounts: (await listAccounts()).map((a) => ({ uid: a.uid, verified: a.verified })) }) }
+  try { return json(200, { state: 'ready', accounts: (await listAccounts()).map((a) => ({ uid: a.uid, email: a.email, verified: a.verified })) }) }
   catch (err) { console.error('Konten lesen fehlgeschlagen:', err); return json(502, { code: 'nw/failed' }) }
 }
 

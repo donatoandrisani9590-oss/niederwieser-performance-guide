@@ -368,3 +368,22 @@ In „Mein Bereich“ steht der Abschnitt „Mein Konto“.
 - **KI-Chat:** Der Assistent antwortet in der Sprache, in der die Frage gestellt ist, unabhängig von der Sprache der
   Oberfläche (`systemPrompt` in `web/src/server/ki.ts`). Schreibhilfe und Gesprächsleitfaden bleiben bei der Sprache
   der App.
+
+## HR teilt Profile und bestätigt alle Konten (03.12.2026, Auftrag des Auftraggebers: Belastungstest)
+
+Anlass: Sabine Niederwieser, Hannes Niederwieser und Matthias Schweizer sollen acht Profile samt früherer Jahre sehen.
+Dabei fielen zwei Lücken auf.
+
+- **Berichtslinien, neuer Knopf „Teilen“ (nur HR):** HR trägt weitere Führungskräfte in die Teilen-Liste eines
+  Mitarbeiters ein (mehrere Adressen auf einmal) oder nimmt eine wieder heraus. Geschrieben wird nur
+  `teamMembers.sharedWith` (vorhandenes Feld, es wird nur angehängt oder eine Adresse entfernt). Besitzer (`userId`,
+  `ownerEmail`) und alle Unterlagen bleiben unberührt. Protokoll: `member_shared_by_hr`, `member_unshared_by_hr` in
+  `auditLog` (neue Werte im vorhandenen Feld `action`). Wer schreibt: HR.
+- **Benutzerliste zeigt alle Konten:** Bisher standen dort nur Konten mit Eintrag in `registeredUsers` (im Echtbestand
+  4 von 143). Jetzt kommen die übrigen Anmelde-Konten vom Server dazu (nur für HR, gekennzeichnet „Aus der bisherigen
+  App“). Für sie gibt es „Passwort-Reset senden“ und „Adresse bestätigen“; „Alle Firmen-Adressen bestätigen“ zählt sie
+  mit und arbeitet in Päckchen zu 20. Es entsteht kein neuer Eintrag und kein neues Feld. Die Antwort von
+  `GET /api/konten/bestaetigen` (eigene Route der neuen App) nennt zusätzlich die Adresse je Konto.
+- **Korrektur:** Teilt jemand, der nicht Besitzer ist, wird seine Adresse nicht mehr als `ownerEmail` nachgetragen.
+- **Anzeige:** Fehlt `ownerEmail` an einem Eintrag, zeigt die Berichtslinie die Adresse, die an anderen Einträgen
+  derselben Führungskraft steht, statt „Ohne Zuordnung“. Gespeichert wird dabei nichts.

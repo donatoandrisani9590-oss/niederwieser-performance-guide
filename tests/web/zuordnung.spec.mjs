@@ -115,3 +115,55 @@ test('Zweiter Wechsel hängt an, der erste Eintrag bleibt; ohne HR-Rechte gesper
   await page.goto('/hr/zuordnung');
   await expect(page.getByTestId('hr-denied')).toBeVisible();
 });
+
+test('HR teilt ein Profil mit weiteren Führungskräften: nur die Teilen-Liste wächst, Besitzer und Unterlagen bleiben, die Führungskraft sieht alles am selben Platz', async ({ page, guard }) => {
+  await openTeam(page, USERS.managerA);
+  const emilBefore = await cells(page, 'tm-emil');
+  await logout(page);
+  const docsBefore = await appraisals();
+  const before = await readDoc('teamMembers/tm-emil');
+
+  await openLines(page);
+  await line(page, 'tm-emil').getByRole('button', { name: 'Emil Probe mit weiteren Führungskräften teilen' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Emil Probe teilen' });
+  await expect(dialog).toContainText('Zuständig bleibt Anna Testleiterin.');
+  const ok = dialog.getByRole('button', { name: 'Teilen', exact: true });
+  await expect(ok).toBeDisabled();
+  // fremde Adresse: Hinweis, kein Teilen; die Adresse der zuständigen Führungskraft allein ändert nichts
+  await dialog.getByLabel('E-Mail-Adressen der Führungskräfte').fill('jemand@example.org');
+  await expect(dialog).toContainText('Keine gültige Firmen-Adresse: jemand@example.org');
+  await expect(ok).toBeDisabled();
+  await dialog.getByLabel('E-Mail-Adressen der Führungskräfte').fill(USERS.managerA.email);
+  await expect(ok).toBeDisabled();
+  await axe(page);
+  await dialog.getByLabel('E-Mail-Adressen der Führungskräfte').fill(`${USERS.managerB.email.toUpperCase()}, ${USERS.managerA.email}; dritte.leitung@niederwiesergroup.com`);
+  await ok.click();
+  await expect(page.getByRole('status').filter({ hasText: 'Emil Probe ist jetzt mit 2 weiteren Führungskräften geteilt' }).first()).toBeVisible();
+  await expect(dialog.getByTestId('lines-share-list').locator('li')).toHaveText([USERS.managerB.email, 'dritte.leitung@niederwiesergroup.com']);
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(line(page, 'tm-emil').locator('[data-col="shared"]')).toHaveText(`${USERS.managerB.email}, dritte.leitung@niederwiesergroup.com`);
+  await expect(line(page, 'tm-emil').locator('[data-col="manager"]')).toHaveText('Anna Testleiterin');
+
+  // nur sharedWith hat sich geändert
+  const after = await readDoc('teamMembers/tm-emil');
+  expect(after.sharedWith).toEqual([USERS.managerB.email, 'dritte.leitung@niederwiesergroup.com']);
+  expect({ ...after, sharedWith: undefined }).toEqual({ ...before, sharedWith: undefined });
+  expect(await appraisals()).toBe(docsBefore);
+  const log = (await listDocs('auditLog')).filter((d) => d.fields.action?.stringValue === 'member_shared_by_hr');
+  expect(log).toHaveLength(1);
+  await logout(page);
+
+  // Bernd sieht Emil jetzt mit denselben Ständen wie Anna
+  await openTeam(page, USERS.managerB);
+  expect(await cells(page, 'tm-emil')).toEqual(emilBefore);
+  await logout(page);
+
+  // Teilen beenden: die Adresse verschwindet aus der Liste, sonst nichts
+  await openLines(page);
+  await line(page, 'tm-emil').getByRole('button', { name: 'Emil Probe mit weiteren Führungskräften teilen' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Teilen mit dritte.leitung@niederwiesergroup.com beenden' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Nicht mehr geteilt mit dritte.leitung@niederwiesergroup.com' }).first()).toBeVisible();
+  expect((await readDoc('teamMembers/tm-emil')).sharedWith).toEqual([USERS.managerB.email]);
+  expect(await appraisals()).toBe(docsBefore);
+  expect(guard.errors).toEqual([]);
+});

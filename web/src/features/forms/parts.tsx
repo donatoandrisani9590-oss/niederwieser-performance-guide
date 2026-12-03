@@ -1,7 +1,7 @@
 'use client'
 import { smartTips } from '@/domain/smart'
 import { locale } from '@/i18n'
-import { createContext, useContext, useEffect, useId, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useId, useState, useSyncExternalStore, type ReactNode, useLayoutEffect, useRef } from 'react'
 import { create } from 'zustand'
 import { Segmented } from '@/ui/components/Tabs'
 import { useRouter } from 'next/navigation'
@@ -212,6 +212,15 @@ export function Field({ label, optional, value, onChange, type = 'text', placeho
   const id = useId()
   const t = useTexts().form.flow
   const phone = usePhone()
+  // Mehrzeilige Felder wachsen mit dem Text (kein Rollbalken im Feld, kein Ziehen am Rand): Die Höhe folgt dem Inhalt,
+  // die vorgegebene Zeilenzahl bleibt die Mindesthöhe. Reine Darstellung; der Wert bleibt, wie er ist.
+  const grow = useRef<HTMLTextAreaElement>(null)
+  useLayoutEffect(() => {
+    const el = grow.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight + (el.offsetHeight - el.clientHeight)}px`
+  })
   const [opened, setOpened] = useState(false)
   const ro = useReadOnly()
   if (ro && foldable && !String(value ?? '').trim()) return null
@@ -228,7 +237,7 @@ export function Field({ label, optional, value, onChange, type = 'text', placeho
     <div className={rows ? `group relative ${className ?? ''}` : className}>
       <label htmlFor={id} className={rows ? 'dlg-label pr-7' : 'dlg-label'}>{label}{optional && <span className="ml-1 font-normal text-ink-60">{optional}</span>}</label>
       {rows
-        ? <><textarea id={id} rows={rows} autoFocus={foldable && opened} value={value} placeholder={placeholder} readOnly={ro} onChange={(e) => onChange(e.target.value)} className="dlg-input w-full" />{!ro && <KiWrite value={String(value ?? '')} onApply={onChange} />}</>
+        ? <><textarea ref={grow} id={id} rows={rows} autoFocus={foldable && opened} value={value} placeholder={placeholder} readOnly={ro} onChange={(e) => onChange(e.target.value)} className="dlg-input w-full resize-none overflow-hidden" />{!ro && <KiWrite value={String(value ?? '')} onApply={onChange} />}</>
         : <input id={id} type={type} inputMode={inputMode} min={min} max={max} value={value} placeholder={placeholder} readOnly={ro} onChange={(e) => onChange(e.target.value)} className="dlg-input w-full" />}
     </div>
   )

@@ -241,7 +241,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
               pickerLabel={r.rating(names[i])} self={self} last={last} lastLabel={t.form.lastYear.marker} />
             {self > 0 && selfNote && (
               <p className="mt-2 inline-flex flex-wrap items-center gap-2 text-sm text-ink-60" data-testid="self-rating">
-                <Chip tone="brand">{r.self.label}: {self}</Chip>{selfNote && <span className="min-w-0">„{selfNote}“</span>}
+                <span className="font-medium text-ink">{r.self.label}:</span><span className="min-w-0">„{selfNote}“</span>
               </p>
             )}
             {self > 0 && Math.abs(c.rating - self) >= 2 && <p className="mt-1 text-xs text-warn" data-testid="deviation">{f.deviation(Math.abs(c.rating - self))}</p>}

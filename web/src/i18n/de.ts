@@ -547,6 +547,7 @@ export const de = {
     emptyTitle: 'Noch keine Beurteilung mit Ergebnis', emptyHint: 'Sobald eine Beurteilung gespeichert ist, erscheint sie hier.', toTeam: 'Zum Team',
   },
   ki: {
+    chat: { placeholder: 'Nachricht schreiben …', you: 'Du', history: 'Bisheriger Verlauf', log: 'Verlauf', hide: 'Ausblenden', show: 'KI-Assistent einblenden', fresh: 'Neues Gespräch', move: 'Fenster verschieben (Pfeiltasten)' },
     title: 'KI-Assistent', lead: 'Fragen zum Verfahren. Es wird nichts gespeichert.', leadForm: 'Fragen zum Verfahren oder zu diesem Bogen. Es wird nichts gespeichert.', tabs: { label: 'Bereich', ask: 'Fragen', coach: 'Gesprächsleitfaden' },
     note: 'KI-Vorschlag, bitte prüfen. Die Bewertung triffst du.',
     privacy: 'Namen werden vor dem Senden durch Platzhalter ersetzt. Gehaltsdaten gehen nie mit. Schreib nichts zu Gesundheit oder Privatleben hinein.',

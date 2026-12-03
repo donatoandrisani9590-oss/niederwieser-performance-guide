@@ -166,3 +166,89 @@ test('Seitenleiste: derselbe Assistent von jeder Seite, dort ohne Bogen und ohne
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
 });
+
+test('Chat-Fenster: sperrt die Seite nicht, lässt sich verschieben, aus- und einblenden; der Verlauf bleibt und geht bei Nachfragen mit', async ({ page, request }) => {
+  await kiOn(page);
+  await openReview(page);
+  const before = await snapshot();
+  await page.getByTestId('ki-open').click();
+  const win = page.getByTestId('ki-window');
+  await expect(win).toBeVisible();
+  // kein Schleier, die Seite bleibt bedienbar: Der Bogen lässt sich bei offenem Fenster weiter ausfüllen
+  await expect(win).not.toHaveAttribute('aria-modal', 'true');
+  await strengths(page).fill('Geschrieben, während das Fenster offen ist.');
+  await expect(strengths(page)).toHaveValue('Geschrieben, während das Fenster offen ist.');
+  // erste Frage mit Enter, Antwort als Sprechblase
+  await win.getByLabel('Deine Frage').fill('Was bedeutet Baseline?');
+  await page.keyboard.press('Enter');
+  await expect(win.getByTestId('ki-chat-me')).toHaveText('Was bedeutet Baseline?');
+  await expect(win.getByTestId('ki-copilot-answer')).toBeVisible();
+  // verschieben an der Kopfzeile: Das Fenster folgt dem Zeiger und bleibt ganz im sichtbaren Bereich
+  const start = await win.boundingBox();
+  const grip = await win.getByTestId('ki-drag').boundingBox();
+  await page.mouse.move(grip.x + 60, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(300, 200, { steps: 8 });
+  await page.mouse.up();
+  const moved = await win.boundingBox();
+  expect(Math.abs(moved.x - start.x)).toBeGreaterThan(200);
+  expect(moved.x).toBeLessThan(300);
+  await page.mouse.move(grip.x + 60 - (start.x - moved.x), moved.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(-500, -500, { steps: 5 });
+  await page.mouse.up();
+  const edge = await win.boundingBox();
+  expect(edge.x).toBeGreaterThanOrEqual(0);
+  expect(edge.y).toBeGreaterThanOrEqual(0);
+  // mit Pfeiltasten verschieben
+  await win.getByTestId('ki-move').focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowDown');
+  const keyed = await win.boundingBox();
+  expect(keyed.x).toBe(edge.x + 16);
+  expect(keyed.y).toBe(edge.y + 16);
+  // ausblenden: Fenster weg, kleiner Knopf zum Einblenden; Verlauf und Platz bleiben
+  await win.getByRole('button', { name: 'Ausblenden' }).click();
+  await expect(win).toBeHidden();
+  await page.getByRole('button', { name: 'KI-Assistent einblenden' }).click();
+  await expect(win).toBeVisible();
+  await expect(win.getByTestId('ki-chat-me')).toHaveText('Was bedeutet Baseline?');
+  expect(await win.boundingBox()).toEqual(keyed);
+  // Nachfrage: der bisherige Verlauf geht als Kontext mit, weiterhin ohne Namen
+  await win.getByLabel('Deine Frage').fill('Und wie bei Clara Beispiel?');
+  await win.getByTestId('ki-chat-send').click();
+  await expect(win.getByTestId('ki-chat-me')).toHaveCount(2);
+  await expect(win.getByTestId('ki-chat-answer')).toHaveCount(1);
+  await expect(win.getByTestId('ki-copilot-answer')).toHaveCount(1);
+  const sent = JSON.stringify((await (await request.get(MOCK + '/last')).json()).last.messages);
+  expect(sent).toContain('Bisheriger Verlauf');
+  expect(sent).toContain('Was bedeutet Baseline?');
+  expect(sent).not.toContain('Clara');
+  // neues Gespräch leert den Verlauf; danach gibt es ausgeblendet keinen Knopf mehr
+  await win.getByRole('button', { name: 'Neues Gespräch' }).click();
+  await expect(win.getByTestId('ki-chat-me')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(win).toBeHidden();
+  await expect(page.getByTestId('ki-show')).toHaveCount(0);
+  // der Knopf im Bogen blendet wieder ein und beim zweiten Klick aus
+  await page.getByTestId('ki-open').click();
+  await expect(win).toBeVisible();
+  await page.getByTestId('ki-open').click();
+  await expect(win).toBeHidden();
+  expect(await snapshot()).toBe(before);
+});
+
+test('Chat-Fenster am Handy: Blatt am unteren Rand über die ganze Breite, ausblendbar', async ({ page }) => {
+  await kiOn(page);
+  await openReview(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByTestId('ki-open').click();
+  const win = page.getByTestId('ki-window');
+  await expect(win).toBeVisible();
+  const box = await win.boundingBox();
+  expect(box.x).toBe(0);
+  expect(box.width).toBe(390);
+  expect(Math.round(box.y + box.height)).toBe(844);
+  await win.getByRole('button', { name: 'Ausblenden' }).click();
+  await expect(win).toBeHidden();
+});

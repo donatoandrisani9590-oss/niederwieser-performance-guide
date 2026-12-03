@@ -548,6 +548,7 @@ export const en: Texts = {
     emptyTitle: 'No review with a result yet', emptyHint: 'As soon as a review is saved, it appears here.', toTeam: 'Go to team',
   },
   ki: {
+    chat: { placeholder: 'Write a message …', you: 'You', history: 'Conversation so far', log: 'Conversation', hide: 'Hide', show: 'Show AI assistant', fresh: 'New conversation', move: 'Move window (arrow keys)' },
     title: 'AI assistant', lead: 'Questions about the process. Nothing is saved.', leadForm: 'Questions about the process or this form. Nothing is saved.', tabs: { label: 'Section', ask: 'Questions', coach: 'Conversation guide' },
     note: 'AI suggestion, please check. The rating is your decision.',
     privacy: 'Names are replaced by placeholders before sending. Salary data is never sent. Do not write anything about health or private life.',

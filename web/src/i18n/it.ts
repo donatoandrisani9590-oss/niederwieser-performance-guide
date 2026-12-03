@@ -548,6 +548,7 @@ export const it: Texts = {
     emptyTitle: 'Ancora nessuna valutazione con risultato', emptyHint: 'Non appena una valutazione è salvata, compare qui.', toTeam: 'Vai al team',
   },
   ki: {
+    chat: { placeholder: 'Scrivi un messaggio …', you: 'Tu', history: 'Conversazione finora', log: 'Conversazione', hide: 'Nascondi', show: 'Mostra assistente IA', fresh: 'Nuova conversazione', move: 'Sposta finestra (tasti freccia)' },
     title: 'Assistente IA', lead: 'Domande sulla procedura. Non viene salvato nulla.', leadForm: 'Domande sulla procedura o su questa scheda. Non viene salvato nulla.', tabs: { label: 'Sezione', ask: 'Domande', coach: 'Traccia del colloquio' },
     note: 'Proposta dell’IA, da verificare. La valutazione la decidi tu.',
     privacy: 'Prima dell’invio i nomi vengono sostituiti da segnaposto. I dati retributivi non vengono mai inviati. Non scrivere nulla su salute o vita privata.',

@@ -228,7 +228,7 @@ export function FormBar({ dirty, saving, onDraft, onComplete, onClose }: { dirty
   const t = useTexts().form
   return (
     <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t border-line bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur md:-mx-8 md:px-8" data-testid="form-bar">
-      <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-end gap-2">
+      <div className="flex w-full flex-wrap items-center justify-end gap-2">
         {dirty && <span className="mr-auto text-sm text-ink-60" data-testid="form-dirty">{t.unsaved}</span>}
         <Button variant="ghost" onClick={onClose} disabled={saving}>{t.close}</Button>
         <Button className="max-sm:flex-1" onClick={onDraft} loading={saving} disabled={saving}>{t.saveDraft}</Button>

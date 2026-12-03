@@ -25,7 +25,7 @@ test('Führungskraft: Stand je Mitarbeiter im laufenden Jahr, Vorjahr am richtig
   await expect(row(page, 'tm-clara').locator('[data-col="review"]')).toContainText('3,9');
   expect(await cells(page, 'tm-clara')).toEqual(['Eingereicht Lesen', 'Abgeschlossen Öffnen GPS 3,9', 'Geführt', 'Offen Beginnen', `Ziele für ${NEXT_YEAR} vereinbaren`]);
   expect(await cells(page, 'tm-david')).toEqual(['Entwurf', 'Entwurf Weiter bearbeiten', 'Offen', 'Offen Beginnen', 'Beurteilung abschließen']);
-  expect(await cells(page, 'tm-emil')).toEqual(['Offen', 'Offen Beginnen', 'Offen', 'Vereinbart Öffnen', 'Selbstreflexion anfordern Beurteilung schon beginnen Du musst nicht auf die Selbstreflexion warten.']);
+  expect(await cells(page, 'tm-emil')).toEqual(['Offen', 'Offen Beginnen', 'Offen', 'Vereinbart Öffnen', 'Selbstreflexion anfordern Beurteilung schon beginnen']);
   // geteilte Mitarbeiterin: sichtbar und gekennzeichnet, mit der Beurteilung der anderen Führungskraft
   await expect(row(page, 'tm-frieda').locator('th')).toContainText('Geteilt');
   expect(await cells(page, 'tm-frieda')).toEqual(['Offen', 'Abgeschlossen Öffnen GPS 3,8', 'Offen', 'Offen Beginnen', 'Gespräch führen']);
@@ -39,7 +39,7 @@ test('Führungskraft: Stand je Mitarbeiter im laufenden Jahr, Vorjahr am richtig
   await expect(page.getByTestId('team-table').locator('thead th').nth(4)).toHaveText(`Zielvereinbarung ${YEAR}`);
   expect(await cells(page, 'tm-david')).toEqual(['Offen', 'Abgeschlossen Öffnen GPS 3,4', 'Offen', 'Vereinbart Öffnen', 'Gespräch führen']);
   expect(await cells(page, 'tm-clara')).toEqual(['Offen', 'Abgeschlossen Öffnen GPS 3,2', 'Offen', 'Offen Beginnen', 'Gespräch führen']);
-  expect(await cells(page, 'tm-emil')).toEqual(['Offen', 'Offen Beginnen', 'Offen', 'Vereinbart Öffnen', 'Selbstreflexion anfordern Beurteilung schon beginnen Du musst nicht auf die Selbstreflexion warten.']);
+  expect(await cells(page, 'tm-emil')).toEqual(['Offen', 'Offen Beginnen', 'Offen', 'Vereinbart Öffnen', 'Selbstreflexion anfordern Beurteilung schon beginnen']);
   await expect(page.getByTestId('team-progress')).toHaveText('33 %');
 
   // Nur lesen: Die neue App hat an keiner Unterlage etwas verändert

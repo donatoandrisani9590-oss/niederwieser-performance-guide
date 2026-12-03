@@ -177,7 +177,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <aside className="no-print sticky top-0 hidden h-screen w-[264px] shrink-0 p-3 pr-0 lg:block">{side}</aside>
 
       <main id="nw-main" tabIndex={-1} className="min-w-0 flex-1 px-4 pb-[calc(4rem+env(safe-area-inset-bottom))] pt-5 focus:outline-none md:px-8 lg:pt-7">
-        <div className="mx-auto w-full max-w-5xl animate-fade-in">
+        <div className="w-full animate-fade-in">
           {trail.length > 1 && (
             <nav aria-label={t.nav.here} data-testid="crumbs" className="no-print mb-3">
               <ol className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-sm text-ink-60">

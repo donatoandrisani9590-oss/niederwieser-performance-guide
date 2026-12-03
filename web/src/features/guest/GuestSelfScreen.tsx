@@ -42,7 +42,7 @@ export function GuestSelfScreen() {
         <span className="ml-auto flex items-center gap-2">{formShown && <TourReplay pathname="/s" compact />}<LangSwitch /></span>
       </header>
       <main id="nw-main" className="px-4 pb-16 pt-5 md:px-8 lg:pt-7">
-        <div className="mx-auto w-full max-w-5xl">
+        <div className="w-full">
           {!mine ? <div aria-busy="true" className="space-y-3"><Skeleton className="h-10 w-1/2" /><Skeleton className="h-40 w-full" /><Skeleton className="h-64 w-full" /></div>
             : mine.bad || !mine.loaded ? <Pane><div role="alert" data-testid="bad-link"><EmptyState icon="alert-triangle" title={<span className="font-semibold text-ink">{t.selfForm.badLinkTitle}</span>} hint={t.selfForm.badLinkText} /></div></Pane>
             : !mine.loaded.ctx.existing && started !== mine.stamp ? (

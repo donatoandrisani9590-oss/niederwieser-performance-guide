@@ -55,9 +55,9 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
       <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
         <span className="font-semibold text-ink">{m.name || '–'}</span>
         {m.shared && <Tag tone="brand" title={[t.sharedHint, m.ownerEmail ? t.sharedOwner(String(m.ownerEmail)) : ''].filter(Boolean).join(' ')}>{t.shared}</Tag>}
-        {!m.shared && sharedList.length > 0 && <SharedWith m={m} />}
       </span>
       {m.position && <span className="block text-xs font-normal text-ink-60">{m.position}</span>}
+      {!m.shared && sharedList.length > 0 && <SharedWith m={m} />}
     </>
   )
   // Beurteilung: öffnet die digitale Fassung oder beginnt eine neue (ein PDF wird nicht im Bogen geöffnet)
@@ -85,10 +85,9 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
     ? <Link href={nextHref} data-testid="next-step" className={stepBtn}>{next}<Icon name="arrow-right" size={14} /></Link>
     : early
       ? (
-        <span className="grid justify-items-start gap-1.5">
+        <span className="grid justify-items-start gap-0.5">
           <span className="text-ink">{next}</span>
-          <Link href={reviewHref} data-testid="next-early" className={stepBtn}>{s.reviewDigital ? t.early.resume : t.early.start}<Icon name="arrow-right" size={14} /></Link>
-          <span className="text-xs text-ink-60">{t.early.hint}</span>
+          <Link href={reviewHref} data-testid="next-early" title={t.early.hint} className="inline-flex items-center gap-1 text-xs font-medium text-nw-blue underline-offset-2 hover:underline">{s.reviewDigital ? t.early.resume : t.early.start}<Icon name="arrow-right" size={12} /></Link>
         </span>
       )
       : <span className={step === 'done' ? 'text-ok' : 'text-ink'}>{next}</span>
@@ -155,7 +154,7 @@ export function TeamScreen() {
               <caption className="sr-only">{t.caption(year)}</caption>
               <thead>
                 <tr className="border-b border-line text-left text-xs text-ink-60">
-                  <th scope="col" className="px-4 py-2.5 font-medium">{t.cols.name}</th>
+                  <th scope="col" className="w-[22%] px-4 py-2.5 font-medium">{t.cols.name}</th>
                   <th scope="col" className="px-3 py-2.5 font-medium">{t.cols.self}</th>
                   <th scope="col" className="px-3 py-2.5 font-medium">{t.cols.review}</th>
                   <th scope="col" className="px-3 py-2.5 font-medium">{t.cols.meeting}</th>

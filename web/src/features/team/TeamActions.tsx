@@ -347,8 +347,8 @@ export function SharedWith({ m }: { m: TeamMember }) {
   return (
     <>
       <button type="button" data-testid="shared-with" title={t.team.sharedWithList(list.join(', '))} aria-label={a.sharedOpen(String(m.name || ''), list.length)} onClick={() => setOpen(true)}
-        className="inline-flex max-w-full items-center gap-1 rounded-full border border-line bg-white px-2 py-0.5 text-xs font-medium text-ink-60 transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">
-        <Icon name="users" size={12} /><span className="truncate">{t.team.sharedWithNames(names, list.length - Math.min(list.length, 3))}</span>
+        className="mt-0.5 flex max-w-full items-start gap-1 text-left text-xs font-normal text-ink-60 underline-offset-2 transition-colors duration-150 hover:text-nw-blue hover:underline">
+        <Icon name="users" size={12} className="mt-0.5 shrink-0" /><span>{t.team.sharedWithNames(names, list.length - Math.min(list.length, 3))}</span>
       </button>
       {open && (
         <Modal title={a.sharedTitle(String(m.name || ''))} onClose={() => setOpen(false)} busy={busy}>

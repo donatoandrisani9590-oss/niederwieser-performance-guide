@@ -41,6 +41,8 @@ test('Beurteilung und Zielvereinbarung: PDF-Knopf im Kopf, zeigt den gespeichert
   await expect(reader.getByTestId('paper-sign')).toContainText('Unterschriften');
   await expect(reader.getByTestId('paper-sign')).toContainText('Führungskraft');
   await expect(reader.getByTestId('reader-print')).toBeHidden();
+  // Meldungen (z. B. „gespeichert“) und der KI-Knopf stehen nicht in der gedruckten Unterlage
+  expect(await page.evaluate(() => [...document.querySelectorAll('[data-sonner-toaster], [data-testid="ki-launch"], [data-testid="ki-window"]')].every((e) => getComputedStyle(e).display === 'none'))).toBe(true);
   await expect(page.getByTestId('crumbs')).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.emulateMedia({ media: 'screen' });

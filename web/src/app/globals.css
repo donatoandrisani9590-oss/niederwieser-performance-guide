@@ -22,7 +22,8 @@ html { color-scheme: light only; }
 
 /* Druck: nur der Inhalt, ohne Menü, Kopfzeile und Knöpfe */
 @media print {
-  .no-print, [data-testid='form-bar'], [data-testid='skip-link'] { display: none !important; }
+  /* Schwebendes (Meldungen, KI-Knopf und KI-Fenster) gehört nicht in die gedruckte Unterlage */
+  .no-print, [data-testid='form-bar'], [data-testid='skip-link'], [data-sonner-toaster], [data-testid='ki-launch'], [data-testid='ki-window'] { display: none !important; }
   body { background: #fff !important; }
   main { padding: 0 !important; }
   /* Unterlage auf A4 mit Seitenzahl; Farben (Ergebnis-Feld, Linien) bleiben im PDF erhalten */

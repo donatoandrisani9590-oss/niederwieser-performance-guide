@@ -107,6 +107,7 @@ export function Toggle({
 
 // Suchfeld mit Lupe — Listen filtern, Personen finden
 export function SearchField({
+  id,
   value,
   onChange,
   placeholder,
@@ -115,6 +116,8 @@ export function SearchField({
   autoFocus,
   size = 'md',
 }: {
+  // freiwillig: damit ein Knopf den Fokus gezielt ins Suchfeld setzen kann (U05)
+  id?: string
   value: string
   onChange: (v: string) => void
   placeholder?: string
@@ -127,6 +130,7 @@ export function SearchField({
     <span className={`relative inline-flex items-center ${className ?? ''}`}>
       <Icon name="search" size={14} className="pointer-events-none absolute left-2.5 text-ink-60" />
       <input
+        id={id}
         type="search"
         value={value}
         autoFocus={autoFocus}

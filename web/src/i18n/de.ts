@@ -514,7 +514,7 @@ export const de = {
       choose: 'Sicherungsdatei wählen', badJson: 'Die Datei lässt sich nicht lesen (kein gültiges JSON). Es wurde nichts geladen.', badShape: 'Das ist keine vollständige Sicherung dieser App. Es wurde nichts geladen.',
       preview: (when: string) => `Sicherung vom ${when}`, counts: { appraisals: 'Unterlagen', members: 'Mitarbeiter', salary: 'Gehaltsrunde', access: 'Zugriffe' },
       compare: 'Vergleich mit dem aktuellen Stand', neu: (n: number) => `${n} neu (gibt es aktuell nicht)`, replaced: (n: number) => `${n} werden durch den Stand der Sicherung ersetzt (Sicherung gleich alt oder neuer)`, newer: (n: number) => `${n} sind aktuell NEUER als in der Sicherung`,
-      tip: 'Stell besser einzeln wieder her, was wirklich fehlt.', search: 'In der Sicherung nach Namen suchen', none: 'Kein Eintrag passt zur Suche.', more: (n: number) => `… und ${n} weitere. Nutze die Suche, um einen bestimmten Eintrag zu finden.`,
+      tip: 'Stell besser einzeln wieder her, was wirklich fehlt.', search: 'In der Sicherung nach Namen suchen', none: 'Kein Eintrag passt zur Suche.', noDocs: 'Die Sicherung enthält keine Unterlagen.', more: (n: number) => `… und ${n} weitere. Nutze die Suche, um einen bestimmten Eintrag zu finden.`,
       kinds: { new: 'fehlt aktuell', replace: 'wird ersetzt', newer: 'Bestand neuer' }, restore: 'Wiederherstellen', restoreFor: (n: string, id: string) => `${n || id} wiederherstellen`,
       oneTitle: (n: string) => `Unterlage von ${n} wiederherstellen?`, oneText: 'Die Unterlage wird vollständig durch den Stand der Sicherung ersetzt.', oneNewer: 'Achtung: Der aktuelle Stand ist NEUER als die Sicherung. Die neueren Änderungen gehen verloren.',
       restored: (n: string) => `Wiederhergestellt: ${n}`, failed: 'Wiederherstellen fehlgeschlagen.',
@@ -625,6 +625,8 @@ export const de = {
     vote: { ask: 'War das hilfreich?', up: 'Hilfreich', down: 'Nicht hilfreich', why: 'Was hat nicht gepasst?', thanks: 'Danke für die Rückmeldung.', reasons: { wrong: 'Inhalt falsch', unclear: 'Unklar', language: 'Falsche Sprache', length: 'Zu lang', other: 'Sonstiges' }, hrTitle: 'Rückmeldungen zur KI', hrLead: 'So bewerten die Nutzer die Antworten. Gespeichert werden nur Daumen, Funktion, Sprache und Grund, keine Inhalte und keine Namen.', hrTotal: (up: number, down: number) => `${up} hilfreich, ${down} nicht hilfreich` },
     errors: { limit: 'Tageslimit erreicht. Morgen geht es weiter.', tooLong: 'Der Text ist zu lang für die KI. Kürze ihn oder teile ihn auf.', refused: 'Dazu kann die KI nichts vorschlagen. Bitte selbst formulieren.', notReady: 'Die KI ist gerade nicht verfügbar.', notAllowed: 'Die KI ist für dein Konto nicht freigeschaltet.', failed: 'Die KI hat nicht geantwortet. Bitte versuch es noch einmal.' },
   },
+  // Gefilterte Listen (U05): Ausweg im Leerzustand und Trefferzahl im Format der Gehaltsrunde
+  list: { reset: 'Alle anzeigen', shown: (n: number, all: number) => `${n} von ${all}` },
   common: { notices: 'Meldungen', readOnly: { tag: 'Leseprobe', banner: 'Leseprobe mit echten Daten: Du kannst alles ansehen. Gespeichert, gelöscht oder verschickt wird nichts.', blocked: 'Leseprobe: Diese Aktion ist gesperrt. Es wurde nichts gespeichert.' }, offline: { title: 'Keine Internetverbindung.', text: 'Lass dieses Fenster offen und speichere erst wieder, wenn dieser Hinweis verschwunden ist. Deine Eingaben bleiben bis dahin stehen.' }, loading: 'Lädt …', back: 'Zurück', open: 'Öffnen', oldApp: 'Zur bisherigen App' },
 }
 

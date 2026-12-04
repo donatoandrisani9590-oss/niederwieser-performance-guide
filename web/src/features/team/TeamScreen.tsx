@@ -11,7 +11,7 @@ import { locale, useTexts } from '@/i18n'
 import type { Texts } from '@/i18n/de'
 import { Chip, Tag, type Tone } from '@/ui/components/Badge'
 import type { IconName } from '@/ui/components/Icon'
-import { EmptyState, PageHeader, Pane, Skeleton, StatCard } from '@/ui/components/Layout'
+import { EmptyState, PageHeader, Pane, ShownCount, Skeleton, StatCard } from '@/ui/components/Layout'
 import { AddMember, BulkInvite, RowActions, SharedWith } from './TeamActions'
 import { YearBar } from '@/features/common/YearBar'
 import { PersonLink } from '@/features/common/PersonLink'
@@ -155,6 +155,7 @@ export function TeamScreen() {
   const [query, setQuery] = useState('')
   const tableRef = useRef<HTMLTableElement>(null)
   const cardsRef = useRef<HTMLUListElement>(null)
+  const filterRef = useRef<HTMLDivElement>(null)
   // Hervorhebung der zuletzt geöffneten Person: erst hinterlegt (on), dann läuft die Farbe aus, danach nichts mehr
   const [flash, setFlash] = useState<{ id: string; on: boolean } | null>(null)
   const years = reviewYears(appraisals)
@@ -224,6 +225,11 @@ export function TeamScreen() {
     const shown = rows.filter((r) => (filter === 'all' || filterOf(r.s) === filter) && (!q || `${r.m.name || ''} ${r.m.position || ''}`.toLowerCase().includes(q)))
     const count = (k: TeamFilter) => (k === 'all' ? rows.length : rows.filter((r) => filterOf(r.s) === k).length)
     const cells = shown.map((r) => ({ id: r.m.id, ...rowCells({ ...r, year, t, shareLabel: all.teamActions.sharedChip, docs: appraisals.filter((a) => a.employeeId === r.m.id) }) }))
+    // Leere Auswahl zurücksetzen. Der Knopf verschwindet danach (U05): Fokus ins Suchfeld, ohne Suchfeld (kleines Team) auf „Alle“
+    const resetFilter = () => {
+      setFilter('all'); setQuery('')
+      ;(document.getElementById('team-search') ?? filterRef.current?.querySelector<HTMLElement>('button'))?.focus()
+    }
     body = (
       <>
         <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="team-stats">
@@ -233,14 +239,16 @@ export function TeamScreen() {
           <StatCard icon="sparkles" label={t.stats.avg} value={stats.avgGps === null ? '–' : fmt(stats.avgGps)} />
         </div>
 
-        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="team-filter">
+        <div ref={filterRef} className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="team-filter">
           <div className="max-w-full overflow-x-auto"><Segmented className="[&>button]:whitespace-nowrap" ariaLabel={t.filter.label} value={filter} onChange={setFilter} options={FILTERS.map((k) => ({ value: k, label: t.filter[k](count(k)) }))} /></div>
-          {rows.length >= SEARCH_FROM && <SearchField className="min-w-[200px] flex-1 sm:max-w-xs" value={query} onChange={setQuery} placeholder={t.filter.search} ariaLabel={t.filter.search} />}
+          {rows.length >= SEARCH_FROM && <SearchField id="team-search" className="min-w-[200px] flex-1 sm:max-w-xs" value={query} onChange={setQuery} placeholder={t.filter.search} ariaLabel={t.filter.search} />}
+          {/* Trefferzahl (U05) nur bei aktiver Suche; das Segment nennt seine Zahl selbst */}
+          {rows.length >= SEARCH_FROM && !!q && <ShownCount n={shown.length} all={rows.length} />}
         </div>
 
         <p className="mb-2 flex items-center gap-1.5 text-xs text-ink-60" data-testid="team-hint"><Icon name="info" size={14} className="shrink-0" /><span>{t.clickHint} <span className="hidden md:inline">{t.clickHintWide}</span><span className="md:hidden">{t.clickHintCards}</span> {t.clickHintName}</span></p>
 
-        {cells.length === 0 && <Pane><div data-testid="team-none"><EmptyState icon="search" title={<span className="font-semibold text-ink">{t.filter.none}</span>} action={<Button onClick={() => { setFilter('all'); setQuery('') }}>{t.filter.reset}</Button>} /></div></Pane>}
+        {cells.length === 0 && <Pane><div data-testid="team-none"><EmptyState icon="search" title={<span className="font-semibold text-ink">{t.filter.none}</span>} action={<Button onClick={resetFilter}>{t.filter.reset}</Button>} /></div></Pane>}
 
         {/* Ab Tablet: Tabelle */}
         <Pane className={cells.length === 0 ? 'hidden' : 'hidden md:block'}>

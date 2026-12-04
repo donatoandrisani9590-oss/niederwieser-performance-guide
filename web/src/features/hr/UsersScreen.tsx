@@ -8,10 +8,11 @@ import { canDeleteAccounts, confirmEmails, deleteUserAccount, loadAccounts, type
 import { isReadOnly } from '@/data/write'
 import { isCompanyEmail } from '@/domain/roles'
 import { canLock, cleanFullName, filterUsers, userCounts, userExport, userRows, userUid, type UserFilter, type UserRow } from '@/domain/users'
+import { listState } from '@/domain/listView'
 import { locale, useTexts } from '@/i18n'
 import { Chip } from '@/ui/components/Badge'
 import { Button } from '@/ui/components/Button'
-import { EmptyState, PageHeader, Pane, Skeleton } from '@/ui/components/Layout'
+import { EmptyState, NoMatch, PageHeader, Pane, ShownCount, Skeleton } from '@/ui/components/Layout'
 import { Menu, type MenuItem } from '@/ui/components/Menu'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { Segmented } from '@/ui/components/Tabs'
@@ -54,6 +55,9 @@ export function UsersScreen() {
   const all = userRows([...users, ...(accounts || []).filter((a) => !known.has(a.uid)).map((a) => ({ id: a.uid, uid: a.uid, email: a.email, noEntry: true }))], members)
   const counts = userCounts(all)
   const rows = filterUsers(all, filter, search)
+  // Leerzustand und Trefferzahl (U05): Die Zahl steht nur bei aktiver Suche (das Segment nennt seine Zahl selbst)
+  const searching = search.trim() !== ''
+  const state = listState(rows.length, all.length, searching || filter !== 'all')
   const day = (raw: unknown) => { const d = new Date(String(raw || '')); return isNaN(d.getTime()) ? '–' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
   const run = async (work: () => Promise<unknown>, done: string, failed = h.failed) => {
     if (!user) return
@@ -102,10 +106,11 @@ export function UsersScreen() {
           <Pane>
             <div className="flex flex-wrap items-end gap-3 border-b border-line p-4">
               <div className="min-w-[200px] flex-1"><label htmlFor="users-search" className="dlg-label">{h.search}</label><input id="users-search" type="search" className="dlg-input w-full" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+              {searching && <ShownCount n={rows.length} all={all.length} className="pb-2" />}
               {openAll.length > 0 && <Button icon="shield-check" data-testid="verify-all" onClick={() => setConfirm(openAll)}>{h.verify.all(openAll.length)}</Button>}
               <div className="max-w-full overflow-x-auto"><Segmented ariaLabel={h.filter} value={filter} onChange={setFilter} options={(['all', 'team', 'noteam', 'disabled'] as const).map((k) => ({ value: k, label: h.filters[k](counts[k]) }))} /></div>
             </div>
-            {rows.length === 0 ? <EmptyState icon="search" title={h.empty} /> : (
+            {state === 'nomatch' ? <NoMatch title={h.empty} onReset={() => { setFilter('all'); setSearch('') }} focusId="users-search" /> : rows.length === 0 ? <EmptyState icon="search" title={h.empty} /> : (
               <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
                 <table className="w-full text-sm" data-testid="users-table">
                   <thead>

@@ -35,10 +35,21 @@ test('HR: Kennzahlen, Liste aller Zielvereinbarungen, Jahr, Suche, Einzelansicht
   expect(await axe(page)).toEqual([]);
   await dialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
   await page.getByRole('group', { name: 'Jahr' }).getByRole('button', { name: 'Alle Jahre' }).click();
+  await expect(page.getByTestId('list-shown')).toHaveCount(0);
   await page.getByLabel('Mitarbeiter suchen').fill('emil');
   await expect(list).toHaveCount(2);
+  await expect(page.getByTestId('list-shown')).toHaveText('2 von 3'); // U05: Kopf zeigt „n von gesamt“
   await page.getByLabel('Stand').selectOption('draft');
   await expect(page.getByText('Keine Zielvereinbarung gefunden.')).toBeVisible();
+  // U05: „Alle anzeigen“ setzt Suche und Stand zurück, das Jahr bleibt; der Fokus landet im Suchfeld
+  await expect(page.getByTestId('list-shown')).toHaveText('0 von 3');
+  expect(await axe(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Alle anzeigen' }).click();
+  await expect(list).toHaveCount(3);
+  await expect(page.getByLabel('Stand')).toHaveValue('all');
+  await expect(page.getByLabel('Mitarbeiter suchen')).toBeFocused();
+  await expect(page.getByTestId('list-shown')).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Jahr' }).getByRole('button', { name: 'Alle Jahre' })).toHaveAttribute('aria-pressed', 'true');
   expect(await snapshot()).toBe(before);
   expect(guard.errors).toEqual([]);
 });

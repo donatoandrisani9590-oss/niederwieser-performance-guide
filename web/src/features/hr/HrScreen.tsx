@@ -10,6 +10,7 @@ import { useHrData } from '@/data/hr'
 import { Button } from '@/ui/components/Button'
 import { useUiStore } from '@/state/uiStore'
 import { docRows, managerRows, reminderText, shareCandidates, type DocKind, type ManagerRow } from '@/domain/hrView'
+import { listState } from '@/domain/listView'
 import { shareReview } from '@/data/members'
 import { trashAppraisal } from '@/data/trash'
 import { setYearClosed, useClosedYears } from '@/data/notes'
@@ -23,7 +24,7 @@ import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { currentCycleYear, reviewYears } from '@/domain/placement'
 import { locale, useTexts } from '@/i18n'
 import { Chip } from '@/ui/components/Badge'
-import { EmptyState, PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
+import { EmptyState, NoMatch, PageHeader, Pane, PaneHeader, ShownCount, Skeleton } from '@/ui/components/Layout'
 
 // HR: Stand je Führungskraft und alle Unterlagen eines Beurteilungsjahres. In dieser Etappe nur lesen;
 // eine Unterlage öffnet im selben Bogen bzw. in derselben Lese-Ansicht wie für die Führungskraft.
@@ -102,6 +103,9 @@ export function HrScreen() {
   const q = search.trim().toLowerCase()
   const isDone = (s: unknown) => s !== 'draft'
   const docs = all.filter((r) => (kind === 'all' || r.kind === kind) && (status === 'all' || (status === 'done') === isDone(r.doc.status)) && (!q || r.employee.toLowerCase().includes(q) || r.manager.toLowerCase().includes(q)))
+  // Unterlagen (U05): Bei Suche, Art oder Stand zeigt der Kopf „n von gesamt“; ohne Treffer setzt „Alle anzeigen“ die drei zurück, das Jahr bleibt
+  const docsFiltered = !!q || kind !== 'all' || status !== 'all'
+  const docsState = listState(docs.length, all.length, docsFiltered)
   // Erinnerung: wie die Einladung als fertiger Entwurf in Outlook (Entscheidung vom 30.11.2026: kein eigener Mail-Dienst)
   // Fristen sind reine Kalendertage (JJJJ-MM-TT), unabhängig von der Zeitzone
   const dueDay = (isoDay: string) => { const [y, m, d] = isoDay.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
@@ -228,14 +232,14 @@ export function HrScreen() {
             </Pane>
             <div id="hr-unterlagen" className="scroll-mt-20" />
             <Pane>
-              <PaneHeader title={h.docs.title} hint={h.docs.count(docs.length)} />
+              <PaneHeader title={h.docs.title} hint={docsFiltered ? <ShownCount n={docs.length} all={all.length} /> : h.docs.count(docs.length)} />
               <div className="flex flex-wrap items-end gap-3 border-b border-line p-4">
                 <div className="min-w-[200px] flex-1"><label htmlFor="hr-search" className="dlg-label">{h.docs.search}</label><input id="hr-search" type="search" className="dlg-input w-full" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
                 <div><label htmlFor="hr-kind" className="dlg-label">{h.docs.kind}</label><select id="hr-kind" className={select} value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}><option value="all">{h.docs.all}</option>{KINDS.map((k) => <option key={k} value={k}>{h.docs.kinds[k]}</option>)}</select></div>
                 <div><label htmlFor="hr-status" className="dlg-label">{h.docs.status}</label><select id="hr-status" className={select} value={status} onChange={(e) => setStatus(e.target.value as typeof status)}><option value="all">{h.docs.all}</option><option value="draft">{t.form.status.draft}</option><option value="done">{t.form.status.completed}</option></select></div>
                 <div className="no-print flex gap-2"><Button size="sm" icon="download" disabled={docs.length === 0} onClick={exportCsv}>{h.more.csv}</Button><Button size="sm" onClick={() => window.print()}>{h.more.print}</Button></div>
               </div>
-              {docs.length === 0 ? <EmptyState icon="search" title={h.docs.empty} /> : (
+              {docsState === 'nomatch' ? <NoMatch title={h.docs.empty} onReset={() => { setSearch(''); setKind('all'); setStatus('all') }} focusId="hr-search" /> : docs.length === 0 ? <EmptyState icon="search" title={h.docs.empty} /> : (
                 <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
                   <table className="w-full text-sm" data-testid="hr-docs">
                     <thead>

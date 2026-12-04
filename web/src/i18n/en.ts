@@ -514,7 +514,7 @@ export const en: Texts = {
       choose: 'Choose backup file', badJson: 'The file cannot be read (not valid JSON). Nothing was loaded.', badShape: 'This is not a full backup of this app. Nothing was loaded.',
       preview: (when: string) => `Backup from ${when}`, counts: { appraisals: 'Documents', members: 'Employees', salary: 'Salary review', access: 'Access entries' },
       compare: 'Comparison with the current state', neu: (n: number) => `${n} new (do not exist currently)`, replaced: (n: number) => `${n} will be replaced by the backup state (backup same age or newer)`, newer: (n: number) => `${n} are currently NEWER than in the backup`,
-      tip: 'Better restore individually what is really missing.', search: 'Search the backup by name', none: 'No entry matches the search.', more: (n: number) => `… and ${n} more. Use the search to find a specific entry.`,
+      tip: 'Better restore individually what is really missing.', search: 'Search the backup by name', none: 'No entry matches the search.', noDocs: 'The backup contains no documents.', more: (n: number) => `… and ${n} more. Use the search to find a specific entry.`,
       kinds: { new: 'missing now', replace: 'will be replaced', newer: 'current is newer' }, restore: 'Restore', restoreFor: (n: string, id: string) => `Restore ${n || id}`,
       oneTitle: (n: string) => `Restore the document of ${n}?`, oneText: 'The document is replaced completely by the backup state.', oneNewer: 'Careful: the current state is NEWER than the backup. The newer changes will be lost.',
       restored: (n: string) => `Restored: ${n}`, failed: 'Restoring failed.',
@@ -625,5 +625,6 @@ export const en: Texts = {
     vote: { ask: 'Was this helpful?', up: 'Helpful', down: 'Not helpful', why: 'What was wrong?', thanks: 'Thank you for the feedback.', reasons: { wrong: 'Content wrong', unclear: 'Unclear', language: 'Wrong language', length: 'Too long', other: 'Other' }, hrTitle: 'Feedback on the AI', hrLead: 'How users rate the answers. Only thumbs, function, language and reason are stored, no content and no names.', hrTotal: (up: number, down: number) => `${up} helpful, ${down} not helpful` },
     errors: { limit: 'Daily limit reached. Try again tomorrow.', tooLong: 'The text is too long for the AI. Shorten or split it.', refused: 'The AI cannot suggest anything here. Please write it yourself.', notReady: 'The AI is not available right now.', notAllowed: 'The AI is not enabled for your account.', failed: 'The AI did not answer. Please try again.' },
   },
+  list: { reset: 'Show all', shown: (n: number, all: number) => `${n} of ${all}` },
   common: { notices: 'Notifications', readOnly: { tag: 'Read-only trial', banner: 'Read-only trial with real data: you can view everything. Nothing is saved, deleted or sent.', blocked: 'Read-only trial: this action is blocked. Nothing was saved.' }, offline: { title: 'No internet connection.', text: 'Keep this window open and save again once this notice has disappeared. Your entries stay in place.' }, loading: 'Loading …', back: 'Back', open: 'Open', oldApp: 'To the current app' },
 }

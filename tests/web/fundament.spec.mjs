@@ -281,6 +281,11 @@ test('Wissen: Glossar erklärt die Fachbegriffe im Wortlaut der bisherigen App, 
   expect(await axe(page)).toEqual([]);
   await page.getByLabel('Begriff suchen').fill('gibtesnicht');
   await expect(page.getByText('Kein Begriff gefunden.')).toBeVisible();
+  // U05: „Alle anzeigen“ leert die Suche, alle Begriffe sind zurück, der Fokus steht im Suchfeld
+  await page.getByRole('button', { name: 'Alle anzeigen' }).click();
+  await expect(page.getByTestId('glossary').locator('dt')).toHaveCount(4);
+  await expect(page.getByLabel('Begriff suchen')).toHaveValue('');
+  await expect(page.getByLabel('Begriff suchen')).toBeFocused();
 });
 
 test('Dunkelmodus des Browsers: die App bleibt hell und im NW-Blau, statt umgefärbt zu werden', async ({ browser }) => {

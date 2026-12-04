@@ -5,8 +5,9 @@ import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore'
 import { firebase } from '@/data/firebase'
 import { useAuth } from '@/features/auth/auth'
 import { auditRows, filterAudit, type AuditAction, type AuditGroup, type AuditRow } from '@/domain/auditView'
+import { listState } from '@/domain/listView'
 import { locale, useTexts } from '@/i18n'
-import { EmptyState, PageHeader, Pane, Skeleton } from '@/ui/components/Layout'
+import { EmptyState, NoMatch, PageHeader, Pane, ShownCount, Skeleton } from '@/ui/components/Layout'
 import { Segmented } from '@/ui/components/Tabs'
 
 // Zentrales Protokoll (nur HR): wer hat wann was geändert. Nur lesen; gezeigt werden die letzten 500 Einträge.
@@ -32,6 +33,9 @@ export function AuditScreen() {
   if (!isHr) return <Pane><div role="alert" data-testid="hr-denied"><EmptyState icon="lock" title={<span className="font-semibold text-ink">{t.hr.onlyHr}</span>} action={<Link href="/" className="text-sm font-medium text-nw-blue underline-offset-2 hover:underline">{t.hr.toStart}</Link>} /></div></Pane>
   const all = state && state !== 'error' ? state.rows : []
   const rows = filterAudit(all, group, search)
+  // Leerzustand und Trefferzahl (U05): Ausweg nur, wenn es überhaupt Einträge gibt; die Zahl nur bei aktiver Suche
+  const searching = search.trim() !== ''
+  const listed = listState(rows.length, all.length, searching || group !== 'all')
   const when = (raw: string) => { const d = new Date(raw); return isNaN(d.getTime()) ? raw : d.toLocaleString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }
   const count = (g: 'all' | AuditGroup) => (g === 'all' ? all.length : all.filter((r) => r.group === g).length)
 
@@ -44,10 +48,11 @@ export function AuditScreen() {
           <Pane>
             <div className="flex flex-wrap items-end gap-3 border-b border-line p-4" data-tour="audit-filter">
               <div className="min-w-[200px] flex-1"><label htmlFor="audit-search" className="dlg-label">{h.search}</label><input id="audit-search" type="search" className="dlg-input w-full" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+              {searching && <ShownCount n={rows.length} all={all.length} className="pb-2" />}
               <div className="max-w-full overflow-x-auto"><Segmented ariaLabel={h.filter} value={group} onChange={setGroup} options={(['all', 'docs', 'people', 'accounts', 'other'] as const).map((g) => ({ value: g, label: `${h.groups[g]} (${count(g)})` }))} /></div>
             </div>
             {all.length >= MAX && <p className="px-4 pt-3 text-xs text-ink-60">{h.capped(MAX)}</p>}
-            {rows.length === 0 ? <EmptyState icon="search" title={all.length === 0 ? h.none : h.empty} /> : (
+            {listed === 'nomatch' ? <NoMatch title={h.empty} onReset={() => { setGroup('all'); setSearch('') }} focusId="audit-search" /> : rows.length === 0 ? <EmptyState icon="search" title={all.length === 0 ? h.none : h.empty} /> : (
               <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
                 <table className="w-full text-sm" data-testid="audit-table">
                   <thead><tr className="border-b border-line text-left text-xs text-ink-60"><th scope="col" className="px-4 py-2.5 font-medium">{h.cols.at}</th><th scope="col" className="px-3 py-2.5 font-medium">{h.cols.by}</th><th scope="col" className="px-3 py-2.5 font-medium">{h.cols.action}</th><th scope="col" className="px-3 py-2.5 font-medium">{h.cols.target}</th><th scope="col" className="px-4 py-2.5 font-medium">{h.cols.detail}</th></tr></thead>

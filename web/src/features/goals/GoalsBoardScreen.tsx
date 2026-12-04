@@ -5,10 +5,11 @@ import { useAuth } from '@/features/auth/auth'
 import { useAllAppraisals } from '@/data/hr'
 import { useSalaryAccess } from '@/data/salary'
 import { filterEntries, goalsBoard, type BoardEntry } from '@/domain/goalsBoard'
+import { listState } from '@/domain/listView'
 import { accessFor } from '@/domain/salary'
 import { locale, useTexts } from '@/i18n'
 import { Chip } from '@/ui/components/Badge'
-import { EmptyState, PageHeader, Pane, PaneHeader, Skeleton, StatCard } from '@/ui/components/Layout'
+import { EmptyState, NoMatch, PageHeader, Pane, PaneHeader, ShownCount, Skeleton, StatCard } from '@/ui/components/Layout'
 import { Button } from '@/ui/components/Button'
 import { Modal } from '@/ui/components/Modal'
 import { YearBar } from '@/features/common/YearBar'
@@ -37,6 +38,9 @@ export function GoalsBoardScreen() {
   const picked = year !== 'all' && all.years.includes(year) ? year : 'all'
   const board = picked === 'all' ? all : goalsBoard(appraisals, access, picked, t.hr.process.unassigned)
   const entries = filterEntries(board.entries, search, status)
+  // Liste (U05): Bei Suche oder Stand zeigt der Kopf „n von gesamt“; ohne Treffer setzt „Alle anzeigen“ beides zurück, das Jahr bleibt
+  const filtered = search !== '' || status !== 'all'
+  const state = listState(entries.length, board.entries.length, filtered)
   const num = (n: number, digits: number) => n.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })
   const day = (raw: string) => { const d = new Date(raw); return isNaN(d.getTime()) ? '' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
   const select = 'h-9 rounded-lg border border-line bg-white px-3 text-sm text-ink transition-[border-color,box-shadow] duration-150 focus:border-nw-blue focus:shadow-[0_0_0_3px_#f2f3f8] focus:outline-none'
@@ -55,12 +59,12 @@ export function GoalsBoardScreen() {
         <StatCard label={b.kpi.avgAchievement} value={k.avgAchievement === null ? '–' : num(k.avgAchievement, 0)} unit={k.avgAchievement === null ? undefined : '%'} />
       </div>
       <Pane>
-        <PaneHeader title={b.listTitle} hint={b.count(entries.length)} />
+        <PaneHeader title={b.listTitle} hint={filtered ? <ShownCount n={entries.length} all={board.entries.length} /> : b.count(entries.length)} />
         <div className="flex flex-wrap items-end gap-3 border-b border-line p-4">
           <div className="min-w-[200px] flex-1"><label htmlFor="board-search" className="dlg-label">{b.search}</label><input id="board-search" type="search" className="dlg-input w-full" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
           <div><label htmlFor="board-status" className="dlg-label">{b.status}</label><select id="board-status" className={select} value={status} onChange={(e) => setStatus(e.target.value as typeof status)}><option value="all">{b.all}</option><option value="completed">{b.completed}</option><option value="draft">{b.draft}</option></select></div>
         </div>
-        {entries.length === 0 ? <EmptyState icon="search" title={b.empty} /> : (
+        {state === 'nomatch' ? <NoMatch title={b.empty} onReset={() => { setSearch(''); setStatus('all') }} focusId="board-search" /> : entries.length === 0 ? <EmptyState icon="search" title={b.empty} /> : (
           <ul className="divide-y divide-line" data-testid="board-list">
             {entries.map((e) => (
               <li key={e.id} data-doc={e.id}>

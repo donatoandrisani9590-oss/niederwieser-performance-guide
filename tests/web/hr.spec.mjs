@@ -32,14 +32,28 @@ test('HR: Stand je Führungskraft und Unterlagen des Jahres, Suche und Filter, �
   await expect(page.getByTestId('hr-docs').locator('tr[data-doc="ap-david-draft"]')).toContainText('Entwurf');
   // Davids im Januar geführte Vorjahres-Beurteilung steht nicht im laufenden Jahr
   await expect(page.getByTestId('hr-docs').locator('tr[data-doc="ap-david-review-legacy"]')).toHaveCount(0);
+  await expect(page.getByTestId('list-shown')).toHaveCount(0); // ohne Filter nennt der Kopf nur die Zahl
   await page.getByLabel('Nach Name suchen').fill('clara');
   await expect(docs.filter({ hasNotText: 'Clara Beispiel' })).toHaveCount(0);
   await page.locator('#hr-kind').selectOption('review');
   await expect(docs).toHaveCount(1);
+  await expect(page.getByTestId('list-shown')).toHaveText(`1 von ${all}`); // U05: bei aktivem Filter „n von gesamt“
   await page.getByLabel('Nach Name suchen').fill('');
   await page.locator('#hr-status').selectOption('draft');
   await expect(docs).toHaveCount(1);
   await expect(docs.first()).toContainText('David Muster');
+  await expect(page.getByTestId('list-shown')).toHaveText(`1 von ${all}`);
+  // U05: kein Treffer; „Alle anzeigen“ setzt Suche, Art und Stand zurück, das Jahr bleibt, der Fokus landet im Suchfeld
+  await page.getByLabel('Nach Name suchen').fill('niemand-xyz');
+  await expect(page.getByText('Keine Unterlage passt zu dieser Auswahl.')).toBeVisible();
+  await expect(page.getByTestId('list-shown')).toHaveText(`0 von ${all}`);
+  await page.getByRole('button', { name: 'Alle anzeigen' }).click();
+  await expect(docs).toHaveCount(all);
+  await expect(page.locator('#hr-kind')).toHaveValue('all');
+  await expect(page.locator('#hr-status')).toHaveValue('all');
+  await expect(page.getByLabel('Nach Name suchen')).toHaveValue('');
+  await expect(page.getByLabel('Nach Name suchen')).toBeFocused();
+  await expect(page.getByTestId('list-shown')).toHaveCount(0);
 
   // Vorjahr
   await page.getByRole('group', { name: 'Jahr' }).getByRole('button', { name: PREV_YEAR }).click();

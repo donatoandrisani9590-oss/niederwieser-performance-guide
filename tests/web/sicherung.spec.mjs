@@ -6,6 +6,45 @@ test.beforeEach(async () => { await seed(); });
 const ids = async (coll) => (await listDocs(coll)).map((d) => d.name.split('/').pop());
 const file = (content) => ({ name: 'sicherung.json', mimeType: 'application/json', buffer: Buffer.from(typeof content === 'string' ? content : JSON.stringify(content)) });
 
+// U05: Eine Sicherung ohne Unterlagen sagt genau das (vorher hieß es „Kein Eintrag passt zur Suche.“, auch ohne Suche).
+// Bei Suche zeigt der Kopf „n von gesamt“, ohne Treffer bringt „Alle anzeigen“ die Liste zurück. Es wird nichts geschrieben.
+test('Sicherung: leere Datei mit eigenem Hinweis; Suche mit Trefferzahl und Ausweg', async ({ page, guard }) => {
+  const appraisals = [];
+  for (const id of await ids('teamAppraisals')) appraisals.push({ id, ...(await readDoc('teamAppraisals/' + id)) });
+  const before = JSON.stringify(await listDocs('teamAppraisals'));
+  const base = { exportedAt: '2026-11-01T08:00:00.000Z', exportedBy: USERS.hr.email, formatVersion: 2 };
+  await login(page, USERS.hr);
+  await page.goto('/hr/sicherung');
+  await page.getByLabel('Sicherungsdatei wählen').setInputFiles(file({ ...base, data: { teamAppraisals: [], teamMembers: [], salaryReviewData: [], salaryReviewAccess: [] } }));
+  await expect(page.getByText('Die Sicherung enthält keine Unterlagen.')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText('Kein Eintrag passt zur Suche.')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Alle anzeigen' })).toHaveCount(0);
+
+  await page.getByLabel('Sicherungsdatei wählen').setInputFiles(file({ ...base, data: { teamAppraisals: appraisals, teamMembers: [], salaryReviewData: [], salaryReviewAccess: [] } }));
+  const n = appraisals.length;
+  const rows = page.getByTestId('backup-table').locator('tbody tr');
+  await expect(rows).toHaveCount(Math.min(n, 50));
+  await expect(page.getByTestId('list-shown')).toHaveCount(0);
+  const search = page.getByLabel('In der Sicherung nach Namen suchen');
+  const clara = appraisals.filter((a) => String(a.employeeName || '').toLowerCase().includes('clara')).length;
+  expect(clara).toBeGreaterThan(0);
+  expect(clara).toBeLessThan(n);
+  await search.fill('clara');
+  await expect(rows).toHaveCount(clara);
+  await expect(page.getByTestId('list-shown')).toHaveText(`${clara} von ${n}`);
+  await search.fill('niemand-xyz');
+  await expect(page.getByText('Kein Eintrag passt zur Suche.')).toBeVisible();
+  await expect(page.getByTestId('list-shown')).toHaveText(`0 von ${n}`);
+  expect(await axe(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Alle anzeigen' }).click();
+  await expect(rows).toHaveCount(Math.min(n, 50));
+  await expect(search).toHaveValue('');
+  await expect(search).toBeFocused();
+  await expect(page.getByTestId('list-shown')).toHaveCount(0);
+  expect(JSON.stringify(await listDocs('teamAppraisals'))).toBe(before);
+  expect(guard.errors).toEqual([]);
+});
+
 test('Sicherung laden: Prüfung der Datei, Vergleich, einzeln und gesammelt wiederherstellen', async ({ page, guard }) => {
   // Sicherung des Ausgangsstands
   const appraisals = [];

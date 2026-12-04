@@ -25,12 +25,36 @@ test('HR: Protokoll zeigt die Einträge lesbar, neueste zuerst, mit Suche und Be
   expect(await axe(page)).toEqual([]);
   await page.getByRole('group', { name: 'Bereich' }).getByRole('button', { name: 'Konten (1)' }).click();
   await expect(rows).toHaveCount(1);
+  await expect(page.getByTestId('list-shown')).toHaveCount(0); // nur ein Bereich gewählt: die Zahl steht schon im Knopf
   await page.getByRole('group', { name: 'Bereich' }).getByRole('button', { name: 'Alle (3)' }).click();
   await page.getByLabel('Nach Person, Ziel oder Grund suchen').fill('tippfehler');
   await expect(rows).toHaveCount(1);
+  await expect(page.getByTestId('list-shown')).toHaveText('1 von 3');
   await page.getByLabel('Nach Person, Ziel oder Grund suchen').fill('gibt es nicht');
   await expect(page.getByText('Kein Eintrag passt.')).toBeVisible();
+  // U05: Trefferzahl „n von gesamt“; kein Treffer hat einen Ausweg, der Suche und Bereich zurücksetzt
+  await expect(page.getByTestId('list-shown')).toHaveText('0 von 3');
+  await page.getByRole('group', { name: 'Bereich' }).getByRole('button', { name: 'Konten (1)' }).click();
+  await expect(page.getByText('Kein Eintrag passt.')).toBeVisible();
+  expect(await axe(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Alle anzeigen' }).click();
+  await expect(rows).toHaveCount(3);
+  await expect(page.getByRole('group', { name: 'Bereich' }).getByRole('button', { name: 'Alle (3)' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('Nach Person, Ziel oder Grund suchen')).toHaveValue('');
+  await expect(page.getByLabel('Nach Person, Ziel oder Grund suchen')).toBeFocused();
+  await expect(page.getByTestId('list-shown')).toHaveCount(0);
   expect(JSON.stringify(await listDocs('auditLog'))).toBe(before);
+  expect(guard.errors).toEqual([]);
+});
+
+// U05: Ohne Einträge hilft Zurücksetzen nicht. Der Hinweis nennt die Ursache, einen Knopf gibt es nicht.
+test('Protokoll ohne Einträge: der Hinweis sagt es, ein Knopf zum Zurücksetzen fehlt', async ({ page, guard }) => {
+  await login(page, USERS.hr);
+  await page.goto('/hr/protokoll');
+  await expect(page.getByText('Noch keine Einträge.')).toBeVisible({ timeout: 15000 });
+  await page.getByLabel('Nach Person, Ziel oder Grund suchen').fill('irgendwas');
+  await expect(page.getByText('Noch keine Einträge.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Alle anzeigen' })).toHaveCount(0);
   expect(guard.errors).toEqual([]);
 });
 

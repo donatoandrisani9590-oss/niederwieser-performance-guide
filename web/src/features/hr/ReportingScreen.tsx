@@ -7,11 +7,12 @@ import { PersonLink } from '@/features/common/PersonLink'
 import { hrEditMember, hrMergeMembers, hrShareMember, hrUnshareMember, MergeBlocked, reassignMember } from '@/data/members'
 import { hrShareUpdate, isEmail, mailName, managerHistory, masterUpdate, parseEmails, type Person } from '@/domain/memberActions'
 import { isCompanyEmail } from '@/domain/roles'
+import { listState } from '@/domain/listView'
 import type { MemberDoc } from '@/domain/placement'
 import { locale, useTexts } from '@/i18n'
 import { Button } from '@/ui/components/Button'
 import { Menu } from '@/ui/components/Menu'
-import { EmptyState, PageHeader, Pane, Skeleton } from '@/ui/components/Layout'
+import { EmptyState, NoMatch, PageHeader, Pane, ShownCount, Skeleton } from '@/ui/components/Layout'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { useUiStore } from '@/state/uiStore'
 
@@ -52,6 +53,7 @@ export function ReportingScreen() {
   const rows = members.map((m) => ({ m, owner: ownerOf(m), history: managerHistory(m) }))
     .filter((r) => !q || String(r.m.name || '').toLowerCase().includes(q) || r.owner.name.toLowerCase().includes(q))
     .sort((a, b) => String(a.m.name || '').localeCompare(String(b.m.name || ''), 'de'))
+  const state = listState(rows.length, members.length, !!q)
   // Die Spalte „Letzter Wechsel“ erscheint nur, wenn es überhaupt einen Wechsel gibt (sonst wäre sie leer)
   const anyHistory = members.some((m) => managerHistory(m).length > 0)
   const open = (m: MemberDoc) => { setTo(''); setReason(''); setKeep(false); setPick(m) }
@@ -112,8 +114,8 @@ export function ReportingScreen() {
         : loading ? <div aria-busy="true"><Skeleton className="h-64 w-full" /></div>
         : (
           <Pane>
-            <div className="border-b border-line p-4"><label htmlFor="lines-search" className="dlg-label">{h.search}</label><input id="lines-search" type="search" className="dlg-input w-full max-w-sm" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
-            {rows.length === 0 ? <EmptyState icon="search" title={h.empty} /> : (
+            <div className="flex flex-wrap items-end gap-3 border-b border-line p-4"><div className="min-w-[200px] max-w-sm flex-1"><label htmlFor="lines-search" className="dlg-label">{h.search}</label><input id="lines-search" type="search" className="dlg-input w-full" value={search} onChange={(e) => setSearch(e.target.value)} /></div>{!!q && <ShownCount n={rows.length} all={members.length} className="pb-2" />}</div>
+            {state === 'nomatch' ? <NoMatch title={h.empty} onReset={() => setSearch('')} focusId="lines-search" /> : rows.length === 0 ? <EmptyState icon="search" title={h.empty} /> : (
               <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
                 <table className="w-full text-sm" data-testid="lines-table">
                   <thead>

@@ -115,6 +115,8 @@ test('Filter: bei mir offen, wartet auf Mitarbeiter, fertig; leere Auswahl läss
   await expect(page.getByTestId('team-none')).toContainText('Kein Mitarbeiter passt zu dieser Auswahl.');
   await page.getByTestId('team-none').getByRole('button', { name: 'Alle anzeigen' }).click();
   await expect(page.getByTestId('team-table').locator('tbody tr')).toHaveCount(4);
+  // U05: Der Knopf verschwindet, der Fokus geht nicht verloren (kleines Team ohne Suchfeld: auf „Alle“)
+  await expect(filter.getByRole('button', { name: 'Alle (4)' })).toBeFocused();
   // die Kennzahlen zählen immer das ganze Team, nicht die Auswahl
   await expect(page.getByTestId('team-stats')).toContainText('von 4');
   expect(await snapshot()).toBe(before);

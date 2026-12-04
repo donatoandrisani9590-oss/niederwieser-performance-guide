@@ -6,11 +6,12 @@ import { restoreAppraisal } from '@/data/backup'
 import { useHrData } from '@/data/hr'
 import { backupName, compareBackup, parseBackup, type LoadedBackup } from '@/domain/backupRestore'
 import { docKind } from '@/domain/hrView'
+import { listState } from '@/domain/listView'
 import { docYear, type AppraisalDoc } from '@/domain/placement'
 import { locale, useTexts } from '@/i18n'
 import { Chip } from '@/ui/components/Badge'
 import { Button } from '@/ui/components/Button'
-import { EmptyState, PageHeader, Pane, PaneHeader, Skeleton, StatCard } from '@/ui/components/Layout'
+import { EmptyState, NoMatch, PageHeader, Pane, PaneHeader, ShownCount, Skeleton, StatCard } from '@/ui/components/Layout'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { useUiStore } from '@/state/uiStore'
 
@@ -45,6 +46,8 @@ export function BackupScreen() {
   const cmp = compareBackup(list, appraisals)
   const q = search.trim().toLowerCase()
   const shown = list.filter((a) => !q || backupName(a).toLowerCase().includes(q))
+  // Leere Sicherung und Suche ohne Treffer sind zwei verschiedene Fälle (U05)
+  const state = listState(shown.length, list.length, !!q)
   const when = (raw: unknown) => { const d = new Date(String(raw || '')); return isNaN(d.getTime()) ? '–' : d.toLocaleString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }
   const len = (v: unknown) => (Array.isArray(v) ? v.length : 0)
   const restoreOne = async () => {
@@ -89,12 +92,12 @@ export function BackupScreen() {
                   </div>
                 </Pane>
                 <Pane>
-                  <PaneHeader title={h.counts.appraisals} hint={String(shown.length)} />
+                  <PaneHeader title={h.counts.appraisals} hint={q ? <ShownCount n={shown.length} all={list.length} /> : String(shown.length)} />
                   <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line p-4">
                     <div className="min-w-[200px] flex-1"><label htmlFor="backup-search" className="dlg-label">{h.search}</label><input id="backup-search" type="search" className="dlg-input w-full max-w-sm" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
                     <Button variant="danger" disabled={list.length === 0} onClick={() => { setWithNewer(false); setAll(true) }}>{h.all(list.length)}</Button>
                   </div>
-                  {shown.length === 0 ? <EmptyState icon="search" title={h.none} /> : (
+                  {state === 'nomatch' ? <NoMatch title={h.none} onReset={() => setSearch('')} focusId="backup-search" /> : shown.length === 0 ? <EmptyState icon="file-text" title={h.noDocs} /> : (
                     <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
                       <table className="w-full text-sm" data-testid="backup-table">
                         <tbody>

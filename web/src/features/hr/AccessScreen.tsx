@@ -7,10 +7,11 @@ import { useHrData } from '@/data/hr'
 import { saveMemberEmail } from '@/data/members'
 import { accessMatches, accessRows, emailTakenBy, toCreate, toInvite, type AccessFilter, type AccessRow } from '@/domain/access'
 import { isEmail } from '@/domain/memberActions'
+import { listState } from '@/domain/listView'
 import { locale, useTexts } from '@/i18n'
 import { Chip } from '@/ui/components/Badge'
 import { Button } from '@/ui/components/Button'
-import { EmptyState, PageHeader, Pane, Skeleton } from '@/ui/components/Layout'
+import { EmptyState, NoMatch, PageHeader, Pane, ShownCount, Skeleton } from '@/ui/components/Layout'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { Segmented } from '@/ui/components/Tabs'
 import { useUiStore } from '@/state/uiStore'
@@ -36,6 +37,8 @@ export function AccessScreen() {
   const rows = accessRows(members, users)
   const q = search.trim().toLowerCase()
   const shown = rows.filter((r) => accessMatches(r, filter)).filter((r) => !q || String(r.m.name || '').toLowerCase().includes(q) || r.email.includes(q)).sort((a, b) => String(a.m.name || '').localeCompare(String(b.m.name || ''), 'de'))
+  // Leerzustand und Trefferzahl (U05): Die Zahl steht nur bei aktiver Suche (das Segment nennt seine Zahl selbst)
+  const state = listState(shown.length, rows.length, !!q || filter !== 'all')
   const ready = toCreate(rows), invitable = toInvite(rows)
   const day = (raw: string) => { const d = new Date(raw); return isNaN(d.getTime()) ? '' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
   const tone = { missing: 'warn', conflict: 'danger', foreign: 'danger', ready: 'brand', account: 'ok' } as const
@@ -74,13 +77,14 @@ export function AccessScreen() {
           <Pane>
             <div className="flex flex-wrap items-end gap-3 border-b border-line p-4">
               <div className="min-w-[200px] flex-1"><label htmlFor="access-search" className="dlg-label">{h.search}</label><input id="access-search" type="search" className="dlg-input w-full" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+              {!!q && <ShownCount n={shown.length} all={rows.length} className="pb-2" />}
               <div className="max-w-full overflow-x-auto"><Segmented ariaLabel={h.filter} value={filter} onChange={setFilter} options={FILTERS.map((k) => ({ value: k, label: h.filters[k](rows.filter((r) => accessMatches(r, k)).length) }))} /></div>
             </div>
             <div className="flex flex-wrap justify-end gap-2 border-b border-line px-4 py-3" data-testid="access-bulk">
               <Button disabled={ready.length === 0} onClick={() => setRun({ kind: 'create', rows: ready })}>{h.createAll(ready.length)}</Button>
               <Button variant="primary" disabled={invitable.length === 0} onClick={() => setRun({ kind: 'invite', rows: invitable })}>{h.inviteAll(invitable.length)}</Button>
             </div>
-            {shown.length === 0 ? <EmptyState icon="search" title={h.empty} /> : (
+            {state === 'nomatch' ? <NoMatch title={h.empty} onReset={() => { setFilter('all'); setSearch('') }} focusId="access-search" /> : shown.length === 0 ? <EmptyState icon="search" title={h.empty} /> : (
               <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
                 <table className="w-full text-sm" data-testid="access-table">
                   <thead><tr className="border-b border-line text-left text-xs text-ink-60"><th scope="col" className="px-4 py-2.5 font-medium">{h.cols.employee}</th><th scope="col" className="px-3 py-2.5 font-medium">{h.cols.email}</th><th scope="col" className="px-3 py-2.5 font-medium">{h.cols.state}</th><th scope="col" className="px-4 py-2.5"><span className="sr-only">{t.team.cols.actions}</span></th></tr></thead>

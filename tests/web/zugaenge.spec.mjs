@@ -44,3 +44,32 @@ test('Adresse bestätigen, Konten gesammelt anlegen und einladen; nur die vorges
   await expect(page.getByTestId('access-bulk').getByRole('button', { name: /Einladung/ })).toBeDisabled();
   expect(guard.errors).toEqual([]);
 });
+
+// U05: Suche mit Trefferzahl „n von gesamt“; eine leere Auswahl setzt „Alle anzeigen“ zurück (Suche und Auswahl), der Fokus
+// landet im Suchfeld. Die Sammelknöpfe zählen weiter alle Zeilen. Es wird nichts geschrieben.
+test('Suche mit Trefferzahl, leere Auswahl mit „Alle anzeigen“', async ({ page, guard }) => {
+  const before = await readDoc('teamMembers/tm-clara');
+  await login(page, USERS.hr);
+  await page.goto('/hr/zugaenge');
+  await expect(row(page, 'tm-clara')).toBeVisible({ timeout: 15000 });
+  const rows = page.getByTestId('access-table').locator('tbody tr');
+  const total = await rows.count();
+  const bulk = await page.getByTestId('access-bulk').innerText();
+  const search = page.getByLabel('Name oder E-Mail');
+  await expect(page.getByTestId('list-shown')).toHaveCount(0);
+  await search.fill('clara');
+  await expect(rows).toHaveCount(1);
+  await expect(page.getByTestId('list-shown')).toHaveText(`1 von ${total}`);
+  await page.getByRole('group', { name: 'Auswahl' }).getByRole('button', { name: /^Mit Konto/ }).click();
+  await expect(page.getByText('Kein Eintrag passt.')).toBeVisible();
+  await expect(page.getByTestId('list-shown')).toHaveText(`0 von ${total}`);
+  expect(await page.getByTestId('access-bulk').innerText()).toBe(bulk);
+  expect(await axe(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Alle anzeigen' }).click();
+  await expect(rows).toHaveCount(total);
+  await expect(page.getByRole('group', { name: 'Auswahl' }).getByRole('button', { name: /^Alle/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(search).toHaveValue('');
+  await expect(search).toBeFocused();
+  expect(await readDoc('teamMembers/tm-clara')).toEqual(before);
+  expect(guard.errors).toEqual([]);
+});

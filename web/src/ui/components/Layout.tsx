@@ -1,5 +1,6 @@
 'use client'
 import type { ReactNode } from 'react'
+import { useTexts } from '@/i18n'
 import { Button } from './Button'
 import { Icon, type IconName } from './Icon'
 
@@ -116,6 +117,20 @@ export function EmptyState({
       {action && <div className="mt-3">{action}</div>}
     </div>
   )
+}
+
+// Kein Treffer (U05): derselbe Leerzustand, dazu ein Ausweg. „Alle anzeigen“ setzt Suche und Auswahl der Seite auf den Start
+// zurück (onReset). Danach gibt es den Knopf nicht mehr, deshalb geht der Fokus auf das Suchfeld der Seite (focusId).
+export function NoMatch({ title, onReset, focusId }: { title: ReactNode; onReset: () => void; focusId: string }) {
+  const t = useTexts()
+  return <EmptyState icon="search" title={title} action={<Button onClick={() => { onReset(); document.getElementById(focusId)?.focus() }}>{t.list.reset}</Button>} />
+}
+
+// Trefferzahl „n von gesamt“ (U05) im Format der Gehaltsrunde. Nur einsetzen, solange eine Suche oder ein Auswahlfeld aktiv
+// ist; role=status sagt die Zahl Screenreadern höflich an.
+export function ShownCount({ n, all, className }: { n: number; all: number; className?: string }) {
+  const t = useTexts()
+  return <span role="status" data-testid="list-shown" className={`text-xs tnum text-ink-60 ${className ?? ''}`}>{t.list.shown(n, all)}</span>
 }
 
 // Ruhige Statuskarte (Übersicht): Overline · große Zahl · Untertitel

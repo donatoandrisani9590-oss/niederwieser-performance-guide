@@ -92,6 +92,29 @@ test('Konten ansehen, Namen ändern, sperren (meldet ab) und entsperren, Reset, 
   expect(guard.errors).toEqual([]);
 });
 
+// U05: Suche zeigt „n von gesamt“; eine leere Auswahl lässt sich mit einem Klick zurücksetzen, der Fokus landet im Suchfeld
+test('Suche mit Trefferzahl, leere Auswahl mit „Alle anzeigen“', async ({ page, guard }) => {
+  await openUsers(page);
+  const rows = page.getByTestId('users-table').locator('tbody tr');
+  const search = page.getByLabel('Name oder E-Mail');
+  await expect(page.getByTestId('list-shown')).toHaveCount(0);
+  await search.fill('anna');
+  await expect(rows).toHaveCount(1);
+  await expect(page.getByTestId('list-shown')).toHaveText('1 von 3');
+  await page.getByRole('group', { name: 'Auswahl' }).getByRole('button', { name: 'Gesperrt (0)' }).click();
+  await expect(page.getByText('Kein Konto gefunden.')).toBeVisible();
+  await expect(page.getByTestId('list-shown')).toHaveText('0 von 3');
+  expect(await axe(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Alle anzeigen' }).click();
+  await expect(rows).toHaveCount(3);
+  await expect(page.getByRole('group', { name: 'Auswahl' }).getByRole('button', { name: 'Alle (3)' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(search).toHaveValue('');
+  await expect(search).toBeFocused();
+  await expect(page.getByTestId('list-shown')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Alle anzeigen' })).toHaveCount(0);
+  expect(guard.errors).toEqual([]);
+});
+
 test('Erste Anmeldung trägt das Konto nach; ohne HR-Rechte ist die Seite gesperrt', async ({ page }) => {
   const neu = { email: 'test.neu@niederwiesergroup.com', password: 'Test-1234', name: 'Nora Neu' };
   const uid = await createUser(neu);

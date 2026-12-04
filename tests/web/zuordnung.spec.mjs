@@ -109,8 +109,18 @@ test('Zweiter Wechsel hängt an, der erste Eintrag bleibt; ohne HR-Rechte gesper
   expect([m.managerHistory[1].fromName, m.managerHistory[1].toName, m.managerHistory[1].keptAccess]).toEqual(['Bernd Testmann', 'Anna Testleiterin', false]);
   expect(m.ownerEmail).toBe(USERS.managerA.email);
   // Suche
+  const lines = page.getByTestId('lines-table').locator('tbody tr');
+  const total = await lines.count();
   await page.getByLabel('Nach Mitarbeiter oder Führungskraft suchen').fill('bernd');
-  await expect(page.getByTestId('lines-table').locator('tbody tr')).toHaveCount(1);
+  await expect(lines).toHaveCount(1);
+  // U05: Trefferzahl „n von gesamt“; ohne Treffer leert „Alle anzeigen“ die Suche und setzt den Fokus ins Suchfeld
+  await expect(page.getByTestId('list-shown')).toHaveText(`1 von ${total}`);
+  await page.getByLabel('Nach Mitarbeiter oder Führungskraft suchen').fill('niemand-xyz');
+  await expect(page.getByText('Kein Mitarbeiter gefunden.')).toBeVisible();
+  await page.getByRole('button', { name: 'Alle anzeigen' }).click();
+  await expect(lines).toHaveCount(total);
+  await expect(page.getByLabel('Nach Mitarbeiter oder Führungskraft suchen')).toBeFocused();
+  await expect(page.getByTestId('list-shown')).toHaveCount(0);
   await logout(page);
 
   await login(page, USERS.managerA);

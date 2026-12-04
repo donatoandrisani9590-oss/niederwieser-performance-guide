@@ -18,6 +18,28 @@ export function navEntries(t: Texts): NavEntry[] {
   ]
 }
 
+/** Eine Unterseite eines Bereichs: Adresse, Beschriftung der Werkzeug-Karte, Symbol. */
+export interface SubPage { href: string; label: string; icon: IconName }
+export interface SubPageGroup { group: string; items: SubPage[] }
+
+/** HR-Unterseiten in drei Gruppen (auswerten, Personen, Daten): eine Quelle für die Werkzeug-Karten auf /hr und für
+ *  die Unter-Navigation der Seitenleiste (U08). Der Knopf „Sicherung erstellen“ ist eine Aktion, keine Seite, und
+ *  steht deshalb nur bei den Karten. */
+export function hrPages(t: Texts): SubPageGroup[] {
+  const h = t.hr
+  return [
+    { group: h.toolGroups.analyse, items: [{ href: '/hr/auswertungen', label: h.stats.open, icon: 'sliders' }, { href: '/hr/versionen', label: h.versions.open, icon: 'history' }, { href: '/hr/protokoll', label: h.audit.open, icon: 'shield-check' }] },
+    { group: h.toolGroups.people, items: [{ href: '/hr/benutzer', label: h.users.open, icon: 'users' }, { href: '/hr/zugaenge', label: h.access.open, icon: 'user-plus' }, { href: '/hr/zuordnung', label: h.lines.open, icon: 'network' }, { href: '/hr/teams', label: h.teams.open, icon: 'users' }] },
+    { group: h.toolGroups.data, items: [{ href: '/hr/sicherung', label: h.backupPage.open, icon: 'upload' }, { href: '/hr/papierkorb', label: h.trash.open, icon: 'trash' }] },
+  ]
+}
+
+/** Unter-Navigation „HR-Bereiche“: nur für HR und nur auf einer HR-Unterseite (auf /hr selbst stehen die Karten). */
+export const showHrAreas = (roles: Role[], pathname: string): boolean => roles.includes('hr') && pathname.startsWith('/hr/')
+
+/** Ist dieser Unterpunkt die aktuelle Seite (auch mit tieferem Pfad darunter)? */
+export const isCurrent = (href: string, pathname: string): boolean => pathname === href || pathname.startsWith(href + '/')
+
 /** Namen der Unterseiten für den Wegweiser (Hauptseiten kommen aus navEntries). */
 export function pageTitles(t: Texts): Record<string, string> {
   return { '/wissen/gps': t.knowledge.gps.title, '/wissen/stufen': t.knowledge.levels.title, '/wissen/kompetenzen': t.knowledge.competencies.title, '/wissen/ablauf': t.knowledge.cycle.title, '/wissen/glossar': t.knowledge.glossary.title, '/ich/selbstreflexion': t.selfForm.name, '/hr/papierkorb': t.hr.trash.title, '/hr/protokoll': t.hr.audit.title, '/hr/zuordnung': t.hr.lines.title, '/hr/teams': t.hr.teams.title, '/hr/zugaenge': t.hr.access.title, '/hr/auswertungen': t.hr.stats.title, '/hr/sicherung': t.hr.backupPage.title, '/hr/versionen': t.hr.versions.title, '/hr/benutzer': t.hr.users.title, '/team/kalibrierung': t.cal.title, '/team/selbst': t.reader.kinds.self, '/team/ziele': t.form.goalsName, '/team/zwischenstand': t.progress.title, '/team/akte': t.file.title, '/team/beurteilung': t.form.reviewName }

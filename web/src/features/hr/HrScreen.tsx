@@ -1,7 +1,7 @@
 'use client'
 import { KiFeedbackCard } from '@/features/ki/Ki'
 import { Icon } from '@/ui/components/Icon'
-import type { IconName } from '@/ui/components/Icon'
+import { hrPages } from '@/features/shell/nav'
 import { useState } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@/features/auth/auth'
@@ -152,15 +152,12 @@ export function HrScreen() {
               ))}
             </nav>
             <div id="hr-werkzeuge" className="mb-5 grid scroll-mt-20 gap-3 md:grid-cols-3" data-testid="hr-tools">
-              {([
-                [h.toolGroups.analyse, [['/hr/auswertungen', h.stats.open, 'sliders'], ['/hr/versionen', h.versions.open, 'history'], ['/hr/protokoll', h.audit.open, 'shield-check']]],
-                [h.toolGroups.people, [['/hr/benutzer', h.users.open, 'users'], ['/hr/zugaenge', h.access.open, 'user-plus'], ['/hr/zuordnung', h.lines.open, 'network'], ['/hr/teams', h.teams.open, 'users']]],
-                [h.toolGroups.data, [['/hr/sicherung', h.backupPage.open, 'upload'], ['/hr/papierkorb', h.trash.open, 'trash']]],
-              ] as [string, [string, string, IconName][]][]).map(([title, links], g) => (
+              {/* Liste aus shell/nav (hrPages): dieselbe Quelle wie die Unter-Navigation der Seitenleiste (U08) */}
+              {hrPages(t).map(({ group: title, items: links }, g) => (
                 <div key={title} className="rounded-card border border-line bg-white p-2 shadow-card">
                   <div className="eyebrow px-2 pb-1 pt-1.5">{title}</div>
                   <ul>
-                    {links.map(([href, label, icon]) => (
+                    {links.map(({ href, label, icon }) => (
                       <li key={href}>
                         <Link href={href} className="group flex h-9 items-center gap-2.5 rounded-lg px-2 text-sm font-medium text-ink transition-colors duration-150 hover:bg-nw-blue-06 hover:text-nw-blue">
                           <Icon name={icon} size={16} className="shrink-0 text-ink-60 group-hover:text-nw-blue" /><span className="min-w-0 flex-1 truncate">{label}</span>

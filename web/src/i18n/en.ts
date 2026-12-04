@@ -7,7 +7,7 @@ export const en: Texts = {
   app: { name: 'Performance Manager', company: 'Niederwieser', testData: 'Test data', skip: 'Skip to content' },
   nav: {
     more: 'More', tabs: 'Quick access', label: 'Main navigation', start: 'Home', me: 'My area', team: 'My team', hr: 'HR', salary: 'Salary review', goals: 'Goal dashboard', knowledge: 'Guide',
-    here: 'You are here', open: 'Open menu', close: 'Close menu', signOut: 'Sign out', signedIn: 'Signed in',
+    here: 'You are here', hrAreas: 'HR areas', open: 'Open menu', close: 'Close menu', signOut: 'Sign out', signedIn: 'Signed in',
     roles: { hr: 'HR', manager: 'Manager', employee: 'Employee' },
   },
   login: {

@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react'
 import { useUiStore } from '@/state/uiStore'
 import { isReadOnly } from '@/data/write'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { Drawer } from 'vaul'
 import { usePathname, useRouter } from 'next/navigation'
@@ -19,13 +19,45 @@ import { Tag } from '@/ui/components/Badge'
 import { Skeleton } from '@/ui/components/Layout'
 import { VerifyGate } from '@/features/auth/VerifyGate'
 import { PasswordGate } from '@/features/auth/PasswordGate'
-import { activeEntry, crumbs, entriesFor, pageTitles } from './nav'
+import { activeEntry, crumbs, entriesFor, hrPages, isCurrent, pageTitles, showHrAreas, type SubPageGroup } from './nav'
 import { TourLayer, TourReplay } from '@/features/tour/Tour'
 import { KiNavEntry, KiPanel } from '@/features/ki/Ki'
 
 // Hülle der App: Seitenleiste (Marke · Navigation · Konto), Wegweiser, Inhalt.
 // Am Handy eine schmale Kopfzeile, das Menü öffnet als Schublade.
 const noSubscribe = () => () => {}
+
+// Unter-Navigation der HR-Unterseiten (U08): ein eigenes nav neben der Hauptnavigation, damit deren Linkliste gleich
+// bleibt. Gruppenbeschriftungen sind keine Überschriften (die Gliederung der Seite bleibt unberührt). Die Seitenleiste
+// steht in Schublade und Leiste; useId gibt jeder Fassung eigene Ids für aria-labelledby. Der linke Balken bleibt dem
+// Hauptpunkt „HR“ vorbehalten, damit beide Markierungen als Ebenen lesbar sind. Keine Zähler: die Hülle lädt keine Daten.
+type Guard = (href: string) => (ev: { preventDefault: () => void }) => void
+function HrAreasNav({ label, groups, titles, pathname, guard }: { label: string; groups: SubPageGroup[]; titles: Record<string, string>; pathname: string; guard: Guard }) {
+  const id = useId()
+  return (
+    <nav aria-label={label} className="flex flex-col">
+      {groups.map(({ group, items }, g) => (
+        <div key={group}>
+          <div id={`${id}-${g}`} className="eyebrow px-2.5 pb-1 pt-2">{group}</div>
+          <ul aria-labelledby={`${id}-${g}`} className="flex flex-col gap-0.5">
+            {items.map((p) => {
+              const on = isCurrent(p.href, pathname)
+              return (
+                <li key={p.href}>
+                  <Link href={p.href} aria-current={on ? 'page' : undefined} onClick={guard(p.href)}
+                    className={`flex h-9 items-center gap-2.5 rounded-lg pl-4 pr-2.5 text-sm transition-colors duration-150 lg:h-7 ${on ? 'bg-nw-blue-06 font-semibold text-nw-blue' : 'text-ink-60 hover:bg-nw-grey-40/60 hover:text-ink'}`}>
+                    <Icon name={p.icon} size={16} className="shrink-0" />
+                    <span className="min-w-0 flex-1 truncate">{titles[p.href] || p.label}</span>
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  )
+}
 
 export function AppShell({ children }: { children: ReactNode }) {
   const t = useTexts()
@@ -100,8 +132,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     )
   }
 
+  // Suche, Hauptnavigation und HR-Unter-Navigation rollen in einem eigenen Bereich (U08): Wird die Leiste höher als das
+  // Fenster (Laptop, Schublade am Handy), bleibt der Konto-Block mit KI, Rundgang und Abmelden unten sichtbar.
+  // -m-1 p-1: Platz für den Fokusrahmen, ohne dass sich die Lage der Einträge ändert.
   const nav = (
-    <>
+    <div className="-m-1 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain p-1">
     {/* Suche und Sprachwahl oben in einer Zeile: sofort sichtbar, ohne zusätzliche Höhe */}
     <div className="mb-3 flex items-center gap-2"><CommandSearch /><LangSwitch /></div>
     <nav aria-label={t.nav.label} data-tour="nav" className="flex flex-col gap-0.5">
@@ -117,7 +152,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         )
       })}
     </nav>
-    </>
+    {showHrAreas(roles, pathname) && <HrAreasNav label={t.nav.hrAreas} groups={hrPages(t)} titles={pageTitles(t)} pathname={pathname} guard={guard} />}
+    </div>
   )
 
   const brand = (

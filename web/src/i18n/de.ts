@@ -6,7 +6,7 @@ export const de = {
   app: { name: 'Performance Manager', company: 'Niederwieser', testData: 'Testdaten', skip: 'Zum Inhalt springen' },
   nav: {
     more: 'Mehr', tabs: 'Schnellzugriff', label: 'Hauptnavigation', start: 'Start', me: 'Mein Bereich', team: 'Mein Team', hr: 'HR', salary: 'Gehaltsrunde', goals: 'Ziel-Dashboard', knowledge: 'Wissen',
-    here: 'Du bist hier', open: 'Menü öffnen', close: 'Menü schließen', signOut: 'Abmelden', signedIn: 'Angemeldet',
+    here: 'Du bist hier', hrAreas: 'HR-Bereiche', open: 'Menü öffnen', close: 'Menü schließen', signOut: 'Abmelden', signedIn: 'Angemeldet',
     roles: { hr: 'HR', manager: 'Führungskraft', employee: 'Mitarbeiter' },
   },
   login: {

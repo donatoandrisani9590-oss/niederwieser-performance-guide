@@ -1,5 +1,5 @@
 // Neue App, Etappe 3: HR-Übersicht (nur lesen). Stand je Führungskraft und alle Unterlagen eines Jahres.
-import { test, expect, seed, USERS, nav, login, axe, readDoc, patchDoc } from './helpers.mjs';
+import { test, expect, seed, USERS, nav, crumbs, login, axe, readDoc, patchDoc } from './helpers.mjs';
 import { YEAR, PREV_YEAR, NEXT_YEAR, listDocs } from '../e2e/seed.mjs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -262,4 +262,67 @@ test('HR: überfällige Schritte je Führungskraft und Erinnerung als fertiger T
   await dialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
   await expect(dialog).toHaveCount(0);
   expect(await snapshot()).toBe(before);
+});
+
+// U08 (04.12.2026): Auf jeder HR-Unterseite stehen alle neun Unterseiten als gegliederte Unter-Navigation in der
+// Seitenleiste (eigenes nav „HR-Bereiche“, die Hauptnavigation bleibt unverändert). Suche und Navigation rollen in einem
+// eigenen Bereich, damit Abmelden auch am Laptop und in der Schublade im Bild bleibt. Auf /hr bleiben die Karten.
+test('HR-Unterseiten: Unter-Navigation in der Seitenleiste mit aktuellem Punkt, Querweg ohne /hr, Abmelden bleibt im Bild', async ({ page, guard }) => {
+  const before = await snapshot();
+  const PAGES = ['Auswertungen', 'Versionen', 'Protokoll', 'Benutzer', 'Zugänge vorbereiten', 'Berichtslinien', 'Teams der Führungskräfte'];
+  await login(page, USERS.hr);
+  const areas = page.getByRole('navigation', { name: 'HR-Bereiche' });
+  const current = areas.locator('[aria-current="page"]');
+  // /hr: Werkzeug-Karten wie bisher (gleiche Liste, gleiche Texte, Knopf „Sicherung erstellen“), keine Unter-Navigation
+  await page.goto('/hr');
+  await expect(page.getByTestId('hr-tools').getByRole('link')).toHaveText([...PAGES, 'Sicherung laden', 'Papierkorb'], { timeout: 15000 });
+  await expect(page.getByTestId('hr-tools').getByRole('button', { name: 'Sicherung erstellen' })).toBeVisible();
+  await expect(areas).toHaveCount(0);
+
+  // /hr/benutzer: neun Unterpunkte in drei benannten Gruppen (ohne Überschriften), „Benutzer“ ist markiert
+  await page.goto('/hr/benutzer');
+  await expect(areas.getByRole('link')).toHaveText([...PAGES, 'Sicherung', 'Papierkorb'], { timeout: 15000 });
+  await expect(areas.getByRole('list')).toHaveCount(3);
+  await expect(areas.getByRole('list', { name: 'Personen und Zugänge' }).getByRole('link')).toHaveText(['Benutzer', 'Zugänge vorbereiten', 'Berichtslinien', 'Teams der Führungskräfte']);
+  await expect(areas.getByRole('list', { name: 'Daten sichern' }).getByRole('link')).toHaveText(['Sicherung', 'Papierkorb']);
+  await expect(areas.getByRole('heading')).toHaveCount(0);
+  await expect(current).toHaveCount(1);
+  await expect(current).toHaveText('Benutzer');
+  // Die Hauptnavigation bleibt, wie sie ist; dort steht weiter „HR“ als aktueller Bereich
+  await expect(nav(page).getByRole('link')).toHaveText(['Start', 'Mein Bereich', 'Mein Team', 'HR', 'Gehaltsrunde', 'Ziel-Dashboard', 'Wissen']);
+  await expect(nav(page).locator('[aria-current="page"]')).toHaveText('HR');
+  expect(await axe(page)).toEqual([]);
+
+  // Querweg: ein Klick zum Protokoll, die Markierung wandert mit
+  await areas.getByRole('link', { name: 'Protokoll', exact: true }).click();
+  await expect(page).toHaveURL(/\/hr\/protokoll$/);
+  await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toHaveText('Protokoll');
+  await expect(crumbs(page)).toHaveText(/HR\s*Protokoll/);
+  await expect(current).toHaveText('Protokoll');
+
+  // Laptop (1366 × 768): Die Leiste ist höher als das Fenster; Rundgang und Abmelden bleiben im Bild,
+  // der letzte Unterpunkt lässt sich erreichen
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const account = page.getByTestId('user-card');
+  await expect(account.getByRole('button', { name: 'Abmelden' })).toBeInViewport();
+  await expect(account.getByTestId('tour-replay')).toBeInViewport();
+  await areas.getByRole('link', { name: 'Papierkorb', exact: true }).click();
+  await expect(page).toHaveURL(/\/hr\/papierkorb$/);
+  await expect(current).toHaveText('Papierkorb');
+  await expect(current).toBeInViewport();
+  await expect(account.getByRole('button', { name: 'Abmelden' })).toBeInViewport();
+
+  // Handy (390 px): Die Schublade enthält die Unter-Navigation, Abmelden ist ohne Suchen im Bild
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Menü öffnen' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Hauptnavigation' });
+  await expect(drawer.getByRole('navigation', { name: 'HR-Bereiche' }).getByRole('link')).toHaveCount(9);
+  await expect(drawer.getByRole('navigation', { name: 'HR-Bereiche' }).locator('[aria-current="page"]')).toHaveText('Papierkorb');
+  await expect(drawer.getByRole('button', { name: 'Abmelden' })).toBeInViewport();
+  expect(await axe(page)).toEqual([]);
+  await drawer.getByRole('navigation', { name: 'HR-Bereiche' }).getByRole('link', { name: 'Auswertungen', exact: true }).click();
+  await expect(page).toHaveURL(/\/hr\/auswertungen$/);
+  await expect(drawer).toHaveCount(0);
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
 });

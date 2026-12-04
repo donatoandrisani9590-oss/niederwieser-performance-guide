@@ -1,5 +1,5 @@
 // Neue App, Etappe 1: Mein Team (nur lesen). Jede Unterlage steht am selben Platz wie in der bisherigen App.
-import { test, expect, seed, USERS, nav, login, axe } from './helpers.mjs';
+import { test, expect, seed, USERS, nav, crumbs, login, axe } from './helpers.mjs';
 import { YEAR, PREV_YEAR, NEXT_YEAR, listDocs } from '../e2e/seed.mjs';
 
 test.beforeEach(async () => { await seed(); });
@@ -113,4 +113,69 @@ test('Filter: bei mir offen, wartet auf Mitarbeiter, fertig; leere Auswahl läss
   await expect(page.getByTestId('team-stats')).toContainText('von 4');
   expect(await snapshot()).toBe(before);
   expect(guard.errors).toEqual([]);
+});
+
+// U14 (04.12.2026): Zurück in der Team-Liste steht die zuletzt geöffnete Person wieder im Blick (gerollt, Fokus auf dem
+// Namen, kurz hinterlegt). Gemerkt wird nur im Arbeitsspeicher und nur bei einem Klick in der Liste; sonst bleibt die Seite oben.
+test.describe('Rückkehr in die Liste', () => {
+  // Die abgeschlossene Beurteilung bleibt im Lesemodus: „Schließen“ steht dann auch am Handy direkt in der Leiste
+  test.use({ readMode: 'keep' });
+
+  test('Handy: nach „Schließen“ steht die unterste Karte wieder im Blick, der Fokus liegt auf ihrem Namen; ohne Klick in der Liste bleibt die Seite oben', async ({ page, guard }) => {
+    const before = await snapshot();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await login(page, USERS.managerA);
+    const tabs = page.getByRole('navigation', { name: 'Schnellzugriff' });
+    const cards = page.getByTestId('team-cards');
+    const card = cards.locator('li[data-member="tm-frieda"]');
+    const staysOnTop = async () => {
+      await expect(cards.getByRole('listitem')).toHaveCount(4, { timeout: 15000 });
+      await page.waitForTimeout(600); // eine Rückkehr hätte jetzt schon gerollt
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      await expect(card).not.toBeInViewport();
+      expect(await card.evaluate((el) => el.contains(document.activeElement))).toBe(false);
+      await expect(card).not.toHaveClass(/bg-nw-blue-06/);
+    };
+
+    // Über die untere Leiste, ohne vorher in der Liste geklickt zu haben: Die Seite steht oben, die unterste Karte liegt darunter
+    await tabs.getByRole('link', { name: 'Mein Team', exact: true }).click();
+    await expect(page).toHaveURL(/\/team$/);
+    await staysOnTop();
+
+    // Beurteilung der untersten Person öffnen und mit „Schließen“ zurück
+    await card.getByRole('link', { name: /^Beurteilung: Frieda Geteilt/ }).click();
+    await expect(page).toHaveURL(/\/team\/beurteilung\?m=tm-frieda&/);
+    await expect(page.getByTestId('form-readonly')).toBeVisible({ timeout: 15000 });
+    await page.getByTestId('form-bar').getByRole('button', { name: 'Schließen', exact: true }).click();
+    await expect(page).toHaveURL(/\/team$/);
+    // kurz hinterlegt (in jedem Bild geprüft, die Hervorhebung dauert nur gut eine Sekunde), ganz zu sehen, Fokus auf dem Namen
+    await page.waitForFunction(() => document.querySelector('[data-testid="team-cards"] li[data-member="tm-frieda"]')?.classList.contains('bg-nw-blue-06'), null, { timeout: 15000 });
+    await expect(card).toBeInViewport({ ratio: 1 });
+    await expect(card.getByTestId('person-link')).toBeFocused();
+    expect(await axe(page)).toEqual([]);
+    // danach sieht die Karte wieder aus wie die anderen
+    await expect(card).not.toHaveClass(/bg-nw-blue-06/);
+    await expect(card).toHaveClass(/bg-white/);
+
+    // Die Rückkehr wirkt nur einmal: über die Leiste weg und wieder her steht die Seite oben
+    await tabs.getByRole('link', { name: 'Start', exact: true }).click();
+    await expect(page).not.toHaveURL(/\/team$/);
+    await tabs.getByRole('link', { name: 'Mein Team', exact: true }).click();
+    await expect(page).toHaveURL(/\/team$/);
+    await staysOnTop();
+    expect(await snapshot()).toBe(before);
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('Rechner: Menü „Akte“ und über die Brotkrumen zurück; der Fokus liegt wieder auf dem Namen in der Zeile', async ({ page, guard }) => {
+    await openTeam(page, USERS.managerA);
+    await row(page, 'tm-emil').getByRole('button', { name: 'Aktionen für Emil Probe' }).click();
+    await page.getByRole('menuitem', { name: 'Akte', exact: true }).filter({ visible: true }).click();
+    await expect(page).toHaveURL(/\/team\/akte\?m=tm-emil$/);
+    await crumbs(page).getByRole('link', { name: 'Mein Team', exact: true }).click();
+    await expect(page).toHaveURL(/\/team$/);
+    await expect(row(page, 'tm-emil').getByTestId('person-link')).toBeFocused({ timeout: 15000 });
+    await expect(row(page, 'tm-emil')).toBeInViewport();
+    expect(guard.errors).toEqual([]);
+  });
 });

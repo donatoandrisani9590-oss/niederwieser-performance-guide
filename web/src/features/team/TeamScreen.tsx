@@ -1,5 +1,5 @@
 'use client'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 import { isSelfSubmitted } from '@/domain/selfDoc'
 import { Icon } from '@/ui/components/Icon'
@@ -18,6 +18,8 @@ import { PersonLink } from '@/features/common/PersonLink'
 import { Button, linkButton } from '@/ui/components/Button'
 import { SearchField } from '@/ui/components/Field'
 import { Segmented } from '@/ui/components/Tabs'
+import { motionAllowed } from '@/ui/motion/motion'
+import { rememberMember, takeRememberedMember } from '@/state/teamNav'
 
 // Filter der Übersicht: nur Anzeige. „Bei mir offen“ = der nächste Schritt liegt bei der Führungskraft,
 // „Wartet auf Mitarbeiter“ = die Selbstreflexion fehlt noch, „Fertig“ = alle Schritte des Jahres erledigt.
@@ -26,6 +28,16 @@ const FILTERS: TeamFilter[] = ['all', 'mine', 'waiting', 'done']
 const filterOf = (s: MemberStatus): Exclude<TeamFilter, 'all'> => { const n = nextStep(s); return n === 'done' ? 'done' : n === 'self' ? 'waiting' : 'mine' }
 /** Ab dieser Teamgröße erscheint das Suchfeld (darunter findet man jeden mit einem Blick) */
 const SEARCH_FROM = 8
+/** Rückkehr in die Liste (U14): so lange bleibt die zuletzt geöffnete Person hinterlegt, danach läuft die Farbe in 300 ms aus */
+const FLASH_HOLD = 1200
+const FLASH_FADE = 300
+// Klick auf einen Link in einer Zeile (Plakette, nächster Schritt, Lesen, Name): Die Person wird gemerkt. Strg-, Umschalt-
+// oder Mittelklick öffnen einen neuen Tab und verlassen die Liste nicht, dann wird nichts gemerkt.
+const rememberOnLink = (id: string) => (e: MouseEvent<HTMLElement>) => {
+  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+  const link = e.target instanceof Element ? e.target.closest('a[href]') : null
+  if (link && e.currentTarget.contains(link)) rememberMember(id)
+}
 
 // Mein Team: Wer ist wie weit? Je Mitarbeiter und Jahr dieselben Plätze wie in der bisherigen App
 // (src/domain/placement.ts). In dieser Etappe nur lesen.
@@ -131,12 +143,48 @@ export function TeamScreen() {
   const [picked, setPicked] = useState<string | null>(null)
   const [filter, setFilter] = useState<TeamFilter>('all')
   const [query, setQuery] = useState('')
+  const tableRef = useRef<HTMLTableElement>(null)
+  const cardsRef = useRef<HTMLUListElement>(null)
+  // Hervorhebung der zuletzt geöffneten Person: erst hinterlegt (on), dann läuft die Farbe aus, danach nichts mehr
+  const [flash, setFlash] = useState<{ id: string; on: boolean } | null>(null)
   const years = reviewYears(appraisals)
   const year = picked && years.includes(picked) ? picked : currentCycleYear()
   const nextYear = String(Number(year) + 1)
   const rows = members.map((m) => ({ m, s: memberStatus(m, year, appraisals) }))
   const stats = teamStats(rows.map((r) => r.s))
   const pct = (n: number) => (stats.total > 0 ? Math.round((n / stats.total) * 100) : 0)
+
+  // Zurück aus einem Bogen, der Akte oder dem Zwischenstand: Die zuletzt geöffnete Person steht wieder im Blick. Jede Person
+  // steht zweimal im DOM (Tabelle und Karte), data-member gibt es auch in anderen Ansichten: Gesucht wird nur in diesen
+  // beiden Containern, genommen wird das sichtbare Element. Ohne gemerkte Person, oder wenn sie nicht in der Liste
+  // steht, bleibt alles wie bisher (die gemerkte Person ist trotzdem vergessen).
+  useEffect(() => {
+    if (loading || error) return
+    const id = takeRememberedMember()
+    if (!id) return
+    const el = [tableRef.current, cardsRef.current]
+      .flatMap((box) => (box ? Array.from(box.querySelectorAll<HTMLElement>('[data-member]')) : []))
+      .find((n) => n.getAttribute('data-member') === id && n.getClientRects().length > 0)
+    if (!el) return
+    // Gerollt wird nur, wenn die Person nicht ganz zu sehen ist (oben zählt die feste Kopfzeile am Handy mit). „center“
+    // hält die Karte auch von der unteren Leiste frei; ruhig nur, wenn das Gerät Bewegung erlaubt.
+    const box = el.getBoundingClientRect()
+    const head = document.querySelector('[data-tour="head"]')?.getBoundingClientRect().bottom ?? 0
+    if (box.top < head || box.bottom > window.innerHeight) el.scrollIntoView({ block: 'center', behavior: motionAllowed() ? 'smooth' : 'auto' })
+    // Fokus auf den Namen (ohne Namen auf den Aktionen-Knopf der Zeile), aber nur, wenn noch nichts anderes den Fokus hat:
+    // Suche (Strg K) oder Rundgang behalten ihn. preventScroll, damit der Fokus das ruhige Rollen nicht stört.
+    const target = el.querySelector<HTMLElement>('[data-testid="person-link"]') ?? el.querySelector<HTMLElement>('[aria-haspopup="menu"]')
+    const active = document.activeElement
+    if (target && (!active || active === document.body || active.id === 'nw-main')) target.focus({ preventScroll: true })
+    // Hervorhebung beginnen. Bewusst ohne Aufräumen: Der Doppellauf im StrictMode würde den Start sonst verwerfen (die
+    // Person ist da schon vergessen); nach dem Abbau bleibt setState wirkungslos. Halten und Auslaufen räumt der Effekt darunter auf.
+    window.setTimeout(() => setFlash({ id, on: true }), 0)
+  }, [loading, error])
+  useEffect(() => {
+    if (!flash) return
+    const timer = window.setTimeout(() => setFlash(flash.on ? { id: flash.id, on: false } : null), flash.on ? FLASH_HOLD : FLASH_FADE)
+    return () => window.clearTimeout(timer)
+  }, [flash])
 
   const meta = loading ? undefined : (
     <>
@@ -187,7 +235,7 @@ export function TeamScreen() {
         {/* Ab Tablet: Tabelle */}
         <Pane className={cells.length === 0 ? 'hidden' : 'hidden md:block'}>
           <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
-            <table className="w-full text-sm" data-testid="team-table">
+            <table ref={tableRef} className="w-full text-sm" data-testid="team-table">
               <caption className="sr-only">{t.caption(year)}</caption>
               <thead>
                 <tr className="border-b border-line text-left text-xs text-ink-60">
@@ -202,7 +250,8 @@ export function TeamScreen() {
               </thead>
               <tbody>
                 {cells.map((c) => (
-                  <tr key={c.id} data-member={c.id} className="border-b border-line transition-colors duration-150 last:border-0 hover:bg-nw-blue-06/60">
+                  <tr key={c.id} data-member={c.id} onClickCapture={rememberOnLink(c.id)}
+                    className={`border-b border-line transition-colors last:border-0 hover:bg-nw-blue-06/60 ${flash?.id === c.id ? `duration-300 motion-reduce:transition-none${flash.on ? ' bg-nw-blue-06' : ''}` : 'duration-150'}`}>
                     <th scope="row" className="px-4 py-3 text-left align-top font-normal">{c.name}</th>
                     <td className="px-3 py-3 align-top" data-col="self">{c.self}</td>
                     <td className="px-3 py-3 align-top" data-col="review">{c.review}</td>
@@ -218,9 +267,10 @@ export function TeamScreen() {
         </Pane>
 
         {/* Handy: eine Karte je Mitarbeiter */}
-        <ul className="space-y-3 md:hidden" data-testid="team-cards">
+        <ul ref={cardsRef} className="space-y-3 md:hidden" data-testid="team-cards">
           {cells.map((c) => (
-            <li key={c.id} data-member={c.id} className="rounded-card border border-line bg-white px-4 py-3.5 shadow-card">
+            <li key={c.id} data-member={c.id} onClickCapture={rememberOnLink(c.id)}
+              className={`rounded-card border border-line px-4 py-3.5 shadow-card ${flash?.id === c.id ? `transition-colors duration-300 motion-reduce:transition-none ${flash.on ? 'bg-nw-blue-06' : 'bg-white'}` : 'bg-white'}`}>
               <div className="flex items-start justify-between gap-2"><div className="min-w-0 text-sm">{c.name}</div><div className="-mr-2 -mt-1 shrink-0">{c.actions}</div></div>
               <dl className="mt-3 space-y-2 text-sm">
                 {([[t.cols.self, c.self], [t.cols.review, c.review], [t.cols.meeting, c.meeting], [t.cols.goals(nextYear), c.goals]] as const).map(([label, value]) => (

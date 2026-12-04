@@ -16,6 +16,7 @@ import { Icon } from '@/ui/components/Icon'
 import { Menu, type MenuItem } from '@/ui/components/Menu'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { useUiStore } from '@/state/uiStore'
+import { rememberMember } from '@/state/teamNav'
 
 // Aktionen der Team-Übersicht: Mitarbeiter anlegen, Termin, „Gespräch geführt“, E-Mail ergänzen, Beurteilung freigeben.
 // Geschrieben werden dieselben Felder wie in der bisherigen App (src/domain/memberActions.ts).
@@ -107,8 +108,9 @@ export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatu
       : { label: a.share, icon: 'eye', groupLabel: a.groups.review, disabled: !ready || !String(m.email || '').trim(), title: !ready ? a.shareNeedsDone : !String(m.email || '').trim() ? a.shareNeedsEmail(name) : undefined, onSelect: () => setDialog('share') })
   }
 
-  items.push({ label: t.file.title, icon: 'file-text', groupLabel: a.groups.docs, onSelect: () => router.push(`/team/akte?m=${encodeURIComponent(m.id)}`) })
-  items.push({ label: t.progress.open, icon: 'sliders', onSelect: () => router.push(`/team/zwischenstand?m=${encodeURIComponent(m.id)}`) })
+  // Akte und Zwischenstand verlassen die Liste: Die Person wird gemerkt, damit sie beim Zurückkommen wieder im Blick steht
+  items.push({ label: t.file.title, icon: 'file-text', groupLabel: a.groups.docs, onSelect: () => { rememberMember(m.id); router.push(`/team/akte?m=${encodeURIComponent(m.id)}`) } })
+  items.push({ label: t.progress.open, icon: 'sliders', onSelect: () => { rememberMember(m.id); router.push(`/team/zwischenstand?m=${encodeURIComponent(m.id)}`) } })
   items.push({ label: a.pdf, icon: 'upload', onSelect: () => setDialog('pdf') })
 
   // Mit einer zweiten Führungskraft teilen (nur die eigene Führungskraft), geteilte Person aus der Ansicht nehmen, entfernen

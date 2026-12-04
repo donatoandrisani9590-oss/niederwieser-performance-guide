@@ -77,7 +77,7 @@ export function AccessScreen() {
           <Pane>
             <div className="flex flex-wrap items-end gap-3 border-b border-line p-4">
               <div className="min-w-[200px] flex-1"><label htmlFor="access-search" className="dlg-label">{h.search}</label><input id="access-search" type="search" className="dlg-input w-full" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
-              {!!q && <ShownCount n={shown.length} all={rows.length} className="pb-2" />}
+              <ShownCount on={!!q} n={shown.length} all={rows.length} className="pb-2" />
               <div className="max-w-full overflow-x-auto"><Segmented ariaLabel={h.filter} value={filter} onChange={setFilter} options={FILTERS.map((k) => ({ value: k, label: h.filters[k](rows.filter((r) => accessMatches(r, k)).length) }))} /></div>
             </div>
             <div className="flex flex-wrap justify-end gap-2 border-b border-line px-4 py-3" data-testid="access-bulk">

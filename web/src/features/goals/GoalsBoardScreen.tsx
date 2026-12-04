@@ -59,7 +59,7 @@ export function GoalsBoardScreen() {
         <StatCard label={b.kpi.avgAchievement} value={k.avgAchievement === null ? '–' : num(k.avgAchievement, 0)} unit={k.avgAchievement === null ? undefined : '%'} />
       </div>
       <Pane>
-        <PaneHeader title={b.listTitle} hint={filtered ? <ShownCount n={entries.length} all={board.entries.length} /> : b.count(entries.length)} />
+        <PaneHeader title={b.listTitle} hint={<><ShownCount on={filtered} n={entries.length} all={board.entries.length} />{!filtered && b.count(entries.length)}</>} />
         <div className="flex flex-wrap items-end gap-3 border-b border-line p-4">
           <div className="min-w-[200px] flex-1"><label htmlFor="board-search" className="dlg-label">{b.search}</label><input id="board-search" type="search" className="dlg-input w-full" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
           <div><label htmlFor="board-status" className="dlg-label">{b.status}</label><select id="board-status" className={select} value={status} onChange={(e) => setStatus(e.target.value as typeof status)}><option value="all">{b.all}</option><option value="completed">{b.completed}</option><option value="draft">{b.draft}</option></select></div>

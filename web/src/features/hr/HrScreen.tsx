@@ -235,7 +235,7 @@ export function HrScreen() {
             </Pane>
             <div id="hr-unterlagen" className="scroll-mt-20" />
             <Pane>
-              <PaneHeader title={h.docs.title} hint={docsFiltered ? <ShownCount n={docs.length} all={all.length} /> : h.docs.count(docs.length)} />
+              <PaneHeader title={h.docs.title} hint={<><ShownCount on={docsFiltered} n={docs.length} all={all.length} />{!docsFiltered && h.docs.count(docs.length)}</>} />
               <div className="flex flex-wrap items-end gap-3 border-b border-line p-4">
                 <div className="min-w-[200px] flex-1"><label htmlFor="hr-search" className="dlg-label">{h.docs.search}</label><input id="hr-search" type="search" className="dlg-input w-full" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
                 <div><label htmlFor="hr-kind" className="dlg-label">{h.docs.kind}</label><select id="hr-kind" className={select} value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}><option value="all">{h.docs.all}</option>{KINDS.map((k) => <option key={k} value={k}>{h.docs.kinds[k]}</option>)}</select></div>
@@ -248,7 +248,7 @@ export function HrScreen() {
                     <thead>
                       <tr className="border-b border-line text-left text-xs text-ink-60">
                         {([['employee', h.docs.cols.employee, 'px-4'], ['kind', h.docs.cols.kind, 'px-3'], ['status', h.docs.cols.status, 'px-3'], ['gps', h.docs.cols.gps, 'px-3 text-right'], ['manager', h.docs.cols.manager, 'px-3'], ['updated', h.docs.cols.updated, 'px-4']] as const).map(([by, label, cls]) => (
-                          <SortHeader key={by} label={label} ariaLabel={t.team.sortBy(label)} active={sort.by === by} dir={sort.dir} onSort={() => setSort((s) => nextSort(s, by, DOC_SORT))} className={`${cls} py-2.5 font-medium`} />
+                          <SortHeader key={by} label={label} hint={t.team.sortBy(label)} active={sort.by === by} dir={sort.dir} onSort={() => setSort((s) => nextSort(s, by, DOC_SORT))} className={`${cls} py-2.5 font-medium`} />
                         ))}
                         <th scope="col" className="no-print px-2 py-2.5"><span className="sr-only">{t.team.cols.actions}</span></th>
                       </tr>

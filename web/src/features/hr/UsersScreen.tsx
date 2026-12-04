@@ -64,7 +64,7 @@ export function UsersScreen() {
   const state = listState(rows.length, all.length, searching || filter !== 'all')
   // Nur die Tabelle zeigt die sortierte Kopie; Zähler, Auswahl und „Alle bestätigen“ bleiben bei all und rows
   const shown = sortUserRows(rows, sort)
-  const sortHead = (by: UserSortKey, label: string, cls: string) => <SortHeader label={label} ariaLabel={t.team.sortBy(label)} active={sort.by === by} dir={sort.dir} onSort={() => setSort((s) => nextSort(s, by, USER_SORT))} className={`${cls} py-2.5 font-medium`} />
+  const sortHead = (by: UserSortKey, label: string, cls: string) => <SortHeader label={label} hint={t.team.sortBy(label)} active={sort.by === by} dir={sort.dir} onSort={() => setSort((s) => nextSort(s, by, USER_SORT))} className={`${cls} py-2.5 font-medium`} />
   const day = (raw: unknown) => { const d = new Date(String(raw || '')); return isNaN(d.getTime()) ? '–' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
   const run = async (work: () => Promise<unknown>, done: string, failed = h.failed) => {
     if (!user) return
@@ -113,7 +113,7 @@ export function UsersScreen() {
           <Pane>
             <div className="flex flex-wrap items-end gap-3 border-b border-line p-4">
               <div className="min-w-[200px] flex-1"><label htmlFor="users-search" className="dlg-label">{h.search}</label><input id="users-search" type="search" className="dlg-input w-full" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
-              {searching && <ShownCount n={rows.length} all={all.length} className="pb-2" />}
+              <ShownCount on={searching} n={rows.length} all={all.length} className="pb-2" />
               {openAll.length > 0 && <Button icon="shield-check" data-testid="verify-all" onClick={() => setConfirm(openAll)}>{h.verify.all(openAll.length)}</Button>}
               <div className="max-w-full overflow-x-auto"><Segmented ariaLabel={h.filter} value={filter} onChange={setFilter} options={(['all', 'team', 'noteam', 'disabled'] as const).map((k) => ({ value: k, label: h.filters[k](counts[k]) }))} /></div>
             </div>

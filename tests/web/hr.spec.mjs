@@ -33,11 +33,21 @@ test('HR: Stand je Führungskraft und Unterlagen des Jahres, Suche und Filter, �
   // Davids im Januar geführte Vorjahres-Beurteilung steht nicht im laufenden Jahr
   await expect(page.getByTestId('hr-docs').locator('tr[data-doc="ap-david-review-legacy"]')).toHaveCount(0);
   await expect(page.getByTestId('list-shown')).toHaveCount(0); // ohne Filter nennt der Kopf nur die Zahl
+  // U24: Die Trefferzahl steht in einer Live-Region, die schon vor dem Filtern da ist (eine erst eingehängte sagt der
+  // Screenreader nicht zuverlässig an). Ohne Filter ist sie leer, die Zahl der Unterlagen steht sichtbar außerhalb.
+  const docsHead = page.getByRole('heading', { level: 2, name: 'Unterlagen', exact: true }).locator('..');
+  const live = docsHead.getByRole('status');
+  await expect(live).toHaveText('');
+  await expect(docsHead).toContainText(`${all} Unterlagen`);
+  await live.evaluate((el) => { el.dataset.probe = 'u24'; });
   await page.getByLabel('Nach Name suchen').fill('clara');
   await expect(docs.filter({ hasNotText: 'Clara Beispiel' })).toHaveCount(0);
   await page.locator('#hr-kind').selectOption('review');
   await expect(docs).toHaveCount(1);
   await expect(page.getByTestId('list-shown')).toHaveText(`1 von ${all}`); // U05: bei aktivem Filter „n von gesamt“
+  await expect(live).toHaveText(`1 von ${all}`); // U24: dieselbe Region, nur ihr Inhalt kam dazu
+  await expect(live).toHaveAttribute('data-probe', 'u24');
+  await expect(docsHead).not.toContainText(`${all} Unterlagen`);
   await page.getByLabel('Nach Name suchen').fill('');
   await page.locator('#hr-status').selectOption('draft');
   await expect(docs).toHaveCount(1);
@@ -138,7 +148,7 @@ test('Kennzahlen, CSV-Export wie bisher, Unterlage löschen geht über den Papie
   expect(lines[0].split(';')).toHaveLength(26);
   expect(lines.find((l) => l.startsWith('Frieda Geteilt;'))).toContain(';Bernd Testmann;Review;Fertig;3,8;');
   // U15: Umsortieren der Tabelle ändert den Export nicht (Kopfzeile, Zeilen und ihre Reihenfolge bleiben wie bisher)
-  await page.getByTestId('hr-docs').getByRole('button', { name: 'Nach Stand sortieren', exact: true }).click();
+  await page.getByTestId('hr-docs').getByRole('button', { name: 'Stand', exact: true }).click(); // U24: der Knopf heißt wie die Spalte
   await expect(page.getByTestId('hr-docs').locator('thead th').nth(2)).toHaveAttribute('aria-sort', 'ascending');
   await expect(page.getByTestId('hr-docs').locator('tbody tr').first()).toHaveAttribute('data-doc', 'ap-david-draft');
   const again = page.waitForEvent('download');
@@ -172,7 +182,9 @@ test('Unterlagen sortieren: Stand, Zuletzt geändert (älteste offene Unterlage)
   const head = table.locator('thead th');
   const rows = table.locator('tbody tr');
   const order = () => rows.evaluateAll((trs) => trs.map((tr) => tr.getAttribute('data-doc')));
-  const by = (name) => table.getByRole('button', { name: `Nach ${name} sortieren`, exact: true });
+  // Angepasst für U24: Der Knopf heißt wie die Spalte (Screenreader sagen den Spaltenkopf bei jeder Zelle an); „Nach …
+  // sortieren“ steht weiter im title
+  const by = (name) => table.getByRole('button', { name, exact: true });
   await expect(rows.first()).toBeVisible({ timeout: 15000 });
   const all = await rows.count();
   // alle Datenspalten lassen sich sortieren, „Aktionen“ nicht; die Spaltenköpfe behalten ihren Text
@@ -182,6 +194,9 @@ test('Unterlagen sortieren: Stand, Zuletzt geändert (älteste offene Unterlage)
   for (const i of [1, 2, 3, 4, 5]) await expect(head.nth(i)).toHaveAttribute('aria-sort', 'none');
   await expect(head.nth(6)).not.toHaveAttribute('aria-sort', /./);
   await expect(by('Mitarbeiter')).toHaveAttribute('title', 'Nach Mitarbeiter sortieren');
+  // U24: Spaltenköpfe heißen wie ihr sichtbarer Text, nicht „Nach … sortieren“
+  for (const name of ['Mitarbeiter', 'Art', 'Stand', 'GPS', 'Führungskraft', 'Zuletzt geändert']) await expect(table.getByRole('columnheader', { name, exact: true })).toHaveCount(1);
+  await expect(table.getByRole('columnheader', { name: /sortieren/ })).toHaveCount(0);
   const start = await order();
   const names = await table.locator('tbody th[scope="row"]').allTextContents();
   expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'de')));
@@ -288,9 +303,11 @@ test('HR-Unterseiten: Unter-Navigation in der Seitenleiste mit aktuellem Punkt, 
   await expect(areas.getByRole('heading')).toHaveCount(0);
   await expect(current).toHaveCount(1);
   await expect(current).toHaveText('Benutzer');
-  // Die Hauptnavigation bleibt, wie sie ist; dort steht weiter „HR“ als aktueller Bereich
+  // Die Hauptnavigation bleibt, wie sie ist; dort steht weiter „HR“ als aktueller Bereich. Angepasst für U24: Auf der
+  // Unterseite markiert „HR“ nur den Ort (aria-current="true"), die Seite trägt allein der Unterpunkt
   await expect(nav(page).getByRole('link')).toHaveText(['Start', 'Mein Bereich', 'Mein Team', 'HR', 'Gehaltsrunde', 'Ziel-Dashboard', 'Wissen']);
-  await expect(nav(page).locator('[aria-current="page"]')).toHaveText('HR');
+  await expect(nav(page).locator('[aria-current="true"]')).toHaveText('HR');
+  await expect(nav(page).locator('[aria-current="page"]')).toHaveCount(0);
   expect(await axe(page)).toEqual([]);
 
   // Querweg: ein Klick zum Protokoll, die Markierung wandert mit
@@ -439,6 +456,56 @@ test('Seitenleiste: aktueller Eintrag bleibt im Bild, wenn der KI-Knopf erst nac
   await expect(aside.getByTestId('ki-nav')).toBeVisible();
   await expect.poll(() => shown(side, current), { message: 'Wissen im Bild nach dem Verbreitern' }).toBe(true);
   await expect(current).toBeInViewport({ ratio: 1 });
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});
+
+// U24 (04.12.2026): Nur die aktuelle Seite trägt aria-current="page". Auf einer Unterseite markiert der Hauptpunkt ihres
+// Bereichs nur den Ort (aria-current="true"), sichtbar bleibt er hervorgehoben; das gilt auch für die untere Leiste am
+// Handy. Gibt es keinen Unterpunkt (z. B. /wissen/gps), holt die Seitenleiste den Hauptpunkt ins Bild (U08b bleibt).
+test('Navigation: nur die aktuelle Seite ist als Seite markiert, der Bereich als Ort; die Leiste holt ihn ins Bild', async ({ page, guard }) => {
+  const before = await snapshot();
+  await login(page, USERS.hr);
+  const shown = async (scroll, item) => {
+    const b = await scroll.boundingBox(), i = await item.boundingBox();
+    return !!b && !!i && i.y >= b.y - 0.5 && i.y + i.height <= b.y + b.height + 0.5;
+  };
+  const aside = page.locator('aside');
+  const side = aside.getByTestId('side-scroll');
+  const main = aside.getByRole('navigation', { name: 'Hauptnavigation' });
+  const pageMarks = aside.locator('[aria-current="page"]');
+
+  // /hr: der Hauptpunkt ist die Seite selbst
+  await page.goto('/hr');
+  await expect(main.locator('[aria-current="page"]')).toHaveText('HR', { timeout: 15000 });
+  await expect(aside.locator('[aria-current="true"]')).toHaveCount(0);
+
+  // /hr/benutzer: genau eine Seite in der Leiste (der Unterpunkt); „HR“ ist der Ort und bleibt sichtbar hervorgehoben
+  await page.goto('/hr/benutzer');
+  await expect(pageMarks).toHaveText(['Benutzer'], { timeout: 15000 });
+  const hr = main.getByRole('link', { name: 'HR', exact: true });
+  await expect(hr).toHaveAttribute('aria-current', 'true');
+  await expect(hr).toHaveClass(/bg-nw-blue-06/);
+  await expect(hr.locator('span[aria-hidden]').first()).toHaveClass(/bg-nw-blue/); // der Balken links
+  expect(await axe(page)).toEqual([]);
+
+  // Handy: auch in der unteren Leiste ist „HR“ auf der Unterseite nur der Ort, sichtbar weiter in NW-Blau
+  await page.setViewportSize({ width: 390, height: 844 });
+  const tabs = page.getByRole('navigation', { name: 'Schnellzugriff' });
+  await expect(tabs.locator('[aria-current="true"]')).toHaveText('HR');
+  await expect(tabs.locator('[aria-current="page"]')).toHaveCount(0);
+  await expect(tabs.getByRole('link', { name: 'HR', exact: true })).toHaveClass(/text-nw-blue/);
+
+  // Unterseite ohne Unter-Navigation im niedrigen Fenster: „Wissen“ (letzter Hauptpunkt) ist der Ort und kommt ins Bild
+  await page.setViewportSize({ width: 1280, height: 480 });
+  await page.goto('/wissen/gps');
+  const wissen = main.locator('[aria-current="true"]');
+  await expect(wissen).toHaveText('Wissen', { timeout: 15000 });
+  await expect(pageMarks).toHaveCount(0);
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await expect.poll(() => shown(side, wissen), { message: 'Wissen im Bild auf /wissen/gps' }).toBe(true);
+  expect(await side.evaluate((el) => el.scrollTop)).toBeGreaterThan(0); // es musste wirklich gerollt werden
+  await expect(wissen).toBeInViewport({ ratio: 1 });
   expect(await snapshot()).toBe(before);
   expect(guard.errors).toEqual([]);
 });

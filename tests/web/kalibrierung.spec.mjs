@@ -39,10 +39,17 @@ test('Kalibrierung: Tabelle lässt sich sortieren', async ({ page }) => {
   const names = () => page.getByTestId('cal-heat').locator('tbody th').allInnerTexts();
   await expect(page.getByTestId('cal-heat')).toBeVisible({ timeout: 15000 });
   const byGps = await names();
-  await page.getByTestId('cal-heat').getByRole('button', { name: 'Nach Mitarbeiter sortieren' }).click();
+  // Angepasst für U24: Der Knopf heißt wie die Spalte; „Nach … sortieren“ steht weiter im title. Gekürzte Köpfe tragen
+  // den vollen Namen der Kompetenz, er beginnt mit dem sichtbaren Text
+  const byName = page.getByTestId('cal-heat').getByRole('button', { name: 'Mitarbeiter', exact: true });
+  await expect(byName).toHaveAttribute('title', 'Nach Mitarbeiter sortieren');
+  const comm = page.getByTestId('cal-heat').getByRole('button', { name: 'Kommunikation & Zusammenarbeit', exact: true });
+  await expect(comm).toHaveText('Kommunikation');
+  await expect(comm).toHaveAttribute('title', 'Nach Kommunikation & Zusammenarbeit sortieren');
+  await byName.click();
   const desc = await names();
   expect(desc).toEqual([...desc].sort((a, b) => b.localeCompare(a, 'de')));
-  await page.getByTestId('cal-heat').getByRole('button', { name: 'Nach Mitarbeiter sortieren' }).click();
+  await byName.click();
   expect(await names()).toEqual([...desc].reverse());
   expect(byGps.length).toBe(desc.length);
 });

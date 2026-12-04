@@ -17,6 +17,7 @@ import { Icon } from '@/ui/components/Icon'
 import { EmptyState, Pane } from '@/ui/components/Layout'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { Menu, type MenuItem } from '@/ui/components/Menu'
+import { useIsMac } from '@/ui/components/shortcut'
 import { useFormGuard } from './guard'
 import { useUiStore } from '@/state/uiStore'
 import { KiSmart, KiWrite } from '@/features/ki/Ki'
@@ -394,6 +395,9 @@ export function FormBar({ dirty, saving, onDraft, onComplete, onClose, completeL
   const flow = useFlow()
   const done = completeLabel || t.complete
   const state = stateText ?? (dirty ? t.unsaved : '')
+  // Kürzel-Hinweis wie bei der Suche (U13, U24): Server und erstes Zeichnen „Strg S“ bzw. „Ctrl S“ aus den Texten, auf
+  // dem Mac danach „⌘S“. Auf Touch-Geräten ohne Tastatur fehlt der Hinweis neben dem Knopf.
+  const keyHint = useIsMac() ? '⌘S' : t.saveShortcut
   // Strg/⌘+S (U04): derselbe Handler wie der Knopf „Entwurf speichern“, nur wenn etwas ungespeichert ist. Das Kürzel
   // wird immer abgefangen, damit der Browser nicht „Seite speichern“ anbietet. Im Lesemodus hängt kein Listener.
   // Der Listener liest den aktuellen Stand über live und wird nicht bei jedem Tastendruck neu angemeldet.
@@ -460,8 +464,8 @@ export function FormBar({ dirty, saving, onDraft, onComplete, onClose, completeL
         <span role="status" className={state ? 'mr-auto text-sm text-ink-60 max-sm:w-full' : 'sr-only'}>{shown ? <span data-testid={stateId}>{state}</span> : null}</span>
         {!shown && savedText && !dirty ? <span className="mr-auto inline-flex items-center gap-1.5 text-sm text-ok max-sm:w-full" data-testid="form-saved"><Icon name="check" size={14} />{savedText}</span> : null}
         {onClose && <Button variant="ghost" onClick={onClose} disabled={saving}>{t.close}</Button>}
-        {onDraft && <kbd aria-hidden="true" className="hidden rounded-sm border border-line px-1 font-sans text-2xs text-ink-60 md:inline">{t.saveShortcut}</kbd>}
-        {onDraft && <Button className="max-sm:flex-1" onClick={onDraft} loading={saving} disabled={saving} title={`${t.saveDraft} (${t.saveShortcut})`} aria-keyshortcuts="Control+S Meta+S">{t.saveDraft}</Button>}
+        {onDraft && <kbd aria-hidden="true" className="hidden rounded-sm border border-line px-1 font-sans text-2xs text-ink-60 md:inline pointer-coarse:hidden">{keyHint}</kbd>}
+        {onDraft && <Button className="max-sm:flex-1" onClick={onDraft} loading={saving} disabled={saving} title={`${t.saveDraft} (${keyHint})`} aria-keyshortcuts="Control+S Meta+S">{t.saveDraft}</Button>}
         <Button className="max-sm:flex-1" variant="primary" onClick={onComplete} disabled={saving}>{done}</Button>
       </div>
     </div>

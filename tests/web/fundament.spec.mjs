@@ -136,7 +136,9 @@ test('Erklärseite „So entsteht dein GPS“: Wegweiser, markierter Menüpunkt,
   await page.locator('main a[href="/wissen/gps"]').filter({ visible: true }).click();
   await expect(page).toHaveURL(/\/wissen\/gps$/);
   await expect(crumbs(page)).toHaveText(/Wissen\s*So entsteht dein GPS/);
-  await expect(nav(page).locator('[aria-current="page"]')).toHaveText('Wissen');
+  // Angepasst für U24: Auf der Unterseite markiert „Wissen“ nur den Ort (aria-current="true"), „page“ trägt der Wegweiser
+  await expect(nav(page).locator('[aria-current="true"]')).toHaveText('Wissen');
+  await expect(nav(page).locator('[aria-current="page"]')).toHaveCount(0);
   await expect(page).toHaveTitle('So entsteht dein GPS · Performance Manager · Niederwieser');
   // Vorbelegung: 60 % bei 115 % (Stufe 4), 40 % bei 95 % (Stufe 3) → WAS 3,60; Kompetenzen 3,60 → GPS 3,60
   await expect(page.getByTestId('gps-level-0')).toHaveText('4');

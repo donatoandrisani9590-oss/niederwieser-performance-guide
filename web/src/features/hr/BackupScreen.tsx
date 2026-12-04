@@ -92,7 +92,7 @@ export function BackupScreen() {
                   </div>
                 </Pane>
                 <Pane>
-                  <PaneHeader title={h.counts.appraisals} hint={q ? <ShownCount n={shown.length} all={list.length} /> : String(shown.length)} />
+                  <PaneHeader title={h.counts.appraisals} hint={<><ShownCount on={!!q} n={shown.length} all={list.length} />{!q && String(shown.length)}</>} />
                   <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line p-4">
                     <div className="min-w-[200px] flex-1"><label htmlFor="backup-search" className="dlg-label">{h.search}</label><input id="backup-search" type="search" className="dlg-input w-full max-w-sm" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
                     <Button variant="danger" disabled={list.length === 0} onClick={() => { setWithNewer(false); setAll(true) }}>{h.all(list.length)}</Button>

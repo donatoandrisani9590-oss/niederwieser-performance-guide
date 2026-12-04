@@ -270,8 +270,8 @@ export function TeamScreen() {
         <div ref={filterRef} className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="team-filter">
           <div className="max-w-full overflow-x-auto"><Segmented className="[&>button]:whitespace-nowrap" ariaLabel={t.filter.label} value={filter} onChange={setFilter} options={FILTERS.map((k) => ({ value: k, label: t.filter[k](count(k)) }))} /></div>
           {rows.length >= SEARCH_FROM && <SearchField id="team-search" className="min-w-[200px] flex-1 sm:max-w-xs" value={query} onChange={setQuery} placeholder={t.filter.search} ariaLabel={t.filter.search} />}
-          {/* Trefferzahl (U05) nur bei aktiver Suche; das Segment nennt seine Zahl selbst */}
-          {rows.length >= SEARCH_FROM && !!q && <ShownCount n={shown.length} all={rows.length} />}
+          {/* Trefferzahl (U05) nur bei aktiver Suche; das Segment nennt seine Zahl selbst. Die Live-Region steht mit dem Suchfeld da (U24) */}
+          {rows.length >= SEARCH_FROM && <ShownCount on={!!q} n={shown.length} all={rows.length} />}
         </div>
 
         <p className="mb-2 flex items-center gap-1.5 text-xs text-ink-60" data-testid="team-hint"><Icon name="info" size={14} className="shrink-0" /><span>{t.clickHint} <span className="hidden md:inline">{t.clickHintWide}</span><span className="md:hidden">{t.clickHintCards}</span> {t.clickHintName}</span></p>
@@ -285,12 +285,12 @@ export function TeamScreen() {
               <caption className="sr-only">{t.caption(year)}</caption>
               <thead>
                 <tr className="border-b border-line text-left text-xs text-ink-60">
-                  <SortHeader label={t.cols.name} ariaLabel={t.sortBy(t.cols.name)} active={sort.by === 'name'} dir={sort.dir} onSort={() => toggleSort('name')} className="w-[22%] px-4 py-2.5 font-medium" />
+                  <SortHeader label={t.cols.name} hint={t.sortBy(t.cols.name)} active={sort.by === 'name'} dir={sort.dir} onSort={() => toggleSort('name')} className="w-[22%] px-4 py-2.5 font-medium" />
                   <th scope="col" className="px-3 py-2.5 font-medium">{t.cols.self}</th>
                   <th scope="col" className="px-3 py-2.5 font-medium">{t.cols.review}</th>
                   <th scope="col" className="px-3 py-2.5 font-medium">{t.cols.meeting}</th>
                   <th scope="col" className="px-3 py-2.5 font-medium">{t.cols.goals(nextYear)}</th>
-                  <SortHeader label={t.cols.next} ariaLabel={t.sortBy(t.cols.next)} active={sort.by === 'next'} dir={sort.dir} onSort={() => toggleSort('next')} className="px-4 py-2.5 font-medium" />
+                  <SortHeader label={t.cols.next} hint={t.sortBy(t.cols.next)} active={sort.by === 'next'} dir={sort.dir} onSort={() => toggleSort('next')} className="px-4 py-2.5 font-medium" />
                   <th scope="col" className="w-10 px-2 py-2.5"><span className="sr-only">{t.cols.actions}</span></th>
                 </tr>
               </thead>

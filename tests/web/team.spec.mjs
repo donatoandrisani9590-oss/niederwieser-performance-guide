@@ -236,8 +236,10 @@ test('Sortieren: nach Mitarbeiter und nach dem nächsten Schritt, Zustand in ari
   const table = page.getByTestId('team-table');
   const head = table.locator('thead th');
   const order = () => table.locator('tbody tr').evaluateAll((trs) => trs.map((tr) => tr.getAttribute('data-member')));
-  const byName = table.getByRole('button', { name: 'Nach Mitarbeiter sortieren', exact: true });
-  const byNext = table.getByRole('button', { name: 'Nach Nächster Schritt sortieren', exact: true });
+  // Angepasst für U24: Der Knopf heißt wie die Spalte (Screenreader sagen den Spaltenkopf bei jeder Zelle an); „Nach …
+  // sortieren“ steht weiter im title
+  const byName = table.getByRole('button', { name: 'Mitarbeiter', exact: true });
+  const byNext = table.getByRole('button', { name: 'Nächster Schritt', exact: true });
   await expect(table.locator('tbody tr')).toHaveCount(4);
   // nur „Mitarbeiter“ und „Nächster Schritt“ lassen sich sortieren; „Mitarbeiter“ ist es von Anfang an (aufsteigend)
   await expect(table.locator('thead button')).toHaveCount(2);

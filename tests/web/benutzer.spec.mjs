@@ -98,9 +98,15 @@ test('Suche mit Trefferzahl, leere Auswahl mit „Alle anzeigen“', async ({ pa
   const rows = page.getByTestId('users-table').locator('tbody tr');
   const search = page.getByLabel('Name oder E-Mail');
   await expect(page.getByTestId('list-shown')).toHaveCount(0);
+  // U24: Die Live-Region der Trefferzahl steht schon vor der Suche da (leer); beim Suchen kommt nur ihr Inhalt dazu
+  const live = search.locator('..').locator('..').getByRole('status');
+  await expect(live).toHaveText('');
+  await live.evaluate((el) => { el.dataset.probe = 'u24'; });
   await search.fill('anna');
   await expect(rows).toHaveCount(1);
   await expect(page.getByTestId('list-shown')).toHaveText('1 von 3');
+  await expect(live).toHaveText('1 von 3');
+  await expect(live).toHaveAttribute('data-probe', 'u24');
   await page.getByRole('group', { name: 'Auswahl' }).getByRole('button', { name: 'Gesperrt (0)' }).click();
   await expect(page.getByText('Kein Konto gefunden.')).toBeVisible();
   await expect(page.getByTestId('list-shown')).toHaveText('0 von 3');
@@ -128,12 +134,14 @@ test('Sortieren: Registriert auf- und absteigend, Team beginnt mit der größten
   const head = table.locator('thead th');
   const rows = table.locator('tbody tr');
   const order = () => rows.evaluateAll((trs) => trs.map((tr) => tr.getAttribute('data-user')));
-  const by = (name) => table.getByRole('button', { name: `Nach ${name} sortieren`, exact: true });
+  // Angepasst für U24: Der Knopf heißt wie die Spalte; „Nach … sortieren“ steht weiter im title
+  const by = (name) => table.getByRole('button', { name, exact: true });
   await expect(rows).toHaveCount(3);
   // Name, Rolle, Team und Registriert lassen sich sortieren; E-Mail und Stand nicht; die Spaltenköpfe behalten ihren Text
   await expect(table.locator('thead button')).toHaveCount(4);
   await expect(head).toHaveText(['Name', 'E-Mail', 'Rolle', 'Team', 'Registriert', 'Stand', 'Aktionen']);
   await expect(head.nth(0)).toHaveAttribute('aria-sort', 'ascending');
+  await expect(by('Registriert')).toHaveAttribute('title', 'Nach Registriert sortieren');
   for (const i of [2, 3, 4]) await expect(head.nth(i)).toHaveAttribute('aria-sort', 'none');
   for (const i of [1, 5, 6]) await expect(head.nth(i)).not.toHaveAttribute('aria-sort', /./);
   expect(await order()).toEqual([USERS.managerA.email, USERS.managerB.email, USERS.hr.email]);

@@ -48,7 +48,7 @@ export function AuditScreen() {
           <Pane>
             <div className="flex flex-wrap items-end gap-3 border-b border-line p-4" data-tour="audit-filter">
               <div className="min-w-[200px] flex-1"><label htmlFor="audit-search" className="dlg-label">{h.search}</label><input id="audit-search" type="search" className="dlg-input w-full" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
-              {searching && <ShownCount n={rows.length} all={all.length} className="pb-2" />}
+              <ShownCount on={searching} n={rows.length} all={all.length} className="pb-2" />
               <div className="max-w-full overflow-x-auto"><Segmented ariaLabel={h.filter} value={group} onChange={setGroup} options={(['all', 'docs', 'people', 'accounts', 'other'] as const).map((g) => ({ value: g, label: `${h.groups[g]} (${count(g)})` }))} /></div>
             </div>
             {all.length >= MAX && <p className="px-4 pt-3 text-xs text-ink-60">{h.capped(MAX)}</p>}

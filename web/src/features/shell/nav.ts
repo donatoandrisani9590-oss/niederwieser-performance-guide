@@ -50,6 +50,11 @@ export function activeEntry(entries: NavEntry[], pathname: string): NavEntry | u
   return entries.filter((e) => e.href !== '/').find((e) => pathname === e.href || pathname.startsWith(e.href + '/')) || entries.find((e) => e.href === '/' && pathname === '/')
 }
 
+/** aria-current eines Hauptpunkts (U24): „page“ nur, wenn die Adresse genau sein Ziel ist. Auf einer Unterseite seines
+ *  Bereichs (z. B. /hr/benutzer, /team/akte) markiert er nur den Ort („true“); die Seite selbst tragen der Unterpunkt
+ *  und der Wegweiser. Gehört die Adresse nicht zu ihm: nichts. */
+export const entryCurrent = (on: boolean, href: string, pathname: string): 'page' | 'true' | undefined => (on ? (pathname === href ? 'page' : 'true') : undefined)
+
 /** Wegweiser: ab der zweiten Ebene. */
 export function crumbs(entries: NavEntry[], titles: Record<string, string>, pathname: string): { href?: string; label: string }[] {
   const top = activeEntry(entries, pathname)

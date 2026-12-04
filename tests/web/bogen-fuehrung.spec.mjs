@@ -56,6 +56,7 @@ test('Strg+S speichert den Entwurf wie der Knopf, ohne Änderung passiert nichts
   await expect(button).toHaveAttribute('aria-keyshortcuts', 'Control+S Meta+S');
   await expect(button).toHaveAttribute('title', 'Entwurf speichern (Strg S)');
   await expect(bar.locator('kbd')).toHaveText('Strg S');
+  await expect(bar.locator('kbd')).toBeVisible(); // U24: mit Maus und Tastatur bleibt der Hinweis sichtbar
   await expect(bar.locator('kbd')).toHaveAttribute('aria-hidden', 'true');
   // Die Live-Region steht schon da, bevor es etwas anzusagen gibt
   const live = bar.getByRole('status');
@@ -89,4 +90,40 @@ test('Strg+S speichert den Entwurf wie der Knopf, ohne Änderung passiert nichts
   await page.waitForTimeout(1000);
   expect((await readDoc('teamAppraisals/ap-david-draft')).updatedAt).toBe(saved.updatedAt);
   expect(guard.errors).toEqual([]);
+});
+
+// U24: Der Kürzel-Hinweis neben „Entwurf speichern“ folgt dem Gerät wie bei der Suche (U13): am Mac „⌘S“, auf
+// Touch-Geräten kein Hinweis. Das Kürzel selbst bleibt Strg+S und ⌘+S (aria-keyshortcuts unverändert).
+test.describe('Kürzel-Hinweis am Mac', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36' });
+  test('Mac: neben „Entwurf speichern“ steht ⌘S, auch im title', async ({ page, guard }) => {
+    await login(page, USERS.managerA);
+    await open(page);
+    const bar = page.getByTestId('form-bar');
+    const button = bar.getByRole('button', { name: 'Entwurf speichern', exact: true });
+    await expect(button).toBeVisible({ timeout: 20000 });
+    await expect(bar.locator('kbd')).toHaveText('⌘S');
+    await expect(bar.locator('kbd')).toBeVisible();
+    await expect(button).toHaveAttribute('title', 'Entwurf speichern (⌘S)');
+    await expect(button).toHaveAttribute('aria-keyshortcuts', 'Control+S Meta+S');
+    expect(await axe(page)).toEqual([]);
+    expect((await readDoc('teamAppraisals/ap-david-draft')).status).toBe('draft'); // nichts gespeichert
+    expect(guard.errors).toEqual([]);
+  });
+});
+
+test.describe('Kürzel-Hinweis auf Touch-Geräten', () => {
+  test.use({ viewport: { width: 1024, height: 1366 }, hasTouch: true, isMobile: true });
+  test('Tablet mit Touch: kein Kürzel-Hinweis neben „Entwurf speichern“, der Knopf bleibt', async ({ page, guard }) => {
+    await login(page, USERS.managerA);
+    await open(page);
+    const bar = page.getByTestId('form-bar');
+    const button = bar.getByRole('button', { name: 'Entwurf speichern', exact: true });
+    await expect(button).toBeVisible({ timeout: 20000 });
+    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+    await expect(bar.locator('kbd')).toHaveCount(1);
+    await expect(bar.locator('kbd')).toBeHidden();
+    await expect(button).toHaveAttribute('aria-keyshortcuts', 'Control+S Meta+S');
+    expect(guard.errors).toEqual([]);
+  });
 });

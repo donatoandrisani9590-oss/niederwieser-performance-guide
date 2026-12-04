@@ -126,11 +126,13 @@ export function NoMatch({ title, onReset, focusId }: { title: ReactNode; onReset
   return <EmptyState icon="search" title={title} action={<Button onClick={() => { onReset(); document.getElementById(focusId)?.focus() }}>{t.list.reset}</Button>} />
 }
 
-// Trefferzahl „n von gesamt“ (U05) im Format der Gehaltsrunde. Nur einsetzen, solange eine Suche oder ein Auswahlfeld aktiv
-// ist; role=status sagt die Zahl Screenreadern höflich an.
-export function ShownCount({ n, all, className }: { n: number; all: number; className?: string }) {
+// Trefferzahl „n von gesamt“ (U05) im Format der Gehaltsrunde, sichtbar nur, solange eine Suche oder ein Auswahlfeld aktiv
+// ist (`on`). role=status sagt die Zahl Screenreadern höflich an. Die Hülle steht immer da (U24, wie die FormBar): Eine
+// erst eingehängte Region sagt der Screenreader nicht zuverlässig an. Ohne Filter ist sie leer und nimmt keinen Platz ein;
+// ein Hinweistext für diesen Fall steht beim Aufrufer außerhalb der Region.
+export function ShownCount({ n, all, on, className }: { n: number; all: number; on: boolean; className?: string }) {
   const t = useTexts()
-  return <span role="status" data-testid="list-shown" className={`text-xs tnum text-ink-60 ${className ?? ''}`}>{t.list.shown(n, all)}</span>
+  return <span role="status" className={on ? `text-xs tnum text-ink-60 ${className ?? ''}` : 'sr-only'}>{on ? <span data-testid="list-shown">{t.list.shown(n, all)}</span> : null}</span>
 }
 
 // Ruhige Statuskarte (Übersicht): Overline · große Zahl · Untertitel

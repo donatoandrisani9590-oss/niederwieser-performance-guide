@@ -114,7 +114,7 @@ export function ReportingScreen() {
         : loading ? <div aria-busy="true"><Skeleton className="h-64 w-full" /></div>
         : (
           <Pane>
-            <div className="flex flex-wrap items-end gap-3 border-b border-line p-4"><div className="min-w-[200px] max-w-sm flex-1"><label htmlFor="lines-search" className="dlg-label">{h.search}</label><input id="lines-search" type="search" className="dlg-input w-full" value={search} onChange={(e) => setSearch(e.target.value)} /></div>{!!q && <ShownCount n={rows.length} all={members.length} className="pb-2" />}</div>
+            <div className="flex flex-wrap items-end gap-3 border-b border-line p-4"><div className="min-w-[200px] max-w-sm flex-1"><label htmlFor="lines-search" className="dlg-label">{h.search}</label><input id="lines-search" type="search" className="dlg-input w-full" value={search} onChange={(e) => setSearch(e.target.value)} /></div><ShownCount on={!!q} n={rows.length} all={members.length} className="pb-2" /></div>
             {state === 'nomatch' ? <NoMatch title={h.empty} onReset={() => setSearch('')} focusId="lines-search" /> : rows.length === 0 ? <EmptyState icon="search" title={h.empty} /> : (
               <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
                 <table className="w-full text-sm" data-testid="lines-table">

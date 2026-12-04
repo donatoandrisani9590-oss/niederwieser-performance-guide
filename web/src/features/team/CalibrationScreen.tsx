@@ -30,7 +30,7 @@ export function CalibrationScreen() {
   const shown = sortRows(cal.rows, sort)
   const peers = peerMatches(cal.rows)
   const nameOfComp = (id: string) => { const i = (CORE_IDS as readonly string[]).indexOf(id), j = (LEAD_IDS as readonly string[]).indexOf(id); return i >= 0 ? t.gps.coreNames[i] : j >= 0 ? t.gps.leadNames[j] : id }
-  // Spaltenköpfe (U09, gemeinsamer Baustein SortHeader): erster Klick absteigend, danach Wechsel; aria-label und title wie bisher
+  // Spaltenköpfe (U09, gemeinsamer Baustein SortHeader): erster Klick absteigend, danach Wechsel; title wie bisher, der Knopf heißt wie die Spalte (U24)
   const toggle = (by: string) => setSort({ by, dir: sort.by === by && sort.dir === 'desc' ? 'asc' : 'desc' })
   const f = (n: number, digits = 1) => n.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })
   const withLead = cal.rows.some((r) => r.leader)
@@ -93,9 +93,9 @@ export function CalibrationScreen() {
                 <table className="w-full text-sm" data-testid="cal-heat">
                   <thead>
                     <tr className="border-b border-line text-left text-xs text-ink-60">
-                      <SortHeader label={c.name} ariaLabel={c.sortBy(c.name)} active={sort.by === 'name'} dir={sort.dir} onSort={() => toggle('name')} className="px-4 py-2.5 font-medium" />
-                      <SortHeader label="GPS" ariaLabel={c.sortBy('GPS')} active={sort.by === 'gps'} dir={sort.dir} onSort={() => toggle('gps')} className="px-2 py-2.5 text-right font-medium" />
-                      {cols.map((col) => <SortHeader key={col.id} label={col.name} short={col.name.split(/[ &]/)[0]} ariaLabel={c.sortBy(col.name)} active={sort.by === col.id} dir={sort.dir} onSort={() => toggle(col.id)} className="max-w-[7rem] px-2 py-2.5 text-center font-medium" />)}
+                      <SortHeader label={c.name} hint={c.sortBy(c.name)} active={sort.by === 'name'} dir={sort.dir} onSort={() => toggle('name')} className="px-4 py-2.5 font-medium" />
+                      <SortHeader label="GPS" hint={c.sortBy('GPS')} active={sort.by === 'gps'} dir={sort.dir} onSort={() => toggle('gps')} className="px-2 py-2.5 text-right font-medium" />
+                      {cols.map((col) => <SortHeader key={col.id} label={col.name} short={col.name.split(/[ &]/)[0]} hint={c.sortBy(col.name)} active={sort.by === col.id} dir={sort.dir} onSort={() => toggle(col.id)} className="max-w-[7rem] px-2 py-2.5 text-center font-medium" />)}
                     </tr>
                   </thead>
                   <tbody>

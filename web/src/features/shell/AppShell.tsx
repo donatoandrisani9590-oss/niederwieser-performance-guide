@@ -19,7 +19,7 @@ import { Tag } from '@/ui/components/Badge'
 import { Skeleton } from '@/ui/components/Layout'
 import { VerifyGate } from '@/features/auth/VerifyGate'
 import { PasswordGate } from '@/features/auth/PasswordGate'
-import { activeEntry, crumbs, entriesFor, hrPages, isCurrent, pageTitles, revealDelta, showHrAreas, type SubPageGroup } from './nav'
+import { activeEntry, crumbs, entriesFor, entryCurrent, hrPages, isCurrent, pageTitles, revealDelta, showHrAreas, type SubPageGroup } from './nav'
 import { TourLayer, TourReplay } from '@/features/tour/Tour'
 import { KiNavEntry, KiPanel } from '@/features/ki/Ki'
 
@@ -62,8 +62,10 @@ function HrAreasNav({ label, groups, titles, pathname, guard }: { label: string;
 // Rollbereich der Seitenleiste mit Suche und Navigation (U08b): Beim Öffnen einer Seite steht der aktuelle Eintrag im
 // Bild. Passt die Leiste nicht ins Fenster (Laptop mit HR-Unter-Navigation, Schublade am Handy), rollt nur dieser
 // Bereich, und nur wenn der Eintrag nicht schon ganz zu sehen ist; ohne Animation, der Fokus bleibt, wo er ist. Gewählt
-// wird der letzte markierte Link: auf einer HR-Unterseite der Unterpunkt, sonst der Hauptpunkt. Leiste und Schublade
-// haben je ihren eigenen Bereich; die Schublade prüft beim Öffnen. `watch` ändert sich mit der Seite und den Einträgen.
+// wird der letzte als Seite markierte Link: auf einer HR-Unterseite der Unterpunkt, sonst der Hauptpunkt. Auf einer
+// Unterseite ohne Unterpunkt (z. B. /team/akte) ist der Hauptpunkt seit U24 nur als Ort markiert (aria-current="true");
+// dann wird er gewählt. Leiste und Schublade haben je ihren eigenen Bereich; die Schublade prüft beim Öffnen. `watch`
+// ändert sich mit der Seite und den Einträgen.
 // Lädt die Schrift erst danach, können Gruppennamen umbrechen und den Eintrag verschieben: dann wird noch einmal geprüft.
 // Ändert sich kurz danach die Höhe des Bereichs oder seines Inhalts (KI-Knopf im Konto-Block erst nach der Antwort von
 // /api/ki, Logo, Hinweis-Tags), wird ebenfalls noch einmal geprüft: nur in den ersten Sekunden und nur, bis die Person
@@ -82,7 +84,7 @@ function SideScroll({ watch, children }: { watch: string; children: ReactNode })
     const reveal = () => {
       if (!live || el.clientHeight === 0) return // ausgeblendete Fassung (Leiste am Handy)
       const marked = el.querySelectorAll<HTMLElement>('a[aria-current="page"]')
-      const item = marked[marked.length - 1]
+      const item = marked[marked.length - 1] ?? el.querySelector<HTMLElement>('a[aria-current="true"]')
       if (!item) return
       const delta = revealDelta(item.getBoundingClientRect(), el.getBoundingClientRect(), 8)
       if (delta) el.scrollTop += delta
@@ -195,7 +197,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {entries.map((e) => {
         const on = active?.href === e.href
         return (
-          <Link key={e.href} href={e.href} aria-current={on ? 'page' : undefined} onClick={guard(e.href)}
+          <Link key={e.href} href={e.href} aria-current={entryCurrent(on, e.href, pathname)} onClick={guard(e.href)}
             className={`relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors duration-150 ${on ? 'bg-nw-blue-06 font-semibold text-nw-blue' : 'text-ink-60 hover:bg-nw-grey-40/60 hover:text-ink'}`}>
             {on && <span aria-hidden className="absolute left-0 top-2 h-5 w-[3px] rounded-full bg-nw-blue" />}
             <Icon name={e.icon} size={16} className="shrink-0" />
@@ -297,7 +299,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {tabs.map((e) => {
             const on = active?.href === e.href
             return (
-              <Link key={e.href} href={e.href} aria-current={on ? 'page' : undefined} onClick={guard(e.href)} className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-medium transition-colors duration-150 ${on ? 'text-nw-blue' : 'text-ink-60'}`}>
+              <Link key={e.href} href={e.href} aria-current={entryCurrent(on, e.href, pathname)} onClick={guard(e.href)} className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-medium transition-colors duration-150 ${on ? 'text-nw-blue' : 'text-ink-60'}`}>
                 <Icon name={e.icon} size={22} className="shrink-0" /><span className="max-w-full truncate px-0.5">{e.label}</span>
               </Link>
             )

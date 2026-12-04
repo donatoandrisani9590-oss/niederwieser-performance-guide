@@ -2,7 +2,7 @@ process.env.TZ = 'Europe/Rome'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { AppraisalDoc } from './placement.ts'
-import { docRows, dueDates, dueInfo, managerRows, mostUrgentSelfDue, reminderText, versionOverview, versionsOf, shareCandidates } from './hrView.ts'
+import { docRows, dueDates, dueInfo, managerRows, mostUrgentSelfDue, reminderText, shownDue, versionOverview, versionsOf, shareCandidates } from './hrView.ts'
 
 const d = (id: string, employeeId: string, userId: string, type: string, status: string, period: string, extra: Record<string, unknown> = {}): AppraisalDoc =>
   ({ id, employeeId, userId, type, status, period, createdAt: '2026-11-10T09:00:00.000Z', ...extra })
@@ -144,6 +144,52 @@ test('„Jetzt dran“, Gruppe Selbstreflexion (U07b): die dringendste Frist der
   assert.equal(mostUrgentSelfDue([], '2026', today), null)
   // gleiche Frist: die erste in der Liste
   assert.equal(mostUrgentSelfDue([{ who: 'Emil', scheduledAt: '2026-12-05T08:00:00' }, { who: 'Frieda', scheduledAt: '2026-12-05T16:00:00' }], '2026', today)?.who, 'Emil')
+})
+test('Fristzeile ab 01.02. (U07c): offene Selbstreflexion ohne greifende Termin-Frist zeigt die abgelaufene Beurteilungsfrist', () => {
+  // Entscheidung des Auftraggebers vom 04.12.2026: ab dem Tag nach der Beurteilungsfrist (31.01.) diese als überfällig,
+  // wenn die Selbstreflexion fehlt und der Gesprächstermin keine Fristzeile ergibt. Nur Anzeige.
+  const at = (day: string) => new Date(day + 'T12:00:00')
+  const review = (days: number) => ({ due: '2027-01-31', days, overdue: true, of: 'review' })
+  // ohne (gültigen) Termin: bis einschließlich 31.01. nichts (keine „heute fällig“-Zeile aus der Beurteilungsfrist)
+  for (const day of ['2026-07-01', '2026-11-30', '2026-12-04', '2027-01-15', '2027-01-31']) assert.equal(shownDue('self', '2026', at(day)), null, day)
+  assert.equal(shownDue('self', '2026', new Date('2027-01-31T23:59:00')), null)
+  // am 01.02.: seit 1 Tag überfällig, auch gleich nach Mitternacht; danach weiter gezählt
+  assert.deepEqual(shownDue('self', '2026', new Date('2027-02-01T00:01:00')), review(1))
+  for (const none of [undefined, null, '', 'kein Datum']) assert.deepEqual(shownDue('self', '2026', at('2027-02-05'), none), review(5))
+  // über die Umstellung auf Sommerzeit (28.03.2027) hinweg: ganze Tage
+  assert.deepEqual(shownDue('self', '2026', at('2027-04-01')), review(60))
+  // Termin in 10 und in 3 Tagen: Die Frist aus dem Termin liegt noch vor uns, also die Beurteilungsfrist
+  assert.deepEqual(shownDue('self', '2026', at('2027-02-05'), '2027-02-15T09:00:00'), review(5))
+  assert.deepEqual(shownDue('self', '2026', at('2027-02-05'), '2027-02-08T09:00:00'), review(5))
+  // Termin in 2 Tagen oder gestern: Die Frist aus dem Termin (U07b) hat Vorrang
+  assert.deepEqual(shownDue('self', '2026', at('2027-02-05'), '2027-02-07T09:00:00'), { due: '2027-02-05', days: 0, overdue: false, of: 'self' })
+  assert.deepEqual(shownDue('self', '2026', at('2027-02-05'), '2027-02-04T09:00:00'), { due: '2027-02-02', days: 3, overdue: true, of: 'self' })
+  // vor dem 01.02. mit Termin wie in U07b: Fristzeile nur aus dem Termin, sonst nichts
+  assert.equal(shownDue('self', '2026', at('2026-12-04'), '2026-12-09T09:00:00'), null)
+  assert.deepEqual(shownDue('self', '2026', at('2026-12-04'), '2026-12-03T09:00:00'), { due: '2026-12-01', days: 3, overdue: true, of: 'self' })
+  // Termin weit weg am 31.01.: noch nichts
+  assert.equal(shownDue('self', '2026', at('2027-01-31'), '2027-02-20T09:00:00'), null)
+  // Das neue Jahr hat seine eigene Beurteilungsfrist (31.01. des Folgejahres): im Februar dort nichts. Vorjahre
+  // blendet DueNote aus (nur laufendes Geschäftsjahr), wie bei allen Fristen
+  assert.equal(shownDue('self', '2027', at('2027-02-05')), null)
+  // Andere Schritte: genau dueInfo, mit der Frist des Schritts als Kennung; erledigt hat keine Frist
+  const of = { reviewStart: 'review', reviewFinish: 'review', meeting: 'review', goalsStart: 'goals', goalsFinish: 'goals' } as const
+  for (const day of ['2026-10-01', '2027-01-31', '2027-02-01', '2027-02-05', '2027-03-01']) {
+    for (const s of ['reviewStart', 'reviewFinish', 'meeting', 'goalsStart', 'goalsFinish'] as const) {
+      for (const termin of [undefined, '2027-02-07T09:00:00']) assert.deepEqual(shownDue(s, '2026', at(day), termin), { ...dueInfo(s, '2026', at(day), termin), of: of[s] }, `${s} ${day}`)
+    }
+    assert.equal(shownDue('done', '2026', at(day)), null)
+  }
+  // dueInfo selbst, dueDates und managerRows bleiben, wie sie sind
+  assert.equal(dueInfo('self', '2026', at('2027-02-05')), null)
+  assert.equal(dueDates('2026').self, '2026-11-30')
+  assert.deepEqual(managerRows([{ id: 'a1', name: 'Clara', userId: 'A' }], [], [], '2026', '–', at('2027-02-05'))[0].overdue.map((o) => [o.step, o.due]),
+    [['self', '2026-11-30'], ['review', '2027-01-31']])
+  // „Jetzt dran“: Die dringendste Selbstreflexions-Frist zählt nur Fristen aus dem Termin; die Beurteilungsfrist gilt für
+  // alle gleich und steht dort ohne Namen
+  const rows = [{ who: 'Anna', scheduledAt: null }, { who: 'Berta', scheduledAt: '2027-02-15T09:00:00' }]
+  assert.equal(mostUrgentSelfDue(rows, '2026', at('2027-02-05')), null)
+  assert.equal(mostUrgentSelfDue([...rows, { who: 'Carl', scheduledAt: '2027-02-07T09:00:00' }], '2026', at('2027-02-05'))?.who, 'Carl')
 })
 test('Erinnerungstext: Anrede, je Schritt die Namen und die Frist', () => {
   const text = reminderText('Anna Testleiterin', [{ step: 'self', due: '2026-11-30', names: ['David'] }, { step: 'review', due: '2027-01-31', names: ['Clara', 'David'] }],

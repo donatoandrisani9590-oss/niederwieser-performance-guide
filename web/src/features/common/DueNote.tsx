@@ -1,5 +1,5 @@
 'use client'
-import { dueInfo } from '@/domain/hrView'
+import { shownDue } from '@/domain/hrView'
 import { currentCycleYear } from '@/domain/placement'
 import type { NextStep } from '@/domain/teamView'
 import { locale, useTexts } from '@/i18n'
@@ -11,6 +11,9 @@ import { Chip } from '@/ui/components/Badge'
 // Nur im laufenden Geschäftsjahr: In Vorjahren stünde sonst „seit 400 Tagen überfällig“.
 // Selbstreflexion (U07b): Frist aus dem eingetragenen Gesprächstermin (`scheduledAt`), erst ab 2 Tage davor, siehe
 // dueInfo. `who` nennt in einer Gruppe mit mehreren Personen, zu wem die gezeigte Frist gehört.
+// Ab 01.02. (U07c): Greift bei der Selbstreflexion keine Frist aus dem Termin, steht die abgelaufene Beurteilungsfrist
+// da, mit dem Bezug „Beurteilung:“ vorn, damit klar ist, welche Frist gemeint ist. Sie gilt für alle gleich, also ohne
+// Namen (`who` bleibt dann unbeachtet). Siehe shownDue.
 
 /** Bis zu so vielen Tagen vor der Frist zählt die Zeile die Tage mit; weiter entfernte Fristen zeigen nur das Datum. */
 const COUNT_FROM = 14
@@ -19,9 +22,10 @@ const dueDay = (isoDay: string) => { const [y, m, d] = isoDay.split('-').map(Num
 
 export function DueNote({ step, year, scheduledAt, who, className }: { step: NextStep; year: string; scheduledAt?: string | null; who?: string; className?: string }) {
   const t = useTexts().due
-  const info = year === currentCycleYear() ? dueInfo(step, year, new Date(), scheduledAt) : null
+  const info = year === currentCycleYear() ? shownDue(step, year, new Date(), scheduledAt) : null
   if (!info) return null
-  const label = who ? t.sinceFor(dueDay(info.due), who) : t.since(dueDay(info.due))
+  const label = step === 'self' && info.of === 'review' ? t.sinceReview(dueDay(info.due))
+    : who ? t.sinceFor(dueDay(info.due), who) : t.since(dueDay(info.due))
   // font-normal: In den Karten steht die Zeile in einem dd mit font-medium
   const cls = `text-xs font-normal text-ink-60 ${className ?? ''}`
   if (info.overdue) {

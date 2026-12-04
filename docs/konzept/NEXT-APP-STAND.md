@@ -622,6 +622,33 @@ zeigte Führungskräften schon „überfällig“.
   gestern; Fristzeilen nur im Team-Bereich gezählt) und `tests/web/fundament.spec.mjs` (Gruppe mit Namen in Klammern).
 - Keine neuen Felder, Sammlungen, Schreibwege, Routen oder Speicher-Schlüssel.
 
+## Ab 01.02. abgelaufene Beurteilungsfrist auch bei offener Selbstreflexion (04.12.2026, UX-Punkt U07c, nur Anzeige)
+
+Entscheidung des Auftraggebers vom 04.12.2026 (Rückfrage nach der Gesamtprüfung von Welle 1, Antwort „Ja, ab 01.02.
+zeigen“): Bei einer Person ohne eingetragenen Gesprächstermin, ohne Selbstreflexion und mit offener Beurteilung zeigte
+Mein Team seit U07b gar keine Frist. Ab 01.02. (Tag nach der Beurteilungsfrist 31.01.) steht dort die abgelaufene
+Beurteilungsfrist als „überfällig“. Nur Anzeige, an den Daten nichts.
+
+- Gilt für den nächsten Schritt Selbstreflexion in „Nächster Schritt“ unter Mein Team (Tabelle und Karten) und in
+  „Jetzt dran“ auf der Startseite. Ergibt der Gesprächstermin eine Fristzeile (U07b: Termin vorhanden und heute
+  frühestens 2 Tage davor), bleibt es genau dabei.
+- Sonst (kein Termin oder Termin weiter als 2 Tage entfernt): Ist die Beurteilungsfrist `dueDates(year).review`
+  (31.01. des Folgejahres) vorbei, steht sie mit Bezug und Überfällig-Chip da: „Beurteilung: Frist 31.01.2027“ und
+  „seit 5 Tagen überfällig“ (Warnsymbol). Überfällig wie in U07 ab dem Tag nach der Frist; vor dem 01.02. und am 31.01.
+  selbst nichts. Neuer Text `due.sinceReview` in de, it und en („Valutazione: scadenza …“, „Review: due …“).
+- „Jetzt dran“, Gruppe Selbstreflexion: Die dringendste Frist aus einem Termin (U07b, mit Namen bei mehreren Personen)
+  hat Vorrang. Hat niemand in der Gruppe eine solche Frist, steht ab 01.02. einmal die Beurteilungsfrist, ohne Namen
+  (sie gilt für die ganze Gruppe gleich).
+- Nur im laufenden Geschäftsjahr (Bedingung in DueNote unverändert). Die eigene Selbstreflexion bleibt ohne Frist.
+- Ausdrücklich unverändert: `dueInfo`, `dueDates`, `managerRows` (HR-Überfällig-Liste, Erinnerungstexte), `nextStep`,
+  `openSteps` und `mostUrgentSelfDue`. Keine neuen Felder, Sammlungen, Schreibwege, Routen oder Speicher-Schlüssel.
+- Code: neuer reiner Helfer `shownDue` in `web/src/domain/hrView.ts` (dueInfo plus Kennung `of`, zu welcher Frist die
+  Zeile gehört: Frist des Schritts oder ersatzweise 'review'), `web/src/features/common/DueNote.tsx` wählt damit den
+  Bezug-Text. Tests: `hrView.test.ts` (31.01. nichts, 01.02. ein Tag überfällig, Termin in 10, 3 und 2 Tagen, Termin
+  gestern, andere Schritte unverändert), `tests/web/team.spec.mjs` (Fristen ab 01.02., auch am Handy in drei Sprachen)
+  und `tests/web/fundament.spec.mjs` („Jetzt dran“ ohne Namen, Vorrang der Termin-Frist). Die zwei Prüfungen in
+  `fundament.spec.mjs`, die mit der echten Uhr laufen, erwarten ab dem 01.02. des Folgejahres die neue Zeile.
+
 ## Gemeinsamer Sortierkopf, Team nach nächstem Schritt (04.12.2026, UX-Punkt U09, nur Anzeige)
 
 Neuer Baustein `web/src/ui/components/SortHeader.tsx` (nur Darstellung, ohne eigenen Zustand und ohne Sortierlogik):

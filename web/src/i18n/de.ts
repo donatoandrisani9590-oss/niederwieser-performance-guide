@@ -56,7 +56,7 @@ export const de = {
     areasTitle: 'Bereiche',
   },
   // Frist zum nächsten Schritt in „Jetzt dran“ und unter Mein Team (nur im laufenden Geschäftsjahr)
-  due: { since: (d: string) => `Frist ${d}`, sinceFor: (d: string, who: string) => `Frist ${d} (${who})`, left: (n: number) => (n === 1 ? 'noch 1 Tag' : `noch ${n} Tage`), today: 'heute fällig', overdue: (n: number) => (n === 1 ? 'seit 1 Tag überfällig' : `seit ${n} Tagen überfällig`) },
+  due: { since: (d: string) => `Frist ${d}`, sinceFor: (d: string, who: string) => `Frist ${d} (${who})`, sinceReview: (d: string) => `Beurteilung: Frist ${d}`, left: (n: number) => (n === 1 ? 'noch 1 Tag' : `noch ${n} Tage`), today: 'heute fällig', overdue: (n: number) => (n === 1 ? 'seit 1 Tag überfällig' : `seit ${n} Tagen überfällig`) },
   cycle: {
     steps: [
       { key: 'goals', title: 'Zielvereinbarung', when: 'Januar bis Februar', text: 'Führungskraft und Mitarbeiter vereinbaren die Ziele für das Jahr.',

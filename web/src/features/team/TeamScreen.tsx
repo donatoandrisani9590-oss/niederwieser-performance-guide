@@ -114,7 +114,8 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
   // Fehlt noch die Selbstreflexion, kann die Führungskraft trotzdem schon mit der Beurteilung anfangen: Das steht dabei
   const early = step === 'self' && !(s.reviewPdf && !s.reviewDigital) && s.reviewDigital?.status !== 'completed'
   // Frist des nächsten Schritts (U07): immer außerhalb der Links, nur im laufenden Geschäftsjahr, bei „erledigt“ nichts.
-  // Selbstreflexion (U07b): aus dem eingetragenen Gesprächstermin, erst ab 2 Tage davor
+  // Selbstreflexion (U07b): aus dem eingetragenen Gesprächstermin, erst ab 2 Tage davor; greift die nicht, ab 01.02. die
+  // abgelaufene Beurteilungsfrist mit Bezug (U07c)
   const due = <DueNote step={step} year={year} scheduledAt={s.scheduledAt} />
   const nextEl = nextHref
     ? (

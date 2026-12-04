@@ -33,7 +33,8 @@ export function StartScreen() {
   const statuses = team.members.map((m) => ({ who: m.name || '–', status: memberStatus(m, year, team.appraisals) }))
   const steps = openSteps(statuses)
   // Selbstreflexion des Teams (U07b): Frist je Person aus dem eingetragenen Gesprächstermin, erst ab 2 Tage davor.
-  // Gezeigt wird die dringendste; stehen mehrere in der Gruppe, mit dem Namen dieser Person
+  // Gezeigt wird die dringendste; stehen mehrere in der Gruppe, mit dem Namen dieser Person. Hat niemand eine solche
+  // Frist, bekommt DueNote keinen Termin und zeigt ab 01.02. einmal ohne Namen die abgelaufene Beurteilungsfrist (U07c)
   const teamSelfDue = mostUrgentSelfDue(statuses.filter((x) => nextStep(x.status) === 'self').map((x) => ({ who: x.who, scheduledAt: x.status.scheduledAt })), year)
   const stats = teamStats(statuses.map((x) => x.status))
   const pct = (n: number) => (stats.total > 0 ? Math.round((n / stats.total) * 100) : 0)

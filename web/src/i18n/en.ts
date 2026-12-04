@@ -56,7 +56,7 @@ export const en: Texts = {
     cycleTitle: 'The yearly cycle', cycleNow: 'We are here', cycleAll: 'Show all five steps', cycleLess: 'Show less',
     areasTitle: 'Areas',
   },
-  due: { since: (d: string) => `Due ${d}`, sinceFor: (d: string, who: string) => `Due ${d} (${who})`, left: (n: number) => (n === 1 ? '1 day left' : `${n} days left`), today: 'due today', overdue: (n: number) => (n === 1 ? '1 day overdue' : `${n} days overdue`) },
+  due: { since: (d: string) => `Due ${d}`, sinceFor: (d: string, who: string) => `Due ${d} (${who})`, sinceReview: (d: string) => `Review: due ${d}`, left: (n: number) => (n === 1 ? '1 day left' : `${n} days left`), today: 'due today', overdue: (n: number) => (n === 1 ? '1 day overdue' : `${n} days overdue`) },
   cycle: {
     steps: [
       { key: 'goals', title: 'Goal agreement', when: 'January to February', text: 'Manager and employee agree on the goals for the year.',

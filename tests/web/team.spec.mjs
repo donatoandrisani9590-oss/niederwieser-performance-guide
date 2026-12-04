@@ -227,6 +227,68 @@ test('Fristen: Datum zum nächsten Schritt, überfällig mit Warnsymbol, kurz da
   expect(guard.errors).toEqual([]);
 });
 
+// U07c (Entscheidung des Auftraggebers vom 04.12.2026): Fehlt die Selbstreflexion und ergibt der Gesprächstermin keine
+// Fristzeile (kein Termin oder Termin weiter als 2 Tage entfernt), steht ab 01.02. die abgelaufene Beurteilungsfrist da,
+// mit dem Bezug „Beurteilung:“ und dem Warnsymbol. Feste Uhr wie im Test „Fristen“ (angemeldet am 4. Dezember, dann
+// vorgestellt); Fristzeilen zählen nur im Team-Bereich. Termine sind Testdaten, nur im Emulator.
+test('Fristen ab 01.02.: offene Selbstreflexion ohne greifende Termin-Frist zeigt die abgelaufene Beurteilungsfrist mit Bezug', async ({ page, guard }) => {
+  let before = await snapshot();
+  await page.clock.setFixedTime(new Date(`${YEAR}-12-04T10:00:00`));
+  await openTeam(page, USERS.managerA);
+  const due = (id) => row(page, id).locator('[data-col="next"]').getByTestId('due-note');
+  const teamNotes = page.locator('[data-testid="team-table"], [data-testid="team-cards"]').getByTestId('due-note');
+  const termin = async (day) => {
+    expect(await snapshot()).toBe(before);
+    await patchDoc('teamMembers/tm-emil', { scheduledAt: new Date(`${day}T09:00:00`).toISOString(), scheduledSource: 'manual', scheduledByName: 'Anna Testleiterin' });
+    before = await snapshot();
+    await page.reload();
+    await expect(row(page, 'tm-emil').locator('[data-col="meeting"]')).toHaveText(`Termin ${day.split('-').reverse().join('.')}`, { timeout: 15000 });
+  };
+  // 31.01.: Die Beurteilung ist heute fällig; Emil (Selbstreflexion fehlt, kein Termin) hat noch keine Fristzeile
+  await page.clock.setFixedTime(new Date(`${NEXT_YEAR}-01-31T10:00:00`));
+  await page.reload();
+  await expect(due('tm-david')).toHaveText(`Frist 31.01.${NEXT_YEAR} · heute fällig`, { timeout: 15000 });
+  await expect(row(page, 'tm-emil').getByTestId('next-early')).toHaveText('Beurteilung schon beginnen');
+  await expect(due('tm-emil')).toHaveCount(0);
+  // 01.02.: die abgelaufene Beurteilungsfrist mit Bezug, seit 1 Tag überfällig, mit Warnsymbol
+  await page.clock.setFixedTime(new Date(`${NEXT_YEAR}-02-01T10:00:00`));
+  await page.reload();
+  await expect(due('tm-emil')).toContainText(`Beurteilung: Frist 31.01.${NEXT_YEAR}`, { timeout: 15000 });
+  const chip = due('tm-emil').getByText('seit 1 Tag überfällig');
+  await expect(chip).toBeVisible();
+  await expect(chip.locator('svg')).toHaveCount(1);
+  // Ist der nächste Schritt selbst die Beurteilung, bleibt die Zeile ohne Bezug wie bisher
+  await expect(due('tm-david')).toContainText(`Frist 31.01.${NEXT_YEAR}`);
+  await expect(due('tm-david')).not.toContainText('Beurteilung:');
+  expect(await axe(page)).toEqual([]);
+  // Vorjahr: keine Fristen
+  await page.getByRole('group', { name: 'Jahr' }).getByRole('button', { name: PREV_YEAR }).click();
+  await expect(page.getByTestId('team-table').locator('thead th').nth(4)).toHaveText(`Ziele für ${YEAR} (Folgejahr)`);
+  await expect(teamNotes).toHaveCount(0);
+  // Handy (320 px): der Bezug passt auch in die Karte, in drei Sprachen ohne Überlauf
+  await page.setViewportSize({ width: 320, height: 720 });
+  const card = (id) => page.getByTestId('team-cards').locator(`li[data-member="${id}"]`).getByTestId('due-note');
+  for (const [lang, label, text] of [['de', `Beurteilung: Frist 31.01.${NEXT_YEAR}`, 'seit 1 Tag überfällig'], ['it', `Valutazione: scadenza 31/01/${NEXT_YEAR}`, 'in ritardo da 1 giorno'], ['en', `Review: due 31/01/${NEXT_YEAR}`, '1 day overdue']]) {
+    await page.evaluate((l) => localStorage.setItem('nw_web_lang', l), lang);
+    await page.reload();
+    await expect(card('tm-emil').getByText(text)).toBeVisible({ timeout: 15000 });
+    await expect(card('tm-emil').getByText(label)).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), lang).toBe(0);
+  }
+  expect(await axe(page)).toEqual([]);
+  // Termin in 10 Tagen: Dessen Frist liegt noch vor uns, also weiter die Beurteilungsfrist
+  await page.evaluate(() => localStorage.setItem('nw_web_lang', 'de'));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await termin(`${NEXT_YEAR}-02-11`);
+  await expect(due('tm-emil')).toContainText(`Beurteilung: Frist 31.01.${NEXT_YEAR}`);
+  await expect(due('tm-emil').getByText('seit 1 Tag überfällig')).toBeVisible();
+  // Termin in 2 Tagen: Die Frist aus dem Termin hat Vorrang (U07b), ohne Bezug
+  await termin(`${NEXT_YEAR}-02-03`);
+  await expect(due('tm-emil')).toHaveText(`Frist 01.02.${NEXT_YEAR} · heute fällig`);
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});
+
 // U09 (04.12.2026): Die Tabelle lässt sich nach Mitarbeiter und nach dem nächsten Schritt ordnen (nur Anzeige, nur im
 // Arbeitsspeicher). Start ist die bisherige Reihenfolge (Name aufsteigend); den Zustand trägt aria-sort, die Spaltenköpfe
 // behalten ihren Text. Die Karten am Handy folgen derselben Reihenfolge.

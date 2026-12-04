@@ -4,6 +4,9 @@ import { test, expect, seed, USERS, nav, crumbs, login, axe, patchDoc, readDoc }
 import { YEAR, NEXT_YEAR } from '../e2e/seed.mjs';
 
 test.beforeEach(async () => { await seed(); });
+// U07c: Ab dem Tag nach der Beurteilungsfrist (31.01.) zeigt die offene Selbstreflexion des Teams diese Frist. Für Tests
+// mit der echten Uhr: Ist heute schon der 01.02. des Folgejahres oder später?
+const reviewOverdue = () => new Date() >= new Date(Number(NEXT_YEAR), 1, 1);
 
 test('Ohne Anmeldung führt jede Seite zur Anmeldung; die Seite ist benannt und barrierearm', async ({ page, guard }) => {
   await page.goto('/team');
@@ -52,9 +55,11 @@ test('Führungskraft: Startseite mit Begrüßung, Jahreskreis und nur den eigene
   await expect(now.nth(4)).toContainText('Clara Beispiel');
   // U07: Jeder Schritt des Teams nennt seine Frist (das Datum hängt vom Testtag ab, genau prüft es der Test „Fristen“);
   // die eigene Selbstreflexion bleibt ohne Frist. Angepasst für U07b (Anweisung des Auftraggebers vom 04.12.2026): Die
-  // Selbstreflexion des Teams hat erst mit eingetragenem Gesprächstermin eine Frist; Emil hat keinen, also keine Zeile
+  // Selbstreflexion des Teams hat erst mit eingetragenem Gesprächstermin eine Frist; Emil hat keinen, also keine Zeile.
+  // Angepasst für U07c (Entscheidung des Auftraggebers vom 04.12.2026): Ab 01.02. steht dort die abgelaufene
+  // Beurteilungsfrist; dieser Test läuft mit der echten Uhr (genau prüft es der Test „… ab 01.02. …“)
   await expect(now.nth(0).getByTestId('due-note')).toHaveCount(0);
-  await expect(now.nth(1).getByTestId('due-note')).toHaveCount(0);
+  await expect(now.nth(1).getByTestId('due-note')).toHaveCount(reviewOverdue() ? 1 : 0);
   for (const i of [2, 3, 4]) await expect(now.nth(i).getByTestId('due-note')).toContainText(/Frist \d{2}\.\d{2}\.\d{4}/);
   const cycle = page.getByTestId('year-cycle').getByRole('listitem');
   await expect(cycle).toHaveCount(5);
@@ -110,6 +115,47 @@ test('Führungskraft: „Jetzt dran“ nennt die Frist je Schritt, überfällig 
     await expect(page.getByTestId('now-list').getByText(label)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), lang).toBe(0);
   }
+  expect(guard.errors).toEqual([]);
+});
+
+// U07c (Entscheidung des Auftraggebers vom 04.12.2026): Ab 01.02. zeigt die Gruppe Selbstreflexion die abgelaufene
+// Beurteilungsfrist einmal ohne Namen, solange in der Gruppe niemand eine Frist aus dem Gesprächstermin hat; die hat
+// Vorrang. Feste Uhr wie oben (angemeldet am 4. Dezember, dann vorgestellt). Termine und die zweite Person sind
+// Testdaten, nur im Emulator.
+test('Führungskraft: „Jetzt dran“ zeigt ab 01.02. bei offener Selbstreflexion die abgelaufene Beurteilungsfrist ohne Namen', async ({ page, guard }) => {
+  await page.clock.setFixedTime(new Date(`${YEAR}-12-04T10:00:00`));
+  await login(page, USERS.managerA);
+  const now = page.getByTestId('now-list').getByRole('listitem');
+  const due = (text) => now.filter({ hasText: text }).getByTestId('due-note');
+  // 31.01.: Die Beurteilung ist heute fällig, die Gruppe Selbstreflexion (Emil, ohne Termin) noch ohne Frist
+  await page.clock.setFixedTime(new Date(`${NEXT_YEAR}-01-31T10:00:00`));
+  await page.reload();
+  await expect(due('Beurteilung abschließen')).toHaveText(`Frist 31.01.${NEXT_YEAR} · heute fällig`, { timeout: 15000 });
+  await expect(now.filter({ hasText: '1 Selbstreflexion fehlt noch' })).toContainText('Emil Probe');
+  await expect(due('Selbstreflexion fehlt noch')).toHaveCount(0);
+  // 01.02.: die abgelaufene Beurteilungsfrist mit Bezug und Warnsymbol; die eigene Selbstreflexion bleibt ohne Frist
+  await page.clock.setFixedTime(new Date(`${NEXT_YEAR}-02-01T10:00:00`));
+  await page.reload();
+  await expect(due('Selbstreflexion fehlt noch')).toContainText(`Beurteilung: Frist 31.01.${NEXT_YEAR}`, { timeout: 15000 });
+  const chip = due('Selbstreflexion fehlt noch').getByText('seit 1 Tag überfällig');
+  await expect(chip).toBeVisible();
+  await expect(chip.locator('svg')).toHaveCount(1);
+  await expect(due('Beurteilung abschließen')).toContainText('seit 1 Tag überfällig');
+  await expect(page.getByTestId('now-self').getByTestId('due-note')).toHaveCount(0);
+  // Zweite Person ohne Selbstreflexion, Termin in 10 Tagen: niemand hat eine Frist aus dem Termin, also eine Zeile ohne Namen
+  const emil = await readDoc('teamMembers/tm-emil');
+  await patchDoc('teamMembers/tm-greta', { ...emil, name: 'Greta Probe', email: 'tm-greta@test.local', accessCode: 'CODE-tm-greta', scheduledAt: new Date(`${NEXT_YEAR}-02-11T09:00:00`).toISOString(), scheduledSource: 'manual' });
+  await page.reload();
+  await expect(now.filter({ hasText: '2 Selbstreflexionen fehlen noch' })).toContainText('Emil Probe, Greta Probe', { timeout: 15000 });
+  const selfs = due('2 Selbstreflexionen fehlen noch');
+  await expect(selfs).toHaveCount(1);
+  await expect(selfs).toContainText(`Beurteilung: Frist 31.01.${NEXT_YEAR}`);
+  await expect(selfs).not.toContainText('Greta Probe');
+  expect(await axe(page)).toEqual([]);
+  // Termin in 2 Tagen: Die Frist aus dem Termin hat Vorrang (U07b), mit dem Namen in Klammern
+  await patchDoc('teamMembers/tm-greta', { scheduledAt: new Date(`${NEXT_YEAR}-02-03T09:00:00`).toISOString() });
+  await page.reload();
+  await expect(selfs).toHaveText(`Frist 01.02.${NEXT_YEAR} (Greta Probe) · heute fällig`, { timeout: 15000 });
   expect(guard.errors).toEqual([]);
 });
 
@@ -252,8 +298,9 @@ test('Sprache: Italienisch und Englisch auf allen Seiten, die Wahl bleibt gemerk
   await expect(navIt.getByRole('link')).toHaveText(['Inizio', 'La mia area', 'Il mio team', 'Dashboard obiettivi', 'Guida']);
   await expect(page.getByTestId('now-list').getByRole('listitem').first()).toContainText('La tua autovalutazione');
   await expect(page.getByTestId('now-list').getByRole('listitem').nth(1)).toContainText('Manca ancora 1 autovalutazione');
-  // U07b: Die Selbstreflexion des Teams hat ohne Gesprächstermin keine Frist; die Frist auf Italienisch zeigt die Beurteilung
-  await expect(page.getByTestId('now-list').getByRole('listitem').nth(1).getByTestId('due-note')).toHaveCount(0);
+  // U07b: Die Selbstreflexion des Teams hat ohne Gesprächstermin keine Frist; die Frist auf Italienisch zeigt die Beurteilung.
+  // Angepasst für U07c (Entscheidung des Auftraggebers vom 04.12.2026): ab 01.02. die abgelaufene Beurteilungsfrist (echte Uhr)
+  await expect(page.getByTestId('now-list').getByRole('listitem').nth(1).getByTestId('due-note')).toHaveCount(reviewOverdue() ? 1 : 0);
   await expect(page.getByTestId('now-list').getByRole('listitem').nth(2).getByTestId('due-note')).toContainText(/Scadenza \d{2}\/\d{2}\/\d{4}/);
 
   // nach dem Neuladen noch Italienisch

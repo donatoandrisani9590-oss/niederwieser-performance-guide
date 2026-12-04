@@ -50,9 +50,30 @@ export function dueInfo(step: NextStep, year: string, now = new Date(), schedule
   return { due, days: Math.abs(diff), overdue: iso(now.getFullYear(), now.getMonth() + 1, now.getDate()) > due }
 }
 
+/** Gezeigte Frist mit Kennung, zu welcher Frist sie gehört (`of`), siehe shownDue. */
+export interface ShownDue extends DueInfo { of: DueStep }
+/**
+ * Fristzeile zum nächsten Schritt, wie sie Team-Übersicht und „Jetzt dran“ zeigen (U07c, Entscheidung des Auftraggebers
+ * vom 04.12.2026). Grundsätzlich dueInfo, mit `of` = Frist des Schritts. Nur beim Schritt Selbstreflexion: Ergibt der
+ * Gesprächstermin keine Fristzeile (kein Termin oder Termin weiter als 2 Tage entfernt), steht ab dem Tag nach der
+ * Beurteilungsfrist (dueDates(year).review, 31.01.; dieselbe Grenze wie in dueInfo) diese Frist als überfällig da, mit
+ * `of` = 'review'. Vorher und am 31.01. selbst: null wie bisher. Reine Anzeige; dueInfo, dueDates, managerRows, nextStep
+ * und openSteps bleiben unverändert, mostUrgentSelfDue zählt weiter nur Fristen aus dem Termin.
+ */
+export function shownDue(step: NextStep, year: string, now = new Date(), scheduledAt?: string | null): ShownDue | null {
+  const k = DUE_OF[step]
+  if (!k) return null
+  const info = dueInfo(step, year, now, scheduledAt)
+  if (info) return { ...info, of: k }
+  if (k !== 'self') return null
+  const review = dueInfo('reviewStart', year, now)
+  return review && review.overdue ? { ...review, of: 'review' } : null
+}
+
 /**
  * „Jetzt dran“, Gruppe Selbstreflexion (U07b): je Person die Frist aus ihrem Termin. Es zählt nur, wer eine Fristzeile
- * bekäme; davon die dringendste (früheste Frist, bei Gleichstand die erste in der Liste). Sonst null.
+ * bekäme; davon die dringendste (früheste Frist, bei Gleichstand die erste in der Liste). Sonst null. Die abgelaufene
+ * Beurteilungsfrist aus shownDue (U07c) zählt hier nicht: Sie gilt für die ganze Gruppe gleich und steht ohne Namen.
  */
 export function mostUrgentSelfDue<T>(rows: { who: T; scheduledAt?: string | null }[], year: string, now = new Date()): { who: T; scheduledAt: string; info: DueInfo } | null {
   let best: { who: T; scheduledAt: string; info: DueInfo } | null = null

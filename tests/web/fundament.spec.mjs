@@ -1,6 +1,7 @@
 // Neue App, Etappe 0 (Fundament): Anmeldung, Hülle, Startseite, Erklärseite. Plan: docs/konzept/NEXT-APP-PLAN.md.
 // Nur Emulator und Testdaten; Anfragen an echte Firebase-Server werden abgebrochen und gezählt.
 import { test, expect, seed, USERS, nav, crumbs, login, axe } from './helpers.mjs';
+import { YEAR, NEXT_YEAR } from '../e2e/seed.mjs';
 
 test.beforeEach(async () => { await seed(); });
 
@@ -49,6 +50,10 @@ test('Führungskraft: Startseite mit Begrüßung, Jahreskreis und nur den eigene
   await expect(now.nth(3)).toContainText('1 Gespräch führen');
   await expect(now.nth(4)).toContainText(/1 Zielvereinbarung für \d{4} beginnen/);
   await expect(now.nth(4)).toContainText('Clara Beispiel');
+  // U07: Jeder Schritt des Teams nennt seine Frist (das Datum hängt vom Testtag ab, genau prüft es der Test „Fristen“);
+  // die eigene Selbstreflexion bleibt ohne Frist
+  await expect(now.nth(0).getByTestId('due-note')).toHaveCount(0);
+  for (const i of [1, 2, 3, 4]) await expect(now.nth(i).getByTestId('due-note')).toContainText(/Frist \d{2}\.\d{2}\.\d{4}/);
   const cycle = page.getByTestId('year-cycle').getByRole('listitem');
   await expect(cycle).toHaveCount(5);
   await expect(page.getByTestId('year-cycle').locator('[aria-current="step"]')).toHaveCount(1);
@@ -56,6 +61,35 @@ test('Führungskraft: Startseite mit Begrüßung, Jahreskreis und nur den eigene
   expect(await axe(page)).toEqual([]);
   await now.nth(2).getByRole('link').click();
   await expect(page).toHaveURL(/\/team$/);
+  expect(guard.errors).toEqual([]);
+});
+
+// U07 (04.12.2026): „Jetzt dran“ nennt je Schritt des Teams die Frist. Die Uhr des Browsers steht fest (4. Dezember des
+// Testjahres), damit Datum und Tage nicht vom Testtag abhängen; das Beurteilungsjahr der Testdaten bleibt dasselbe.
+test('Führungskraft: „Jetzt dran“ nennt die Frist je Schritt, überfällig mit Warnsymbol; am Handy in drei Sprachen ohne Überlauf', async ({ page, guard }) => {
+  await page.clock.setFixedTime(new Date(`${YEAR}-12-04T10:00:00`));
+  await login(page, USERS.managerA);
+  const now = page.getByTestId('now-list').getByRole('listitem');
+  const due = (text) => now.filter({ hasText: text }).getByTestId('due-note');
+  // Selbstreflexion: Frist 30.11. ist seit 4 Tagen vorbei; das Warnsymbol unterscheidet den Chip vom „Entwurf“
+  await expect(due('Selbstreflexion fehlt noch')).toContainText(`Frist 30.11.${YEAR}`);
+  const chip = due('Selbstreflexion fehlt noch').getByText('seit 4 Tagen überfällig');
+  await expect(chip).toBeVisible();
+  await expect(chip.locator('svg')).toHaveCount(1);
+  // weiter entfernte Fristen: nur das Datum, kein Tageszähler
+  await expect(due('Beurteilung abschließen')).toHaveText(`Frist 31.01.${NEXT_YEAR}`);
+  await expect(due('Gespräch führen')).toHaveText(`Frist 31.01.${NEXT_YEAR}`);
+  await expect(due('Zielvereinbarung für')).toHaveText(`Frist ${new Date(Number(NEXT_YEAR), 2, 0).getDate()}.02.${NEXT_YEAR}`);
+  await expect(page.getByTestId('now-self').getByTestId('due-note')).toHaveCount(0);
+  expect(await axe(page)).toEqual([]);
+  // Handy (320 px): Datum und Chip passen in die Zeile, auch auf Italienisch und Englisch
+  await page.setViewportSize({ width: 320, height: 720 });
+  for (const [lang, text] of [['de', 'seit 4 Tagen überfällig'], ['it', 'in ritardo da 4 giorni'], ['en', '4 days overdue']]) {
+    await page.evaluate((l) => localStorage.setItem('nw_web_lang', l), lang);
+    await page.reload();
+    await expect(page.getByTestId('now-list').getByText(text)).toBeVisible({ timeout: 15000 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), lang).toBe(0);
+  }
   expect(guard.errors).toEqual([]);
 });
 
@@ -196,6 +230,7 @@ test('Sprache: Italienisch und Englisch auf allen Seiten, die Wahl bleibt gemerk
   await expect(navIt.getByRole('link')).toHaveText(['Inizio', 'La mia area', 'Il mio team', 'Dashboard obiettivi', 'Guida']);
   await expect(page.getByTestId('now-list').getByRole('listitem').first()).toContainText('La tua autovalutazione');
   await expect(page.getByTestId('now-list').getByRole('listitem').nth(1)).toContainText('Manca ancora 1 autovalutazione');
+  await expect(page.getByTestId('now-list').getByRole('listitem').nth(1).getByTestId('due-note')).toContainText(/Scadenza \d{2}\/\d{2}\/\d{4}/);
 
   // nach dem Neuladen noch Italienisch
   await page.reload();

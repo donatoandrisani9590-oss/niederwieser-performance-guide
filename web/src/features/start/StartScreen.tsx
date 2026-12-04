@@ -13,6 +13,7 @@ import { openSteps, teamStats } from '@/domain/teamView'
 import { KiStartCard } from '@/features/ki/Ki'
 import { dueFollowUps } from '@/domain/progress'
 import { YearCycle } from '@/features/common/YearCycle'
+import { DueNote } from '@/features/common/DueNote'
 import { entriesFor } from '@/features/shell/nav'
 import { locale, useTexts } from '@/i18n'
 import { shownName } from '@/domain/memberActions'
@@ -117,6 +118,8 @@ export function StartScreen() {
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold text-ink">{t.start.tasks[g.step](g.who.length, nextYear)}</span>
                     <span className="block text-sm text-ink-60 sm:truncate">{names(g.who)}</span>
+                    {/* Frist des Schritts: Datum immer, die Tage nur kurz davor, nach der Frist als Warnung (U07) */}
+                    <DueNote step={g.step} year={year} className="mt-1" />
                   </span>
                   <span className="hidden shrink-0 text-sm font-medium text-nw-blue sm:inline">{t.start.toTeam}</span>
                   <Icon name="chevron-right" size={16} className="shrink-0 text-ink-60 transition-transform duration-150 group-hover:translate-x-0.5" />

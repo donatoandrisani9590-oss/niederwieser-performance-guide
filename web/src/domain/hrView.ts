@@ -1,6 +1,7 @@
 // HR-Übersicht: Stand je Führungskraft und die Liste aller Unterlagen eines Beurteilungsjahres.
 // Baut auf memberStatus auf (dieselbe Zuordnung wie Team-Übersicht und bisherige App).
 import { cycleYear, docCycle, docYear, isGoalDoc, memberStatus, type AppraisalDoc, type MemberDoc } from './placement.ts'
+import type { NextStep } from './teamView.ts'
 
 export interface RegisteredUser { uid?: string; id?: string; name?: string; fullName?: string; email?: string; [key: string]: unknown }
 export type DueStep = 'self' | 'review' | 'goals'
@@ -15,6 +16,23 @@ const iso = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, '
 export function dueDates(year: string): Record<DueStep, string> {
   const y = Number(year)
   return { self: iso(y, 11, 30), review: iso(y + 1, 1, 31), goals: iso(y + 1, 2, new Date(y + 1, 2, 0).getDate()) }
+}
+
+/** Welche Frist zum nächsten Schritt einer Person gehört. Das Gespräch zählt zur Beurteilung (siehe dueDates). */
+const DUE_OF: Record<NextStep, DueStep | null> = { self: 'self', reviewStart: 'review', reviewFinish: 'review', meeting: 'review', goalsStart: 'goals', goalsFinish: 'goals', done: null }
+export interface DueInfo { due: string; days: number; overdue: boolean }
+/**
+ * Frist zum nächsten Schritt (Team-Übersicht und „Jetzt dran“). `days` ist der Abstand in ganzen Tagen bis zur Frist
+ * oder, wenn sie vorbei ist, seit der Frist. Überfällig wie in managerRows erst am Tag nach der Frist. Die Tage
+ * kommen über Date.UTC aus den Datumsteilen, damit die Zeitumstellung nicht stört. Reine Anzeige; bei done null.
+ */
+export function dueInfo(step: NextStep, year: string, now = new Date()): DueInfo | null {
+  const k = DUE_OF[step]
+  if (!k) return null
+  const due = dueDates(year)[k]
+  const [y, m, d] = due.split('-').map(Number)
+  const diff = (Date.UTC(y, m - 1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000
+  return { due, days: Math.abs(diff), overdue: iso(now.getFullYear(), now.getMonth() + 1, now.getDate()) > due }
 }
 
 const done = (d: AppraisalDoc | undefined) => !!d && (d.status === 'completed' || d.isPdfUpload === true || /_pdf$/.test(String(d.type || '')))

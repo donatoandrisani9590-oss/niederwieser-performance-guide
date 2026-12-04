@@ -572,3 +572,25 @@ Liste mit Befund, Nutzen, Aufwand, Risiko und Stand: `docs/konzept/UX-OPTIMIERUN
 bis 9 (Startseite als Aktionszentrale, Filter und Suche unter Mein Team, dauerhafter Speicherstand in Beurteilung und
 Zielvereinbarung, Abschnitte in Mein Bereich, einheitliche Link-Knöpfe, Handy-Korrekturen). Nur Darstellung; keine
 neuen Felder, nichts wird anders gespeichert.
+
+## Fristen bei „Jetzt dran“ und „Nächster Schritt“ (04.12.2026, UX-Punkt U07, nur Anzeige)
+
+Führungskräfte sehen jetzt dieselben Fristen, die HR schon für die Überfällig-Liste nutzt (`dueDates`): unter jedem
+Schritt des Teams in „Jetzt dran“ und in der Spalte „Nächster Schritt“ unter Mein Team (Tabelle und Karten). Keine
+neuen Felder, keine neue Sammlung, kein Schreibweg; `dueDates`, `managerRows`, `nextStep` und `openSteps` bleiben
+unverändert.
+
+- Zuordnung: Selbstreflexion 30.11., Beurteilung beginnen oder abschließen und Gespräch 31.01., Zielvereinbarung
+  Ende Februar. Erledigt: keine Frist. Überfällig wie bei HR erst am Tag nach der Frist.
+- Darstellung: „Frist 31.01.2027“, ab 14 Tagen davor mit „noch 5 Tage“ bzw. „heute fällig“. Nach der Frist steht das
+  Datum mit dem Chip „seit 4 Tagen überfällig“ (Ton warn, Warnsymbol, damit er sich vom Chip „Entwurf“ abhebt).
+- Nur im laufenden Geschäftsjahr; im Vorjahr der Team-Übersicht erscheint keine Frist.
+- Die eigene Selbstreflexion in „Jetzt dran“ bleibt ohne Frist (wäre auch für Mitarbeiter sichtbar, nur nach
+  Rückfrage).
+- Bewusste Abweichungen zur HR-Liste (dort ändert sich nichts): (a) Ist das Gespräch nach dem 31.01. noch offen,
+  sieht die Führungskraft „überfällig“, weil die Frist laut `dueDates` für „Beurteilung mit Gespräch“ gilt; die
+  HR-Liste zählt nur die abgeschlossene Beurteilung. (b) Liegt die Selbstreflexion als Entwurf vor, meldet HR sie
+  als überfällig; bei der Führungskraft ist der nächste Schritt aber „Beurteilung beginnen“ mit Frist 31.01.
+- Code: `dueInfo` in `web/src/domain/hrView.ts` (mit Test), `web/src/features/common/DueNote.tsx`, Einbau in
+  `StartScreen.tsx` und `TeamScreen.tsx`, Texte unter `due` in de, it und en. Tests: `tests/web/fundament.spec.mjs`
+  und `tests/web/team.spec.mjs` (Fristen, mit fest gestellter Uhr im Browser).

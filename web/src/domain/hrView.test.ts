@@ -2,7 +2,7 @@ process.env.TZ = 'Europe/Rome'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { AppraisalDoc } from './placement.ts'
-import { docRows, dueDates, managerRows, reminderText, versionOverview, versionsOf, shareCandidates } from './hrView.ts'
+import { docRows, dueDates, dueInfo, managerRows, reminderText, versionOverview, versionsOf, shareCandidates } from './hrView.ts'
 
 const d = (id: string, employeeId: string, userId: string, type: string, status: string, period: string, extra: Record<string, unknown> = {}): AppraisalDoc =>
   ({ id, employeeId, userId, type, status, period, createdAt: '2026-11-10T09:00:00.000Z', ...extra })
@@ -61,6 +61,35 @@ test('Fristen und Überfälliges: erst nach der Frist, nur was nicht abgeschloss
     { step: 'self', due: '2026-11-30', names: ['David'] }, { step: 'review', due: '2027-01-31', names: ['Clara', 'David'] }, { step: 'goals', due: '2027-02-28', names: ['David'] },
   ])
   assert.equal(at('2027-03-01').email, 'anna@x')
+})
+test('Frist zum nächsten Schritt (U07): Abbildung aller Schritte, Tage bis und seit der Frist, Schaltjahr', () => {
+  const at = (day: string) => new Date(day + 'T12:00:00')
+  const now = at('2026-10-01')
+  // Gespräch zählt zur Beurteilung; erledigt hat keine Frist
+  assert.deepEqual((['self', 'reviewStart', 'reviewFinish', 'meeting', 'goalsStart', 'goalsFinish', 'done'] as const).map((s) => dueInfo(s, '2026', now)?.due ?? null),
+    ['2026-11-30', '2027-01-31', '2027-01-31', '2027-01-31', '2027-02-28', '2027-02-28', null])
+  assert.equal(dueInfo('done', '2026', now), null)
+  // über die Umstellung auf Winterzeit (25.10.2026) hinweg: ganze Tage, keine Bruchteile
+  assert.deepEqual(dueInfo('self', '2026', now), { due: '2026-11-30', days: 60, overdue: false })
+  assert.deepEqual(dueInfo('self', '2026', at('2026-11-25')), { due: '2026-11-30', days: 5, overdue: false })
+  // letzter Tag der Frist: heute fällig, noch nicht überfällig (wie in managerRows)
+  assert.deepEqual(dueInfo('self', '2026', at('2026-11-30')), { due: '2026-11-30', days: 0, overdue: false })
+  assert.deepEqual(dueInfo('self', '2026', new Date('2026-11-30T23:59:00')), { due: '2026-11-30', days: 0, overdue: false })
+  // Tag danach: seit 1 Tag überfällig
+  assert.deepEqual(dueInfo('self', '2026', new Date('2026-12-01T00:01:00')), { due: '2026-11-30', days: 1, overdue: true })
+  assert.deepEqual(dueInfo('meeting', '2026', at('2027-02-04')), { due: '2027-01-31', days: 4, overdue: true })
+  // über die Umstellung auf Sommerzeit (28.03.2027) hinweg
+  assert.deepEqual(dueInfo('reviewStart', '2026', at('2027-04-01')), { due: '2027-01-31', days: 60, overdue: true })
+  // Schaltjahr: Zielvereinbarung für 2028 bis 29.02.2028
+  assert.deepEqual(dueInfo('goalsFinish', '2027', at('2028-02-28')), { due: '2028-02-29', days: 1, overdue: false })
+  assert.deepEqual(dueInfo('goalsStart', '2027', at('2028-02-29')), { due: '2028-02-29', days: 0, overdue: false })
+  assert.deepEqual(dueInfo('goalsStart', '2027', at('2028-03-01')), { due: '2028-02-29', days: 1, overdue: true })
+  // Überfällig wie in managerRows: dieselbe Grenze
+  const members = [{ id: 'a1', name: 'Clara', userId: 'A' }]
+  for (const day of ['2026-11-30', '2026-12-01']) {
+    const hr = managerRows(members, [], [], '2026', '–', at(day))[0].overdue.some((o) => o.step === 'self')
+    assert.equal(dueInfo('self', '2026', at(day))?.overdue, hr)
+  }
 })
 test('Erinnerungstext: Anrede, je Schritt die Namen und die Frist', () => {
   const text = reminderText('Anna Testleiterin', [{ step: 'self', due: '2026-11-30', names: ['David'] }, { step: 'review', due: '2027-01-31', names: ['Clara', 'David'] }],

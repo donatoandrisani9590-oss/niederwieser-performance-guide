@@ -15,6 +15,7 @@ import { EmptyState, PageHeader, Pane, Skeleton, StatCard } from '@/ui/component
 import { AddMember, BulkInvite, RowActions, SharedWith } from './TeamActions'
 import { YearBar } from '@/features/common/YearBar'
 import { PersonLink } from '@/features/common/PersonLink'
+import { DueNote } from '@/features/common/DueNote'
 import { Button, linkButton } from '@/ui/components/Button'
 import { SearchField } from '@/ui/components/Field'
 import { Segmented } from '@/ui/components/Tabs'
@@ -111,13 +112,21 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
   const stepBtn = 'inline-flex min-h-8 items-center gap-1 rounded-lg border border-nw-blue bg-white px-3 py-1 text-sm font-medium text-nw-blue transition-colors duration-150 hover:bg-nw-blue-06'
   // Fehlt noch die Selbstreflexion, kann die Führungskraft trotzdem schon mit der Beurteilung anfangen: Das steht dabei
   const early = step === 'self' && !(s.reviewPdf && !s.reviewDigital) && s.reviewDigital?.status !== 'completed'
+  // Frist des nächsten Schritts (U07): immer außerhalb der Links, nur im laufenden Geschäftsjahr, bei „erledigt“ nichts
+  const due = <DueNote step={step} year={year} />
   const nextEl = nextHref
-    ? <Link href={nextHref} data-testid="next-step" className={stepBtn}>{next}<Icon name="arrow-right" size={14} /></Link>
+    ? (
+      <span className="grid justify-items-start gap-0.5">
+        <Link href={nextHref} data-testid="next-step" className={stepBtn}>{next}<Icon name="arrow-right" size={14} /></Link>
+        {due}
+      </span>
+    )
     : early
       ? (
         <span className="grid justify-items-start gap-0.5">
           <span className="text-ink">{next}</span>
           <Link href={reviewHref} data-testid="next-early" title={t.early.hint} className="inline-flex items-center gap-1 text-xs font-medium text-nw-blue underline-offset-2 hover:underline">{s.reviewDigital ? t.early.resume : t.early.start}<Icon name="arrow-right" size={12} /></Link>
+          {due}
         </span>
       )
       : (
@@ -125,6 +134,7 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
           <span className={step === 'done' ? 'text-ok' : 'text-ink'}>{next}</span>
           {/* Beurteilung liegt vor, die Selbstreflexion blieb aber ein Entwurf: dazusagen, damit „erledigt“ und „Entwurf“ zusammenpassen */}
           {step === 'done' && s.selfDigital && !isSelfSubmitted(s.selfDigital) && <span className="text-xs text-ink-60" data-testid="next-self-draft">{t.next.doneSelfDraft}</span>}
+          {due}
         </span>
       )
   // Selbstreflexion: die digitale Fassung lässt sich lesen

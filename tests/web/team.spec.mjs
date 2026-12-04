@@ -5,7 +5,13 @@ import { YEAR, PREV_YEAR, NEXT_YEAR, listDocs } from '../e2e/seed.mjs';
 test.beforeEach(async () => { await seed(); });
 
 const row = (page, id) => page.getByTestId('team-table').locator(`tr[data-member="${id}"]`);
-const cells = async (page, id) => (await row(page, id).locator('td:not([data-col="actions"])').allInnerTexts()).map((s) => s.replace(/\s+/g, ' ').trim());
+// Text je Zelle ohne die Fristzeile (U07): Sie hängt vom heutigen Datum ab und wird im Test „Fristen“ eigens geprüft;
+// hier zählt der Stand je Spalte.
+const cells = async (page, id) => (await row(page, id).locator('td:not([data-col="actions"])').evaluateAll((tds) => tds.map((td) => {
+  let text = td.innerText;
+  for (const note of td.querySelectorAll('[data-testid="due-note"]')) text = text.replace(note.innerText, '');
+  return text;
+}))).map((s) => s.replace(/\s+/g, ' ').trim());
 const snapshot = async () => JSON.stringify([await listDocs('teamMembers'), await listDocs('teamAppraisals')]);
 async function openTeam(page, user) {
   await login(page, user);
@@ -111,6 +117,50 @@ test('Filter: bei mir offen, wartet auf Mitarbeiter, fertig; leere Auswahl läss
   await expect(page.getByTestId('team-table').locator('tbody tr')).toHaveCount(4);
   // die Kennzahlen zählen immer das ganze Team, nicht die Auswahl
   await expect(page.getByTestId('team-stats')).toContainText('von 4');
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});
+
+// U07 (04.12.2026): „Nächster Schritt“ nennt die Frist (Tabelle und Karten), immer außerhalb der Links. Die Uhr des
+// Browsers steht fest, damit Datum und Tage nicht vom Testtag abhängen; das Beurteilungsjahr der Testdaten bleibt dasselbe.
+test('Fristen: Datum zum nächsten Schritt, überfällig mit Warnsymbol, kurz davor mit Tagen, nichts im Vorjahr', async ({ page, guard }) => {
+  const before = await snapshot();
+  await page.clock.setFixedTime(new Date(`${YEAR}-12-04T10:00:00`));
+  await openTeam(page, USERS.managerA);
+  const due = (id) => row(page, id).locator('[data-col="next"]').getByTestId('due-note');
+  // Emil: Selbstreflexion fehlt, die Frist 30.11. ist seit 4 Tagen vorbei
+  await expect(due('tm-emil')).toContainText(`Frist 30.11.${YEAR}`);
+  const chip = due('tm-emil').getByText('seit 4 Tagen überfällig');
+  await expect(chip).toBeVisible();
+  await expect(chip.locator('svg')).toHaveCount(1); // Warnsymbol statt Stift wie beim Chip „Entwurf“
+  await expect(row(page, 'tm-emil').getByTestId('next-early')).toHaveText('Beurteilung schon beginnen');
+  // Beurteilung (Link), Gespräch (Text) und Ziele (Link): weit entfernte Fristen nur mit Datum
+  await expect(due('tm-david')).toHaveText(`Frist 31.01.${NEXT_YEAR}`);
+  await expect(row(page, 'tm-david').getByTestId('next-step')).toHaveText('Beurteilung abschließen');
+  await expect(due('tm-frieda')).toHaveText(`Frist 31.01.${NEXT_YEAR}`);
+  await expect(due('tm-clara')).toHaveText(`Frist ${new Date(Number(NEXT_YEAR), 2, 0).getDate()}.02.${NEXT_YEAR}`);
+  await expect(page.getByTestId('team-table').getByText(/überfällig/)).toHaveCount(1);
+  expect(await axe(page)).toEqual([]);
+  // Vorjahr: keine Fristen (sonst stünde dort „seit 400 Tagen überfällig“)
+  await page.getByRole('group', { name: 'Jahr' }).getByRole('button', { name: PREV_YEAR }).click();
+  await expect(page.getByTestId('team-table').locator('thead th').nth(4)).toHaveText(`Ziele für ${YEAR} (Folgejahr)`);
+  await expect(page.getByTestId('due-note')).toHaveCount(0);
+
+  // Kurz vor der Frist der Beurteilung: Tage bis dahin; am Handy (320 px) auch in der Karte, in drei Sprachen ohne Überlauf
+  await page.clock.setFixedTime(new Date(`${NEXT_YEAR}-01-26T10:00:00`));
+  await page.reload();
+  await expect(due('tm-david')).toHaveText(`Frist 31.01.${NEXT_YEAR} · noch 5 Tage`);
+  await expect(due('tm-emil').getByText('seit 57 Tagen überfällig')).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 720 });
+  const card = (id) => page.getByTestId('team-cards').locator(`li[data-member="${id}"]`);
+  for (const [lang, text] of [['de', 'seit 57 Tagen überfällig'], ['it', 'in ritardo da 57 giorni'], ['en', '57 days overdue']]) {
+    await page.evaluate((l) => localStorage.setItem('nw_web_lang', l), lang);
+    await page.reload();
+    await expect(card('tm-emil').getByTestId('due-note').getByText(text)).toBeVisible({ timeout: 15000 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), lang).toBe(0);
+  }
+  await expect(card('tm-david').getByTestId('due-note')).toHaveText(`Due 31/01/${NEXT_YEAR} · 5 days left`);
+  expect(await axe(page)).toEqual([]);
   expect(await snapshot()).toBe(before);
   expect(guard.errors).toEqual([]);
 });

@@ -88,7 +88,7 @@ function SideScroll({ watch, children }: { watch: string; children: ReactNode })
       if (delta) el.scrollTop += delta
     }
     reveal()
-    document.fonts?.ready.then(reveal)
+    document.fonts?.ready.then(() => { if (!touched) reveal() })
     const onResize = () => {
       const now = el.clientHeight
       if (height === 0 && now > 0) { since = performance.now(); touched = false }

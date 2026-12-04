@@ -156,6 +156,8 @@ export function TeamScreen() {
   const [query, setQuery] = useState('')
   // Sortierung (U09), nur im Arbeitsspeicher: Start ist die bisherige Reihenfolge (Name aufsteigend, wie useTeam liefert)
   const [sort, setSort] = useState<TeamSort>({ by: 'name', dir: 'asc' })
+  // Handy (U17): Kacheln aufgeklappt? Nur im Arbeitsspeicher, beim nächsten Öffnen wieder zu
+  const [statsOpen, setStatsOpen] = useState(false)
   const tableRef = useRef<HTMLTableElement>(null)
   const cardsRef = useRef<HTMLUListElement>(null)
   const filterRef = useRef<HTMLDivElement>(null)
@@ -238,11 +240,30 @@ export function TeamScreen() {
     }
     body = (
       <>
-        <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="team-stats">
-          <StatCard icon="send" progress={pct(stats.selfsDone)} label={t.stats.selfs} value={stats.selfsDone} unit={t.stats.of(stats.total)} />
-          <StatCard icon="check-circle" progress={pct(stats.reviewsDone)} label={t.stats.reviews} value={stats.reviewsDone} unit={t.stats.of(stats.total)} />
-          <StatCard icon="file-text" progress={pct(stats.goalsDone)} label={t.stats.goals(nextYear)} value={stats.goalsDone} unit={t.stats.of(stats.total)} />
-          <StatCard icon="sparkles" label={t.stats.avg} value={stats.avgGps === null ? '–' : fmt(stats.avgGps)} />
+        <div className="mb-5" data-testid="team-stats">
+          {/* Handy (U17): dieselben Zahlen als eine Zeile, die Kacheln klappen per Knopf auf. Sichtbarkeit nur per CSS;
+              ab Tablet gibt es die Zeile nicht und die Kacheln stehen wie bisher. Der Knopf steht neben der Liste, nicht
+              darin (in einer Definitionsliste sind nur Begriffe und Werte erlaubt). */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 md:hidden">
+            <dl className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-60" data-testid="team-stats-line">
+              {([
+                [t.stats.short.selfs, `${stats.selfsDone} ${t.stats.of(stats.total)}`],
+                [t.stats.short.reviews, `${stats.reviewsDone} ${t.stats.of(stats.total)}`],
+                [t.stats.short.goals(nextYear), `${stats.goalsDone} ${t.stats.of(stats.total)}`],
+                [t.stats.avg, stats.avgGps === null ? '–' : fmt(stats.avgGps)],
+              ] as const).map(([label, value]) => (
+                <div key={label} className="whitespace-nowrap"><dt className="inline">{label}</dt> <dd className="inline font-medium tnum text-ink">{value}</dd></div>
+              ))}
+            </dl>
+            <button type="button" data-testid="team-stats-toggle" aria-expanded={statsOpen} aria-controls="team-stats-cards" onClick={() => setStatsOpen(!statsOpen)}
+              className="inline-flex min-h-9 items-center gap-1 text-sm font-medium text-nw-blue max-sm:min-h-11"><Icon name={statsOpen ? 'chevron-up' : 'chevron-down'} size={14} />{statsOpen ? t.stats.less : t.stats.more}</button>
+          </div>
+          <div id="team-stats-cards" className={`${statsOpen ? 'mt-3 grid md:mt-0' : 'hidden md:grid'} grid-cols-2 gap-3 lg:grid-cols-4`}>
+            <StatCard icon="send" progress={pct(stats.selfsDone)} label={t.stats.selfs} value={stats.selfsDone} unit={t.stats.of(stats.total)} />
+            <StatCard icon="check-circle" progress={pct(stats.reviewsDone)} label={t.stats.reviews} value={stats.reviewsDone} unit={t.stats.of(stats.total)} />
+            <StatCard icon="file-text" progress={pct(stats.goalsDone)} label={t.stats.goals(nextYear)} value={stats.goalsDone} unit={t.stats.of(stats.total)} />
+            <StatCard icon="sparkles" label={t.stats.avg} value={stats.avgGps === null ? '–' : fmt(stats.avgGps)} />
+          </div>
         </div>
 
         <div ref={filterRef} className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="team-filter">

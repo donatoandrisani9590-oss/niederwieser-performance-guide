@@ -166,7 +166,9 @@ export const de = {
       self: 'Selbstreflexion anfordern', reviewStart: 'Beurteilung beginnen', reviewFinish: 'Beurteilung abschließen', meeting: 'Gespräch führen',
       goalsStart: (y: string) => `Ziele für ${y} vereinbaren`, goalsFinish: 'Zielvereinbarung abschließen', done: 'Alles erledigt', doneSelfDraft: 'Selbstreflexion blieb ein Entwurf',
     },
-    stats: { reviews: 'Beurteilungen abgeschlossen', selfs: 'Selbstreflexionen da', goals: (y: string) => `Ziele ${y} vereinbart`, avg: 'GPS im Schnitt', of: (n: number) => `von ${n}` },
+    stats: { reviews: 'Beurteilungen abgeschlossen', selfs: 'Selbstreflexionen da', goals: (y: string) => `Ziele ${y} vereinbart`, avg: 'GPS im Schnitt', of: (n: number) => `von ${n}`,
+      // Handy (U17): Kurzzeile über den Kacheln, die Kacheln klappen auf
+      short: { selfs: 'Selbstreflexionen', reviews: 'Beurteilungen', goals: (y: string) => `Ziele ${y}` }, more: 'Alle Kennzahlen zeigen', less: 'Weniger zeigen' },
     emptyTitle: 'Du hast noch kein Team', emptyHint: 'Sobald dir Mitarbeiter zugeordnet sind, siehst du hier, wer wie weit ist.',
     errorTitle: 'Das Team konnte nicht geladen werden', errorHint: 'Prüfe deine Verbindung und lade die Seite neu.',
   },

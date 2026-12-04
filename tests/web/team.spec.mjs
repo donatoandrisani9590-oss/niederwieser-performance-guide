@@ -39,6 +39,10 @@ test('Führungskraft: Stand je Mitarbeiter im laufenden Jahr, Vorjahr am richtig
   await expect(page.getByTestId('team-stats')).toContainText(/Selbstreflexionen da\s*1\s*von 4/i);
   await expect(page.getByTestId('team-stats')).toContainText(/Beurteilungen abgeschlossen\s*2\s*von 4/i);
   await expect(page.getByTestId('team-stats')).toContainText(/GPS im Schnitt\s*3,8/i); // (3,9 + 3,8) / 2, Entwürfe zählen nicht
+  // U17: Am Rechner stehen die Kacheln wie bisher, die Kurzzeile und der Klappknopf gibt es nur am Handy
+  await expect(page.getByTestId('team-stats').getByText('Selbstreflexionen da', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('team-stats-line')).toBeHidden();
+  await expect(page.getByTestId('team-stats-toggle')).toBeHidden();
   expect(await axe(page)).toEqual([]);
 
   // Vorjahr: Davids Beurteilung wurde im Januar geführt und mit dem Kalenderjahr gespeichert; sie gehört zum Vorjahr
@@ -79,6 +83,37 @@ test('Handy: eine Karte je Mitarbeiter, nichts ragt über den Rand', async ({ pa
   await expect(cards.first()).toContainText(`Ziele für ${NEXT_YEAR} vereinbaren`);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   expect(await axe(page)).toEqual([]);
+
+  // U17: Die Kennzahlen stehen als eine kurze Zeile („1 von 4“, nicht „1/4“), die Kacheln sind eingeklappt
+  const stats = page.getByTestId('team-stats');
+  const line = page.getByTestId('team-stats-line');
+  const toggle = page.getByTestId('team-stats-toggle');
+  const tile = stats.getByText('Selbstreflexionen da', { exact: true });
+  await expect(stats).toBeVisible(); // Ziel des Rundgangs
+  await expect(line).toBeVisible();
+  await expect(line).toContainText('Selbstreflexionen 1 von 4');
+  await expect(line).toContainText('Beurteilungen 2 von 4');
+  await expect(line).toContainText(`Ziele ${NEXT_YEAR} 1 von 4`);
+  await expect(line).toContainText('GPS im Schnitt 3,8');
+  await expect(tile).toBeHidden();
+  await expect(toggle).toHaveText('Alle Kennzahlen zeigen');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toHaveAttribute('aria-controls', 'team-stats-cards');
+  const closedTop = (await cards.first().boundingBox()).y;
+  // Aufgeklappt: alle vier Kacheln wie am Rechner, die erste Person rückt entsprechend nach unten
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(toggle).toHaveText('Weniger zeigen');
+  await expect(tile).toBeVisible();
+  await expect(page.locator('#team-stats-cards')).toContainText(/Beurteilungen abgeschlossen\s*2\s*von 4/);
+  await expect(page.locator('#team-stats-cards')).toContainText(/GPS im Schnitt\s*3,8/);
+  expect((await cards.first().boundingBox()).y).toBeGreaterThan(closedTop + 100);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  expect(await axe(page)).toEqual([]);
+  // Wieder zu
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(tile).toBeHidden();
 });
 
 test('Die Führungskraft liest die Selbstreflexion eines Mitarbeiters; es wird nichts geschrieben', async ({ page }) => {

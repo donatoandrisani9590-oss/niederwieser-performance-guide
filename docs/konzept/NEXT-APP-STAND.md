@@ -681,3 +681,25 @@ gespeichert“ laufen unverändert. Keine neue Speicherlogik.
 - Code: `web/src/features/shell/CommandSearch.tsx`, `web/src/ui/components/shortcut.ts`. Test:
   `tests/web/suche.spec.mjs` (Kürzel am Knopf, Wieder-Öffnen nach Esc, Mac-Anzeige mit Cmd K).
 - Keine neuen Texte, Felder, Sammlungen, Schreibwege, Routen oder Speicher-Schlüssel.
+
+## Handy: Team-Kennzahlen als eine Zeile, Kacheln aufklappbar (04.12.2026, UX-Punkt U17, nur Anzeige)
+
+Am Handy stehen unter Mein Team die vier Kennzahlen jetzt als eine kurze Zeile vor dem Filter, zum Beispiel
+„Selbstreflexionen 1 von 4“, „Beurteilungen 2 von 4“, „Ziele 2027 1 von 4“ und „GPS im Schnitt 3,8“ (je Paar ohne
+Umbruch, die Zeile bricht nur zwischen den Paaren). Dahinter steht der Knopf „Alle Kennzahlen zeigen“ bzw. „Weniger zeigen“ (NW-Blau mit Pfeil, wie „Alle
+fünf Schritte zeigen“ auf der Startseite), der die vier Kacheln unverändert aufklappt. Damit ist Punkt 10 aus
+`UX-OPTIMIERUNG.md` erledigt (einklappen statt unter die Liste).
+
+- Ab Tablet-Breite ändert sich nichts: keine Zeile, kein Knopf, die Kacheln stehen wie bisher. Die Sichtbarkeit regelt
+  nur CSS, es gibt keine Abfrage der Bildschirmbreite im Code.
+- Zahlen unverändert aus `teamStats`, sie zählen weiter das ganze Team. „1 von 4“ statt „1/4“ und „GPS im Schnitt“
+  statt „Ø“, damit Screenreader es richtig vorlesen. Zeile als Definitionsliste, Knopf mit `aria-expanded` und
+  `aria-controls`; am Handy ist immer nur eine der beiden Darstellungen eingeblendet.
+- Der Klappzustand lebt nur im Arbeitsspeicher (beim nächsten Öffnen wieder zu), kein Browser-Speicher-Schlüssel.
+  Keine Animation.
+- Der Rundgang zeigt weiter auf `team-stats` (jetzt die Zeile samt Knopf). PageHeader mit Fortschritt, Jahr,
+  Werkzeuge, Filter, Hinweis, Karten und Tabelle sind unverändert; die Kennzahlen der Startseite bleiben, wie sie sind.
+- Code: `web/src/features/team/TeamScreen.tsx`, neue Texte `team.stats.short`, `team.stats.more`, `team.stats.less` in
+  de, it und en. Test: `tests/web/team.spec.mjs` (Handy: Zeile, eingeklappte Kacheln, Aufklappen, kein seitliches
+  Scrollen, axe; Rechner: Kacheln sichtbar, Zeile und Knopf nicht).
+- Keine neuen Felder, Sammlungen, Schreibwege, Routen oder Speicher-Schlüssel.

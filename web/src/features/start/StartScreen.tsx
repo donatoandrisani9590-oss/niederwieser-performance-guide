@@ -124,7 +124,7 @@ export function StartScreen() {
                     <span className="block text-sm text-ink-60 sm:truncate">{names(g.who)}</span>
                     {/* Frist des Schritts: Datum immer, die Tage nur kurz davor, nach der Frist als Warnung (U07) */}
                     {g.step === 'self'
-                      ? <DueNote step="self" year={year} scheduledAt={teamSelfDue?.scheduledAt ?? null} who={g.who.length > 1 ? teamSelfDue?.who : undefined} className="mt-1" />
+                      ? <DueNote step="self" year={year} scheduledAt={teamSelfDue?.scheduledAt ?? null} who={g.who.length > 1 && teamSelfDue?.who !== '–' ? teamSelfDue?.who : undefined} className="mt-1" />
                       : <DueNote step={g.step} year={year} className="mt-1" />}
                   </span>
                   <span className="hidden shrink-0 text-sm font-medium text-nw-blue sm:inline">{t.start.toTeam}</span>

@@ -16,6 +16,7 @@ import { sendEmailVerification } from '@/data/write'
 import { firebase } from '@/data/firebase'
 import { goalRows } from '@/domain/progress'
 import { storedGps } from '@/domain/teamView'
+import { gpsText } from '@/domain/gpsText'
 import { locale, useTexts } from '@/i18n'
 import type { Texts } from '@/i18n/de'
 import { Chip, Tag, type Tone } from '@/ui/components/Badge'
@@ -26,7 +27,6 @@ import { PageHeader, Pane, Skeleton } from '@/ui/components/Layout'
 // Mein Bereich: die eigenen Unterlagen je Jahr. In dieser Etappe nur lesen; welche Unterlagen überhaupt
 // geladen werden, regelt src/data/myArea.ts (nur Eigenes, Beurteilungen nur in der freigegebenen Fassung).
 const day = (raw: unknown) => { if (!raw) return ''; const d = new Date(String(raw)); return isNaN(d.getTime()) ? '' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
-const fmt = (n: number) => n.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
 function Notice({ tone, icon, title, text, children }: { tone: 'warn' | 'danger'; icon: IconName; title: string; text: string; children?: ReactNode }) {
   return (
@@ -140,7 +140,7 @@ function YearPane({ y, current, t, view, lights, pct, unverified, onOpen }: { y:
             {!y.review ? (unverified ? t.needsVerify : t.review.none) : (
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="text-ink">{t.review.shared(day(y.review.sharedWithEmployeeAt))}{y.review.employeeAcknowledgedAt ? ` · ${t.review.read(day(y.review.employeeAcknowledgedAt))}` : ''}</span>
-                {gps !== null && <Chip tone="brand">{t.review.gps} {fmt(gps)}</Chip>}<span className="ml-2">{open(y.review, 'review', t.rows.review)}</span>
+                {gps !== null && <Chip tone="brand">{t.review.gps} {gpsText(gps, locale())}</Chip>}<span className="ml-2">{open(y.review, 'review', t.rows.review)}</span>
               </span>
             )}
           </Line>

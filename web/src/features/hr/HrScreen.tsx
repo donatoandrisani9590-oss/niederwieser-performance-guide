@@ -16,6 +16,7 @@ import { shareReview } from '@/data/members'
 import { trashAppraisal } from '@/data/trash'
 import { setYearClosed, useClosedYears } from '@/data/notes'
 import { hrCsv, hrKpis } from '@/domain/hrCsv'
+import { gpsText } from '@/domain/gpsText'
 import { StatCard } from '@/ui/components/Layout'
 import { useLang } from '@/i18n'
 import { YearBar } from '@/features/common/YearBar'
@@ -262,7 +263,7 @@ export function HrScreen() {
                             <th scope="row" className="px-4 py-2.5 text-left font-medium text-ink">{r.employee && known.has(String(r.doc.employeeId || '')) ? <PersonLink id={String(r.doc.employeeId)}>{r.employee}</PersonLink> : (r.employee || '–')}</th>
                             <td className="px-3 py-2.5">{to ? <Link href={to} aria-label={h.docs.open(label, r.employee)} className="font-medium text-nw-blue underline-offset-2 hover:underline">{label}</Link> : label}</td>
                             <td className="px-3 py-2.5">{r.doc.status === 'draft' ? <Chip tone="warn" icon="pencil">{t.form.status.draft}</Chip> : <Chip tone="ok" icon="check">{r.kind === 'pdf' ? t.team.state.pdf : t.form.status.completed}</Chip>}</td>
-                            <td className="px-3 py-2.5 text-right font-semibold tnum text-nw-blue">{r.gps === null ? '' : r.gps.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>
+                            <td className="px-3 py-2.5 text-right font-semibold tnum text-nw-blue">{r.gps === null ? '' : gpsText(r.gps, locale())}</td>
                             <td className="px-3 py-2.5 text-ink-60">{r.manager}</td>
                             <td className="px-4 py-2.5 tnum text-ink-60">{day(r.doc.updatedAt || r.doc.createdAt)}</td>
                             <td className="no-print px-2 py-1.5 text-right"><Button variant="ghost" size="sm" icon="trash" iconOnly className="[@media(hover:hover)]:opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100" aria-label={h.more.deleteFor(label, r.employee)} title={h.more.delete} onClick={() => setDel({ id: r.doc.id, label, name: r.employee, year: r.year })} /></td>

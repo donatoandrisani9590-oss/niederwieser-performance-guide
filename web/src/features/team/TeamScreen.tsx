@@ -7,6 +7,7 @@ import { useAuth } from '@/features/auth/auth'
 import { useTeam, type TeamMember } from '@/data/team'
 import { currentCycleYear, memberStatus, reviewYears, type AppraisalDoc, type MemberStatus } from '@/domain/placement'
 import { cellState, inviteCandidates, nextStep, sortTeamRows, storedGps, teamStats, type TeamSort } from '@/domain/teamView'
+import { gpsText } from '@/domain/gpsText'
 import { locale, useTexts } from '@/i18n'
 import type { Texts } from '@/i18n/de'
 import { Chip, Tag, type Tone } from '@/ui/components/Badge'
@@ -43,7 +44,8 @@ const rememberOnLink = (id: string) => (e: MouseEvent<HTMLElement>) => {
 
 // Mein Team: Wer ist wie weit? Je Mitarbeiter und Jahr dieselben Plätze wie in der bisherigen App
 // (src/domain/placement.ts). In dieser Etappe nur lesen.
-const fmt = (n: number, digits = 1) => n.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })
+// GPS (Zeile und Schnitt) mit zwei Nachkommastellen wie überall in der App (U23)
+const fmtGps = (n: number) => gpsText(n, locale())
 const day = (iso: string) => { const d = new Date(iso); return isNaN(d.getTime()) ? '' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
 
 function DocChip({ doc, done, t }: { doc: AppraisalDoc | undefined; done: string; t: Texts['team'] }) {
@@ -99,7 +101,7 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
   const review = (
     <span className="inline-flex flex-wrap items-center gap-2">
       {reviewChip}
-      {gps !== null && <span className="text-sm tnum text-ink-60">{t.gps} <span className="font-semibold text-nw-blue">{fmt(gps)}</span></span>}
+      {gps !== null && <span className="text-sm tnum text-ink-60">{t.gps} <span className="font-semibold text-nw-blue">{fmtGps(gps)}</span></span>}
       {s.reviewDigital?.sharedWithEmployee === true && <Tag tone="ok" title={shareLabel}>{shareLabel}</Tag>}
     </span>
   )
@@ -252,7 +254,7 @@ export function TeamScreen() {
                 [t.stats.short.selfs, `${stats.selfsDone} ${t.stats.of(stats.total)}`],
                 [t.stats.short.reviews, `${stats.reviewsDone} ${t.stats.of(stats.total)}`],
                 [t.stats.short.goals(nextYear), `${stats.goalsDone} ${t.stats.of(stats.total)}`],
-                [t.stats.avg, stats.avgGps === null ? '–' : fmt(stats.avgGps)],
+                [t.stats.avg, stats.avgGps === null ? '–' : fmtGps(stats.avgGps)],
               ] as const).map(([label, value]) => (
                 <div key={label} className="whitespace-nowrap"><dt className="inline">{label}</dt> <dd className="inline font-medium tnum text-ink">{value}</dd></div>
               ))}
@@ -264,7 +266,7 @@ export function TeamScreen() {
             <StatCard icon="send" progress={pct(stats.selfsDone)} label={t.stats.selfs} value={stats.selfsDone} unit={t.stats.of(stats.total)} />
             <StatCard icon="check-circle" progress={pct(stats.reviewsDone)} label={t.stats.reviews} value={stats.reviewsDone} unit={t.stats.of(stats.total)} />
             <StatCard icon="file-text" progress={pct(stats.goalsDone)} label={t.stats.goals(nextYear)} value={stats.goalsDone} unit={t.stats.of(stats.total)} />
-            <StatCard icon="sparkles" label={t.stats.avg} value={stats.avgGps === null ? '–' : fmt(stats.avgGps)} />
+            <StatCard icon="sparkles" label={t.stats.avg} value={stats.avgGps === null ? '–' : fmtGps(stats.avgGps)} />
           </div>
         </div>
 

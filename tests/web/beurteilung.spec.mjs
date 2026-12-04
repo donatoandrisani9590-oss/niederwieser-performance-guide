@@ -49,7 +49,7 @@ test('Neue Beurteilung: Ziele aus der Vereinbarung, Ergebnis rechnet mit, abschl
   await expect(page.getByRole('dialog')).toContainText('Keine Entwicklungsmaßnahme');
   await page.getByRole('dialog').getByRole('button', { name: 'Trotzdem abschließen' }).click();
   await expect(page).toHaveURL(/\/team$/);
-  await expect(row(page, 'tm-emil').locator('[data-col="review"]')).toHaveText(/Abgeschlossen\s*Öffnen\s*GPS 3,7/);
+  await expect(row(page, 'tm-emil').locator('[data-col="review"]')).toHaveText(/Abgeschlossen\s*Öffnen\s*GPS 3,70/);
 
   const [id] = await ids('appr_');
   const doc = await readDoc('teamAppraisals/' + id);

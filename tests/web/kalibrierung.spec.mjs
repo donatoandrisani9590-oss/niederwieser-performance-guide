@@ -17,16 +17,16 @@ test('Kennzahlen, Verteilung, Stufen je Kompetenz und Hinweise für das gewählt
   const heat = page.getByTestId('cal-heat').locator('tbody tr');
   await expect(heat).toHaveCount(2, { timeout: 15000 });
   await expect(heat.nth(0)).toContainText('Clara Beispiel');
-  await expect(heat.nth(0).locator('td').first()).toHaveText('3,9');
+  await expect(heat.nth(0).locator('td').first()).toHaveText('3,90');
   await expect(page.getByTestId('cal-stats')).toContainText(/GPS im Schnitt\s*3,85/i);
-  await expect(page.getByTestId('cal-warnings').getByRole('listitem')).toHaveText(['Clara Beispiel: GPS 3,9 trotz Stufe 1 bei Kommunikation & Zusammenarbeit. Der GPS sollte höchstens 2,5 sein.']);
+  await expect(page.getByTestId('cal-warnings').getByRole('listitem')).toHaveText(['Clara Beispiel: GPS 3,90 trotz Stufe 1 bei Kommunikation & Zusammenarbeit. Der GPS sollte höchstens 2,5 sein.']);
   await expect(page.getByTestId('cal-dist').getByRole('listitem').filter({ hasText: 'Stufe 4' })).toContainText('2');
   expect(await axe(page)).toEqual([]);
 
   // Vorjahr: Davids im Januar geführte Beurteilung (mit Führung) und Claras Vorjahr, keine Hinweise
   await page.getByRole('group', { name: 'Jahr' }).getByRole('button', { name: PREV_YEAR }).click();
   await expect(heat).toHaveCount(2);
-  await expect(page.getByTestId('cal-heat').locator('tr[data-review="ap-david-review-legacy"] td').first()).toHaveText('3,4');
+  await expect(page.getByTestId('cal-heat').locator('tr[data-review="ap-david-review-legacy"] td').first()).toHaveText('3,40');
   await expect(page.getByTestId('cal-heat').locator('thead th')).toHaveCount(12); // mit Führungskompetenzen
   await expect(page.getByTestId('cal-ok')).toBeVisible();
   expect(guard.errors).toEqual([]);

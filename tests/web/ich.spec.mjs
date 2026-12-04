@@ -73,7 +73,7 @@ test('Freigegebene Beurteilung: gezeigt wird die freigegebene Fassung, nicht der
   await expect(year(page, YEAR)).toHaveCount(0); // ein Jahr zur Zeit
   const prev = year(page, PREV_YEAR);
   await expect(prev.getByTestId('row-review')).toContainText(`Freigegeben am 03.02.${YEAR}`);
-  await expect(prev.getByTestId('row-review')).toContainText('GPS 3,4');
+  await expect(prev.getByTestId('row-review')).toContainText('GPS 3,40');
   await expect(prev.getByTestId('row-review')).not.toContainText('1,2');
   // Pfeil „Nächstes Jahr“ führt zurück zum laufenden
   await bar(page).getByRole('button', { name: 'Nächstes Jahr' }).click();

@@ -6,6 +6,7 @@ import { useTeam } from '@/data/team'
 import { calibration, peerMatches, sortRows, type CalSort } from '@/domain/calibration'
 import { CORE_IDS, LEAD_IDS } from '@/domain/gps'
 import { currentCycleYear, reviewYears } from '@/domain/placement'
+import { gpsText } from '@/domain/gpsText'
 import { locale, useTexts } from '@/i18n'
 import { Tag } from '@/ui/components/Badge'
 import { Icon } from '@/ui/components/Icon'
@@ -36,8 +37,8 @@ export function CalibrationScreen() {
   const withLead = cal.rows.some((r) => r.leader)
   const cols = [...CORE_IDS.map((id, i) => ({ id, name: t.gps.coreNames[i] })), ...(withLead ? LEAD_IDS.map((id, i) => ({ id, name: t.gps.leadNames[i] })) : [])]
   const max = Math.max(1, ...cal.distribution.map((d) => d.count))
-  const warnText = (w: (typeof cal.warnings)[number]) => w.kind === 'killer' ? c.killer(w.name, f(w.gps), w.competency === 'komm' ? t.gps.coreNames[1] : t.gps.leadNames[0])
-    : w.kind === 'distribution' ? c.distribution(f(w.percent, 0), w.top, w.total) : c.level1(w.name, f(w.gps))
+  const warnText = (w: (typeof cal.warnings)[number]) => w.kind === 'killer' ? c.killer(w.name, gpsText(w.gps, locale()), w.competency === 'komm' ? t.gps.coreNames[1] : t.gps.leadNames[0])
+    : w.kind === 'distribution' ? c.distribution(f(w.percent, 0), w.top, w.total) : c.level1(w.name, gpsText(w.gps, locale()))
 
   return (
     <>
@@ -102,7 +103,7 @@ export function CalibrationScreen() {
                     {shown.map((r) => (
                       <tr key={r.id} data-review={r.id} className="border-b border-line last:border-0">
                         <th scope="row" className="px-4 py-2.5 text-left font-medium text-ink">{r.name}{r.status === 'draft' && <Tag tone="warn" className="ml-2">{c.draft}</Tag>}</th>
-                        <td className="px-2 py-2.5 text-right font-semibold tnum text-nw-blue">{f(r.gps)}</td>
+                        <td className="px-2 py-2.5 text-right font-semibold tnum text-nw-blue">{gpsText(r.gps, locale())}</td>
                         {cols.map((col) => <td key={col.id} className="px-2 py-2 text-center">{r.scores[col.id] ? <span className={`inline-grid h-7 w-7 place-items-center rounded-md text-sm font-semibold tnum ${tone(r.scores[col.id])}`}>{r.scores[col.id]}</span> : <span className="text-ink-60">–</span>}</td>)}
                       </tr>
                     ))}

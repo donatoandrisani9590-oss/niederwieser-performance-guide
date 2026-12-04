@@ -28,7 +28,7 @@ test('HR: Stand je Führungskraft und Unterlagen des Jahres, Suche und Filter, �
   const docs = page.getByTestId('hr-docs').locator('tbody tr');
   const all = await docs.count();
   expect(all).toBeGreaterThan(4);
-  await expect(page.getByTestId('hr-docs').locator('tr[data-doc="ap-clara-review"]')).toContainText('3,9');
+  await expect(page.getByTestId('hr-docs').locator('tr[data-doc="ap-clara-review"]')).toContainText('3,90');
   await expect(page.getByTestId('hr-docs').locator('tr[data-doc="ap-david-draft"]')).toContainText('Entwurf');
   // Davids im Januar geführte Vorjahres-Beurteilung steht nicht im laufenden Jahr
   await expect(page.getByTestId('hr-docs').locator('tr[data-doc="ap-david-review-legacy"]')).toHaveCount(0);
@@ -68,7 +68,7 @@ test('HR: Stand je Führungskraft und Unterlagen des Jahres, Suche und Filter, �
   // Vorjahr
   await page.getByRole('group', { name: 'Jahr' }).getByRole('button', { name: PREV_YEAR }).click();
   await page.locator('#hr-status').selectOption('all');
-  await expect(page.getByTestId('hr-docs').locator('tr[data-doc="ap-david-review-legacy"]')).toContainText('3,4');
+  await expect(page.getByTestId('hr-docs').locator('tr[data-doc="ap-david-review-legacy"]')).toContainText('3,40');
 
   // Öffnen führt in den Bogen der Unterlage (die Zeile hat seit U01 zwei Links: Name → Akte, Unterlage → Bogen)
   await page.getByTestId('hr-docs').locator('tr[data-doc="ap-david-review-legacy"]').getByRole('link', { name: /^Beurteilung \d{4} von David Muster öffnen$/ }).click();

@@ -6,6 +6,7 @@ import { managerHistory } from '@/domain/memberActions'
 import { personFile, type FileYear } from '@/domain/personFile'
 import { currentCycleYear } from '@/domain/placement'
 import type { CellState } from '@/domain/teamView'
+import { gpsText } from '@/domain/gpsText'
 import { locale, useTexts } from '@/i18n'
 import { Chip, Tag, type Tone } from '@/ui/components/Badge'
 import { EmptyState, PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
@@ -49,7 +50,7 @@ export function PersonFileScreen() {
           <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
             <h2 className="text-base font-semibold text-nw-blue">{t.year(y.year)}</h2>
             {y.year === cur && <Tag tone="brand">{all.me.current}</Tag>}
-            {y.gps !== null && <span className="ml-auto text-sm text-ink-60">GPS <span className="font-semibold tnum text-ink" data-testid="file-gps">{y.gps.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 2 })}</span></span>}
+            {y.gps !== null && <span className="ml-auto text-sm text-ink-60">GPS <span className="font-semibold tnum text-ink" data-testid="file-gps">{gpsText(y.gps, locale())}</span></span>}
           </div>
           <div role="list">
             <Row label={t.rows.goals(y.year)} chip={state(y.goalsThis, all.team.state.goalsDone)} testid="file-goals">

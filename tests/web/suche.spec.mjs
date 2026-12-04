@@ -29,6 +29,8 @@ test('Führungskraft: Strg K findet Seiten, eigene Mitarbeiter und Begriffe; Tas
   await expect(results(page).first()).toContainText('Clara Beispiel');
   await expect(results(page).first()).toContainText('Sachbearbeiterin Einkauf');
   await expect(results(page).filter({ hasText: `Clara Beispiel · Beurteilung ${YEAR}` })).toContainText('Abgeschlossen');
+  // GPS wie in Team, Akte und HR mit zwei Nachkommastellen (U23)
+  await expect(results(page).filter({ hasText: `Clara Beispiel · Beurteilung ${YEAR}` })).toContainText('Abgeschlossen · GPS 3,90');
   await expect(results(page).filter({ hasText: 'David' })).toHaveCount(0);
   // Name und Unterlage zusammen, Reihenfolge egal, Tippfehler erlaubt
   await input.fill('beurteilng clara ' + YEAR);

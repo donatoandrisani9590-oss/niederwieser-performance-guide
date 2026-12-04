@@ -15,6 +15,7 @@ import { useClosedYears } from '@/data/notes'
 import type { DevMeasure } from '@/domain/documents'
 import { isCompanyEmail } from '@/domain/roles'
 import { currentCycleYear } from '@/domain/placement'
+import { gpsText } from '@/domain/gpsText'
 import {
   buildSelfDoc, foreignGoals, isSelfSubmitted, nextSelfHistory, otherSelfVersions, selfOpenPoints, selfScores, selfStateFrom, selfStateFromVersion, takeAgreedGoals, type SelfVersion,
   type CompetencyNames, type SelfRated, type SelfState,
@@ -393,7 +394,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
                   <ol className="mt-2 space-y-1.5">
                     {versions.map((v) => (
                       <li key={v.savedAt} data-testid="version-row" className="flex items-center justify-between gap-2">
-                        <span className="tnum text-ink">{f.versions.selfRow(day(v.savedAt), v.savedStatus === 'completed', v.finalGPS.toFixed(2))}</span>
+                        <span className="tnum text-ink">{f.versions.selfRow(day(v.savedAt), v.savedStatus === 'completed', gpsText(v.finalGPS, locale()))}</span>
                         {!locked && <button type="button" data-testid="version-restore" onClick={() => setRestoreAsk(v)} className="inline-flex min-h-6 items-center rounded-sm text-xs font-medium text-nw-blue underline-offset-2 hover:underline max-sm:min-h-11">{f.versions.restore}</button>}
                       </li>
                     ))}

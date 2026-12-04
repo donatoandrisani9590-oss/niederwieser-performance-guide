@@ -28,17 +28,17 @@ test('Führungskraft: Stand je Mitarbeiter im laufenden Jahr, Vorjahr am richtig
   await expect(page.getByTestId('team-table').locator('thead th')).toHaveText(['Mitarbeiter', 'Selbstreflexion', 'Beurteilung', 'Gespräch', `Ziele für ${NEXT_YEAR} (Folgejahr)`, 'Nächster Schritt', 'Aktionen']);
 
   // Laufendes Jahr
-  await expect(row(page, 'tm-clara').locator('[data-col="review"]')).toContainText('3,9');
-  expect(await cells(page, 'tm-clara')).toEqual(['Eingereicht Lesen', 'Abgeschlossen Öffnen GPS 3,9', 'Geführt', 'Offen', `Ziele für ${NEXT_YEAR} vereinbaren`]);
+  await expect(row(page, 'tm-clara').locator('[data-col="review"]')).toContainText('3,90');
+  expect(await cells(page, 'tm-clara')).toEqual(['Eingereicht Lesen', 'Abgeschlossen Öffnen GPS 3,90', 'Geführt', 'Offen', `Ziele für ${NEXT_YEAR} vereinbaren`]);
   // Je Person ein Hauptschritt: Die Spalte, die zum selben Bogen führt wie „Nächster Schritt“, zeigt nur noch den Stand.
   expect(await cells(page, 'tm-david')).toEqual(['Entwurf', 'Entwurf', 'Offen', 'Offen Beginnen', 'Beurteilung abschließen']);
   expect(await cells(page, 'tm-emil')).toEqual(['Offen', 'Offen Beginnen', 'Offen', 'Vereinbart Öffnen', 'Selbstreflexion anfordern Beurteilung schon beginnen']);
   // geteilte Mitarbeiterin: sichtbar und gekennzeichnet, mit der Beurteilung der anderen Führungskraft
   await expect(row(page, 'tm-frieda').locator('th')).toContainText('Geteilt');
-  expect(await cells(page, 'tm-frieda')).toEqual(['Offen', 'Abgeschlossen Öffnen GPS 3,8', 'Offen', 'Offen Beginnen', 'Gespräch führen']);
+  expect(await cells(page, 'tm-frieda')).toEqual(['Offen', 'Abgeschlossen Öffnen GPS 3,80', 'Offen', 'Offen Beginnen', 'Gespräch führen']);
   await expect(page.getByTestId('team-stats')).toContainText(/Selbstreflexionen da\s*1\s*von 4/i);
   await expect(page.getByTestId('team-stats')).toContainText(/Beurteilungen abgeschlossen\s*2\s*von 4/i);
-  await expect(page.getByTestId('team-stats')).toContainText(/GPS im Schnitt\s*3,8/i); // (3,9 + 3,8) / 2, Entwürfe zählen nicht
+  await expect(page.getByTestId('team-stats')).toContainText(/GPS im Schnitt\s*3,85/i); // (3,9 + 3,8) / 2, Entwürfe zählen nicht
   // U17: Am Rechner stehen die Kacheln wie bisher, die Kurzzeile und der Klappknopf gibt es nur am Handy
   await expect(page.getByTestId('team-stats').getByText('Selbstreflexionen da', { exact: true })).toBeVisible();
   await expect(page.getByTestId('team-stats-line')).toBeHidden();
@@ -48,8 +48,8 @@ test('Führungskraft: Stand je Mitarbeiter im laufenden Jahr, Vorjahr am richtig
   // Vorjahr: Davids Beurteilung wurde im Januar geführt und mit dem Kalenderjahr gespeichert; sie gehört zum Vorjahr
   await page.getByRole('group', { name: 'Jahr' }).getByRole('button', { name: PREV_YEAR }).click();
   await expect(page.getByTestId('team-table').locator('thead th').nth(4)).toHaveText(`Ziele für ${YEAR} (Folgejahr)`);
-  expect(await cells(page, 'tm-david')).toEqual(['Offen', 'Abgeschlossen Öffnen GPS 3,4', 'Offen', 'Vereinbart Öffnen', 'Gespräch führen']);
-  expect(await cells(page, 'tm-clara')).toEqual(['Offen', 'Abgeschlossen Öffnen GPS 3,2', 'Offen', 'Offen Beginnen', 'Gespräch führen']);
+  expect(await cells(page, 'tm-david')).toEqual(['Offen', 'Abgeschlossen Öffnen GPS 3,40', 'Offen', 'Vereinbart Öffnen', 'Gespräch führen']);
+  expect(await cells(page, 'tm-clara')).toEqual(['Offen', 'Abgeschlossen Öffnen GPS 3,20', 'Offen', 'Offen Beginnen', 'Gespräch führen']);
   expect(await cells(page, 'tm-emil')).toEqual(['Offen', 'Offen Beginnen', 'Offen', 'Vereinbart Öffnen', 'Selbstreflexion anfordern Beurteilung schon beginnen']);
   await expect(page.getByTestId('team-progress')).toHaveText('33 %');
 
@@ -94,7 +94,7 @@ test('Handy: eine Karte je Mitarbeiter, nichts ragt über den Rand', async ({ pa
   await expect(line).toContainText('Selbstreflexionen 1 von 4');
   await expect(line).toContainText('Beurteilungen 2 von 4');
   await expect(line).toContainText(`Ziele ${NEXT_YEAR} 1 von 4`);
-  await expect(line).toContainText('GPS im Schnitt 3,8');
+  await expect(line).toContainText('GPS im Schnitt 3,85');
   await expect(tile).toBeHidden();
   await expect(toggle).toHaveText('Alle Kennzahlen zeigen');
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -106,7 +106,7 @@ test('Handy: eine Karte je Mitarbeiter, nichts ragt über den Rand', async ({ pa
   await expect(toggle).toHaveText('Weniger zeigen');
   await expect(tile).toBeVisible();
   await expect(page.locator('#team-stats-cards')).toContainText(/Beurteilungen abgeschlossen\s*2\s*von 4/);
-  await expect(page.locator('#team-stats-cards')).toContainText(/GPS im Schnitt\s*3,8/);
+  await expect(page.locator('#team-stats-cards')).toContainText(/GPS im Schnitt\s*3,85/);
   expect((await cards.first().boundingBox()).y).toBeGreaterThan(closedTop + 100);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   expect(await axe(page)).toEqual([]);

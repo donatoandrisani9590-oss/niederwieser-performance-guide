@@ -21,13 +21,13 @@ test('Akte: Jahre mit Stand, GPS, Zielen und Zwischenstand; jede Zeile führt in
   await expect(page.getByTestId('file-line')).toContainText('Umzug in den Einkauf');
 
   const cur = page.getByTestId('file-year-' + YEAR), prev = page.getByTestId('file-year-' + PREV_YEAR);
-  await expect(cur.getByTestId('file-gps')).toHaveText('3,9');
+  await expect(cur.getByTestId('file-gps')).toHaveText('3,90');
   await expect(cur.getByTestId('file-review')).toContainText('Abgeschlossen');
   await expect(cur.getByTestId('file-review')).toContainText('Gespräch geführt am 20.11.' + YEAR);
   await expect(cur.getByTestId('file-self')).toContainText('Eingereicht');
   await expect(cur.getByTestId('file-goals-next')).toContainText('Offen');
   await expect(cur.getByTestId('file-goals-next').getByRole('link', { name: 'Beginnen' })).toHaveAttribute('href', `/team/ziele?m=tm-clara&jahr=${NEXT_YEAR}`);
-  await expect(prev.getByTestId('file-gps')).toHaveText('3,2');
+  await expect(prev.getByTestId('file-gps')).toHaveText('3,20');
   expect(await axe(page)).toEqual([]);
   await cur.getByTestId('file-review').getByRole('link', { name: 'Öffnen' }).click();
   await expect(page).toHaveURL(new RegExp(`/team/beurteilung\\?m=tm-clara&jahr=${YEAR}&id=ap-clara-review$`));
@@ -114,5 +114,37 @@ test('Name öffnet die Akte: HR-Unterlagen und Berichtslinien; zu einer Person, 
   await frieda.click();
   await expect(page).toHaveURL(/\/team\/akte\?m=tm-frieda$/);
   await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toHaveText('Frieda Geteilt');
+  expect(guard.errors).toEqual([]);
+});
+
+// U23 (Entscheidung des Auftraggebers vom 04.12.2026): GPS auf dem Bildschirm überall mit zwei Nachkommastellen.
+// Dieselbe Unterlage zeigt in Team-Liste, Akte, Kalibrierung und HR-Unterlagen dieselbe Zahl (vorher „3,8“ neben „3,75“).
+test('GPS überall mit zwei Nachkommastellen: Team-Liste, Akte, Kalibrierung und HR zeigen für dieselbe Unterlage dieselbe Zahl; nichts wird geschrieben', async ({ page, guard }) => {
+  // synthetischer Wert mit zwei Stellen: Mit einer Stelle zeigten Team-Liste und HR „3,8“, die Akte „3,75“.
+  // Stufe 1 bei Kommunikation, damit die Kalibrierung den GPS auch in ihrem Hinweis nennt (wie in kalibrierung.spec)
+  await patchDoc('teamAppraisals/ap-clara-review', { gpsScore: 3.75, coreScores: { fach: 4, komm: 1, prob: 4, adapt: 3, orga: 5 } });
+  const before = await snapshot();
+  await login(page, USERS.managerA);
+  await nav(page).getByRole('link', { name: 'Mein Team', exact: true }).click();
+  const clara = page.getByTestId('team-table').locator('tr[data-member="tm-clara"]');
+  await expect(clara.locator('[data-col="review"]')).toContainText('GPS 3,75', { timeout: 15000 });
+  await expect(page.getByTestId('team-table').locator('tr[data-member="tm-frieda"] [data-col="review"]')).toContainText('GPS 3,80');
+  await clara.locator('th').getByRole('link', { name: 'Clara Beispiel', exact: true }).click();
+  await expect(page).toHaveURL(/\/team\/akte\?m=tm-clara$/);
+  await expect(page.getByTestId('file-year-' + YEAR).getByTestId('file-gps')).toHaveText('3,75');
+  await expect(page.getByTestId('file-year-' + PREV_YEAR).getByTestId('file-gps')).toHaveText('3,20');
+  expect(await axe(page)).toEqual([]);
+  await page.goto('/team/kalibrierung');
+  await expect(page.getByTestId('cal-heat').locator('tr[data-review="ap-clara-review"] td').first()).toHaveText('3,75', { timeout: 15000 });
+  await expect(page.getByTestId('cal-warnings')).toContainText('Clara Beispiel: GPS 3,75 trotz Stufe 1');
+
+  await page.getByRole('button', { name: 'Abmelden' }).click();
+  await expect(page).toHaveURL(/\/anmelden$/);
+  await login(page, USERS.hr);
+  await page.goto('/hr');
+  // Spalten der Unterlagen: Art, Stand, GPS
+  await expect(page.getByTestId('hr-docs').locator('tr[data-doc="ap-clara-review"] td').nth(2)).toHaveText('3,75', { timeout: 15000 });
+  await expect(page.getByTestId('hr-docs').locator('tr[data-doc="ap-frieda-review"] td').nth(2)).toHaveText('3,80');
+  expect(await snapshot()).toBe(before);
   expect(guard.errors).toEqual([]);
 });

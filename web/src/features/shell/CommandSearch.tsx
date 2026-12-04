@@ -9,6 +9,7 @@ import { useAuth } from '@/features/auth/auth'
 import { countKinds, groupResults, matchRanges, personActions, prepare, rankAll, type ActionTexts, type SearchItem, type SearchKind } from '@/domain/search'
 import { useFormGuard } from '@/features/forms/guard'
 import { personFile } from '@/domain/personFile'
+import { gpsText } from '@/domain/gpsText'
 import { currentCycleYear, type AppraisalDoc, type MemberDoc } from '@/domain/placement'
 import { locale, useLang, useTexts } from '@/i18n'
 import glossary from '@/content/glossary.json'
@@ -101,7 +102,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
     const texts: ActionTexts = {
       review: (y) => `${t.reader.kinds.review} ${y}`, self: (y) => `${t.reader.kinds.self} ${y}`, goals: (y) => `${t.reader.kinds.goals} ${y}`, progress: t.progress.open,
       state: (c, kind) => (c === 'done' ? (kind === 'review' ? t.team.state.reviewDone : kind === 'self' ? t.team.state.selfDone : t.team.state.goalsDone) : c === 'pdf' ? t.team.state.pdf : c === 'draft' ? t.team.state.draft : t.team.state.open),
-      gps: (n) => `GPS ${n.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 2 })}`,
+      gps: (n) => `GPS ${gpsText(n, locale())}`,
     }
     return people.filter((m) => m.name).flatMap((m) => personActions(m, personFile(m, docs), texts, year))
   })()

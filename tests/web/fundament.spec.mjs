@@ -308,7 +308,7 @@ test('Sprache: Italienisch und Englisch auf allen Seiten, die Wahl bleibt gemerk
   await expect(h1).toHaveText('Ciao Anna', { timeout: 15000 });
   await navIt.getByRole('link', { name: 'Il mio team' }).click();
   await expect(page.getByTestId('team-table').locator('thead th').first()).toHaveText('Collaboratore');
-  await expect(page.getByTestId('team-table').locator('tr[data-member="tm-clara"] [data-col="review"]')).toHaveText(/Conclusa\s*Apri\s*GPS 3,9/);
+  await expect(page.getByTestId('team-table').locator('tr[data-member="tm-clara"] [data-col="review"]')).toHaveText(/Conclusa\s*Apri\s*GPS 3,90/);
   await expect(page).toHaveTitle('Il mio team · Performance Manager · Niederwieser');
   expect(await axe(page)).toEqual([]);
 

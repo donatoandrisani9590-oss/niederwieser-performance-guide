@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react'
 import { useUiStore } from '@/state/uiStore'
 import { isReadOnly } from '@/data/write'
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { Drawer } from 'vaul'
 import { usePathname, useRouter } from 'next/navigation'
@@ -19,7 +19,7 @@ import { Tag } from '@/ui/components/Badge'
 import { Skeleton } from '@/ui/components/Layout'
 import { VerifyGate } from '@/features/auth/VerifyGate'
 import { PasswordGate } from '@/features/auth/PasswordGate'
-import { activeEntry, crumbs, entriesFor, hrPages, isCurrent, pageTitles, showHrAreas, type SubPageGroup } from './nav'
+import { activeEntry, crumbs, entriesFor, hrPages, isCurrent, pageTitles, revealDelta, showHrAreas, type SubPageGroup } from './nav'
 import { TourLayer, TourReplay } from '@/features/tour/Tour'
 import { KiNavEntry, KiPanel } from '@/features/ki/Ki'
 
@@ -57,6 +57,58 @@ function HrAreasNav({ label, groups, titles, pathname, guard }: { label: string;
       ))}
     </nav>
   )
+}
+
+// Rollbereich der Seitenleiste mit Suche und Navigation (U08b): Beim Öffnen einer Seite steht der aktuelle Eintrag im
+// Bild. Passt die Leiste nicht ins Fenster (Laptop mit HR-Unter-Navigation, Schublade am Handy), rollt nur dieser
+// Bereich, und nur wenn der Eintrag nicht schon ganz zu sehen ist; ohne Animation, der Fokus bleibt, wo er ist. Gewählt
+// wird der letzte markierte Link: auf einer HR-Unterseite der Unterpunkt, sonst der Hauptpunkt. Leiste und Schublade
+// haben je ihren eigenen Bereich; die Schublade prüft beim Öffnen. `watch` ändert sich mit der Seite und den Einträgen.
+// Lädt die Schrift erst danach, können Gruppennamen umbrechen und den Eintrag verschieben: dann wird noch einmal geprüft.
+// Ändert sich kurz danach die Höhe des Bereichs oder seines Inhalts (KI-Knopf im Konto-Block erst nach der Antwort von
+// /api/ki, Logo, Hinweis-Tags), wird ebenfalls noch einmal geprüft: nur in den ersten Sekunden und nur, bis die Person
+// selbst in der Leiste rollt, tippt oder klickt. Ihr Rollen wird nie überschrieben. Wird die Leiste erst später
+// sichtbar (Fenster vom Handy auf Rechnerbreite gezogen), zählt das wie ein neues Öffnen.
+const SETTLE_MS = 4000
+function SideScroll({ watch, children }: { watch: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    let live = true
+    let since = performance.now()
+    let touched = false
+    let height = el.clientHeight
+    const reveal = () => {
+      if (!live || el.clientHeight === 0) return // ausgeblendete Fassung (Leiste am Handy)
+      const marked = el.querySelectorAll<HTMLElement>('a[aria-current="page"]')
+      const item = marked[marked.length - 1]
+      if (!item) return
+      const delta = revealDelta(item.getBoundingClientRect(), el.getBoundingClientRect(), 8)
+      if (delta) el.scrollTop += delta
+    }
+    reveal()
+    document.fonts?.ready.then(reveal)
+    const onResize = () => {
+      const now = el.clientHeight
+      if (height === 0 && now > 0) { since = performance.now(); touched = false }
+      height = now
+      if (!touched && performance.now() - since < SETTLE_MS) reveal()
+    }
+    const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(onResize)
+    sizes?.observe(el)
+    for (const part of Array.from(el.children)) sizes?.observe(part)
+    const touch = () => { touched = true }
+    const inputs = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
+    for (const name of inputs) el.addEventListener(name, touch, { passive: true })
+    return () => {
+      live = false
+      sizes?.disconnect()
+      for (const name of inputs) el.removeEventListener(name, touch)
+    }
+  }, [watch])
+  // -m-1 p-1: Platz für den Fokusrahmen, ohne dass sich die Lage der Einträge ändert.
+  return <div ref={box} data-testid="side-scroll" className="-m-1 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain p-1">{children}</div>
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -133,10 +185,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   // Suche, Hauptnavigation und HR-Unter-Navigation rollen in einem eigenen Bereich (U08): Wird die Leiste höher als das
-  // Fenster (Laptop, Schublade am Handy), bleibt der Konto-Block mit KI, Rundgang und Abmelden unten sichtbar.
-  // -m-1 p-1: Platz für den Fokusrahmen, ohne dass sich die Lage der Einträge ändert.
+  // Fenster (Laptop, Schublade am Handy), bleibt der Konto-Block mit KI, Rundgang und Abmelden unten sichtbar. Der
+  // aktuelle Eintrag wird beim Öffnen ins Bild geholt (U08b, SideScroll).
   const nav = (
-    <div className="-m-1 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain p-1">
+    <SideScroll watch={[pathname, ...entries.map((e) => e.href)].join(' ')}>
     {/* Suche und Sprachwahl oben in einer Zeile: sofort sichtbar, ohne zusätzliche Höhe */}
     <div className="mb-3 flex items-center gap-2"><CommandSearch /><LangSwitch /></div>
     <nav aria-label={t.nav.label} data-tour="nav" className="flex flex-col gap-0.5">
@@ -153,13 +205,14 @@ export function AppShell({ children }: { children: ReactNode }) {
       })}
     </nav>
     {showHrAreas(roles, pathname) && <HrAreasNav label={t.nav.hrAreas} groups={hrPages(t)} titles={pageTitles(t)} pathname={pathname} guard={guard} />}
-    </div>
+    </SideScroll>
   )
 
   const brand = (
     <Link href="/" aria-label={`${t.app.company} – ${t.nav.start}`} onClick={guard('/')} className="block rounded-lg px-1 py-1">
+      {/* Platzhalter im Seitenverhältnis der Wortmarke (wie auf der Anmeldeseite): Die Leiste springt beim Laden nicht (U08b) */}
       {/* eslint-disable-next-line @next/next/no-img-element -- SVG-Wortmarke, keine Bildoptimierung nötig */}
-      <img src="/nw-logo.svg" alt={t.app.company} width={196} height={46} className="h-auto w-[196px] max-w-full" />
+      <img src="/nw-logo.svg" alt={t.app.company} width={196} height={65} className="h-auto w-[196px] max-w-full" />
       <span className="mt-1 flex items-center gap-2 pl-0.5 text-sm font-semibold text-nw-blue">
         {t.app.name}{!IS_LIVE && <Tag tone="warn">{t.app.testData}</Tag>}{IS_LIVE && readOnly && <Tag tone="warn">{t.common.readOnly.tag}</Tag>}
       </span>

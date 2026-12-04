@@ -326,3 +326,119 @@ test('HR-Unterseiten: Unter-Navigation in der Seitenleiste mit aktuellem Punkt, 
   expect(await snapshot()).toBe(before);
   expect(guard.errors).toEqual([]);
 });
+
+// U08b (04.12.2026): Wer eine untere HR-Unterseite direkt oder über die Karten auf /hr öffnet, sieht den markierten
+// Unterpunkt, ohne die Leiste zu rollen. Gerollt wird nur der Bereich der Leiste und nur, wenn der Punkt nicht schon
+// ganz zu sehen ist; Abmelden bleibt im Bild. Gilt auch für die Schublade am Handy.
+test('Seitenleiste: aktiver Unterpunkt ist beim Öffnen sichtbar, am Laptop, über die Karten und in der Schublade', async ({ page, guard }) => {
+  const before = await snapshot();
+  await login(page, USERS.hr);
+  const areas = page.getByRole('navigation', { name: 'HR-Bereiche' });
+  const current = areas.locator('[aria-current="page"]');
+  const side = page.getByTestId('side-scroll'); // am Rechner nur die Leiste, die Schublade ist zu
+  const signOut = page.getByTestId('user-card').getByRole('button', { name: 'Abmelden' });
+  // Liegt der Eintrag ganz im sichtbaren Teil des Rollbereichs?
+  const shown = async (scroll, item) => {
+    const b = await scroll.boundingBox(), i = await item.boundingBox();
+    return !!b && !!i && i.y >= b.y - 0.5 && i.y + i.height <= b.y + b.height + 0.5;
+  };
+  const settled = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+
+  // Direkt geöffnet: der unterste Unterpunkt steht im Bild, ohne dass jemand rollt
+  for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }]) {
+    await page.setViewportSize(size);
+    await page.goto('/hr/papierkorb');
+    await expect(current).toHaveText('Papierkorb', { timeout: 15000 });
+    await expect.poll(() => shown(side, current), { message: `Papierkorb im Bild bei ${size.width} × ${size.height}` }).toBe(true);
+    await expect(current).toBeInViewport({ ratio: 1 });
+    await expect(signOut).toBeInViewport();
+  }
+
+  // Über die Karten auf /hr (dort steht keine Unter-Navigation): nach dem Wechsel ist der Punkt markiert und im Bild
+  await page.goto('/hr');
+  await page.getByTestId('hr-tools').getByRole('link', { name: 'Berichtslinien', exact: true }).click();
+  await expect(page).toHaveURL(/\/hr\/zuordnung$/);
+  await expect(current).toHaveText('Berichtslinien');
+  await expect.poll(() => shown(side, current)).toBe(true);
+  await expect(current).toBeInViewport({ ratio: 1 });
+
+  // Kein Springen: Ein Klick auf den sichtbaren Nachbarpunkt lässt die Leiste stehen
+  const top = await side.evaluate((el) => el.scrollTop);
+  expect(top).toBeGreaterThan(0);
+  await areas.getByRole('link', { name: 'Zugänge vorbereiten', exact: true }).click();
+  await expect(page).toHaveURL(/\/hr\/zugaenge$/);
+  await expect(current).toHaveText('Zugänge vorbereiten');
+  await settled();
+  expect(await side.evaluate((el) => el.scrollTop)).toBe(top);
+
+  // Handy: Die Schublade öffnet mit dem markierten Unterpunkt im Bild, Abmelden bleibt erreichbar
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/hr/papierkorb');
+  await page.getByRole('button', { name: 'Menü öffnen' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Hauptnavigation' });
+  const inDrawer = drawer.getByRole('navigation', { name: 'HR-Bereiche' }).locator('[aria-current="page"]');
+  await expect(inDrawer).toHaveText('Papierkorb');
+  await expect.poll(() => shown(drawer.getByTestId('side-scroll'), inDrawer)).toBe(true);
+  await expect(inDrawer).toBeInViewport({ ratio: 1 });
+  await expect(drawer.getByRole('button', { name: 'Abmelden' })).toBeInViewport();
+  expect(await axe(page)).toEqual([]);
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});
+
+// U08b, Nachbesserung: Der Konto-Block unter dem Rollbereich kann nach dem Öffnen noch wachsen (KI-Knopf erst nach der
+// Antwort von /api/ki). Auch dann bleibt der aktuelle Eintrag im Bild, am Rechner, in der Schublade und wenn die Leiste
+// erst durch ein breiteres Fenster sichtbar wird. Anna ist im Test die Pilotgruppe der KI.
+test('Seitenleiste: aktueller Eintrag bleibt im Bild, wenn der KI-Knopf erst nach dem Öffnen erscheint', async ({ page, guard }) => {
+  const before = await snapshot();
+  await page.addInitScript(() => { try { window.sessionStorage.setItem('nw_web_ki', '1'); } catch { /* ohne Speicher bleibt die KI aus */ } });
+  await login(page, USERS.managerA);
+  const shown = async (scroll, item) => {
+    const b = await scroll.boundingBox(), i = await item.boundingBox();
+    return !!b && !!i && i.y >= b.y - 0.5 && i.y + i.height <= b.y + b.height + 0.5;
+  };
+  const aside = page.locator('aside');
+  const side = aside.getByTestId('side-scroll');
+  const current = aside.getByRole('navigation', { name: 'Hauptnavigation' }).locator('[aria-current="page"]');
+
+  // Rechner mit niedrigem Fenster: Die Leiste läuft über. Die Antwort von /api/ki wird zurückgehalten, bis die Leiste
+  // schon gerollt hat (wie bei einer langsamen ersten Antwort); erst danach kommt der KI-Knopf dazu.
+  let release;
+  const held = new Promise((r) => { release = r; });
+  await page.route('**/api/ki', async (route) => { if (route.request().method() === 'GET') await held; await route.continue(); });
+  await page.setViewportSize({ width: 1280, height: 480 });
+  await page.goto('/wissen');
+  await expect(current).toHaveText('Wissen');
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await expect.poll(() => shown(side, current), { message: 'Wissen im Bild vor dem KI-Knopf' }).toBe(true);
+  expect(await side.evaluate((el) => el.scrollTop)).toBeGreaterThan(0); // es musste wirklich gerollt werden
+  await expect(aside.getByTestId('ki-nav')).toHaveCount(0);
+  release();
+  await expect(aside.getByTestId('ki-nav')).toBeVisible();
+  await expect.poll(() => shown(side, current), { message: 'Wissen im Bild mit KI-Knopf am Rechner' }).toBe(true);
+  await expect(current).toBeInViewport({ ratio: 1 });
+
+  // Handy: Die Antwort von /api/ki ist schon da (in der ausgeblendeten Leiste steht der Knopf), dann öffnet die
+  // Schublade; ihr KI-Knopf erscheint erst nach ihrem ersten Prüfen
+  await page.setViewportSize({ width: 390, height: 480 });
+  await page.goto('/wissen');
+  await expect(aside.getByTestId('ki-nav')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Menü öffnen' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Hauptnavigation' });
+  await expect(drawer.getByTestId('ki-nav')).toBeVisible();
+  const inDrawer = drawer.getByRole('navigation', { name: 'Hauptnavigation' }).locator('[aria-current="page"]');
+  await expect(inDrawer).toHaveText('Wissen');
+  await expect.poll(() => shown(drawer.getByTestId('side-scroll'), inDrawer), { message: 'Wissen im Bild in der Schublade' }).toBe(true);
+  await expect(inDrawer).toBeInViewport({ ratio: 1 });
+  await expect(drawer.getByRole('button', { name: 'Abmelden' })).toBeInViewport();
+
+  // Fenster vom Handy auf Rechnerbreite gezogen: Die vorher ausgeblendete Leiste zeigt den Eintrag ebenfalls
+  await page.keyboard.press('Escape');
+  await expect(drawer).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 480 });
+  await expect(aside.getByTestId('ki-nav')).toBeVisible();
+  await expect.poll(() => shown(side, current), { message: 'Wissen im Bild nach dem Verbreitern' }).toBe(true);
+  await expect(current).toBeInViewport({ ratio: 1 });
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});

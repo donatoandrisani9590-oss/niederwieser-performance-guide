@@ -60,3 +60,13 @@ export function crumbs(entries: NavEntry[], titles: Record<string, string>, path
 /** Menüpunkte für ein Konto: nach Rolle; Gehaltsrunde und Ziel-Dashboard auch für Eingeladene. */
 export const entriesFor = (t: Texts, roles: Role[], invited: { salary: boolean; goals: boolean }): NavEntry[] =>
   navEntries(t).filter((e) => e.roles.some((r) => roles.includes(r)) || (e.href === '/gehalt' && invited.salary) || (e.href === '/ziele' && invited.goals))
+
+/** Seitenleiste (U08b): Um wie viele Pixel ihr Rollbereich rollen muss, damit der aktuelle Eintrag ganz zu sehen ist
+ *  (negativ: nach oben). 0, solange er schon ganz zu sehen ist: kein Springen. Sonst steht er danach mit `gap` Abstand
+ *  am näheren Rand; ist er höher als der Bereich, zählt sein Anfang. Lagen wie aus getBoundingClientRect. */
+export function revealDelta(item: { top: number; bottom: number }, view: { top: number; bottom: number }, gap = 0): number {
+  if (item.top >= view.top && item.bottom <= view.bottom) return 0
+  const up = item.top - view.top - gap
+  if (item.top < view.top) return up
+  return Math.min(item.bottom - view.bottom + gap, up)
+}

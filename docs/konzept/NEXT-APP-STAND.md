@@ -730,3 +730,32 @@ fünf Schritte zeigen“ auf der Startseite), der die vier Kacheln unverändert 
   de, it und en. Test: `tests/web/team.spec.mjs` (Handy: Zeile, eingeklappte Kacheln, Aufklappen, kein seitliches
   Scrollen, axe; Rechner: Kacheln sichtbar, Zeile und Knopf nicht).
 - Keine neuen Felder, Sammlungen, Schreibwege, Routen oder Speicher-Schlüssel.
+
+## Seitenleiste: aktiver Unterpunkt beim Öffnen sichtbar (04.12.2026, UX-Punkt U08b, nur Anzeige)
+
+Seit U08 stehen auf jeder HR-Unterseite alle neun HR-Unterseiten als Unter-Navigation „HR-Bereiche“ in der Seitenleiste;
+Suche und Navigation rollen in einem eigenen Bereich, Konto-Block und Abmelden bleiben unten sichtbar. Am Laptop
+(1440 × 900 und kleiner) und in der Schublade am Handy ist die Leiste damit höher als das Fenster. Wer direkt oder über
+die Karten auf /hr zu einem unteren Unterpunkt kam (Berichtslinien, Teams, Sicherung, Papierkorb), sah die Markierung
+erst nach dem Rollen.
+
+- Beim Öffnen einer Seite und beim Wechsel der Seite holt die Leiste den markierten Eintrag (`aria-current="page"`; auf
+  einer HR-Unterseite der Unterpunkt, sonst der Hauptpunkt) in ihren sichtbaren Teil, mit 8 px Abstand zum Rand. Ist er
+  schon ganz zu sehen, rollt nichts. Gerollt wird nur der Bereich der Leiste, nie die Seite; ohne Animation; der Fokus
+  bleibt, wo er ist. Die Schublade prüft beim Öffnen. Lädt die Schrift erst danach, wird noch einmal geprüft.
+- Nachbesserung nach der Prüfung: Der Konto-Block unter dem Rollbereich kann nach dem Öffnen noch wachsen, vor allem
+  durch den KI-Knopf, der erst nach der Antwort von /api/ki erscheint (48 px). Die Leiste beobachtet deshalb die Höhe
+  ihres Bereichs und seines Inhalts (ResizeObserver) und prüft bei einer Änderung erneut, aber nur in den ersten vier
+  Sekunden nach dem Öffnen und nur, bis die Person selbst in der Leiste rollt, tippt oder klickt. Ihr Rollen wird nie
+  überschrieben. Wird die Leiste erst später sichtbar (Fenster vom Handy auf Rechnerbreite gezogen), zählt das wie ein
+  neues Öffnen.
+- Das Logo der Leiste hält beim Laden jetzt den Platz im Seitenverhältnis der Wortmarke frei (196 × 65 wie auf der
+  Anmeldeseite statt 196 × 46). Vorher wurde die Leiste nach dem Laden des Bilds um 19 px niedriger und hätte den eben
+  geholten Eintrag wieder angeschnitten. Nach dem Laden sieht alles aus wie bisher.
+- Code: `revealDelta` in `web/src/features/shell/nav.ts` (Test `web/src/domain/navReveal.test.ts`), `SideScroll` in
+  `web/src/features/shell/AppShell.tsx` (mit `data-testid="side-scroll"`). Test: `tests/web/hr.spec.mjs` (Papierkorb
+  direkt bei 1440 × 900 und 1280 × 720, Berichtslinien über die Karten, kein Springen beim Nachbarpunkt, Schublade bei
+  390 px, Abmelden im Bild, axe; dazu mit eingeschalteter KI für Anna: /wissen bei 1280 × 480 mit zurückgehaltener
+  Antwort von /api/ki, bis die Leiste gerollt hat, Schublade bei 390 × 480 und Verbreitern vom Handy auf Rechnerbreite,
+  jeweils erst geprüft, wenn der KI-Knopf steht).
+- Keine neuen Texte, Felder, Sammlungen, Schreibwege, Routen oder Speicher-Schlüssel.

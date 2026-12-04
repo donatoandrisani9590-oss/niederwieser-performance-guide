@@ -9,7 +9,8 @@ import { useMyArea } from '@/data/myArea'
 import { useTeam } from '@/data/team'
 import { isSubmitted, myAreaYears } from '@/domain/myArea'
 import { currentCycleYear, memberStatus } from '@/domain/placement'
-import { openSteps, teamStats } from '@/domain/teamView'
+import { nextStep, openSteps, teamStats } from '@/domain/teamView'
+import { mostUrgentSelfDue } from '@/domain/hrView'
 import { KiStartCard } from '@/features/ki/Ki'
 import { dueFollowUps } from '@/domain/progress'
 import { YearCycle } from '@/features/common/YearCycle'
@@ -31,6 +32,9 @@ export function StartScreen() {
   const year = currentCycleYear(), nextYear = String(Number(year) + 1)
   const statuses = team.members.map((m) => ({ who: m.name || '–', status: memberStatus(m, year, team.appraisals) }))
   const steps = openSteps(statuses)
+  // Selbstreflexion des Teams (U07b): Frist je Person aus dem eingetragenen Gesprächstermin, erst ab 2 Tage davor.
+  // Gezeigt wird die dringendste; stehen mehrere in der Gruppe, mit dem Namen dieser Person
+  const teamSelfDue = mostUrgentSelfDue(statuses.filter((x) => nextStep(x.status) === 'self').map((x) => ({ who: x.who, scheduledAt: x.status.scheduledAt })), year)
   const stats = teamStats(statuses.map((x) => x.status))
   const pct = (n: number) => (stats.total > 0 ? Math.round((n / stats.total) * 100) : 0)
   // Fällige Wiedervorlagen zu Entwicklungsmaßnahmen (eigene Zeile je Mitarbeiter, führt zum Zwischenstand)
@@ -119,7 +123,9 @@ export function StartScreen() {
                     <span className="block text-sm font-semibold text-ink">{t.start.tasks[g.step](g.who.length, nextYear)}</span>
                     <span className="block text-sm text-ink-60 sm:truncate">{names(g.who)}</span>
                     {/* Frist des Schritts: Datum immer, die Tage nur kurz davor, nach der Frist als Warnung (U07) */}
-                    <DueNote step={g.step} year={year} className="mt-1" />
+                    {g.step === 'self'
+                      ? <DueNote step="self" year={year} scheduledAt={teamSelfDue?.scheduledAt ?? null} who={g.who.length > 1 ? teamSelfDue?.who : undefined} className="mt-1" />
+                      : <DueNote step={g.step} year={year} className="mt-1" />}
                   </span>
                   <span className="hidden shrink-0 text-sm font-medium text-nw-blue sm:inline">{t.start.toTeam}</span>
                   <Icon name="chevron-right" size={16} className="shrink-0 text-ink-60 transition-transform duration-150 group-hover:translate-x-0.5" />

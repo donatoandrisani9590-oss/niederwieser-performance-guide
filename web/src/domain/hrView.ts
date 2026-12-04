@@ -21,18 +21,46 @@ export function dueDates(year: string): Record<DueStep, string> {
 /** Welche Frist zum nächsten Schritt einer Person gehört. Das Gespräch zählt zur Beurteilung (siehe dueDates). */
 const DUE_OF: Record<NextStep, DueStep | null> = { self: 'self', reviewStart: 'review', reviewFinish: 'review', meeting: 'review', goalsStart: 'goals', goalsFinish: 'goals', done: null }
 export interface DueInfo { due: string; days: number; overdue: boolean }
+/** So viele Kalendertage vor dem eingetragenen Gesprächstermin ist die Selbstreflexion fällig (wie in den Einladungs-Mails). */
+const SELF_BEFORE_MEETING = 2
+/** Frist der Selbstreflexion: Kalendertag des Termins in lokaler Zeit minus 2 Tage (JJJJ-MM-TT); ohne gültigen Termin ''. */
+function selfDueFromMeeting(scheduledAt: string | null | undefined): string {
+  if (!scheduledAt) return ''
+  const t = new Date(scheduledAt)
+  if (isNaN(t.getTime())) return ''
+  const f = new Date(t.getFullYear(), t.getMonth(), t.getDate() - SELF_BEFORE_MEETING)
+  return iso(f.getFullYear(), f.getMonth() + 1, f.getDate())
+}
 /**
  * Frist zum nächsten Schritt (Team-Übersicht und „Jetzt dran“). `days` ist der Abstand in ganzen Tagen bis zur Frist
  * oder, wenn sie vorbei ist, seit der Frist. Überfällig wie in managerRows erst am Tag nach der Frist. Die Tage
  * kommen über Date.UTC aus den Datumsteilen, damit die Zeitumstellung nicht stört. Reine Anzeige; bei done null.
+ * Selbstreflexion (Anweisung des Auftraggebers vom 04.12.2026, U07b): Frist ist 2 Tage vor dem eingetragenen
+ * Gesprächstermin (`scheduledAt` aus memberStatus) und erscheint erst ab diesem Tag; ohne Termin oder davor null.
+ * dueDates und managerRows (HR-Überfällig-Liste, Erinnerung) behalten den 30.11.
  */
-export function dueInfo(step: NextStep, year: string, now = new Date()): DueInfo | null {
+export function dueInfo(step: NextStep, year: string, now = new Date(), scheduledAt?: string | null): DueInfo | null {
   const k = DUE_OF[step]
   if (!k) return null
-  const due = dueDates(year)[k]
+  const due = k === 'self' ? selfDueFromMeeting(scheduledAt) : dueDates(year)[k]
+  if (!due) return null
   const [y, m, d] = due.split('-').map(Number)
   const diff = (Date.UTC(y, m - 1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000
+  if (k === 'self' && diff > 0) return null
   return { due, days: Math.abs(diff), overdue: iso(now.getFullYear(), now.getMonth() + 1, now.getDate()) > due }
+}
+
+/**
+ * „Jetzt dran“, Gruppe Selbstreflexion (U07b): je Person die Frist aus ihrem Termin. Es zählt nur, wer eine Fristzeile
+ * bekäme; davon die dringendste (früheste Frist, bei Gleichstand die erste in der Liste). Sonst null.
+ */
+export function mostUrgentSelfDue<T>(rows: { who: T; scheduledAt?: string | null }[], year: string, now = new Date()): { who: T; scheduledAt: string; info: DueInfo } | null {
+  let best: { who: T; scheduledAt: string; info: DueInfo } | null = null
+  for (const r of rows) {
+    const info = dueInfo('self', year, now, r.scheduledAt)
+    if (info && r.scheduledAt && (!best || info.due < best.info.due)) best = { who: r.who, scheduledAt: r.scheduledAt, info }
+  }
+  return best
 }
 
 const done = (d: AppraisalDoc | undefined) => !!d && (d.status === 'completed' || d.isPdfUpload === true || /_pdf$/.test(String(d.type || '')))

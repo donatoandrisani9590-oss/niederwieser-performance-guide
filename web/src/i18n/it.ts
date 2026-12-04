@@ -56,7 +56,7 @@ export const it: Texts = {
     cycleTitle: 'Il ciclo dell’anno', cycleNow: 'Siamo qui', cycleAll: 'Mostra tutti i cinque passi', cycleLess: 'Mostra meno',
     areasTitle: 'Aree',
   },
-  due: { since: (d: string) => `Scadenza ${d}`, left: (n: number) => (n === 1 ? 'ancora 1 giorno' : `ancora ${n} giorni`), today: 'scade oggi', overdue: (n: number) => (n === 1 ? 'in ritardo da 1 giorno' : `in ritardo da ${n} giorni`) },
+  due: { since: (d: string) => `Scadenza ${d}`, sinceFor: (d: string, who: string) => `Scadenza ${d} (${who})`, left: (n: number) => (n === 1 ? 'ancora 1 giorno' : `ancora ${n} giorni`), today: 'scade oggi', overdue: (n: number) => (n === 1 ? 'in ritardo da 1 giorno' : `in ritardo da ${n} giorni`) },
   cycle: {
     steps: [
       { key: 'goals', title: 'Accordo sugli obiettivi', when: 'da gennaio a febbraio', text: 'Responsabile e collaboratore concordano gli obiettivi dell’anno.',

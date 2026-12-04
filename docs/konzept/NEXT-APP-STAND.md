@@ -580,8 +580,9 @@ Schritt des Teams in „Jetzt dran“ und in der Spalte „Nächster Schritt“ 
 neuen Felder, keine neue Sammlung, kein Schreibweg; `dueDates`, `managerRows`, `nextStep` und `openSteps` bleiben
 unverändert.
 
-- Zuordnung: Selbstreflexion 30.11., Beurteilung beginnen oder abschließen und Gespräch 31.01., Zielvereinbarung
-  Ende Februar. Erledigt: keine Frist. Überfällig wie bei HR erst am Tag nach der Frist.
+- Zuordnung: Selbstreflexion 30.11. (seit U07b für Führungskräfte 2 Tage vor dem Gesprächstermin, siehe unten),
+  Beurteilung beginnen oder abschließen und Gespräch 31.01., Zielvereinbarung Ende Februar. Erledigt: keine Frist.
+  Überfällig wie bei HR erst am Tag nach der Frist.
 - Darstellung: „Frist 31.01.2027“, ab 14 Tagen davor mit „noch 5 Tage“ bzw. „heute fällig“. Nach der Frist steht das
   Datum mit dem Chip „seit 4 Tagen überfällig“ (Ton warn, Warnsymbol, damit er sich vom Chip „Entwurf“ abhebt).
 - Nur im laufenden Geschäftsjahr; im Vorjahr der Team-Übersicht erscheint keine Frist.
@@ -594,6 +595,32 @@ unverändert.
 - Code: `dueInfo` in `web/src/domain/hrView.ts` (mit Test), `web/src/features/common/DueNote.tsx`, Einbau in
   `StartScreen.tsx` und `TeamScreen.tsx`, Texte unter `due` in de, it und en. Tests: `tests/web/fundament.spec.mjs`
   und `tests/web/team.spec.mjs` (Fristen, mit fest gestellter Uhr im Browser).
+
+## Frist der Selbstreflexion erst 2 Tage vor dem Gesprächstermin (04.12.2026, UX-Punkt U07b, nur Anzeige)
+
+Anweisung des Auftraggebers vom 04.12.2026 (nach Ansicht der Vorschau von U07): „wegen der frist selbstreflexion, bitte
+erst einblenden, ab 2 tage vor eingetragenen gesprächstermin, sonst nicht“. Hintergrund: Mitarbeiter sollen ihre
+Selbstreflexion am besten 2 Tage vor dem Termin abschicken (so steht es in den Einladungs-Mails); die feste Frist 30.11.
+zeigte Führungskräften schon „überfällig“.
+
+- Gilt nur für die Fristzeile beim Schritt Selbstreflexion der Führungskraft: „Jetzt dran“ auf der Startseite und
+  „Nächster Schritt“ unter Mein Team (Tabelle und Karten). Alle anderen Schritte bleiben wie in U07.
+- Grundlage ist der eingetragene Gesprächstermin `scheduledAt` am Mitarbeiter-Eintrag, so wie `memberStatus` ihn liefert
+  (nur wenn er ins angezeigte Beurteilungsjahr fällt). Er wird nur gelesen.
+- Frist = Kalendertag des Termins in lokaler Zeit minus 2 Tage. Ohne Termin keine Zeile; vor dem Fristtag keine Zeile;
+  am Fristtag „Frist 04.12.2026 · heute fällig“; danach Datum und Chip „seit 3 Tagen überfällig“ (überfällig ab dem Tag
+  nach der Frist, wie bisher). Liegt der Termin schon zurück und fehlt die Selbstreflexion weiter, bleibt sie überfällig.
+  Nur im laufenden Geschäftsjahr.
+- „Jetzt dran“: Die Gruppe Selbstreflexion zeigt die dringendste Frist (früheste) unter den Personen, die eine Zeile
+  bekämen; bei mehreren Personen in der Gruppe mit dem Namen in Klammern („Frist 01.12.2026 (Greta Probe)“), bei einer
+  Person ohne Namen. Neuer Text `due.sinceFor` in de, it und en. Die eigene Selbstreflexion bleibt ohne Frist.
+- Ausdrücklich unverändert: die HR-Überfällig-Liste und die Erinnerungstexte für HR (`managerRows`, `dueDates`) bleiben
+  beim 30.11.; der Auftraggeber kann das später gesondert ändern. `nextStep` und `openSteps` bleiben unverändert.
+- Code: `dueInfo` (neuer optionaler Parameter `scheduledAt`) und `mostUrgentSelfDue` in `web/src/domain/hrView.ts` (mit
+  Tests), `web/src/features/common/DueNote.tsx` (optionale Props `scheduledAt` und `who`), Einbau in `TeamScreen.tsx`
+  und `StartScreen.tsx`. Tests: `tests/web/team.spec.mjs` (Fristen: ohne Termin, Termin in 5 Tagen, in 2 Tagen,
+  gestern; Fristzeilen nur im Team-Bereich gezählt) und `tests/web/fundament.spec.mjs` (Gruppe mit Namen in Klammern).
+- Keine neuen Felder, Sammlungen, Schreibwege, Routen oder Speicher-Schlüssel.
 
 ## Gemeinsamer Sortierkopf, Team nach nächstem Schritt (04.12.2026, UX-Punkt U09, nur Anzeige)
 

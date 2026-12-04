@@ -113,8 +113,9 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
   const stepBtn = 'inline-flex min-h-8 items-center gap-1 rounded-lg border border-nw-blue bg-white px-3 py-1 text-sm font-medium text-nw-blue transition-colors duration-150 hover:bg-nw-blue-06'
   // Fehlt noch die Selbstreflexion, kann die Führungskraft trotzdem schon mit der Beurteilung anfangen: Das steht dabei
   const early = step === 'self' && !(s.reviewPdf && !s.reviewDigital) && s.reviewDigital?.status !== 'completed'
-  // Frist des nächsten Schritts (U07): immer außerhalb der Links, nur im laufenden Geschäftsjahr, bei „erledigt“ nichts
-  const due = <DueNote step={step} year={year} />
+  // Frist des nächsten Schritts (U07): immer außerhalb der Links, nur im laufenden Geschäftsjahr, bei „erledigt“ nichts.
+  // Selbstreflexion (U07b): aus dem eingetragenen Gesprächstermin, erst ab 2 Tage davor
+  const due = <DueNote step={step} year={year} scheduledAt={s.scheduledAt} />
   const nextEl = nextHref
     ? (
       <span className="grid justify-items-start gap-0.5">

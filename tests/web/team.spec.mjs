@@ -1,5 +1,5 @@
 // Neue App, Etappe 1: Mein Team (nur lesen). Jede Unterlage steht am selben Platz wie in der bisherigen App.
-import { test, expect, seed, USERS, nav, crumbs, login, axe } from './helpers.mjs';
+import { test, expect, seed, USERS, nav, crumbs, login, axe, patchDoc } from './helpers.mjs';
 import { YEAR, PREV_YEAR, NEXT_YEAR, listDocs } from '../e2e/seed.mjs';
 
 test.beforeEach(async () => { await seed(); });
@@ -160,43 +160,68 @@ test('Filter: bei mir offen, wartet auf Mitarbeiter, fertig; leere Auswahl läss
 
 // U07 (04.12.2026): „Nächster Schritt“ nennt die Frist (Tabelle und Karten), immer außerhalb der Links. Die Uhr des
 // Browsers steht fest, damit Datum und Tage nicht vom Testtag abhängen; das Beurteilungsjahr der Testdaten bleibt dasselbe.
+// Angepasst für U07b (Anweisung des Auftraggebers vom 04.12.2026: Frist der Selbstreflexion erst ab 2 Tage vor dem
+// eingetragenen Gesprächstermin): Emil hat keinen Termin, der Test trägt ihn nacheinander ein. Fristzeilen zählen nur im
+// Team-Bereich: Next hält die zuvor besuchte Startseite versteckt im DOM, ihre Fristzeilen zählten sonst mit.
 test('Fristen: Datum zum nächsten Schritt, überfällig mit Warnsymbol, kurz davor mit Tagen, nichts im Vorjahr', async ({ page, guard }) => {
-  const before = await snapshot();
+  let before = await snapshot();
   await page.clock.setFixedTime(new Date(`${YEAR}-12-04T10:00:00`));
   await openTeam(page, USERS.managerA);
   const due = (id) => row(page, id).locator('[data-col="next"]').getByTestId('due-note');
-  // Emil: Selbstreflexion fehlt, die Frist 30.11. ist seit 4 Tagen vorbei
-  await expect(due('tm-emil')).toContainText(`Frist 30.11.${YEAR}`);
-  const chip = due('tm-emil').getByText('seit 4 Tagen überfällig');
-  await expect(chip).toBeVisible();
-  await expect(chip.locator('svg')).toHaveCount(1); // Warnsymbol statt Stift wie beim Chip „Entwurf“
-  await expect(row(page, 'tm-emil').getByTestId('next-early')).toHaveText('Beurteilung schon beginnen');
+  const teamNotes = page.locator('[data-testid="team-table"], [data-testid="team-cards"]').getByTestId('due-note');
+  // Gesprächstermin für Emil eintragen (nur Testdaten im Emulator) und neu laden; die Spalte Gespräch zeigt ihn an.
+  // Bis dahin hat die App nichts geschrieben; danach gilt der neue Stand als Vergleich.
+  const termin = async (day) => {
+    expect(await snapshot()).toBe(before);
+    await patchDoc('teamMembers/tm-emil', { scheduledAt: new Date(`${day}T09:00:00`).toISOString(), scheduledSource: 'manual', scheduledByName: 'Anna Testleiterin' });
+    before = await snapshot();
+    await page.reload();
+    await expect(row(page, 'tm-emil').locator('[data-col="meeting"]')).toHaveText(`Termin ${day.split('-').reverse().join('.')}`, { timeout: 15000 });
+  };
   // Beurteilung (Link), Gespräch (Text) und Ziele (Link): weit entfernte Fristen nur mit Datum
   await expect(due('tm-david')).toHaveText(`Frist 31.01.${NEXT_YEAR}`);
   await expect(row(page, 'tm-david').getByTestId('next-step')).toHaveText('Beurteilung abschließen');
   await expect(due('tm-frieda')).toHaveText(`Frist 31.01.${NEXT_YEAR}`);
   await expect(due('tm-clara')).toHaveText(`Frist ${new Date(Number(NEXT_YEAR), 2, 0).getDate()}.02.${NEXT_YEAR}`);
+  // Emil: Selbstreflexion fehlt, aber kein Gesprächstermin eingetragen: keine Fristzeile
+  await expect(row(page, 'tm-emil').getByTestId('next-early')).toHaveText('Beurteilung schon beginnen');
+  await expect(due('tm-emil')).toHaveCount(0);
+  await expect(page.getByTestId('team-table').getByText(/überfällig/)).toHaveCount(0);
+  // Termin in 5 Tagen: Die Frist (2 Tage davor) liegt noch vor uns, also nichts
+  await termin(`${YEAR}-12-09`);
+  await expect(due('tm-emil')).toHaveCount(0);
+  // Termin in 2 Tagen: heute fällig
+  await termin(`${YEAR}-12-06`);
+  await expect(due('tm-emil')).toHaveText(`Frist 04.12.${YEAR} · heute fällig`);
+  // Termin gestern, die Selbstreflexion fehlt weiter: seit 3 Tagen überfällig (Frist 01.12.)
+  await termin(`${YEAR}-12-03`);
+  await expect(due('tm-emil')).toContainText(`Frist 01.12.${YEAR}`);
+  const chip = due('tm-emil').getByText('seit 3 Tagen überfällig');
+  await expect(chip).toBeVisible();
+  await expect(chip.locator('svg')).toHaveCount(1); // Warnsymbol statt Stift wie beim Chip „Entwurf“
   await expect(page.getByTestId('team-table').getByText(/überfällig/)).toHaveCount(1);
+  await expect(due('tm-david')).toHaveText(`Frist 31.01.${NEXT_YEAR}`);
   expect(await axe(page)).toEqual([]);
   // Vorjahr: keine Fristen (sonst stünde dort „seit 400 Tagen überfällig“)
   await page.getByRole('group', { name: 'Jahr' }).getByRole('button', { name: PREV_YEAR }).click();
   await expect(page.getByTestId('team-table').locator('thead th').nth(4)).toHaveText(`Ziele für ${YEAR} (Folgejahr)`);
-  await expect(page.getByTestId('due-note')).toHaveCount(0);
+  await expect(teamNotes).toHaveCount(0);
 
   // Kurz vor der Frist der Beurteilung: Tage bis dahin; am Handy (320 px) auch in der Karte, in drei Sprachen ohne Überlauf
   await page.clock.setFixedTime(new Date(`${NEXT_YEAR}-01-26T10:00:00`));
   await page.reload();
   await expect(due('tm-david')).toHaveText(`Frist 31.01.${NEXT_YEAR} · noch 5 Tage`);
-  await expect(due('tm-emil').getByText('seit 57 Tagen überfällig')).toBeVisible();
+  await expect(due('tm-emil').getByText('seit 56 Tagen überfällig')).toBeVisible();
   await page.setViewportSize({ width: 320, height: 720 });
   const card = (id) => page.getByTestId('team-cards').locator(`li[data-member="${id}"]`);
-  for (const [lang, text] of [['de', 'seit 57 Tagen überfällig'], ['it', 'in ritardo da 57 giorni'], ['en', '57 days overdue']]) {
+  for (const [lang, text] of [['de', 'seit 56 Tagen überfällig'], ['it', 'in ritardo da 56 giorni'], ['en', '56 days overdue']]) {
     await page.evaluate((l) => localStorage.setItem('nw_web_lang', l), lang);
     await page.reload();
     await expect(card('tm-emil').getByTestId('due-note').getByText(text)).toBeVisible({ timeout: 15000 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), lang).toBe(0);
   }
   await expect(card('tm-david').getByTestId('due-note')).toHaveText(`Due 31/01/${NEXT_YEAR} · 5 days left`);
+  await expect(card('tm-emil').getByTestId('due-note')).toContainText(`Due 01/12/${YEAR}`);
   expect(await axe(page)).toEqual([]);
   expect(await snapshot()).toBe(before);
   expect(guard.errors).toEqual([]);

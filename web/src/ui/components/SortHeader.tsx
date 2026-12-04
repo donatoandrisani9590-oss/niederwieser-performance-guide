@@ -8,6 +8,7 @@ import { Icon } from './Icon'
 // Symbol: aktive Spalte Pfeil nach oben oder unten in NW-Blau, immer sichtbar. Inaktive Spalte Doppelpfeil in ink-40
 // (nur als Grafik, 3,2:1); mit Maus erst bei Hover oder Tastaturfokus, auf Touch immer. Der Platz ist fest reserviert,
 // damit beim Ein- und Ausblenden nichts springt. Eigene Gruppe group/sort, weil Zeilen-Links schon „group“ nutzen.
+// Trefferfläche mindestens 24 px hoch (min-h-6, U15); -my-1 gleicht das aus, die Kopfzeile wird dadurch nicht höher.
 
 export type SortDir = 'asc' | 'desc'
 
@@ -35,7 +36,7 @@ export function SortHeader({
   return (
     <th scope="col" aria-sort={active ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'} className={className}>
       <button type="button" title={ariaLabel} aria-label={ariaLabel} onClick={onSort}
-        className="group/sort inline-flex max-w-full items-center gap-0.5 rounded text-xs font-medium text-ink-60 hover:text-nw-blue focus-visible:outline-2 focus-visible:outline-nw-blue">
+        className="group/sort -my-1 inline-flex min-h-6 max-w-full items-center gap-0.5 rounded text-xs font-medium text-ink-60 hover:text-nw-blue focus-visible:outline-2 focus-visible:outline-nw-blue">
         <span className="truncate">{short}</span>
         {active
           ? <Icon name={dir === 'asc' ? 'chevron-up' : 'chevron-down'} size={14} className="text-nw-blue" />

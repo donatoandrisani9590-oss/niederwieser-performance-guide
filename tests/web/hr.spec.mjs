@@ -1,5 +1,5 @@
 // Neue App, Etappe 3: HR-Übersicht (nur lesen). Stand je Führungskraft und alle Unterlagen eines Jahres.
-import { test, expect, seed, USERS, nav, login, axe, readDoc } from './helpers.mjs';
+import { test, expect, seed, USERS, nav, login, axe, readDoc, patchDoc } from './helpers.mjs';
 import { YEAR, PREV_YEAR, NEXT_YEAR, listDocs } from '../e2e/seed.mjs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -137,6 +137,15 @@ test('Kennzahlen, CSV-Export wie bisher, Unterlage löschen geht über den Papie
   expect(lines[0].split(';').slice(0, 6)).toEqual(['Mitarbeiter', 'Position', 'Führungskraft', 'Typ', 'Status', 'GPS']);
   expect(lines[0].split(';')).toHaveLength(26);
   expect(lines.find((l) => l.startsWith('Frieda Geteilt;'))).toContain(';Bernd Testmann;Review;Fertig;3,8;');
+  // U15: Umsortieren der Tabelle ändert den Export nicht (Kopfzeile, Zeilen und ihre Reihenfolge bleiben wie bisher)
+  await page.getByTestId('hr-docs').getByRole('button', { name: 'Nach Stand sortieren', exact: true }).click();
+  await expect(page.getByTestId('hr-docs').locator('thead th').nth(2)).toHaveAttribute('aria-sort', 'ascending');
+  await expect(page.getByTestId('hr-docs').locator('tbody tr').first()).toHaveAttribute('data-doc', 'ap-david-draft');
+  const again = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'CSV exportieren' }).click();
+  const sorted = require('node:fs').readFileSync(await (await again).path(), 'utf8');
+  expect(sorted).toBe(text);
+  expect(sorted.replace(/^\uFEFF/, '').split('\n').find((l) => l.startsWith('Frieda Geteilt;'))).toBe(lines.find((l) => l.startsWith('Frieda Geteilt;')));
 
   await page.getByRole('button', { name: `Beurteilung ${YEAR} von Frieda Geteilt löschen` }).click();
   await expect(page.getByRole('dialog')).toContainText('lässt sich dort wiederherstellen');
@@ -147,6 +156,77 @@ test('Kennzahlen, CSV-Export wie bisher, Unterlage löschen geht über den Papie
   await page.getByRole('dialog').getByRole('button', { name: 'Wiederherstellen', exact: true }).click();
   await expect.poll(async () => await readDoc('teamAppraisals/ap-frieda-review')).not.toBeNull();
   expect(await readDoc('teamAppraisals/ap-frieda-review')).toEqual(before);
+});
+
+// U15 (04.12.2026): Die Unterlagen lassen sich nach jeder Datenspalte ordnen (nur Anzeige, nur im Arbeitsspeicher). Start
+// ist die bisherige Reihenfolge (nach Mitarbeiter), ehrlich als aufsteigend angezeigt; den Zustand trägt aria-sort.
+// Zusammen mit dem Filter „Entwurf“ steht die älteste offene Unterlage mit einem Klick oben.
+test('Unterlagen sortieren: Stand, Zuletzt geändert (älteste offene Unterlage), GPS; Zustand in aria-sort; nichts wird geschrieben', async ({ page, guard }) => {
+  // synthetische Änderungsdaten, damit sich die Reihenfolge nach Datum von der nach Name unterscheidet
+  await patchDoc('teamAppraisals/ap-david-self-draft', { updatedAt: `${YEAR}-10-05T08:00:00.000Z` });
+  await patchDoc('teamAppraisals/ap-david-draft', { updatedAt: `${YEAR}-11-28T08:00:00.000Z` });
+  const before = await snapshot();
+  await login(page, USERS.hr);
+  await nav(page).getByRole('link', { name: 'HR', exact: true }).click();
+  const table = page.getByTestId('hr-docs');
+  const head = table.locator('thead th');
+  const rows = table.locator('tbody tr');
+  const order = () => rows.evaluateAll((trs) => trs.map((tr) => tr.getAttribute('data-doc')));
+  const by = (name) => table.getByRole('button', { name: `Nach ${name} sortieren`, exact: true });
+  await expect(rows.first()).toBeVisible({ timeout: 15000 });
+  const all = await rows.count();
+  // alle Datenspalten lassen sich sortieren, „Aktionen“ nicht; die Spaltenköpfe behalten ihren Text
+  await expect(table.locator('thead button')).toHaveCount(6);
+  await expect(head).toHaveText(['Mitarbeiter', 'Art', 'Stand', 'GPS', 'Führungskraft', 'Zuletzt geändert', 'Aktionen']);
+  await expect(head.nth(0)).toHaveAttribute('aria-sort', 'ascending');
+  for (const i of [1, 2, 3, 4, 5]) await expect(head.nth(i)).toHaveAttribute('aria-sort', 'none');
+  await expect(head.nth(6)).not.toHaveAttribute('aria-sort', /./);
+  await expect(by('Mitarbeiter')).toHaveAttribute('title', 'Nach Mitarbeiter sortieren');
+  const start = await order();
+  const names = await table.locator('tbody th[scope="row"]').allTextContents();
+  expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'de')));
+  expect(await axe(page)).toEqual([]);
+
+  // Stand: zuerst Entwürfe, dann abgeschlossen; zweiter Klick dreht die Richtung um (Entwürfe am Ende)
+  await by('Stand').click();
+  await expect(head.nth(2)).toHaveAttribute('aria-sort', 'ascending');
+  await expect(head.nth(0)).toHaveAttribute('aria-sort', 'none');
+  expect((await order()).slice(0, 2)).toEqual(['ap-david-draft', 'ap-david-self-draft']);
+  await expect(rows.nth(2)).not.toContainText('Entwurf');
+  await by('Stand').click();
+  await expect(head.nth(2)).toHaveAttribute('aria-sort', 'descending');
+  expect((await order()).slice(-2)).toEqual(['ap-david-draft', 'ap-david-self-draft']);
+  await expect(rows).toHaveCount(all);
+
+  // Älteste offene Unterlage: Filter „Entwurf“, dann „Zuletzt geändert“ aufsteigend; die Trefferzahl bleibt
+  await page.locator('#hr-status').selectOption('draft');
+  await by('Zuletzt geändert').click();
+  await expect(head.nth(5)).toHaveAttribute('aria-sort', 'ascending');
+  await expect(rows).toHaveCount(2);
+  expect(await order()).toEqual(['ap-david-self-draft', 'ap-david-draft']);
+  await expect(page.getByTestId('list-shown')).toHaveText(`2 von ${all}`);
+  await by('Zuletzt geändert').click();
+  await expect(head.nth(5)).toHaveAttribute('aria-sort', 'descending');
+  expect(await order()).toEqual(['ap-david-draft', 'ap-david-self-draft']);
+  await page.locator('#hr-status').selectOption('all');
+
+  // GPS: Zahlen beginnen mit dem höchsten Wert; Unterlagen ohne GPS stehen in beiden Richtungen am Ende
+  await by('GPS').click();
+  await expect(head.nth(3)).toHaveAttribute('aria-sort', 'descending');
+  expect((await order()).slice(0, 2)).toEqual(['ap-clara-review', 'ap-frieda-review']);
+  await by('GPS').click();
+  await expect(head.nth(3)).toHaveAttribute('aria-sort', 'ascending');
+  expect((await order()).slice(0, 2)).toEqual(['ap-frieda-review', 'ap-clara-review']);
+  await expect(rows.nth(2).locator('td').nth(2)).toHaveText('');
+
+  // zurück zu Mitarbeiter (per Tastatur): wieder die Reihenfolge vom Start
+  await by('Mitarbeiter').focus();
+  await page.keyboard.press('Enter');
+  await expect(head.nth(0)).toHaveAttribute('aria-sort', 'ascending');
+  expect(await order()).toEqual(start);
+  expect(await axe(page)).toEqual([]);
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
 });
 
 test('HR: überfällige Schritte je Führungskraft und Erinnerung als fertiger Text; nichts wird geschrieben', async ({ page }) => {

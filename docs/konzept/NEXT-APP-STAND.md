@@ -613,3 +613,24 @@ Tastaturfokus, auf Touch immer); der Platz des Symbols ist reserviert, nichts sp
 - Einheitlichkeit nur teilweise: Die Gehaltsrunde behält ihre eigenen Spaltenköpfe (bewusst ausgenommen, siehe
   `UX-OPTIMIERUNG.md`). Ob sich ein gemeinsamer Sortier-Hook lohnt, wird mit den HR-Listen (U15) geprüft.
 - Keine neuen Felder, Sammlungen, Schreibwege, Routen oder Speicher-Schlüssel.
+
+## HR-Unterlagen und Benutzer sortierbar (04.12.2026, UX-Punkt U15, nur Anzeige)
+
+Beide HR-Listen nutzen den gemeinsamen Sortierkopf aus U09 (`SortHeader`, gleiches Muster: th mit `aria-sort`, Knopf
+„Nach X sortieren“). Start ist jeweils die bisherige Reihenfolge (nach Name), ehrlich als aufsteigend angezeigt. Klick
+auf die aktive Spalte dreht die Richtung um; eine andere Spalte beginnt bei Text und Datum aufsteigend, bei Zahlen
+(GPS, Team) absteigend. Leere Werte stehen in beiden Richtungen am Ende, bei Gleichstand entscheidet der Name.
+
+- HR-Unterlagen: Mitarbeiter, Art (Reihenfolge der Auswahl: Beurteilung, Ziele, Selbstreflexion, PDF), Stand (wie die
+  Zelle: Entwurf, Abgeschlossen, Als PDF), GPS, Führungskraft und Zuletzt geändert (`updatedAt`, sonst `createdAt`).
+  Mit dem Filter „Entwurf“ steht so die älteste offene Unterlage oben. Nur die Tabelle zeigt die sortierte Kopie: der
+  CSV-Export `HR_Dashboard_Export_<datum>.csv`, die Trefferzahl und die Knöpfe bleiben bei der gefilterten Liste,
+  Inhalt und Reihenfolge des Exports ändern sich nicht. Die Statuslogik (`isDone`, Filter, `hrKpis`) bleibt unberührt.
+- Benutzer: Name, Rolle (HR, Führungskraft, ohne Team), Team und Registriert (`createdAt`; Konten ohne Eintrag am
+  Ende). E-Mail und Stand bleiben ohne Sortierung. Zähler, Auswahl und „Alle bestätigen“ bleiben unverändert.
+- Zugänge und Papierkorb bleiben, wie sie sind (schon nach Name bzw. „gelöscht am“ sortiert).
+- Code: reine Funktionen in `web/src/domain/listSort.ts` (mit Test), Zustand per `useState` in `HrScreen.tsx` und
+  `UsersScreen.tsx`. Ein eigener Sortier-Hook lohnt sich nicht: je Seite ist es eine Zeile Zustand. Der Sortierknopf
+  hat jetzt eine Trefferfläche von mindestens 24 px (gilt auch für Mein Team und Kalibrierung, die Kopfzeile wird
+  dadurch nicht höher). Text wie in U09 (`team.sortBy`), keine neuen Texte.
+- Keine neuen Felder, Sammlungen, Schreibwege, Routen oder Speicher-Schlüssel; die Wahl lebt nur im Arbeitsspeicher.

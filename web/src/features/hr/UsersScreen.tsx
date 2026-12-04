@@ -9,12 +9,14 @@ import { isReadOnly } from '@/data/write'
 import { isCompanyEmail } from '@/domain/roles'
 import { canLock, cleanFullName, filterUsers, userCounts, userExport, userRows, userUid, type UserFilter, type UserRow } from '@/domain/users'
 import { listState } from '@/domain/listView'
+import { USER_SORT, USER_SORT_START, nextSort, sortUserRows, type ListSort, type UserSortKey } from '@/domain/listSort'
 import { locale, useTexts } from '@/i18n'
 import { Chip } from '@/ui/components/Badge'
 import { Button } from '@/ui/components/Button'
 import { EmptyState, NoMatch, PageHeader, Pane, ShownCount, Skeleton } from '@/ui/components/Layout'
 import { Menu, type MenuItem } from '@/ui/components/Menu'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
+import { SortHeader } from '@/ui/components/SortHeader'
 import { Segmented } from '@/ui/components/Tabs'
 import { useUiStore } from '@/state/uiStore'
 import { InitialAccess } from './InitialAccess'
@@ -32,6 +34,8 @@ export function UsersScreen() {
   const { members, appraisals, users, loading, error } = useHrData(user?.uid, isHr)
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<UserFilter>('all')
+  // Sortierung (U15), nur im Arbeitsspeicher: Start ist die heutige Reihenfolge (nach Name)
+  const [sort, setSort] = useState<ListSort<UserSortKey>>(USER_SORT_START)
   const [ask, setAsk] = useState<{ kind: 'rename' | 'reset' | 'lock' | 'delete'; row: UserRow } | null>(null)
   // Adresse bestätigt? Nur bekannt, wenn der Server-Teil bereit ist (sonst bleibt die Anzeige weg)
   const [verified, setVerified] = useState<Record<string, boolean> | null>(null)
@@ -58,6 +62,9 @@ export function UsersScreen() {
   // Leerzustand und Trefferzahl (U05): Die Zahl steht nur bei aktiver Suche (das Segment nennt seine Zahl selbst)
   const searching = search.trim() !== ''
   const state = listState(rows.length, all.length, searching || filter !== 'all')
+  // Nur die Tabelle zeigt die sortierte Kopie; Zähler, Auswahl und „Alle bestätigen“ bleiben bei all und rows
+  const shown = sortUserRows(rows, sort)
+  const sortHead = (by: UserSortKey, label: string, cls: string) => <SortHeader label={label} ariaLabel={t.team.sortBy(label)} active={sort.by === by} dir={sort.dir} onSort={() => setSort((s) => nextSort(s, by, USER_SORT))} className={`${cls} py-2.5 font-medium`} />
   const day = (raw: unknown) => { const d = new Date(String(raw || '')); return isNaN(d.getTime()) ? '–' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
   const run = async (work: () => Promise<unknown>, done: string, failed = h.failed) => {
     if (!user) return
@@ -115,13 +122,13 @@ export function UsersScreen() {
                 <table className="w-full text-sm" data-testid="users-table">
                   <thead>
                     <tr className="border-b border-line text-left text-xs text-ink-60">
-                      <th scope="col" className="px-4 py-2.5 font-medium">{h.cols.name}</th><th scope="col" className="px-3 py-2.5 font-medium">{h.cols.email}</th><th scope="col" className="px-3 py-2.5 font-medium">{h.cols.role}</th>
-                      <th scope="col" className="px-3 py-2.5 text-right font-medium">{h.cols.team}</th><th scope="col" className="px-3 py-2.5 font-medium">{h.cols.registered}</th><th scope="col" className="px-3 py-2.5 font-medium">{h.cols.status}</th>
+                      {sortHead('name', h.cols.name, 'px-4')}<th scope="col" className="px-3 py-2.5 font-medium">{h.cols.email}</th>{sortHead('role', h.cols.role, 'px-3')}
+                      {sortHead('team', h.cols.team, 'px-3 text-right')}{sortHead('registered', h.cols.registered, 'px-3')}<th scope="col" className="px-3 py-2.5 font-medium">{h.cols.status}</th>
                       <th scope="col" className="px-4 py-2.5"><span className="sr-only">{t.team.cols.actions}</span></th>
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((r) => (
+                    {shown.map((r) => (
                       <tr key={r.uid} data-user={String(r.u.email || r.uid)} className="border-b border-line last:border-0">
                         <th scope="row" className="px-4 py-2.5 text-left font-medium text-ink">{r.name}</th>
                         <td className="px-3 py-2.5 text-ink-60">{String(r.u.email || '')}</td>

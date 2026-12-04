@@ -1,6 +1,6 @@
 // Neue App, Etappe 3: Benutzer (nur HR). Namen ändern, sperren und entsperren, Passwort-Reset, Export.
 // Geschrieben werden nur die Felder, die auch die bisherige App schreibt; ein gesperrtes Konto wird abgemeldet.
-import { test, expect, seed, USERS, nav, login, axe, readDoc } from './helpers.mjs';
+import { test, expect, seed, USERS, nav, login, axe, readDoc, patchDoc } from './helpers.mjs';
 import { createUser, listDocs } from '../e2e/seed.mjs';
 
 test.beforeEach(async () => { await seed(); });
@@ -112,6 +112,55 @@ test('Suche mit Trefferzahl, leere Auswahl mit „Alle anzeigen“', async ({ pa
   await expect(search).toBeFocused();
   await expect(page.getByTestId('list-shown')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Alle anzeigen' })).toHaveCount(0);
+  expect(guard.errors).toEqual([]);
+});
+
+// U15 (04.12.2026): Die Konten lassen sich nach Name, Rolle, Team und Registriert ordnen (nur Anzeige, nur im
+// Arbeitsspeicher). Start ist die bisherige Reihenfolge (nach Name), ehrlich als aufsteigend angezeigt.
+test('Sortieren: Registriert auf- und absteigend, Team beginnt mit der größten Zahl, Zustand in aria-sort; nichts wird geschrieben', async ({ page, guard }) => {
+  // synthetische Registrierungsdaten, damit sich die Reihenfolge nach Datum von der nach Name unterscheidet
+  const dates = [[USERS.managerB, '2024-05-01T08:00:00.000Z'], [USERS.hr, '2025-01-10T08:00:00.000Z'], [USERS.managerA, '2025-06-01T08:00:00.000Z']];
+  for (const [u, createdAt] of dates) await patchDoc('registeredUsers/' + (await uidOf(u)), { createdAt });
+  const snapshot = async () => JSON.stringify(await Promise.all((await listDocs('registeredUsers')).map((d) => readDoc('registeredUsers/' + d.name.split('/').pop()))));
+  const before = await snapshot();
+  await openUsers(page);
+  const table = page.getByTestId('users-table');
+  const head = table.locator('thead th');
+  const rows = table.locator('tbody tr');
+  const order = () => rows.evaluateAll((trs) => trs.map((tr) => tr.getAttribute('data-user')));
+  const by = (name) => table.getByRole('button', { name: `Nach ${name} sortieren`, exact: true });
+  await expect(rows).toHaveCount(3);
+  // Name, Rolle, Team und Registriert lassen sich sortieren; E-Mail und Stand nicht; die Spaltenköpfe behalten ihren Text
+  await expect(table.locator('thead button')).toHaveCount(4);
+  await expect(head).toHaveText(['Name', 'E-Mail', 'Rolle', 'Team', 'Registriert', 'Stand', 'Aktionen']);
+  await expect(head.nth(0)).toHaveAttribute('aria-sort', 'ascending');
+  for (const i of [2, 3, 4]) await expect(head.nth(i)).toHaveAttribute('aria-sort', 'none');
+  for (const i of [1, 5, 6]) await expect(head.nth(i)).not.toHaveAttribute('aria-sort', /./);
+  expect(await order()).toEqual([USERS.managerA.email, USERS.managerB.email, USERS.hr.email]);
+
+  // Registriert: zuerst aufsteigend (ältestes Konto oben), zweiter Klick dreht um
+  await by('Registriert').click();
+  await expect(head.nth(4)).toHaveAttribute('aria-sort', 'ascending');
+  await expect(head.nth(0)).toHaveAttribute('aria-sort', 'none');
+  expect(await order()).toEqual([USERS.managerB.email, USERS.hr.email, USERS.managerA.email]);
+  await expect(rows).toHaveCount(3);
+  expect(await axe(page)).toEqual([]);
+  await by('Registriert').click();
+  await expect(head.nth(4)).toHaveAttribute('aria-sort', 'descending');
+  expect(await order()).toEqual([USERS.managerA.email, USERS.hr.email, USERS.managerB.email]);
+  await expect(rows).toHaveCount(3);
+
+  // Team ist eine Zahl: der erste Klick beginnt mit dem größten Team; Rolle in der Reihenfolge HR, Führungskraft, ohne Team
+  await by('Team').click();
+  await expect(head.nth(3)).toHaveAttribute('aria-sort', 'descending');
+  expect(await order()).toEqual([USERS.managerA.email, USERS.managerB.email, USERS.hr.email]);
+  await by('Rolle').click();
+  await expect(head.nth(2)).toHaveAttribute('aria-sort', 'ascending');
+  expect(await order()).toEqual([USERS.hr.email, USERS.managerA.email, USERS.managerB.email]);
+  // Zähler und Auswahl bleiben unverändert
+  await expect(page.getByRole('group', { name: 'Auswahl' }).getByRole('button')).toHaveText(['Alle (3)', 'Mit Team (2)', 'Ohne Team (1)', 'Gesperrt (0)']);
+  expect(await axe(page)).toEqual([]);
+  expect(await snapshot()).toBe(before);
   expect(guard.errors).toEqual([]);
 });
 

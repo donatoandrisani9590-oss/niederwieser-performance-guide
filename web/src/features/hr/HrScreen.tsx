@@ -11,6 +11,7 @@ import { Button } from '@/ui/components/Button'
 import { useUiStore } from '@/state/uiStore'
 import { docRows, managerRows, reminderText, shareCandidates, type DocKind, type ManagerRow } from '@/domain/hrView'
 import { listState } from '@/domain/listView'
+import { DOC_SORT, DOC_SORT_START, nextSort, sortDocRows, type DocSortKey, type ListSort } from '@/domain/listSort'
 import { shareReview } from '@/data/members'
 import { trashAppraisal } from '@/data/trash'
 import { setYearClosed, useClosedYears } from '@/data/notes'
@@ -25,6 +26,7 @@ import { currentCycleYear, reviewYears } from '@/domain/placement'
 import { locale, useTexts } from '@/i18n'
 import { Chip } from '@/ui/components/Badge'
 import { EmptyState, NoMatch, PageHeader, Pane, PaneHeader, ShownCount, Skeleton } from '@/ui/components/Layout'
+import { SortHeader } from '@/ui/components/SortHeader'
 
 // HR: Stand je Führungskraft und alle Unterlagen eines Beurteilungsjahres. In dieser Etappe nur lesen;
 // eine Unterlage öffnet im selben Bogen bzw. in derselben Lese-Ansicht wie für die Führungskraft.
@@ -40,6 +42,8 @@ export function HrScreen() {
   const [search, setSearch] = useState('')
   const [kind, setKind] = useState<'all' | DocKind>('all')
   const [status, setStatus] = useState<'all' | 'draft' | 'done'>('all')
+  // Sortierung der Unterlagen (U15), nur im Arbeitsspeicher: Start ist die heutige Reihenfolge (nach Mitarbeiter)
+  const [sort, setSort] = useState<ListSort<DocSortKey>>(DOC_SORT_START)
   const [backing, setBacking] = useState(false)
   const backup = async () => {
     if (!user) return
@@ -106,6 +110,8 @@ export function HrScreen() {
   // Unterlagen (U05): Bei Suche, Art oder Stand zeigt der Kopf „n von gesamt“; ohne Treffer setzt „Alle anzeigen“ die drei zurück, das Jahr bleibt
   const docsFiltered = !!q || kind !== 'all' || status !== 'all'
   const docsState = listState(docs.length, all.length, docsFiltered)
+  // Nur die Tabelle zeigt die sortierte Kopie; CSV-Export, Trefferzahl und Knöpfe bleiben bei docs (Export unverändert)
+  const shown = sortDocRows(docs, sort)
   // Erinnerung: wie die Einladung als fertiger Entwurf in Outlook (Entscheidung vom 30.11.2026: kein eigener Mail-Dienst)
   // Fristen sind reine Kalendertage (JJJJ-MM-TT), unabhängig von der Zeitzone
   const dueDay = (isoDay: string) => { const [y, m, d] = isoDay.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
@@ -244,17 +250,14 @@ export function HrScreen() {
                   <table className="w-full text-sm" data-testid="hr-docs">
                     <thead>
                       <tr className="border-b border-line text-left text-xs text-ink-60">
-                        <th scope="col" className="px-4 py-2.5 font-medium">{h.docs.cols.employee}</th>
-                        <th scope="col" className="px-3 py-2.5 font-medium">{h.docs.cols.kind}</th>
-                        <th scope="col" className="px-3 py-2.5 font-medium">{h.docs.cols.status}</th>
-                        <th scope="col" className="px-3 py-2.5 text-right font-medium">{h.docs.cols.gps}</th>
-                        <th scope="col" className="px-3 py-2.5 font-medium">{h.docs.cols.manager}</th>
-                        <th scope="col" className="px-4 py-2.5 font-medium">{h.docs.cols.updated}</th>
+                        {([['employee', h.docs.cols.employee, 'px-4'], ['kind', h.docs.cols.kind, 'px-3'], ['status', h.docs.cols.status, 'px-3'], ['gps', h.docs.cols.gps, 'px-3 text-right'], ['manager', h.docs.cols.manager, 'px-3'], ['updated', h.docs.cols.updated, 'px-4']] as const).map(([by, label, cls]) => (
+                          <SortHeader key={by} label={label} ariaLabel={t.team.sortBy(label)} active={sort.by === by} dir={sort.dir} onSort={() => setSort((s) => nextSort(s, by, DOC_SORT))} className={`${cls} py-2.5 font-medium`} />
+                        ))}
                         <th scope="col" className="no-print px-2 py-2.5"><span className="sr-only">{t.team.cols.actions}</span></th>
                       </tr>
                     </thead>
                     <tbody>
-                      {docs.map((r) => {
+                      {shown.map((r) => {
                         const label = h.docs.kindYear(h.docs.kinds[r.kind], r.year)
                         const to = href(r)
                         return (

@@ -49,6 +49,23 @@ export function teamStats(list: MemberStatus[]) {
 
 export const STEP_ORDER: Exclude<NextStep, 'done'>[] = ['self', 'reviewStart', 'reviewFinish', 'meeting', 'goalsStart', 'goalsFinish']
 
+/** Sortierung der Team-Tabelle (U09), nur Anzeige und nur im Arbeitsspeicher. */
+export type TeamSort = { by: 'name' | 'next'; dir: 'asc' | 'desc' }
+
+const byName = (a: { name?: unknown }, b: { name?: unknown }) => String(a.name || '').localeCompare(String(b.name || ''), 'de')
+const stepRank = (s: MemberStatus) => { const n = nextStep(s); return n === 'done' ? STEP_ORDER.length : STEP_ORDER.indexOf(n) }
+
+/**
+ * Reihenfolge der Team-Tabelle und der Karten (U09). Sortiert eine Kopie, die Zeilen selbst bleiben unverändert.
+ * Nach Name: derselbe Vergleich wie in useTeam (localeCompare 'de'); aufsteigend ist damit genau die bisherige Reihenfolge.
+ * Nach nächstem Schritt: Reihenfolge des Jahres (STEP_ORDER), „erledigt“ danach; aufsteigend steht der früheste offene
+ * Schritt vorn. Bei gleichem Schritt nach Name aufsteigend, in beiden Richtungen.
+ */
+export function sortTeamRows<T extends { m: { name?: unknown }; s: MemberStatus }>(rows: T[], sort: TeamSort): T[] {
+  const sign = sort.dir === 'asc' ? 1 : -1
+  return [...rows].sort((x, y) => (sort.by === 'name' ? sign * byName(x.m, y.m) : sign * (stepRank(x.s) - stepRank(y.s)) || byName(x.m, y.m)))
+}
+
 /** „Jetzt dran“ für die Führungskraft: offene Schritte in der Reihenfolge des Jahres, je Schritt die Personen. */
 export function openSteps<T>(rows: { who: T; status: MemberStatus }[]): { step: Exclude<NextStep, 'done'>; who: T[] }[] {
   return STEP_ORDER.map((step) => ({ step, who: rows.filter((r) => nextStep(r.status) === step).map((r) => r.who) })).filter((g) => g.who.length > 0)

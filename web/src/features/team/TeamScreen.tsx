@@ -6,7 +6,7 @@ import { Icon } from '@/ui/components/Icon'
 import { useAuth } from '@/features/auth/auth'
 import { useTeam, type TeamMember } from '@/data/team'
 import { currentCycleYear, memberStatus, reviewYears, type AppraisalDoc, type MemberStatus } from '@/domain/placement'
-import { cellState, inviteCandidates, nextStep, storedGps, teamStats } from '@/domain/teamView'
+import { cellState, inviteCandidates, nextStep, sortTeamRows, storedGps, teamStats, type TeamSort } from '@/domain/teamView'
 import { locale, useTexts } from '@/i18n'
 import type { Texts } from '@/i18n/de'
 import { Chip, Tag, type Tone } from '@/ui/components/Badge'
@@ -18,6 +18,7 @@ import { PersonLink } from '@/features/common/PersonLink'
 import { DueNote } from '@/features/common/DueNote'
 import { Button, linkButton } from '@/ui/components/Button'
 import { SearchField } from '@/ui/components/Field'
+import { SortHeader } from '@/ui/components/SortHeader'
 import { Segmented } from '@/ui/components/Tabs'
 import { motionAllowed } from '@/ui/motion/motion'
 import { rememberMember, takeRememberedMember } from '@/state/teamNav'
@@ -153,6 +154,8 @@ export function TeamScreen() {
   const [picked, setPicked] = useState<string | null>(null)
   const [filter, setFilter] = useState<TeamFilter>('all')
   const [query, setQuery] = useState('')
+  // Sortierung (U09), nur im Arbeitsspeicher: Start ist die bisherige Reihenfolge (Name aufsteigend, wie useTeam liefert)
+  const [sort, setSort] = useState<TeamSort>({ by: 'name', dir: 'asc' })
   const tableRef = useRef<HTMLTableElement>(null)
   const cardsRef = useRef<HTMLUListElement>(null)
   const filterRef = useRef<HTMLDivElement>(null)
@@ -222,9 +225,12 @@ export function TeamScreen() {
   else if (members.length === 0) body = <Pane><EmptyState icon="users" title={<span className="font-semibold text-ink">{t.emptyTitle}</span>} hint={t.emptyHint} action={<AddMember />} /></Pane>
   else {
     const q = query.trim().toLowerCase()
-    const shown = rows.filter((r) => (filter === 'all' || filterOf(r.s) === filter) && (!q || `${r.m.name || ''} ${r.m.position || ''}`.toLowerCase().includes(q)))
+    // Nach Filter und Suche sortiert, vor den Zellen: Tabelle und Karten stehen in derselben Reihenfolge
+    const shown = sortTeamRows(rows.filter((r) => (filter === 'all' || filterOf(r.s) === filter) && (!q || `${r.m.name || ''} ${r.m.position || ''}`.toLowerCase().includes(q))), sort)
     const count = (k: TeamFilter) => (k === 'all' ? rows.length : rows.filter((r) => filterOf(r.s) === k).length)
     const cells = shown.map((r) => ({ id: r.m.id, ...rowCells({ ...r, year, t, shareLabel: all.teamActions.sharedChip, docs: appraisals.filter((a) => a.employeeId === r.m.id) }) }))
+    // Erster Klick auf eine andere Spalte sortiert aufsteigend (beim nächsten Schritt: frühester offener zuerst), danach Wechsel
+    const toggleSort = (by: TeamSort['by']) => setSort({ by, dir: sort.by === by && sort.dir === 'asc' ? 'desc' : 'asc' })
     // Leere Auswahl zurücksetzen. Der Knopf verschwindet danach (U05): Fokus ins Suchfeld, ohne Suchfeld (kleines Team) auf „Alle“
     const resetFilter = () => {
       setFilter('all'); setQuery('')
@@ -257,12 +263,12 @@ export function TeamScreen() {
               <caption className="sr-only">{t.caption(year)}</caption>
               <thead>
                 <tr className="border-b border-line text-left text-xs text-ink-60">
-                  <th scope="col" className="w-[22%] px-4 py-2.5 font-medium">{t.cols.name}</th>
+                  <SortHeader label={t.cols.name} ariaLabel={t.sortBy(t.cols.name)} active={sort.by === 'name'} dir={sort.dir} onSort={() => toggleSort('name')} className="w-[22%] px-4 py-2.5 font-medium" />
                   <th scope="col" className="px-3 py-2.5 font-medium">{t.cols.self}</th>
                   <th scope="col" className="px-3 py-2.5 font-medium">{t.cols.review}</th>
                   <th scope="col" className="px-3 py-2.5 font-medium">{t.cols.meeting}</th>
                   <th scope="col" className="px-3 py-2.5 font-medium">{t.cols.goals(nextYear)}</th>
-                  <th scope="col" className="px-4 py-2.5 font-medium">{t.cols.next}</th>
+                  <SortHeader label={t.cols.next} ariaLabel={t.sortBy(t.cols.next)} active={sort.by === 'next'} dir={sort.dir} onSort={() => toggleSort('next')} className="px-4 py-2.5 font-medium" />
                   <th scope="col" className="w-10 px-2 py-2.5"><span className="sr-only">{t.cols.actions}</span></th>
                 </tr>
               </thead>

@@ -167,6 +167,56 @@ test('Fristen: Datum zum nächsten Schritt, überfällig mit Warnsymbol, kurz da
   expect(guard.errors).toEqual([]);
 });
 
+// U09 (04.12.2026): Die Tabelle lässt sich nach Mitarbeiter und nach dem nächsten Schritt ordnen (nur Anzeige, nur im
+// Arbeitsspeicher). Start ist die bisherige Reihenfolge (Name aufsteigend); den Zustand trägt aria-sort, die Spaltenköpfe
+// behalten ihren Text. Die Karten am Handy folgen derselben Reihenfolge.
+test('Sortieren: nach Mitarbeiter und nach dem nächsten Schritt, Zustand in aria-sort, Karten in derselben Reihenfolge; nichts wird geschrieben', async ({ page, guard }) => {
+  const before = await snapshot();
+  await openTeam(page, USERS.managerA);
+  const table = page.getByTestId('team-table');
+  const head = table.locator('thead th');
+  const order = () => table.locator('tbody tr').evaluateAll((trs) => trs.map((tr) => tr.getAttribute('data-member')));
+  const byName = table.getByRole('button', { name: 'Nach Mitarbeiter sortieren', exact: true });
+  const byNext = table.getByRole('button', { name: 'Nach Nächster Schritt sortieren', exact: true });
+  await expect(table.locator('tbody tr')).toHaveCount(4);
+  // nur „Mitarbeiter“ und „Nächster Schritt“ lassen sich sortieren; „Mitarbeiter“ ist es von Anfang an (aufsteigend)
+  await expect(table.locator('thead button')).toHaveCount(2);
+  await expect(head.nth(0)).toHaveAttribute('aria-sort', 'ascending');
+  await expect(head.nth(5)).toHaveAttribute('aria-sort', 'none');
+  await expect(head.nth(1)).not.toHaveAttribute('aria-sort', /./);
+  await expect(byName).toHaveAttribute('title', 'Nach Mitarbeiter sortieren');
+  expect(await order()).toEqual(['tm-clara', 'tm-david', 'tm-emil', 'tm-frieda']);
+
+  // Nächster Schritt: frühester offener Schritt zuerst (Selbstreflexion, Beurteilung abschließen, Gespräch, Ziele)
+  await byNext.click();
+  await expect(head.nth(5)).toHaveAttribute('aria-sort', 'ascending');
+  await expect(head.nth(0)).toHaveAttribute('aria-sort', 'none');
+  await expect.poll(order).toEqual(['tm-emil', 'tm-david', 'tm-frieda', 'tm-clara']);
+  await expect(head).toHaveText(['Mitarbeiter', 'Selbstreflexion', 'Beurteilung', 'Gespräch', `Ziele für ${NEXT_YEAR} (Folgejahr)`, 'Nächster Schritt', 'Aktionen']);
+  expect(await axe(page)).toEqual([]);
+  await byNext.click();
+  await expect(head.nth(5)).toHaveAttribute('aria-sort', 'descending');
+  await expect.poll(order).toEqual(['tm-clara', 'tm-frieda', 'tm-david', 'tm-emil']);
+
+  // Zurück zu „Mitarbeiter“: erst aufsteigend, dann absteigend (auch per Tastatur)
+  await byName.click();
+  await expect(head.nth(0)).toHaveAttribute('aria-sort', 'ascending');
+  await expect(head.nth(5)).toHaveAttribute('aria-sort', 'none');
+  await expect.poll(order).toEqual(['tm-clara', 'tm-david', 'tm-emil', 'tm-frieda']);
+  await byName.focus();
+  await page.keyboard.press('Enter');
+  await expect(head.nth(0)).toHaveAttribute('aria-sort', 'descending');
+  await expect.poll(order).toEqual(['tm-frieda', 'tm-emil', 'tm-david', 'tm-clara']);
+
+  // Handy: keine Sortiersteuerung, die Karten stehen in derselben Reihenfolge wie die Tabelle
+  await page.setViewportSize({ width: 390, height: 844 });
+  const cards = page.getByTestId('team-cards').getByRole('listitem');
+  await expect(cards).toHaveCount(4);
+  expect(await cards.evaluateAll((lis) => lis.map((li) => li.getAttribute('data-member')))).toEqual(['tm-frieda', 'tm-emil', 'tm-david', 'tm-clara']);
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});
+
 // U14 (04.12.2026): Zurück in der Team-Liste steht die zuletzt geöffnete Person wieder im Blick (gerollt, Fokus auf dem
 // Namen, kurz hinterlegt). Gemerkt wird nur im Arbeitsspeicher und nur bei einem Klick in der Liste; sonst bleibt die Seite oben.
 test.describe('Rückkehr in die Liste', () => {

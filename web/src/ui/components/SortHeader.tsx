@@ -1,0 +1,46 @@
+'use client'
+import { Icon } from './Icon'
+
+// Spaltenkopf zum Sortieren (U09), gemeinsam für alle sortierbaren Tabellen. Nur Darstellung: Zustand und Reihenfolge
+// hält der Aufrufer. Den Zustand meldet aria-sort am th; im th steht nur der sichtbare Text (keine Zusatztexte, Tests
+// prüfen die Spaltenköpfe wörtlich). Der zugängliche Name kommt vom Aufrufer und enthält den sichtbaren Text
+// („Nach Mitarbeiter sortieren“, WCAG 2.5.3).
+// Symbol: aktive Spalte Pfeil nach oben oder unten in NW-Blau, immer sichtbar. Inaktive Spalte Doppelpfeil in ink-40
+// (nur als Grafik, 3,2:1); mit Maus erst bei Hover oder Tastaturfokus, auf Touch immer. Der Platz ist fest reserviert,
+// damit beim Ein- und Ausblenden nichts springt. Eigene Gruppe group/sort, weil Zeilen-Links schon „group“ nutzen.
+
+export type SortDir = 'asc' | 'desc'
+
+export function SortHeader({
+  label,
+  short = label,
+  ariaLabel,
+  active,
+  dir,
+  onSort,
+  className,
+}: {
+  /** Name der Spalte */
+  label: string
+  /** sichtbarer Kurztext, Standard: label */
+  short?: string
+  /** zugänglicher Name des Knopfs, z. B. „Nach Mitarbeiter sortieren“ */
+  ariaLabel: string
+  active: boolean
+  dir: SortDir
+  onSort: () => void
+  /** Klassen des th (Abstand, Ausrichtung, Breite) */
+  className?: string
+}) {
+  return (
+    <th scope="col" aria-sort={active ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'} className={className}>
+      <button type="button" title={ariaLabel} aria-label={ariaLabel} onClick={onSort}
+        className="group/sort inline-flex max-w-full items-center gap-0.5 rounded text-xs font-medium text-ink-60 hover:text-nw-blue focus-visible:outline-2 focus-visible:outline-nw-blue">
+        <span className="truncate">{short}</span>
+        {active
+          ? <Icon name={dir === 'asc' ? 'chevron-up' : 'chevron-down'} size={14} className="text-nw-blue" />
+          : <Icon name="chevrons-up-down" size={14} className="text-ink-40 pointer-fine:opacity-0 pointer-fine:group-hover/sort:opacity-100 pointer-fine:group-focus-visible/sort:opacity-100 motion-safe:transition-opacity motion-safe:duration-150" />}
+      </button>
+    </th>
+  )
+}

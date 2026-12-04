@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { memberStatus, type AppraisalDoc } from './placement.ts'
-import { cellState, inviteCandidates, nextStep, openSteps, storedGps, teamStats } from './teamView.ts'
+import { cellState, inviteCandidates, nextStep, openSteps, sortTeamRows, storedGps, teamStats } from './teamView.ts'
 
 const d = (id: string, type: string, status: string, period: string, extra: Record<string, unknown> = {}): AppraisalDoc =>
   ({ id, employeeId: 'm', type, status, period, createdAt: '2026-11-10T09:00:00.000Z', ...extra })
@@ -57,4 +57,34 @@ test('Sammel-Einladung: nur wer noch nichts begonnen hat, einen Link hat und zum
     row({ id: 'f', name: 'Fee', accessCode: 'C5', shared: true }, []),
   ])
   assert.deepEqual(list.map((m) => m.name), ['Anton', 'Zoe'])
+})
+
+test('Sortierung der Team-Tabelle (U09): Standard wie bisher, nächster Schritt in der Reihenfolge des Jahres, erledigt am Ende', () => {
+  const row = (m: { id: string; name?: string; meetingsByYear?: Record<string, { reviewDone: boolean }> }, docs: AppraisalDoc[]) => ({ m, s: memberStatus(m, '2026', docs.map((x) => ({ ...x, employeeId: m.id }))) })
+  const self = d('s', 'self_assessment', 'completed', '2026')
+  const met = { '2026': { reviewDone: true } }
+  // Eingang wie aus useTeam: nach Name (localeCompare 'de', ohne Namen zuerst, Umlaut beim Grundbuchstaben)
+  const rows = [
+    row({ id: 'x' }, []), // ohne Namen, Selbstreflexion fehlt
+    row({ id: 'ae', name: 'Änne' }, []), // Selbstreflexion fehlt
+    row({ id: 'a', name: 'Anton' }, [self, d('r', 'review', 'draft', '2026')]), // Beurteilung abschließen
+    row({ id: 'b', name: 'Bea', meetingsByYear: met }, [self, d('r', 'review', 'completed', '2026'), d('g', 'goals_pdf', 'pdf_uploaded', '2027', { isPdfUpload: true })]), // erledigt
+    row({ id: 'c', name: 'Cem' }, [self]), // Beurteilung beginnen
+    row({ id: 'z', name: 'Zoe' }, []), // Selbstreflexion fehlt
+  ]
+  const ids = (list: typeof rows) => list.map((r) => r.m.id)
+  const before = ids(rows)
+  assert.deepEqual(ids([...rows].sort((p, q) => String(p.m.name || '').localeCompare(String(q.m.name || ''), 'de'))), before) // so sortiert useTeam
+  // Standard Name aufsteigend: genau die Eingangsreihenfolge, als Kopie; die Eingabe bleibt unverändert
+  const byName = sortTeamRows(rows, { by: 'name', dir: 'asc' })
+  assert.deepEqual(ids(byName), before)
+  assert.notEqual(byName, rows)
+  assert.deepEqual(ids(sortTeamRows(rows, { by: 'name', dir: 'desc' })), [...before].reverse())
+  // Nächster Schritt aufsteigend: frühester offener Schritt zuerst, bei Gleichstand nach Name, erledigt am Ende
+  assert.deepEqual(rows.map((r) => nextStep(r.s)), ['self', 'self', 'reviewFinish', 'done', 'reviewStart', 'self'])
+  assert.deepEqual(ids(sortTeamRows(rows, { by: 'next', dir: 'asc' })), ['x', 'ae', 'z', 'c', 'a', 'b'])
+  // absteigend: umgekehrte Reihenfolge der Schritte, bei Gleichstand weiter nach Name aufsteigend
+  assert.deepEqual(ids(sortTeamRows(rows, { by: 'next', dir: 'desc' })), ['b', 'a', 'c', 'x', 'ae', 'z'])
+  assert.deepEqual(ids(rows), before)
+  assert.deepEqual(sortTeamRows([], { by: 'next', dir: 'asc' }), [])
 })

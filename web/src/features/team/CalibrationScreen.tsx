@@ -10,6 +10,7 @@ import { locale, useTexts } from '@/i18n'
 import { Tag } from '@/ui/components/Badge'
 import { Icon } from '@/ui/components/Icon'
 import { EmptyState, PageHeader, Pane, PaneHeader, Skeleton, StatCard } from '@/ui/components/Layout'
+import { SortHeader } from '@/ui/components/SortHeader'
 import { YearBar } from '@/features/common/YearBar'
 
 // Kalibrierung des eigenen Teams: Kennzahlen, Verteilung, Stufen je Kompetenz und Hinweise (nur lesen).
@@ -29,7 +30,8 @@ export function CalibrationScreen() {
   const shown = sortRows(cal.rows, sort)
   const peers = peerMatches(cal.rows)
   const nameOfComp = (id: string) => { const i = (CORE_IDS as readonly string[]).indexOf(id), j = (LEAD_IDS as readonly string[]).indexOf(id); return i >= 0 ? t.gps.coreNames[i] : j >= 0 ? t.gps.leadNames[j] : id }
-  const sortBtn = (by: string, label: string, short: string) => <button type="button" title={c.sortBy(label)} aria-label={c.sortBy(label)} onClick={() => setSort({ by, dir: sort.by === by && sort.dir === 'desc' ? 'asc' : 'desc' })} className="inline-flex max-w-full items-center gap-0.5 rounded text-xs font-medium text-ink-60 hover:text-nw-blue focus-visible:outline-2 focus-visible:outline-nw-blue"><span className="truncate">{short}</span><span aria-hidden className="w-2">{sort.by === by ? (sort.dir === 'asc' ? '↑' : '↓') : ''}</span></button>
+  // Spaltenköpfe (U09, gemeinsamer Baustein SortHeader): erster Klick absteigend, danach Wechsel; aria-label und title wie bisher
+  const toggle = (by: string) => setSort({ by, dir: sort.by === by && sort.dir === 'desc' ? 'asc' : 'desc' })
   const f = (n: number, digits = 1) => n.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })
   const withLead = cal.rows.some((r) => r.leader)
   const cols = [...CORE_IDS.map((id, i) => ({ id, name: t.gps.coreNames[i] })), ...(withLead ? LEAD_IDS.map((id, i) => ({ id, name: t.gps.leadNames[i] })) : [])]
@@ -91,9 +93,9 @@ export function CalibrationScreen() {
                 <table className="w-full text-sm" data-testid="cal-heat">
                   <thead>
                     <tr className="border-b border-line text-left text-xs text-ink-60">
-                      <th scope="col" aria-sort={sort.by === 'name' ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'} className="px-4 py-2.5 font-medium">{sortBtn('name', c.name, c.name)}</th>
-                      <th scope="col" aria-sort={sort.by === 'gps' ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'} className="px-2 py-2.5 text-right font-medium">{sortBtn('gps', 'GPS', 'GPS')}</th>
-                      {cols.map((col) => <th key={col.id} scope="col" aria-sort={sort.by === col.id ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'} className="max-w-[7rem] px-2 py-2.5 text-center font-medium">{sortBtn(col.id, col.name, col.name.split(/[ &]/)[0])}</th>)}
+                      <SortHeader label={c.name} ariaLabel={c.sortBy(c.name)} active={sort.by === 'name'} dir={sort.dir} onSort={() => toggle('name')} className="px-4 py-2.5 font-medium" />
+                      <SortHeader label="GPS" ariaLabel={c.sortBy('GPS')} active={sort.by === 'gps'} dir={sort.dir} onSort={() => toggle('gps')} className="px-2 py-2.5 text-right font-medium" />
+                      {cols.map((col) => <SortHeader key={col.id} label={col.name} short={col.name.split(/[ &]/)[0]} ariaLabel={c.sortBy(col.name)} active={sort.by === col.id} dir={sort.dir} onSort={() => toggle(col.id)} className="max-w-[7rem] px-2 py-2.5 text-center font-medium" />)}
                     </tr>
                   </thead>
                   <tbody>

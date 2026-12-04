@@ -594,3 +594,22 @@ unverändert.
 - Code: `dueInfo` in `web/src/domain/hrView.ts` (mit Test), `web/src/features/common/DueNote.tsx`, Einbau in
   `StartScreen.tsx` und `TeamScreen.tsx`, Texte unter `due` in de, it und en. Tests: `tests/web/fundament.spec.mjs`
   und `tests/web/team.spec.mjs` (Fristen, mit fest gestellter Uhr im Browser).
+
+## Gemeinsamer Sortierkopf, Team nach nächstem Schritt (04.12.2026, UX-Punkt U09, nur Anzeige)
+
+Neuer Baustein `web/src/ui/components/SortHeader.tsx` (nur Darstellung, ohne eigenen Zustand und ohne Sortierlogik):
+th mit `aria-sort` und einem Knopf, dessen Name den sichtbaren Text enthält („Nach Mitarbeiter sortieren“). Aktive
+Spalte mit Pfeil nach oben oder unten in NW-Blau, inaktive Spalte mit Doppelpfeil (mit Maus bei Hover oder
+Tastaturfokus, auf Touch immer); der Platz des Symbols ist reserviert, nichts springt.
+
+- Kalibrierung: nutzt den Baustein statt der Textpfeile. Zustand (GPS absteigend), Umschaltung (erster Klick
+  absteigend, danach Wechsel), `sortRows` in `domain/calibration.ts`, aria-label und title bleiben unverändert.
+- Mein Team: Tabelle sortierbar nach „Mitarbeiter“ und „Nächster Schritt“, sonst keine Spalte. Start ist die
+  bisherige Reihenfolge (Name aufsteigend wie `useTeam`); nach dem nächsten Schritt in der Reihenfolge des Jahres
+  (`STEP_ORDER`, erledigt am Ende), bei Gleichstand nach Name. Sortiert wird eine Kopie nach Filter und Suche, die
+  Karten am Handy folgen derselben Reihenfolge (dort ohne Sortiersteuerung). Der Zustand lebt nur im Arbeitsspeicher,
+  kein Browser-Speicher-Schlüssel. Code: `sortTeamRows` in `web/src/domain/teamView.ts` (mit Test), Text `team.sortBy`
+  in de, it und en.
+- Einheitlichkeit nur teilweise: Die Gehaltsrunde behält ihre eigenen Spaltenköpfe (bewusst ausgenommen, siehe
+  `UX-OPTIMIERUNG.md`). Ob sich ein gemeinsamer Sortier-Hook lohnt, wird mit den HR-Listen (U15) geprüft.
+- Keine neuen Felder, Sammlungen, Schreibwege, Routen oder Speicher-Schlüssel.

@@ -3,7 +3,8 @@ import type { ReactNode } from 'react'
 import { Icon } from './Icon'
 
 // Formular-Bausteine (Design-Review 18.08.): Label 12/600 ink-60, Hinweis
-// 12 ink-40, Schalter statt nackter Checkbox für Ja/Nein-Kennzeichen.
+// 12 ink-60 (WCAG AA statt ink-40 aus n.Org), Schalter statt nackter Checkbox
+// für Ja/Nein-Kennzeichen.
 // Eingabefelder selbst nutzen weiter die Klassen .dlg-input / .dlg-label
 // (Bausteinmaße in index.css), damit bestehende Dialoge ohne Umbau passen.
 
@@ -53,6 +54,10 @@ export function Hint({
 }
 
 // Ja/Nein-Schalter mit sichtbarem Zustand; semantisch eine Checkbox.
+// Schiene im Aus-Zustand ink-40 statt des festen Grautons aus n.Org (U22,
+// WCAG 1.4.11): 3,2:1 gegen Weiß, der weiße Knopf hebt sich ebenso ab, Aus
+// gegen Ein (nw-blue) 3,5:1. Das gilt nur auf Weiß (auf panel und nw-blue-06
+// knapp 2,9:1), deshalb Schalter nur auf weiße Flächen setzen.
 export function Toggle({
   checked,
   onChange,
@@ -89,7 +94,7 @@ export function Toggle({
         />
         <span
           aria-hidden
-          className="block h-[18px] w-[30px] rounded-full bg-[#D2CCC3] transition-colors peer-checked:bg-nw-blue peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-nw-blue"
+          className="block h-[18px] w-[30px] rounded-full bg-ink-40 transition-colors peer-checked:bg-nw-blue peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-nw-blue"
         />
         <span
           aria-hidden

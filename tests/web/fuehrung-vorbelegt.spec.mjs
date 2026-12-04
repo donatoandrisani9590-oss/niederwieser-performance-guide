@@ -9,6 +9,43 @@ const row = (page, id) => page.getByTestId('team-table').locator(`tr[data-member
 const leader = (page) => page.getByRole('checkbox', { name: 'Mit Führungsverantwortung' });
 const flip = (page) => page.getByText('Mit Führungsverantwortung', { exact: true }).click();
 
+// Schalter (U22, WCAG 1.4.11 Nicht-Text-Kontrast): Farben der Schiene, des Knopfs und der Fläche hinter dem Schalter,
+// gemessen erst nach dem Farbübergang. Über eine Zeichenfläche umgerechnet, damit jede CSS-Farbschreibweise als sRGB ankommt.
+const lum = (rgb) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]); };
+const kontrast = (a, b) => { const [hell, dunkel] = [lum(a), lum(b)].sort((x, y) => y - x); return (hell + 0.05) / (dunkel + 0.05); };
+const schalterFarben = (box) => box.evaluate(async (input) => {
+  await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {})));
+  const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const farbe = (css) => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = css; ctx.fillRect(0, 0, 1, 1); const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data; return { rgb: [r, g, b], a }; };
+  const schiene = input.nextElementSibling, knopf = schiene.nextElementSibling;
+  let flaeche = [255, 255, 255];
+  for (let n = input.closest('label'); n; n = n.parentElement) { const f = farbe(getComputedStyle(n).backgroundColor); if (f.a > 0) { flaeche = f.rgb; break; } }
+  return { schiene: farbe(getComputedStyle(schiene).backgroundColor).rgb, knopf: farbe(getComputedStyle(knopf).backgroundColor).rgb, flaeche };
+});
+
+test('Schalter: im Aus-Zustand heben sich Schiene und Knopf mit mindestens 3:1 ab, Aus und Ein bleiben unterscheidbar', async ({ page }) => {
+  await login(page, USERS.managerA);
+  await page.goto('/ich/selbstreflexion');
+  await expect(page.getByTestId('sec-comps')).toBeVisible({ timeout: 20000 });
+  await expect(leader(page)).toBeChecked({ timeout: 15000 });
+  const ein = await schalterFarben(leader(page));
+  await flip(page);
+  await expect(leader(page)).not.toBeChecked();
+  const aus = await schalterFarben(leader(page));
+  expect(kontrast(aus.schiene, aus.flaeche), 'Aus-Schiene gegen die Fläche').toBeGreaterThanOrEqual(3);
+  expect(kontrast(aus.knopf, aus.schiene), 'weißer Knopf gegen die Aus-Schiene').toBeGreaterThanOrEqual(3);
+  expect(kontrast(ein.schiene, ein.flaeche), 'Ein-Schiene gegen die Fläche').toBeGreaterThanOrEqual(3);
+  expect(kontrast(aus.schiene, ein.schiene), 'Aus gegen Ein').toBeGreaterThanOrEqual(3);
+  // jeder Schalter der Seite, so wie er gerade steht (hier auch „Für dieses Jahr wurden keine Ziele vereinbart“, aus)
+  const boxes = await page.locator('label input[type="checkbox"].peer').all();
+  expect(boxes.length).toBeGreaterThan(1);
+  for (const box of boxes) {
+    const s = await schalterFarben(box);
+    expect(kontrast(s.schiene, s.flaeche), 'Schiene gegen die Fläche').toBeGreaterThanOrEqual(3);
+    expect(kontrast(s.knopf, s.schiene), 'Knopf gegen die Schiene').toBeGreaterThanOrEqual(3);
+  }
+});
+
 test('Selbstreflexion: mit Team ist Führungsverantwortung schon an und lässt sich ausschalten; ohne Team bleibt sie aus', async ({ page, browser }) => {
   await login(page, USERS.managerA); // Anna hat ein Team
   await page.goto('/ich/selbstreflexion');

@@ -238,7 +238,7 @@ export const en: Texts = {
     goalsName: 'Goal agreement', reviewName: 'Review', goalsTitle: (y: string) => `Goal agreement ${y}`, reviewTitle: (y: string) => `Review ${y}`,
     status: { fresh: 'New', draft: 'Draft', completed: 'Completed' },
     achievement: 'Achievement in %',
-    saveDraft: 'Save draft', complete: 'Complete', close: 'Close', unsaved: 'Unsaved changes',
+    saveDraft: 'Save draft', saveShortcut: 'Ctrl S', complete: 'Complete', close: 'Close', unsaved: 'Unsaved changes',
     savedDraft: (what: string, who: string, time: string) => `${what} for ${who} saved as draft · ${time}`, completed: (what: string, who: string) => `${what} for ${who} completed`,
     notSaved: 'Not saved: an error occurred. Your entries are still in the form. Please try again.',
     denied: 'Not saved: you do not have permission for this document. Your entries are still in the form.',

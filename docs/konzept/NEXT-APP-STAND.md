@@ -634,3 +634,29 @@ auf die aktive Spalte dreht die Richtung um; eine andere Spalte beginnt bei Text
   hat jetzt eine Trefferfläche von mindestens 24 px (gilt auch für Mein Team und Kalibrierung, die Kopfzeile wird
   dadurch nicht höher). Text wie in U09 (`team.sortBy`), keine neuen Texte.
 - Keine neuen Felder, Sammlungen, Schreibwege, Routen oder Speicher-Schlüssel; die Wahl lebt nur im Arbeitsspeicher.
+
+## Strg/⌘+S speichert den Entwurf, Speicherstand wird angesagt (04.12.2026, UX-Punkt U04, nur Anzeige)
+
+In Beurteilung, Zielvereinbarung und Selbstreflexion (auch per Mitarbeiter-Link) löst Strg+S bzw. ⌘+S jetzt
+„Entwurf speichern“ aus. Es ist derselbe Handler wie am Knopf (`onDraft` aus `ReviewForm.tsx`, `GoalsForm.tsx`,
+`SelfForm.tsx`); Wieder-öffnen-Abfrage, HR-Grund, Konfliktdialog, Jahressperre und das Fenster „Als Entwurf
+gespeichert“ laufen unverändert. Keine neue Speicherlogik.
+
+- Gespeichert wird nur, wenn es den Knopf gibt, etwas ungespeichert ist, nicht schon gespeichert wird und kein
+  Fenster den Tastendruck hat (modale Fenster, KI-Fenster, Vergleichsleiste). Abgefangen wird das Kürzel immer,
+  damit der Browser nicht „Seite speichern“ anbietet. Im Lesemodus hängt kein Listener. Strg+Umschalt+S, Alt und
+  eine gehaltene Taste lösen nichts aus.
+- Am Knopf: `aria-keyshortcuts="Control+S Meta+S"` und Hinweis „Entwurf speichern (Strg S)“; ab Tablet-Breite steht
+  daneben ein kleines „Strg S“ (für Screenreader ausgeblendet). Am Handy kein Hinweis im Menü „Weitere Aktionen“.
+- Der Stand neben den Knöpfen („Nicht gespeicherte Änderungen“, in der Selbstreflexion „Automatisch gespeichert um
+  …“) steht in einer ständig vorhandenen Live-Region (`role="status"`). „Gespeichert“ sagt weiter die Meldung unten
+  an, deshalb liegt `form-saved` außerhalb. Texte und Bedingungen von `form-dirty`, `self-state` und `form-saved`
+  bleiben gleich.
+- Code: reine Entscheidung in `web/src/domain/saveShortcut.ts` (mit Test), Einbau in `FormBar`
+  (`web/src/features/forms/parts.tsx`), neuer Text `form.saveShortcut` in de, it und en. Test:
+  `tests/web/bogen-fuehrung.spec.mjs`.
+- Bestehendes Verhalten, nicht geändert (Hinweis an den Auftraggeber): Wer oft Strg+S drückt, sieht in Beurteilung
+  und Selbstreflexion jedes Mal das Fenster „Als Entwurf gespeichert“; in der Selbstreflexion legt jedes ausdrückliche
+  Speichern eines geänderten Inhalts eine Fassung an (höchstens 15), ältere fallen dadurch früher heraus. Ob das
+  Fenster nur einmal je Öffnen erscheinen soll, entscheidet der Auftraggeber.
+- Keine neuen Felder, Sammlungen, Schreibwege, Routen oder Speicher-Schlüssel.

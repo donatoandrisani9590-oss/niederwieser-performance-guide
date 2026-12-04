@@ -238,7 +238,7 @@ export const it: Texts = {
     goalsName: 'Accordo sugli obiettivi', reviewName: 'Valutazione', goalsTitle: (y: string) => `Accordo sugli obiettivi ${y}`, reviewTitle: (y: string) => `Valutazione ${y}`,
     status: { fresh: 'Nuovo', draft: 'Bozza', completed: 'Concluso' },
     achievement: 'Raggiungimento in %',
-    saveDraft: 'Salva bozza', complete: 'Concludi', close: 'Chiudi', unsaved: 'Modifiche non salvate',
+    saveDraft: 'Salva bozza', saveShortcut: 'Ctrl S', complete: 'Concludi', close: 'Chiudi', unsaved: 'Modifiche non salvate',
     savedDraft: (what: string, who: string, time: string) => `${what} per ${who} salvato come bozza · ${time}`, completed: (what: string, who: string) => `${what} per ${who} concluso`,
     notSaved: 'Non salvato: si è verificato un errore. I tuoi dati sono ancora nella scheda. Riprova.',
     denied: 'Non salvato: non hai l’autorizzazione per questo documento. I tuoi dati sono ancora nella scheda.',

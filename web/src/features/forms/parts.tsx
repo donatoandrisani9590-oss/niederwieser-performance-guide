@@ -9,6 +9,7 @@ import { achievementToLevel } from '@/domain/gps'
 import type { CompletionCheck, Goal } from '@/domain/documents'
 import { useTexts } from '@/i18n'
 import { wlbQuestion } from '@/domain/wlb'
+import { draftOnKey, saveKeyAction } from '@/domain/saveShortcut'
 import type { Texts } from '@/i18n/de'
 import { Chip } from '@/ui/components/Badge'
 import { Button } from '@/ui/components/Button'
@@ -393,6 +394,27 @@ export function FormBar({ dirty, saving, onDraft, onComplete, onClose, completeL
   const flow = useFlow()
   const done = completeLabel || t.complete
   const state = stateText ?? (dirty ? t.unsaved : '')
+  // Strg/⌘+S (U04): derselbe Handler wie der Knopf „Entwurf speichern“, nur wenn etwas ungespeichert ist. Das Kürzel
+  // wird immer abgefangen, damit der Browser nicht „Seite speichern“ anbietet. Im Lesemodus hängt kein Listener.
+  // Der Listener liest den aktuellen Stand über live und wird nicht bei jedem Tastendruck neu angemeldet.
+  const live = useRef({ dirty, saving, onDraft })
+  useEffect(() => { live.current = { dirty, saving, onDraft } })
+  const editable = !readOnly
+  useEffect(() => {
+    if (!editable) return
+    const onKey = (e: KeyboardEvent) => {
+      const act = saveKeyAction(e)
+      if (act === 'pass') return
+      e.preventDefault()
+      if (act !== 'save') return
+      const cur = live.current
+      // Ein Strg+S in einem Fenster (KI, Vergleichsleiste, Hinweis) speichert nicht den Bogen dahinter
+      const inDialog = Boolean(document.querySelector('[aria-modal="true"]')) || (e.target instanceof Element && Boolean(e.target.closest('[role="dialog"]')))
+      if (draftOnKey({ canDraft: Boolean(cur.onDraft), dirty: cur.dirty, saving: cur.saving, inDialog })) cur.onDraft?.()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [editable])
   const bar = 'sticky bottom-0 z-10 -mx-4 mt-6 border-t border-line bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur md:-mx-8 md:px-8'
   if (readOnly) {
     const stepping = phone && flow.stepping
@@ -416,8 +438,8 @@ export function FormBar({ dirty, saving, onDraft, onComplete, onClose, completeL
     ]
     return (
       <div className={bar} data-testid="form-bar">
-        {state ? <p className="mb-2 text-center text-xs text-ink-60" data-testid={stateId}>{state}</p>
-          : savedText && !dirty ? <p className="mb-2 flex items-center justify-center gap-1 text-xs text-ok" data-testid="form-saved"><Icon name="check" size={12} />{savedText}</p> : null}
+        <div role="status" className={state ? 'mb-2 text-center text-xs text-ink-60' : 'sr-only'}>{state ? <p data-testid={stateId}>{state}</p> : null}</div>
+        {!state && savedText && !dirty ? <p className="mb-2 flex items-center justify-center gap-1 text-xs text-ok" data-testid="form-saved"><Icon name="check" size={12} />{savedText}</p> : null}
         <div className="flex items-center gap-2">
           <Button size="lg" icon="chevron-left" iconOnly aria-label={t.flow.back} disabled={flow.current <= 1 || saving} onClick={() => flow.go(flow.current - 1)} />
           {flow.last
@@ -428,13 +450,18 @@ export function FormBar({ dirty, saving, onDraft, onComplete, onClose, completeL
       </div>
     )
   }
+  // Stand neben den Knöpfen als Live-Region: Die Hülle steht immer da (eine erst eingeblendete Region sagt der
+  // Screenreader nicht zuverlässig an); leer nimmt sie keinen Platz ein. „Gespeichert“ sagt schon die Meldung unten an,
+  // deshalb bleibt form-saved außerhalb (sonst doppelt).
+  const shown = Boolean(state) || stateText !== undefined
   return (
     <div className={bar} data-testid="form-bar">
       <div className="flex w-full flex-wrap items-center justify-end gap-2">
-        {(state || stateText !== undefined) ? <span className="mr-auto text-sm text-ink-60 max-sm:w-full" data-testid={stateId}>{state}</span>
-          : savedText && !dirty ? <span className="mr-auto inline-flex items-center gap-1.5 text-sm text-ok max-sm:w-full" data-testid="form-saved"><Icon name="check" size={14} />{savedText}</span> : null}
+        <span role="status" className={state ? 'mr-auto text-sm text-ink-60 max-sm:w-full' : 'sr-only'}>{shown ? <span data-testid={stateId}>{state}</span> : null}</span>
+        {!shown && savedText && !dirty ? <span className="mr-auto inline-flex items-center gap-1.5 text-sm text-ok max-sm:w-full" data-testid="form-saved"><Icon name="check" size={14} />{savedText}</span> : null}
         {onClose && <Button variant="ghost" onClick={onClose} disabled={saving}>{t.close}</Button>}
-        {onDraft && <Button className="max-sm:flex-1" onClick={onDraft} loading={saving} disabled={saving}>{t.saveDraft}</Button>}
+        {onDraft && <kbd aria-hidden="true" className="hidden rounded-sm border border-line px-1 font-sans text-2xs text-ink-60 md:inline">{t.saveShortcut}</kbd>}
+        {onDraft && <Button className="max-sm:flex-1" onClick={onDraft} loading={saving} disabled={saving} title={`${t.saveDraft} (${t.saveShortcut})`} aria-keyshortcuts="Control+S Meta+S">{t.saveDraft}</Button>}
         <Button className="max-sm:flex-1" variant="primary" onClick={onComplete} disabled={saving}>{done}</Button>
       </div>
     </div>

@@ -238,7 +238,7 @@ export const de = {
     goalsName: 'Zielvereinbarung', reviewName: 'Beurteilung', goalsTitle: (y: string) => `Zielvereinbarung ${y}`, reviewTitle: (y: string) => `Beurteilung ${y}`,
     status: { fresh: 'Neu', draft: 'Entwurf', completed: 'Abgeschlossen' },
     achievement: 'Erreichung in %',
-    saveDraft: 'Entwurf speichern', complete: 'Abschließen', close: 'Schließen', unsaved: 'Nicht gespeicherte Änderungen',
+    saveDraft: 'Entwurf speichern', saveShortcut: 'Strg S', complete: 'Abschließen', close: 'Schließen', unsaved: 'Nicht gespeicherte Änderungen',
     savedDraft: (what: string, who: string, time: string) => `${what} für ${who} als Entwurf gespeichert · ${time}`, completed: (what: string, who: string) => `${what} für ${who} abgeschlossen`,
     notSaved: 'Nicht gespeichert: Es ist ein Fehler aufgetreten. Deine Eingaben stehen noch im Bogen. Bitte versuch es erneut.',
     denied: 'Nicht gespeichert: Dir fehlt die Berechtigung für diese Unterlage. Deine Eingaben stehen noch im Bogen.',

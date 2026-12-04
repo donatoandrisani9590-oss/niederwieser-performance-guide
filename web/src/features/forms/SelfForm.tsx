@@ -10,6 +10,7 @@ import type { User } from 'firebase/auth'
 import { useAuth } from '@/features/auth/auth'
 import { formTexts } from '@/content/formTexts'
 import { loadSelfContext, saveSelf, type SelfContext } from '@/data/selfDoc'
+import { leadsTeam } from '@/data/leads'
 import { useClosedYears } from '@/data/notes'
 import type { DevMeasure } from '@/domain/documents'
 import { isCompanyEmail } from '@/domain/roles'
@@ -31,7 +32,7 @@ import { useUiStore } from '@/state/uiStore'
 import { KiProvider } from '@/features/ki/Ki'
 import { DocReader } from '@/features/reader/DocReader'
 import type { AppraisalDoc } from '@/domain/placement'
-import { PdfButton, Confirm, Field, FormBar, FormNotice, GoalsEditor, LevelPicker, ResultHint, FlowOutline, Section, StatusChip, useDirtyGuard, useFlow, usePhone, StepFlow } from './parts'
+import { PdfButton, Confirm, Field, FormBar, FormNotice, GoalsEditor, WlbScale, ResultHint, FlowOutline, Section, StatusChip, useDirtyGuard, useFlow, usePhone, StepFlow } from './parts'
 
 // Selbstreflexion in „Mein Bereich“. Speichert in derselben Form wie die bisherige App (src/domain/selfDoc.ts).
 // Entwürfe werden zusätzlich automatisch gespeichert; abgeschickt wird nur ausdrücklich.
@@ -82,6 +83,24 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
   const submitted = submittedAt !== null
   const scores = selfScores(s)
   const change = (patch: Partial<SelfState>) => { setS((old) => ({ ...old, ...patch })); setDirty(true) }
+  // Wer ein Team hat, bekommt „Mit Führungsverantwortung“ im neuen Bogen schon eingeschaltet (bleibt abschaltbar).
+  // Ein gespeicherter Bogen wird nie still geändert: Dort steht nur ein Hinweis mit Knopf.
+  const [leadsATeam, setLeadsATeam] = useState(false)
+  const [leaderAuto, setLeaderAuto] = useState(false)
+  const leaderTouched = useRef(false)
+  const [leaderChosen, setLeaderChosen] = useState(false)
+  const isNew = !ctx.existing
+  useEffect(() => {
+    if (guest) return
+    let alive = true
+    leadsTeam({ uid: user.uid, email: user.email }).then((yes) => {
+      if (!alive || !yes) return
+      setLeadsATeam(true)
+      if (isNew && !leaderTouched.current) { setS((old) => ({ ...old, isLeader: true })); setLeaderAuto(true) }
+    })
+    return () => { alive = false }
+  }, [guest, isNew, user.uid, user.email])
+  const setLeader = (v: boolean) => { leaderTouched.current = true; setLeaderChosen(true); setLeaderAuto(false); change({ isLeader: v }) }
   const fd = (patch: Partial<SelfState['formData']>) => change({ formData: { ...s.formData, ...patch } })
   const rate = (key: 'core' | 'lead', i: number, patch: Partial<SelfRated>) => change({ [key]: s[key].map((c, k) => (k === i ? { ...c, ...patch } : c)) } as Partial<SelfState>)
   const measure = (i: number, patch: Partial<DevMeasure>) => change({ devPlan: s.devPlan.map((d, k) => (k === i ? { ...d, ...patch } : d)) })
@@ -277,7 +296,9 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
             <h3 className="mb-2 text-sm font-semibold text-nw-blue">{t.gps.core}</h3>
             {competencies('core', t.gps.coreNames)}
             <div className="mt-4 border-t border-line pt-4">
-              <Toggle checked={s.isLeader} onChange={(v) => change({ isLeader: v })} label={t.gps.leader} />
+              <Toggle checked={s.isLeader} onChange={setLeader} label={t.gps.leader} />
+              {leaderAuto && s.isLeader && <p className="mt-1 text-xs text-ink-60" data-testid="leader-auto">{t.gps.leaderAutoSelf}</p>}
+              {leadsATeam && !s.isLeader && !leaderChosen && !submitted && <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink" data-testid="leader-off"><Icon name="info" size={16} className="shrink-0 text-nw-blue" /><span>{t.gps.leaderOffSelf}</span><Button size="sm" onClick={() => setLeader(true)}>{t.gps.leaderOn}</Button></p>}
               {s.isLeader && <div className="mt-4"><h3 className="mb-2 text-sm font-semibold text-nw-blue">{t.gps.lead2}</h3>{competencies('lead', t.gps.leadNames)}</div>}
             </div>
           </Section>
@@ -341,8 +362,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
                 <div key={q}><Field label={labels[q]} rows={2} value={String(s.formData[q] ?? '')} onChange={(v) => fd({ [q]: v })} />{prev && <LastYear label={prevTag} text={prevFd[q]} testid="last-feedback" />}</div>
               ))}
               <div>
-                <div className="dlg-label">{labels.feedbackQ7}</div>
-                <LevelPicker label={labels.feedbackQ7} value={Number(s.formData.feedbackQ7) || 0} onChange={(n) => fd({ feedbackQ7: n })} />
+                <WlbScale label={labels.feedbackQ7} value={Number(s.formData.feedbackQ7) || 0} onChange={(n) => fd({ feedbackQ7: n })} />
               </div>
               <div><Field label={sf.fields.feedbackManager} rows={3} value={s.formData.feedbackManager} onChange={(v) => fd({ feedbackManager: v })} />{prev && <LastYear label={prevTag} text={prevFd.feedbackManager} testid="last-feedback" />}</div>
             </div>

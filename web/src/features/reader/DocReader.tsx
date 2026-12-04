@@ -4,6 +4,7 @@ import { formTexts } from '@/content/formTexts'
 import { achievementToLevel, CORE_IDS, LEAD_IDS } from '@/domain/gps'
 import type { AppraisalDoc } from '@/domain/placement'
 import { locale, useLang, useTexts } from '@/i18n'
+import { wlbAnswer, wlbQuestion } from '@/domain/wlb'
 import { Chip } from '@/ui/components/Badge'
 import { Button } from '@/ui/components/Button'
 import { PageHeader, Pane, PaneHeader } from '@/ui/components/Layout'
@@ -193,7 +194,7 @@ export function DocReader({ doc, kind, year, title, onBack, extra }: { doc: Appr
       {(['feedbackQ1', 'feedbackQ2', 'feedbackQ3', 'feedbackQ4', 'feedbackQ5', 'feedbackQ6'] as const).some((q) => str(fd[q])) || str(fd.feedbackManager) || Number(fd.feedbackQ7) > 0 ? (
         <Block title={f.review.sections.feedback}>
           {(['feedbackQ1', 'feedbackQ2', 'feedbackQ3', 'feedbackQ4', 'feedbackQ5', 'feedbackQ6'] as const).map((q) => <Text key={q} label={labels[q]} value={fd[q]} />)}
-          {Number(fd.feedbackQ7) > 0 && <Text label={labels.feedbackQ7} value={String(fd.feedbackQ7)} />}
+          {Number(fd.feedbackQ7) > 0 && <Text label={wlbQuestion(labels.feedbackQ7)} value={wlbAnswer(fd.feedbackQ7, t.gps.wlbLevels)} />}
           <Text label={t.selfForm.fields.feedbackManager} value={fd.feedbackManager} />
         </Block>
       ) : null}

@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation'
 import { achievementToLevel } from '@/domain/gps'
 import type { CompletionCheck, Goal } from '@/domain/documents'
 import { useTexts } from '@/i18n'
+import { wlbQuestion } from '@/domain/wlb'
 import type { Texts } from '@/i18n/de'
 import { Chip } from '@/ui/components/Badge'
 import { Button } from '@/ui/components/Button'
@@ -316,6 +317,26 @@ export function LevelPicker({ label, value, onChange }: { label: string; value: 
           {n}
         </button>
       ))}
+    </div>
+  )
+}
+
+/** Work-Life-Balance: fünf beschriebene Stufen statt „sehr schlecht bis sehr gut“ (Wunsch HR vom 04.12.2026). Der Wert bleibt 1 bis 5. */
+export function WlbScale({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+  const t = useTexts()
+  const q = wlbQuestion(label)
+  return (
+    <div data-testid="wlb">
+      <div className="dlg-label">{q}</div>
+      <p className="mb-2 text-xs text-ink-60">{t.gps.wlbLead}</p>
+      <LevelPicker label={q} value={value} onChange={onChange} />
+      <ol className="mt-2 grid gap-1 text-sm" data-testid="wlb-levels">
+        {t.gps.wlbLevels.map((text, i) => (
+          <li key={i} aria-current={value === i + 1 || undefined} className={`flex gap-2 rounded-md px-2 py-1 ${value === i + 1 ? 'bg-nw-blue-06 text-ink' : 'text-ink-60'}`}>
+            <span className={`w-4 shrink-0 font-semibold tnum ${value === i + 1 ? 'text-nw-blue' : ''}`}>{i + 1}</span><span>{text}</span>
+          </li>
+        ))}
+      </ol>
     </div>
   )
 }

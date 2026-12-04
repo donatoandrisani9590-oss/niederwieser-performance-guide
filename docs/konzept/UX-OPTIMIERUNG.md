@@ -155,3 +155,13 @@ bestanden. Kein Feld, keine Berechnung, keine Route, kein Schlüssel im Browser-
   der Person und über dieselbe Zuordnung wie „Mein Team“ (`web/src/domain/kiStatus.ts`). Namen werden wie bisher vor
   dem Senden ersetzt. Der Server-Teil der KI ist unverändert.
 
+### Nachträge vom 04.12.2026
+
+- **„Mit Führungsverantwortung“ vorbelegt**: Hat die Person ein Team (Mitarbeiter-Einträge, die ihrem Konto gehören,
+  gezählt wie unter „Mein Team“), ist der Schalter in einer neuen Selbstreflexion und in einer neuen Beurteilung schon
+  eingeschaltet. Er bleibt abschaltbar. Gespeicherte Bögen werden nie still geändert: Dort steht nur ein Hinweis mit
+  dem Knopf „Einschalten“. Nur gelesen wird zusätzlich (`web/src/data/leads.ts`); kein neues Feld, die Berechnung ist
+  unverändert. Per Mitarbeiter-Link (ohne Konto) bleibt alles wie bisher.
+- **Work-Life-Balance mit beschriebenen Stufen**: Statt „1 = sehr schlecht, 5 = sehr gut“ stehen fünf ausgeschriebene
+  Stufen unter der Frage (de/en/it), die gewählte ist markiert. Gespeichert bleibt die Zahl 1 bis 5 im Feld
+  `feedbackQ7`; Lese-Ansicht, Seitenleiste und PDF zeigen Zahl und Beschreibung. Die bisherige App ist unverändert.

@@ -20,6 +20,7 @@ import { useAuth } from '@/features/auth/auth'
 import { formTexts } from '@/content/formTexts'
 import { ChangedMeanwhile, saveDocument } from '@/data/documents'
 import { fetchMemberDocs } from '@/data/memberDocs'
+import { leadsTeam } from '@/data/leads'
 import {
   agreementGoalsAsRows, buildReviewDoc, completionCheck, displayNameOf, reviewScores, reviewStateFrom,
   type DevMeasure, type DocStatus, type FormContext, type Rated, type ReviewState,
@@ -33,7 +34,7 @@ import { Icon } from '@/ui/components/Icon'
 import { PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
 import { useUiStore } from '@/state/uiStore'
 import { DocReader } from '@/features/reader/DocReader'
-import { PdfButton, AuthorNote, Confirm, Field, FormBar, FormNotice, GoalsEditor, LevelPicker, ResultHint, FlowOutline, Section, StatusChip, gapTexts, useDirtyGuard, StepFlow, ReadOnlyContext } from './parts'
+import { PdfButton, AuthorNote, Confirm, Field, FormBar, FormNotice, GoalsEditor, WlbScale, ResultHint, FlowOutline, Section, StatusChip, gapTexts, useDirtyGuard, StepFlow, ReadOnlyContext } from './parts'
 import { useFormContext } from './useFormContext'
 import { KiOpen, KiProvider, useKiForm } from '@/features/ki/Ki'
 import { isSelfSubmitted } from '@/domain/selfDoc'
@@ -107,6 +108,24 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const [unlocked, setUnlocked] = useState(false)
   const readOnly = ctx.existing?.status === 'completed' && !unlocked && !dirty
   const change = (patch: Partial<ReviewState>) => { if (readOnly) return; setS((old) => ({ ...old, ...patch })); setDirty(true) }
+  // Hat die beurteilte Person ein Team, ist „Mit Führungsverantwortung“ in der neuen Beurteilung schon eingeschaltet
+  // (bleibt abschaltbar). Eine gespeicherte Beurteilung wird nie still geändert: Dort steht nur ein Hinweis mit Knopf.
+  const [leadsATeam, setLeadsATeam] = useState(false)
+  const [leaderAuto, setLeaderAuto] = useState(false)
+  const leaderTouched = useRef(false)
+  const [leaderChosen, setLeaderChosen] = useState(false)
+  const isNew = !initial.existing, empMail = String(initial.employee.email || '')
+  useEffect(() => {
+    if (!empMail) return
+    let alive = true
+    leadsTeam({ email: empMail }).then((yes) => {
+      if (!alive || !yes) return
+      setLeadsATeam(true)
+      if (isNew && !leaderTouched.current) { setS((old) => ({ ...old, isLeader: true })); setLeaderAuto(true) }
+    })
+    return () => { alive = false }
+  }, [isNew, empMail])
+  const setLeader = (v: boolean) => { leaderTouched.current = true; setLeaderChosen(true); setLeaderAuto(false); change({ isLeader: v }) }
   const fd = (patch: Partial<ReviewState['formData']>) => change({ formData: { ...s.formData, ...patch } })
   const rate = (key: 'core' | 'lead', i: number, patch: Partial<Rated>) => change({ [key]: s[key].map((c, k) => (k === i ? { ...c, ...patch } : c)) } as Partial<ReviewState>)
   const measure = (i: number, patch: Partial<DevMeasure>) => change({ devPlan: s.devPlan.map((d, k) => (k === i ? { ...d, ...patch } : d)) })
@@ -385,8 +404,10 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
             </div>
             {competencies('core', t.gps.coreNames)}
             <div className="mt-4 border-t border-line pt-4">
-              <Toggle checked={s.isLeader} disabled={readOnly} onChange={(v) => change({ isLeader: v })} label={t.gps.leader} />
+              <Toggle checked={s.isLeader} disabled={readOnly} onChange={setLeader} label={t.gps.leader} />
               <p className="mt-1 text-xs text-ink-60">{t.gps.leaderHint}</p>
+              {leaderAuto && s.isLeader && <p className="mt-1 text-xs text-ink-60" data-testid="leader-auto">{t.gps.leaderAuto(who)}</p>}
+              {leadsATeam && !s.isLeader && !leaderChosen && !readOnly && <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink" data-testid="leader-off"><Icon name="info" size={16} className="shrink-0 text-nw-blue" /><span>{t.gps.leaderOff(who)}</span><Button size="sm" onClick={() => setLeader(true)}>{t.gps.leaderOn}</Button></p>}
               {s.isLeader && <div className="mt-4"><h3 className="mb-2 text-sm font-semibold text-nw-blue">{t.gps.lead2}</h3>{competencies('lead', t.gps.leadNames)}</div>}
             </div>
           </Section>
@@ -479,8 +500,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
                 <div key={q}><Field label={labels[q]} rows={2} value={String(s.formData[q] ?? '')} onChange={(v) => fd({ [q]: v })} />{by('fd:' + q)}</div>
               ))}
               <div>
-                <div className="dlg-label">{labels.feedbackQ7}</div>
-                <LevelPicker label={labels.feedbackQ7} value={Number(s.formData.feedbackQ7) || 0} onChange={(n) => fd({ feedbackQ7: n })} />
+                <WlbScale label={labels.feedbackQ7} value={Number(s.formData.feedbackQ7) || 0} onChange={(n) => fd({ feedbackQ7: n })} />
                 {by('fd:feedbackQ7')}
               </div>
             </div>

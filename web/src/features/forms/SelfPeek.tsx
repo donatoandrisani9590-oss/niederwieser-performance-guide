@@ -4,6 +4,7 @@ import { Drawer } from 'vaul'
 import { formTexts } from '@/content/formTexts'
 import type { AppraisalDoc } from '@/domain/placement'
 import { locale, useLang, useTexts } from '@/i18n'
+import { wlbAnswer, wlbQuestion } from '@/domain/wlb'
 import { Chip } from '@/ui/components/Badge'
 import { Button } from '@/ui/components/Button'
 
@@ -107,7 +108,7 @@ export function SelfPeek({ doc, name, ratings, onClose }: { doc: AppraisalDoc; n
         {hasFeedback && (
           <Part title={p.feedback}>
             {questions.map((q) => <Text key={q} label={labels[q]} value={fd[q]} />)}
-            {Number(fd.feedbackQ7) > 0 && <Text label={labels.feedbackQ7} value={Number(fd.feedbackQ7)} />}
+            {Number(fd.feedbackQ7) > 0 && <Text label={wlbQuestion(labels.feedbackQ7)} value={wlbAnswer(fd.feedbackQ7, t.gps.wlbLevels)} />}
             <Text label={sf.fields.feedbackManager} value={fd.feedbackManager} />
           </Part>
         )}

@@ -33,7 +33,7 @@ test('Führungskraft: Entwurf der Selbstreflexion ist sichtbar als Stand, aber n
 test('Beurteilung als Entwurf speichern: Fenster erklärt, dass der Mitarbeiter sie nicht sieht', async ({ page, guard }) => {
   await login(page, USERS.managerA);
   await page.goto(`/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`);
-  const field = page.getByTestId('sec-strengths').getByLabel(/Fachliche Stärken/);
+  const field = page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ });
   await expect(field).toBeVisible({ timeout: 15000 });
   await field.fill('Zwischenstand');
   await page.getByRole('button', { name: 'Entwurf speichern' }).first().click();
@@ -57,7 +57,8 @@ test('Selbstreflexion als Entwurf speichern: Fenster erklärt, dass nichts gesen
   const box = page.getByRole('dialog', { name: 'Als Entwurf gespeichert' });
   await expect(box).toContainText('aber noch nicht an deine Führungskraft gesendet');
   await expect(box).toContainText('klicke auf „Abschicken“');
-  await expect(box).toContainText(`Empfänger: ${USERS.managerA.email}.`);
+  // Angepasst (03.12.2026): Empfänger stehen mit Namen da, nicht mehr mit der Adresse (wie im Bogen selbst)
+  await expect(box).toContainText('Empfänger: Test Fk Anna.');
   await box.getByRole('button', { name: 'Verstanden' }).click();
   expect((await readDoc('teamAppraisals/ap-david-self-draft')).status).toBe('draft');
   expect(guard.errors).toEqual([]);

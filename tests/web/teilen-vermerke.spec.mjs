@@ -23,13 +23,19 @@ test('Mit zwei Führungskräften teilen; jede sieht den Entwurf und wer was eing
   await share(page, 'test.fk.carla@niederwiesergroup.com');
   // Auf einen Blick: mit wie vielen geteilt; die Adressen stehen im Hinweis und im Dialog
   const tag = row(page, 'tm-david').getByTestId('shared-with');
-  await expect(tag).toHaveText('Geteilt mit 2');
+  // seit 03.12.2026 stehen die Namen direkt in der Zeile; ein Klick zeigt die Liste, dort lässt sich jede Person entfernen
+  await expect(tag).toHaveText('Geteilt mit Test Fk Bernd, Test Fk Carla');
+  await tag.click();
+  const sharedDlg = page.getByRole('dialog', { name: 'David Muster ist geteilt mit' });
+  await expect(sharedDlg.getByTestId('shared-list').locator('li')).toHaveCount(2);
+  await expect(sharedDlg.getByRole('button', { name: 'Teilen mit test.fk.carla@niederwiesergroup.com beenden' })).toBeVisible();
+  await sharedDlg.getByRole('button', { name: 'Schließen' }).last().click();
   await expect(row(page, 'tm-david').locator('[title*="test.fk.carla@niederwiesergroup.com"]')).toHaveCount(1);
   expect((await readDoc('teamMembers/tm-david')).sharedWith).toEqual([USERS.managerB.email, 'test.fk.carla@niederwiesergroup.com']);
 
   // Anna trägt etwas ein und speichert den Entwurf
   await row(page, 'tm-david').getByRole('link', { name: /^Beurteilung: David Muster/ }).click();
-  const s1 = page.getByTestId('sec-strengths').getByLabel(/Fachliche Stärken/), s2 = page.getByTestId('sec-strengths').getByLabel(/Persönliche Stärken/);
+  const s1 = page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ }), s2 = page.getByTestId('sec-strengths').getByRole('textbox', { name: /Persönliche Stärken/ });
   await expect(s1).toBeVisible({ timeout: 15000 });
   await s1.fill('Von Anna: plant vorausschauend');
   await page.getByRole('button', { name: 'Entwurf speichern' }).first().click();
@@ -70,8 +76,10 @@ test('Mein Team zeigt, was sich anklicken lässt: Aktion je Stand und der nächs
   await login(page, USERS.managerA);
   await page.goto('/team');
   await expect(page.getByTestId('team-hint')).toContainText('Ein Klick auf einen Stand öffnet den Bogen.', { timeout: 15000 });
-  await expect(row(page, 'tm-emil').locator('[data-col="review"]').getByRole('link')).toContainText('Beginnen');
-  await expect(row(page, 'tm-david').locator('[data-col="review"]').getByRole('link')).toContainText('Weiter bearbeiten');
+  // Ein Hauptschritt je Person (Feinschliff Punkt 11): Die Zelle, die zum selben Bogen führt wie der Knopf „nächster Schritt“,
+  // wiederholt das Aktionswort nicht mehr; sie bleibt anklickbar. Andere Zellen zeigen ihr Aktionswort weiter.
+  await expect(row(page, 'tm-emil').locator('[data-col="review"]').getByRole('link')).toBeVisible();
+  await expect(row(page, 'tm-david').locator('[data-col="review"]').getByRole('link')).toBeVisible();
   await expect(row(page, 'tm-clara').locator('[data-col="review"]').getByRole('link')).toContainText('Öffnen');
   await expect(row(page, 'tm-clara').locator('[data-col="self"]').getByRole('link')).toContainText('Lesen');
   const next = row(page, 'tm-david').getByTestId('next-step');
@@ -91,10 +99,13 @@ test('Selbstreflexion sagt klar: Entwurf oder abgeschickt, und wer sie bekommt (
   await page.goto('/ich/selbstreflexion');
   const who = page.getByTestId('self-who');
   await expect(who).toContainText('Entwurf: noch nicht abgeschickt', { timeout: 20000 });
-  await expect(page.getByTestId('self-receivers')).toHaveText(`Empfänger: ${USERS.managerA.email} und ${USERS.managerB.email} (weitere Führungskräfte, die für dich zuständig sind).`);
+  // seit 03.12.2026 stehen dort Namen statt Adressen (Wunsch des Auftraggebers); die Adressen bleiben als Tooltip
+  const nm = (m) => m.split('@')[0].split(/[._-]+/).map((x) => (x.length === 1 ? x.toUpperCase() + '.' : x[0].toUpperCase() + x.slice(1))).join(' ');
+  await expect(page.getByTestId('self-receivers')).toHaveText(`Empfänger: ${nm(USERS.managerA.email)} und ${nm(USERS.managerB.email)} (weitere Führungskräfte, die für dich zuständig sind).`);
+  await expect(page.getByTestId('self-receivers')).toHaveAttribute('title', `${USERS.managerA.email}, ${USERS.managerB.email}`);
   await expect(who).toContainText('Als fertig gilt die Selbstreflexion erst mit „Abschicken“.');
   await page.getByRole('button', { name: 'Abschicken', exact: true }).click();
-  await expect(page.getByRole('dialog')).toContainText(`Empfänger: ${USERS.managerA.email} und ${USERS.managerB.email}`);
+  await expect(page.getByRole('dialog')).toContainText(`Empfänger: ${nm(USERS.managerA.email)} und ${nm(USERS.managerB.email)}`);
   await page.getByRole('dialog').getByRole('button').last().click();
   await expect(page).toHaveURL(/\/ich$/, { timeout: 15000 });
   await page.goto('/ich/selbstreflexion');

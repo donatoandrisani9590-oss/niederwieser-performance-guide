@@ -42,7 +42,7 @@ test('Neue Beurteilung: Ziele aus der Vereinbarung, Ergebnis rechnet mit, abschl
   await expect(fach.getByTestId('anchor')).toContainText('Herausragend');
   await fach.getByLabel('Begründung').fill('Fachliche Instanz im Werk');
   await expect(page.getByTestId('review-gps').filter({ visible: true })).toHaveText('3,70');
-  await page.getByTestId('sec-strengths').getByLabel(/Fachliche Stärken/).fill('Kennt jede Anlage');
+  await page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ }).fill('Kennt jede Anlage');
   await page.getByTestId('sec-career').getByLabel('Strebe Fachkarriere an').check();
 
   await page.getByRole('button', { name: 'Abschließen' }).click();
@@ -79,7 +79,7 @@ test('Beurteilung aus der bisherigen App: öffnen, Selbsteinschätzung daneben, 
   const goals = page.getByTestId('goal-rows').getByRole('listitem');
   await expect(goals.nth(0).getByLabel('Ziel', { exact: true })).toHaveValue('Lieferantenbasis erweitern');
   await expect(goals.nth(0).getByLabel('Erreichung in %')).toHaveValue('110');
-  await expect(page.getByTestId('sec-strengths').getByLabel(/Fachliche Stärken/)).toHaveValue('Verhandlungsgeschick');
+  await expect(page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ })).toHaveValue('Verhandlungsgeschick');
   await expect(page.getByTestId('measures').getByLabel('Maßnahme', { exact: true })).toHaveValue('Schulung SAP MM');
   await expect(page.getByTestId('self-note')).toContainText('Selbstreflexion vom');
   await expect(page.getByTestId('comp-core').locator('[data-comp="fach"]').getByTestId('self-rating')).toContainText('Selbsteinschätzung:');
@@ -87,7 +87,7 @@ test('Beurteilung aus der bisherigen App: öffnen, Selbsteinschätzung daneben, 
   // die bestehende Unterlage wird nie automatisch mit Zielen überschrieben
   await expect(page.getByTestId('form-dirty')).toHaveCount(0);
 
-  await page.getByTestId('sec-strengths').getByLabel(/Persönliche Stärken/).fill('Bleibt ruhig unter Druck');
+  await page.getByTestId('sec-strengths').getByRole('textbox', { name: /Persönliche Stärken/ }).fill('Bleibt ruhig unter Druck');
   await page.getByRole('button', { name: 'Abschließen' }).click();
   await page.getByRole('dialog').getByRole('button', { name: /abschließen/i }).click();
   await expect(page).toHaveURL(/\/team$/);
@@ -107,7 +107,10 @@ test('Ziele ersetzen fragt nach; falsche Unterlage wird nicht geöffnet; Handy o
   await page.goto(`/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`);
   // Am Handy ist „Schritt für Schritt“ die Vorgabe (ein Abschnitt je Bildschirm); dieser Test prüft den ganzen Bogen
   await expect(page.getByTestId('step-count')).toBeVisible();
-  await page.getByTestId('step-flow').getByRole('button', { name: 'Alles auf einer Seite' }).click();
+  // Angepasst (03.12.2026): Am Handy steht die Wahl der Ansicht in der Liste „Alle Schritte“, nicht mehr über dem Bogen
+  await page.getByTestId('step-open').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Alles auf einer Seite' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   const goals = page.getByTestId('goal-rows').getByRole('listitem');
   await expect(goals).toHaveCount(1);
   await expect(page.getByTestId('take-goals')).toContainText(`Zielvereinbarung ${YEAR} mit 2 Zielen vorhanden`);
@@ -126,4 +129,34 @@ test('Ziele ersetzen fragt nach; falsche Unterlage wird nicht geöffnet; Handy o
   await page.getByRole('dialog').getByRole('button', { name: 'Schließen ohne Speichern' }).click();
   await page.goto(`/team/beurteilung?m=tm-emil&jahr=${NEXT_YEAR}&id=ap-emil-goals-next`);
   await expect(page.getByTestId('form-notice')).toContainText('Dieser Bogen wurde nicht geöffnet');
+});
+
+test.describe('Lesemodus', () => {
+  test.use({ readMode: 'keep' });
+  test('Abgeschlossene Beurteilung öffnet nur zum Lesen; „Bearbeiten“ entsperrt sie', async ({ page, guard }) => {
+    const before = await readDoc('teamAppraisals/ap-clara-review');
+    await login(page, USERS.managerA);
+    await page.goto(`/team/beurteilung?m=tm-clara&jahr=${YEAR}&id=ap-clara-review`);
+    await expect(page.getByTestId('sec-goals')).toBeVisible({ timeout: 15000 });
+    const bar = page.getByTestId('form-bar');
+    await expect(page.getByTestId('form-readonly')).toContainText('Lesemodus');
+    await expect(bar.getByRole('button', { name: 'Entwurf speichern' })).toHaveCount(0);
+    await expect(bar.getByRole('button', { name: 'Abschließen' })).toHaveCount(0);
+    const strength = page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ });
+    await expect(strength).toHaveJSProperty('readOnly', true);
+    await expect(page.getByTestId('goal-rows').getByRole('button', { name: /entfernen/i })).toHaveCount(0);
+    // Stufe anklicken ändert nichts
+    const komm = page.locator('[data-comp="komm"]');
+    const pressed = await komm.getByRole('button', { pressed: true }).first().textContent();
+    await komm.getByRole('group').getByRole('button').first().click({ force: true });
+    await expect(komm.getByRole('button', { pressed: true }).first()).toHaveText(pressed);
+    await axe(page);
+    // Bearbeiten: Felder offen, die gewohnten Knöpfe sind wieder da
+    await page.getByTestId('form-edit').click();
+    await expect(strength).toHaveJSProperty('readOnly', false);
+    await expect(bar.getByRole('button', { name: 'Entwurf speichern' })).toBeVisible();
+    await expect(bar.getByRole('button', { name: 'Abschließen' })).toBeVisible();
+    expect(await readDoc('teamAppraisals/ap-clara-review')).toEqual(before);
+    expect(guard.errors).toEqual([]);
+  });
 });

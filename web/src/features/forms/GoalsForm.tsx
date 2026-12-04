@@ -14,7 +14,8 @@ import { locale, useTexts } from '@/i18n'
 import { Button } from '@/ui/components/Button'
 import { PageHeader, Skeleton } from '@/ui/components/Layout'
 import { useUiStore } from '@/state/uiStore'
-import { Confirm, Field, FormBar, FormNotice, GoalsEditor, Section, StatusChip, gapTexts, useDirtyGuard, StepFlow } from './parts'
+import { DocReader } from '@/features/reader/DocReader'
+import { PdfButton, Confirm, Field, FormBar, FormNotice, GoalsEditor, Section, StatusChip, gapTexts, useDirtyGuard, StepFlow } from './parts'
 import { useFormContext } from './useFormContext'
 import { KiOpen, KiProvider, useKiForm } from '@/features/ki/Ki'
 
@@ -31,7 +32,9 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const [s, setS] = useState<GoalsState>(() => goalsStateFrom(initial))
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [savedAt, setSavedAt] = useState('')
   const [ask, setAsk] = useState<null | 'blocked' | 'complete' | 'reopen' | 'leave'>(null)
+  const [paper, setPaper] = useState(false)
   useDirtyGuard(dirty)
   // Maßnahmen aus der letzten Beurteilung (nur lesen), zum Übernehmen als Entwicklungsziele
   const [measures, setMeasures] = useState<DevMeasure[]>([])
@@ -62,7 +65,9 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       setDirty(false)
       if (status === 'draft') {
         setCtx({ ...ctx, appraisalId: saved.id, existing: saved })
-        useUiStore.getState().showToast(f.savedDraft(f.goalsName, who, new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })), 'success')
+        const at = new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
+        setSavedAt(at)
+        useUiStore.getState().showToast(f.savedDraft(f.goalsName, who, at), 'success')
       } else {
         useUiStore.getState().showToast(f.completed(f.goalsName, who), 'success')
         router.push('/team')
@@ -79,9 +84,11 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const onComplete = () => setAsk(check.blockedTotal !== null ? 'blocked' : 'complete')
   const onClose = () => (dirty ? setAsk('leave') : router.push('/team'))
 
+  if (paper && ctx.existing) return <DocReader doc={ctx.existing} kind="goals" year={year} title={`${f.goalsTitle(year)} · ${who}`} onBack={() => setPaper(false)} />
+
   return (
     <>
-      <PageHeader title={f.goalsTitle(year)} meta={<><span className="font-medium text-ink">{who}</span>{ctx.employee.position && <><span aria-hidden>·</span><span>{ctx.employee.position}</span></>}</>} actions={<><KiOpen /><StatusChip status={ctx.existing?.status as string | undefined} /></>} />
+      <PageHeader title={f.goalsTitle(year)} meta={<><span className="font-medium text-ink">{who}</span>{ctx.employee.position && <><span aria-hidden>·</span><span>{ctx.employee.position}</span></>}</>} actions={<><PdfButton saved={!!ctx.existing} dirty={dirty} onOpen={() => setPaper(true)} /><KiOpen /><StatusChip status={ctx.existing?.status as string | undefined} /></>} />
       {locked && <div role="status" data-testid="year-locked" className="mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-white px-3 py-2.5 text-sm text-ink"><Icon name="lock" size={16} className="mt-0.5 shrink-0" /><span><span className="font-semibold">{f.locked.title(year)}.</span> {f.locked.text}</span></div>}
 
       <StepFlow steps={[f.sections.talk, f.sections.goals, f.sections.devGoals]}>
@@ -132,7 +139,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       </Section>
       </StepFlow>
 
-      <FormBar dirty={dirty} saving={saving} onDraft={onDraft} onComplete={onComplete} onClose={onClose} />
+      <FormBar dirty={dirty} saving={saving} savedText={savedAt ? t.selfForm.savedDraft(savedAt) : undefined} onDraft={onDraft} onComplete={onComplete} onClose={onClose} />
 
       {ask === 'blocked' && <Confirm title={f.check.blockedTitle} text={f.check.blockedText(check.blockedTotal ?? 0)} note={f.check.blockedNote} okLabel={f.check.understood} cancelLabel={f.check.keep} onOk={() => setAsk(null)} onCancel={() => setAsk(null)} />}
       {ask === 'complete' && (() => { const gaps = gapTexts(check, f.check); return <Confirm title={f.check.title(f.goalsName)} text={gaps.length ? f.check.open : undefined} items={gaps} okLabel={gaps.length ? f.check.anyway : f.complete} cancelLabel={f.check.keep} onOk={() => save('completed')} onCancel={() => setAsk(null)} /> })()}

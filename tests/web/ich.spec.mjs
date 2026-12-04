@@ -35,9 +35,13 @@ test('Eigene Ziele und eigener Entwurf sichtbar; Entwurf der Beurteilung und nic
   const cur = year(page, YEAR);
   await expect(cur).toContainText('Laufendes Jahr');
   await expect(cur.getByTestId('row-goals')).toContainText('2 Ziele');
-  await cur.getByTestId('row-goals').locator('summary').click();
+  await cur.getByTestId('goals-toggle').click();
   await expect(cur.getByTestId('row-goals').getByRole('listitem')).toHaveText([/OEE auf 85 %\s*Gewichtung: 50 %/, /Team-Schulungen\s*Gewichtung: 50 %/]);
   await expect(cur.getByTestId('row-self')).toContainText('Entwurf, zuletzt gespeichert am');
+  // UX-Auftrag vom 03.12.2026, Punkt 12: „Weiter ausfüllen“ steht nur noch einmal, oben im Kasten „Nächster Schritt“
+  // (vorher zusätzlich in der Zeile). Aus der Lese-Ansicht führt weiterhin ein Knopf zurück in den Bogen.
+  await expect(cur.getByTestId('row-self-edit')).toHaveCount(0);
+  await expect(page.getByTestId('my-next').getByRole('link', { name: 'Weiter ausfüllen' })).toHaveAttribute('href', /\/ich\/selbstreflexion\/?$/);
   await expect(page.getByTestId('my-next')).toContainText('Erst mit dem Abschicken sieht deine Führungskraft sie als eingegangen.');
   // Die Beurteilung steht als Entwurf in der Datenbank: Die Person sieht nur „Noch nicht freigegeben“, nie „Entwurf“
   await expect(cur.getByTestId('row-review')).toContainText('Noch nicht freigegeben');
@@ -76,14 +80,16 @@ test('Freigegebene Beurteilung: gezeigt wird die freigegebene Fassung, nicht der
   await expect(year(page, YEAR).getByTestId('row-review')).toContainText('Noch nicht freigegeben');
 });
 
-test('Startseite: die eigene Selbstreflexion steht unter „Jetzt dran“ und führt in den eigenen Bereich; abgeschickt verschwindet sie', async ({ page }) => {
+test('Startseite: die eigene Selbstreflexion steht unter „Jetzt dran“ und öffnet direkt den Bogen; abgeschickt verschwindet sie', async ({ page }) => {
   await account(DAVID);
   await login(page, DAVID);
   const now = page.getByTestId('now-list').getByRole('listitem');
   await expect(now).toHaveCount(1);
   await expect(now.first()).toContainText('Als Entwurf gespeichert, noch nicht abgeschickt');
   await now.first().getByRole('link').click();
-  await expect(page).toHaveURL(/\/ich$/);
+  // Angepasst (03.12.2026, Auftrag des Auftraggebers): Der Eintrag öffnet direkt den Bogen, ohne Umweg über Mein Bereich
+  await expect(page).toHaveURL(/\/ich\/selbstreflexion/);
+  await expect(page.getByTestId('sec-about')).toBeVisible({ timeout: 20000 });
   await page.getByRole('button', { name: 'Abmelden' }).click();
   await expect(page).toHaveURL(/\/anmelden$/);
   // Clara hat ihre Selbstreflexion abgeschickt: nichts mehr zu tun

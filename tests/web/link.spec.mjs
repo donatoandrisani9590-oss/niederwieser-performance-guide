@@ -17,7 +17,7 @@ test('Mitarbeiter-Link: ohne Konto ausfüllen und abschicken; eine Unterlage am 
   await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toHaveCount(0); // kein Menü, nur der eigene Bogen
   await expect(page.getByRole('button', { name: 'Schließen', exact: true })).toHaveCount(0);
   expect(await axe(page)).toEqual([]);
-  await page.getByTestId('sec-strengths').getByLabel(/Fachliche Stärken/).fill('Anlagen im Griff');
+  await page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ }).fill('Anlagen im Griff');
   await page.getByTestId('self-core').locator('[data-comp="fach"]').getByRole('button', { name: /: 4$/ }).click();
   await page.getByRole('button', { name: 'Abschicken' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Jetzt abschicken' }).click();
@@ -32,7 +32,7 @@ test('Mitarbeiter-Link: ohne Konto ausfüllen und abschicken; eine Unterlage am 
   // derselbe Link noch einmal: dieselbe Unterlage, als abgeschickt erkannt
   await page.goto('/s?accessCode=CODE-tm-emil');
   await expect(page.getByTestId('self-submitted')).toContainText('Abgeschickt am', { timeout: 15000 });
-  await expect(page.getByTestId('sec-strengths').getByLabel(/Fachliche Stärken/)).toHaveValue('Anlagen im Griff');
+  await expect(page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ })).toHaveValue('Anlagen im Griff');
   expect((await selfIds()).filter((id) => !before.includes(id))).toEqual(created);
 
   // mit dem Link kommt man nirgendwo sonst hin
@@ -81,7 +81,7 @@ test('Mitarbeiter-Link: die eigene Selbstreflexion des Vorjahres steht zum Nachl
   await page.getByRole('button', { name: 'Selbstreflexion starten' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Selbstreflexion ${YEAR}`, { timeout: 15000 });
   // der neue Bogen ist leer, das Vorjahr steht nur daneben
-  await expect(page.getByTestId('sec-strengths').getByLabel(/Fachliche Stärken/)).toHaveValue('');
+  await expect(page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ })).toHaveValue('');
   await expect(page.getByTestId('last-goals')).toContainText('Ausschuss halbieren · Erreichung 80 %');
   await expect(page.getByTestId('self-core').locator('[data-comp="fach"]').getByTestId('last-comp')).toContainText('Solide im Tagesgeschäft');
   await expect(page.getByTestId('sec-strengths').getByTestId('last-year').first()).toContainText('Genauigkeit');

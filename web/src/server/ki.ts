@@ -2,14 +2,17 @@
 // feste Anweisungen an das Modell, Auswertung der Antwort. Konzept: docs/konzept/KI-ASSISTENT.md.
 // Die KI formuliert und bereitet vor. Sie speichert nichts und setzt keine Stufe, kein Ziel und keinen Abschluss.
 
-export type KiMode = 'write' | 'copilot' | 'coach'
+export type KiMode = 'write' | 'copilot' | 'coach' | 'compare'
 export type KiLang = 'de' | 'it' | 'en'
-export const KI_MODES: Record<KiMode, { model: string; maxInput: number; maxTokens: number; perDay: number }> = {
-  write: { model: 'claude-haiku-5-5', maxInput: 4000, maxTokens: 800, perDay: 40 },
-  copilot: { model: 'claude-sonnet-5-5', maxInput: 60000, maxTokens: 4000, perDay: 30 },
-  coach: { model: 'claude-sonnet-5-5', maxInput: 12000, maxTokens: 4000, perDay: 8 },
+// Entscheidung des Auftraggebers vom 03.12.2026: keine Tageslimits. Gezählt wird weiter (Sammlung aiUsage), aber
+// niemand wird mehr abgewiesen. Die Obergrenze der Kosten setzt das Ausgabenlimit beim Anbieter.
+export const KI_MODES: Record<KiMode, { model: string; maxInput: number; maxTokens: number }> = {
+  write: { model: 'claude-haiku-5-5', maxInput: 4000, maxTokens: 800 },
+  copilot: { model: 'claude-sonnet-5-5', maxInput: 60000, maxTokens: 4000 },
+  coach: { model: 'claude-sonnet-5-5', maxInput: 12000, maxTokens: 4000 },
+  compare: { model: 'claude-sonnet-5-5', maxInput: 30000, maxTokens: 3000 },
 }
-export const isKiMode = (v: unknown): v is KiMode => v === 'write' || v === 'copilot' || v === 'coach'
+export const isKiMode = (v: unknown): v is KiMode => v === 'write' || v === 'copilot' || v === 'coach' || v === 'compare'
 export const isKiLang = (v: unknown): v is KiLang => v === 'de' || v === 'it' || v === 'en'
 
 /** Der Schalter auf dem Server. Alles außer genau „on“ heißt aus. */
@@ -23,8 +26,10 @@ export function inPilot(email: string, raw: string | undefined): boolean {
     .some((e) => (e.startsWith('@') ? e.length > 1 && mail.endsWith(e) : e === mail))
 }
 
-export type KiInput = { mode: KiMode; text: string; context: string; names: string[]; lang: KiLang }
+export type KiInput = { mode: KiMode; text: string; context: string; names: string[]; lang: KiLang; stream: boolean }
 /** Prüft die Anfrage. Gibt die bereinigte Eingabe zurück oder den Fehler-Code. */
+/** Höchstzahl der Namen, die vor dem Aufruf ersetzt werden (seit 03.12.2026 auch die Namen des eigenen Teams). */
+export const KI_MAX_NAMES = 40
 export function parseKiInput(body: unknown): { ok: true; input: KiInput } | { ok: false; code: string } {
   const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>
   if (!isKiMode(b.mode)) return { ok: false, code: 'nw/ki-bad-mode' }
@@ -32,9 +37,9 @@ export function parseKiInput(body: unknown): { ok: true; input: KiInput } | { ok
   if (b.context !== undefined && typeof b.context !== 'string') return { ok: false, code: 'nw/bad-request' }
   const context = String(b.context || '')
   if (b.text.length + context.length > KI_MODES[b.mode].maxInput) return { ok: false, code: 'nw/ki-too-long' }
-  if (b.names !== undefined && (!Array.isArray(b.names) || b.names.length > 10 || b.names.some((n) => typeof n !== 'string' || n.length > 80))) return { ok: false, code: 'nw/bad-request' }
+  if (b.names !== undefined && (!Array.isArray(b.names) || b.names.length > KI_MAX_NAMES || b.names.some((n) => typeof n !== 'string' || n.length > 80))) return { ok: false, code: 'nw/bad-request' }
   const names = ((b.names as string[] | undefined) || []).map((n) => n.trim()).filter((n) => n.length >= 3)
-  return { ok: true, input: { mode: b.mode, text: b.text, context, names, lang: isKiLang(b.lang) ? b.lang : 'de' } }
+  return { ok: true, input: { mode: b.mode, text: b.text, context, names, lang: isKiLang(b.lang) ? b.lang : 'de', stream: b.stream === true } }
 }
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -71,6 +76,25 @@ export function pseudonymise(names: string[]): { hide: (text: string) => string;
   const restore = (text: string) => back.reduce((out, [tag, value]) => out.split(tag).join(value), text)
   return { hide, restore }
 }
+/**
+ * Für die mitlaufende Antwort: Der Text kommt in Stücken, ein Platzhalter wie „[Person 1.2]“ kann mitten im Stück
+ * enden. Ein offenes „[“ am Ende wird deshalb zurückgehalten, bis die Klammer zu ist (oder klar ist, dass es kein
+ * Platzhalter wird).
+ */
+export function restoreStream(restore: (text: string) => string): { push: (chunk: string) => string; end: () => string } {
+  let hold = ''
+  return {
+    push(chunk) {
+      hold += chunk
+      const open = hold.lastIndexOf('[')
+      const cut = open >= 0 && !hold.includes(']', open) && hold.length - open <= 20 ? open : hold.length
+      const out = hold.slice(0, cut)
+      hold = hold.slice(cut)
+      return restore(out)
+    },
+    end() { const out = restore(hold); hold = ''; return out },
+  }
+}
 
 const LANG: Record<KiLang, string> = { de: 'Deutsch', it: 'Italienisch', en: 'Englisch' }
 const COMMON = [
@@ -95,6 +119,7 @@ const TASK: Record<KiMode, string> = {
     'Fragen zur Software: Erkläre Schritt für Schritt, wo die Person klickt, mit den Namen der Seiten und Knöpfe aus dem Handbuch. Beachte die Rolle: Nenne nur Wege, die diese Rolle hat, und sag es, wenn etwas nur die Führungskraft oder HR kann. Du selbst kannst nichts anklicken, speichern oder ändern.',
     'Fragen zu früheren Eingaben („Was habe ich letztes Jahr in dieses Feld eingetragen?“): Such die Stelle in den Unterlagen im Kontext und gib sie wörtlich wieder, mit Unterlage und Jahr. Werte, die dort schon stehen (Stufe, Zielerreichung, GPS), darfst du so wiedergeben, wie sie dort stehen. Steht dazu nichts im Kontext, sag das klar und nenne, wo die Person selbst nachsehen kann (zum Beispiel „Mein Bereich“ mit dem Geschäftsjahr-Wähler). Rate nie.',
     'Fragen zu Kompetenzen und Stufen: Antworte mit den Verhaltensankern aus dem Handbuch. Welche Stufe für eine Person passt, sagst du nie; du nennst, welche Beobachtungen für die Entscheidung noch fehlen.',
+    'Gesprächstermin eintragen: Nennt eine Führungskraft oder HR einen vereinbarten Gesprächstermin mit einer Person aus dem eigenen Team (Liste „Mein Team“ oder der geöffnete Bogen im Kontext), bestätigst du in einem Satz Person, Datum und Uhrzeit und hängst als allerletzte Zeile genau diese Marke an: @@TERMIN|Name der Person genau wie im Kontext|JJJJ-MM-TTTHH:MM@@ (24-Stunden-Zeit, zum Beispiel @@TERMIN|[Person 2]|2027-01-14T10:30@@). Angaben wie „morgen“ oder „nächsten Dienstag“ rechnest du aus der Zeile „Heute:“ im Kontext aus. Fehlt Datum oder Uhrzeit oder ist die Person nicht eindeutig, fragst du nach und setzt keine Marke. Du speicherst nichts: Zu der Marke zeigt die App einen Knopf, mit dem die Person den Termin selbst speichert; sag ihr das in einem Satz. Die Marke nennst oder erklärst du nie und setzt sie für nichts anderes.',
     'Weitere Hilfen: ein Ziel auf SMART prüfen (spezifisch, messbar, attraktiv, realistisch, terminiert) und je Lücke eine Rückfrage stellen; auf fehlende Beispiele hinweisen.',
     'Antworte knapp und konkret, zuerst die Antwort, dann höchstens das Nötige dazu. Kannst du etwas aus Handbuch und Kontext nicht beantworten, sag das und nenne, wer weiterhilft (Führungskraft oder HR).',
     '',
@@ -111,13 +136,46 @@ const TASK: Record<KiMode, string> = {
     'Gliederung mit genau diesen Zwischenüberschriften: Einstieg; Was gut lief; Heikle Punkte; Fragen an die Person; Entwicklung und nächste Schritte; Abschluss.',
     'Zu heiklen Punkten: je Punkt eine Formulierung, die eine Beobachtung beschreibt statt die Person zu bewerten, und eine offene Frage. Zu jedem Punkt nennst du, auf welche Stelle im Entwurf er sich stützt. Fehlen Beispiele, schreibst du das dazu.',
   ].join('\n'),
+  compare: [
+    'Aufgabe: Abgleich für die Führungskraft. Du bekommst den Entwurf der Beurteilung und die abgeschickte Selbstreflexion derselben Person für dasselbe Geschäftsjahr. Du zeigst, wo die Sicht der Person und die Sicht der Führungskraft deutlich auseinanderliegen.',
+    'Werte, die in den beiden Unterlagen schon stehen (Stufe, Zielerreichung), darfst du so wiedergeben, wie sie dort stehen. Du schlägst keine Stufe vor und sagst nicht, wer recht hat.',
+    'Gliederung mit genau diesen Zwischenüberschriften: Deutliche Unterschiede; Übereinstimmungen; Fragen für das Gespräch.',
+    'Deutliche Unterschiede: je Punkt eine Zeile mit Ziel oder Kompetenz, der Sicht der Person und der Sicht der Führungskraft, jeweils mit dem Wert oder der Aussage aus der Unterlage. Deutlich heißt: bei Kompetenzen mindestens eine Stufe Abstand, bei Zielen mindestens 20 Prozentpunkte, oder Aussagen, die sich widersprechen. Beginne mit dem größten Abstand. Gibt es keine deutlichen Unterschiede, sag das in einem Satz.',
+    'Übereinstimmungen: höchstens drei kurze Punkte.',
+    'Fragen für das Gespräch: zu jedem deutlichen Unterschied eine offene Frage, die nach Beobachtungen und Beispielen fragt.',
+    'Fehlt zu einem Punkt die Angabe in einer der beiden Unterlagen, lässt du ihn weg oder nennst die Lücke.',
+  ].join('\n'),
 }
 /** Feste Anweisung an das Modell. Liegt nur auf dem Server; der Browser kann sie weder lesen noch ändern. */
 // Regel des Auftraggebers vom 03.12.2026: Im Chat antwortet der Assistent in der Sprache, in der die Frage gestellt
 // ist, unabhängig von der Sprache der Oberfläche. Die Sprache der App gilt nur, wenn die Frage keine erkennen lässt.
-export const systemPrompt = (mode: KiMode, lang: KiLang) => `${COMMON}\n\n${TASK[mode]}\n\n${mode === 'copilot'
-  ? `Sprache: Antworte immer in der Sprache, in der die letzte Frage gestellt ist, auch wenn Handbuch, Kontext oder frühere Antworten in einer anderen Sprache stehen. Nur wenn sich die Sprache der Frage nicht erkennen lässt, antworte auf ${LANG[lang]}.`
-  : `Antworte auf ${LANG[lang]}.`}`
+// Meldung des Auftraggebers vom 03.12.2026: In englischen und italienischen Antworten standen deutsche Wörter. Diese
+// Anweisungen sind deutsch; deshalb stehen die Fachbegriffe hier in allen drei Sprachen, und die Regel verlangt die
+// ganze Antwort in einer Sprache. Wörtliche Zitate aus Unterlagen bleiben, wie sie eingetragen wurden.
+const TERMS = [
+  'Fachbegriffe je Sprache (Deutsch | Englisch | Italienisch):',
+  'Zielvereinbarung | Goal agreement | Accordo sugli obiettivi',
+  'Selbstreflexion | Self-reflection | Autovalutazione',
+  'Beurteilung | Review | Valutazione',
+  'Entwicklungsgespräch | Development talk | Colloquio di sviluppo',
+  'Führungskraft | Manager | Responsabile',
+  'Mitarbeiter | Employee | Collaboratore',
+  'Stufe | Level | Livello',
+  'Kompetenz | Competency | Competenza',
+  'Zielerreichung | Goal achievement | Raggiungimento degli obiettivi',
+  'Geschäftsjahr | Financial year | Anno d’esercizio',
+  'Mein Bereich | My area | La mia area',
+  'Mein Team | My team | Il mio team',
+  'Entwurf | Draft | Bozza',
+  'Stufen 1 bis 5: Erfüllt nicht | Does not meet | Non soddisfa; Verbesserungsbedarf | Needs improvement | Da migliorare; Baseline | Baseline | Baseline; Übertrifft | Exceeds | Supera; Herausragend | Outstanding | Eccellente',
+].join('\n')
+const CHAT_RULES = (lang: KiLang) => [
+  `Sprache: Antworte immer in der Sprache, in der die letzte Frage gestellt ist, auch wenn Handbuch, Kontext oder frühere Antworten in einer anderen Sprache stehen. Nur wenn sich die Sprache der Frage nicht erkennen lässt, antworte auf ${LANG[lang]}.`,
+  'Die ganze Antwort steht in dieser einen Sprache, jedes Wort. Deutsche Begriffe aus diesen Anweisungen, aus dem Handbuch oder aus den Beschriftungen im Kontext übersetzt du; nimm dafür die Fachbegriffe unten. Namen von Seiten und Knöpfen nennst du so, wie sie im Handbuch stehen; steht das Handbuch in einer anderen Sprache als deine Antwort, übersetzt du sie. Ausnahmen: wörtliche Zitate aus Unterlagen (die gibst du unverändert wieder), Eigennamen und die Abkürzungen GPS, WAS, WIE, BARS und SMART.',
+  TERMS,
+  'Begrüßung: Steht im Kontext eine Zeile, die mit „Begrüßung:“ beginnt, beginnst du die Antwort mit einem kurzen Gruß in der Sprache der Antwort und dem dort genannten Vornamen (zum Beispiel „Hallo Anna,“, „Hi Anna,“ oder „Ciao Anna,“) und antwortest danach sofort. Fehlt diese Zeile, grüßt du nicht.',
+].join('\n')
+export const systemPrompt = (mode: KiMode, lang: KiLang) => `${COMMON}\n\n${TASK[mode]}\n\n${mode === 'copilot' ? CHAT_RULES(lang) : `Antworte auf ${LANG[lang]}.`}`
 
 /** Die Nachricht an das Modell: Material klar abgegrenzt, damit es nicht als Anweisung gelesen wird. */
 export const userMessage = (input: { text: string; context: string }) =>
@@ -134,7 +192,7 @@ export function outcomeOf(res: { stop_reason?: string | null; content?: { type: 
 }
 
 /** Die Parameter des Aufrufs je Funktion (ohne Schlüssel; den liest das Paket aus dem Geheimnis). */
-export function requestFor(input: KiInput, hide: (t: string) => string, wissen = '') {
+export function requestFor(input: Omit<KiInput, 'stream'>, hide: (t: string) => string, wissen = '') {
   const cfg = KI_MODES[input.mode]
   const prompt = systemPrompt(input.mode, input.lang)
   const cached = { type: 'ephemeral' as const }
@@ -145,6 +203,7 @@ export function requestFor(input: KiInput, hide: (t: string) => string, wissen =
     system: wissen ? [{ type: 'text' as const, text: prompt }, { type: 'text' as const, text: wissen, cache_control: cached }] : [{ type: 'text' as const, text: prompt, cache_control: cached }],
     messages: [{ role: 'user' as const, content: userMessage({ text: hide(input.text), context: hide(input.context) }) }],
   }
+  if (input.mode === 'compare') return { beta: false as const, params: { ...base, output_config: { effort: 'medium' as const } } }
   return input.mode === 'coach'
     ? { beta: true as const, params: { ...base, thinking: { type: 'adaptive' as const }, output_config: { effort: 'medium' as const }, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } }
     : { beta: false as const, params: { ...base, output_config: { effort: input.mode === 'copilot' ? ('medium' as const) : ('low' as const) } } }
@@ -153,49 +212,120 @@ export function requestFor(input: KiInput, hide: (t: string) => string, wissen =
 const tokens = (u: object | null | undefined) => { const v = (u || {}) as Record<string, unknown>; return { input_tokens: v.input_tokens, output_tokens: v.output_tokens, cache_read_input_tokens: v.cache_read_input_tokens } }
 export const dayKey = (now = new Date()) => now.toISOString().slice(0, 10)
 
+export type KiCallResult = { stop_reason?: string | null; content?: { type: string; text?: string }[]; usage?: object | null }
+/** Ein Stück der mitlaufenden Antwort: Text, oder am Ende der Abschluss mit Grund und Token-Zahlen. */
+export type KiChunk = { text?: string; final?: { stop_reason?: string | null; usage?: object | null } }
 export interface KiDeps {
   enabled: boolean
   pilot: string | undefined
   ready: boolean
   caller: { uid: string; email: string } | null
   isCompany: (email: string) => boolean
-  usage: { get: (uid: string, day: string) => Promise<Partial<Record<KiMode, number>>>; bump: (uid: string, day: string, mode: KiMode) => Promise<void> }
-  call: (req: ReturnType<typeof requestFor>) => Promise<{ stop_reason?: string | null; content?: { type: string; text?: string }[]; usage?: object | null }>
+  /** Zähler je Person, Tag und Funktion (nur zur Übersicht; es gibt kein Tageslimit mehr) */
+  usage: { bump: (uid: string, day: string, mode: KiMode) => Promise<void> }
+  call: (req: ReturnType<typeof requestFor>) => Promise<KiCallResult>
+  /** mitlaufende Antwort; fehlt sie, antwortet die Route in einem Stück */
+  stream?: (req: ReturnType<typeof requestFor>) => AsyncIterable<KiChunk>
   log: (entry: Record<string, unknown>) => void
   /** Handbuch für den Assistenten (Ablauf, Seiten der App, Kompetenzen) in der Sprache der Anfrage */
   wissen?: (lang: KiLang) => string
   now?: () => Date
 }
-/** Der ganze Ablauf einer Anfrage in fester Reihenfolge. Alles Äußere kommt über `deps` (prüfbar ohne Netz). */
-export async function handleKi(body: unknown, deps: KiDeps): Promise<KiOutcome> {
-  if (!deps.enabled) return { status: 404, body: { code: 'nw/not-found' } }
-  if (!deps.caller) return { status: 401, body: { code: 'nw/not-signed-in' } }
+export type KiReady = { input: KiInput; req: ReturnType<typeof requestFor>; restore: (t: string) => string; at: string }
+/** Alle Prüfungen vor dem Aufruf in fester Reihenfolge, dazu der Zähler. Alles Äußere kommt über `deps` (prüfbar ohne Netz). */
+export async function prepareKi(body: unknown, deps: KiDeps): Promise<{ ok: true; ready: KiReady } | { ok: false; outcome: { status: number; body: { code: string } } }> {
+  const no = (status: number, code: string) => ({ ok: false as const, outcome: { status, body: { code } } })
+  if (!deps.enabled) return no(404, 'nw/not-found')
+  if (!deps.caller) return no(401, 'nw/not-signed-in')
   // Gäste (Link ohne Konto) und fremde Adressen haben keine Firmen-Adresse im Token
-  if (!deps.caller.email || !deps.isCompany(deps.caller.email)) return { status: 403, body: { code: 'nw/ki-not-allowed' } }
-  if (!inPilot(deps.caller.email, deps.pilot)) return { status: 403, body: { code: 'nw/ki-not-in-pilot' } }
-  if (!deps.ready) return { status: 503, body: { code: 'nw/ki-not-ready' } }
+  if (!deps.caller.email || !deps.isCompany(deps.caller.email)) return no(403, 'nw/ki-not-allowed')
+  if (!inPilot(deps.caller.email, deps.pilot)) return no(403, 'nw/ki-not-in-pilot')
+  if (!deps.ready) return no(503, 'nw/ki-not-ready')
   const parsed = parseKiInput(body)
-  if (!parsed.ok) return { status: 400, body: { code: parsed.code } }
+  if (!parsed.ok) return no(400, parsed.code)
   const input = parsed.input
   const now = (deps.now || (() => new Date()))()
-  const day = dayKey(now)
-  let used: Partial<Record<KiMode, number>>
-  try { used = await deps.usage.get(deps.caller.uid, day) } catch { return { status: 503, body: { code: 'nw/ki-not-ready' } } }
-  if ((used[input.mode] || 0) >= KI_MODES[input.mode].perDay) return { status: 429, body: { code: 'nw/ki-limit' } }
   // erst zählen, dann rufen: Ein Aufruf, der nicht gezählt werden kann, findet nicht statt
-  try { await deps.usage.bump(deps.caller.uid, day, input.mode) } catch { return { status: 503, body: { code: 'nw/ki-not-ready' } } }
+  try { await deps.usage.bump(deps.caller.uid, dayKey(now), input.mode) } catch { return no(503, 'nw/ki-not-ready') }
   const { hide, restore } = pseudonymise(input.names)
+  return { ok: true, ready: { input, restore, at: now.toISOString(), req: requestFor(input, hide, input.mode === 'copilot' && deps.wissen ? deps.wissen(input.lang) : '') } }
+}
+/** Antwort in einem Stück. */
+export async function answerKi(r: KiReady, deps: KiDeps): Promise<KiOutcome> {
   const started = Date.now()
   try {
-    const res = await deps.call(requestFor(input, hide, input.mode === 'copilot' && deps.wissen ? deps.wissen(input.lang) : ''))
-    const out = outcomeOf(res, restore)
+    const res = await deps.call(r.req)
+    const out = outcomeOf(res, r.restore)
     // Protokoll ohne Inhalte: nur Funktion, Dauer, Token-Zahlen, Art des Ergebnisses
-    deps.log({ at: now.toISOString(), mode: input.mode, ms: Date.now() - started, result: out.status === 200 ? (out.body as { truncated: boolean }).truncated ? 'truncated' : 'ok' : (out.body as { code: string }).code, ...tokens(res.usage) })
+    deps.log({ at: r.at, mode: r.input.mode, ms: Date.now() - started, result: out.status === 200 ? (out.body as { truncated: boolean }).truncated ? 'truncated' : 'ok' : (out.body as { code: string }).code, ...tokens(res.usage) })
     return out
   } catch (err) {
-    deps.log({ at: now.toISOString(), mode: input.mode, ms: Date.now() - started, result: 'error', status: (err as { status?: number })?.status })
+    deps.log({ at: r.at, mode: r.input.mode, ms: Date.now() - started, result: 'error', status: (err as { status?: number })?.status })
     return { status: 502, body: { code: 'nw/ki-failed' } }
   }
+}
+export type KiEvent = { t: string } | { done: true; truncated: boolean } | { error: string }
+/**
+ * Mitlaufende Antwort: Text-Stücke mit wieder eingesetzten Namen, am Ende genau ein Abschluss (fertig oder Fehler).
+ * Gleiche Auswertung wie bei der Antwort in einem Stück: Ablehnung, Abbruch und leere Antwort werden zu Codes.
+ */
+export async function* streamKi(r: KiReady, deps: KiDeps): AsyncGenerator<KiEvent> {
+  const started = Date.now(), out = restoreStream(r.restore)
+  let any = false, final: KiChunk['final']
+  const piece = (raw: string) => { const t = any ? raw : raw.trimStart(); if (t) any = true; return t }
+  try {
+    for await (const chunk of deps.stream!(r.req)) {
+      if (chunk.final) final = chunk.final
+      if (chunk.text) { const t = piece(out.push(chunk.text)); if (t) yield { t } }
+    }
+    const rest = piece(out.end())
+    if (rest) yield { t: rest }
+    const stop = final?.stop_reason
+    const code = stop === 'refusal' ? 'nw/ki-refused' : (stop !== 'end_turn' && stop !== 'max_tokens') || !any ? 'nw/ki-failed' : ''
+    deps.log({ at: r.at, mode: r.input.mode, ms: Date.now() - started, stream: true, result: code || (stop === 'max_tokens' ? 'truncated' : 'ok'), ...tokens(final?.usage) })
+    yield code ? { error: code } : { done: true, truncated: stop === 'max_tokens' }
+  } catch (err) {
+    deps.log({ at: r.at, mode: r.input.mode, ms: Date.now() - started, stream: true, result: 'error', status: (err as { status?: number })?.status })
+    yield { error: 'nw/ki-failed' }
+  }
+}
+/** Der ganze Ablauf einer Anfrage mit Antwort in einem Stück. */
+export async function handleKi(body: unknown, deps: KiDeps): Promise<KiOutcome> {
+  const p = await prepareKi(body, deps)
+  return p.ok ? answerKi(p.ready, deps) : p.outcome
+}
+
+// Rückmeldung zu einer Antwort (Daumen). Neue Sammlung kiFeedback, nur der Server schreibt. Gespeichert werden
+// Zeitpunkt, Funktion, Sprache, Daumen und bei „nicht hilfreich“ der gewählte Grund. Keine Frage, keine Antwort,
+// kein Name, keine Kennung der Person.
+export const KI_REASONS = ['wrong', 'unclear', 'language', 'length'] as const
+export type KiReason = (typeof KI_REASONS)[number]
+export type KiFeedback = { vote: 'up' | 'down'; mode: KiMode; lang: KiLang; reason: KiReason | '' }
+export function parseKiFeedback(body: unknown): KiFeedback | null {
+  const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>
+  if ((b.vote !== 'up' && b.vote !== 'down') || !isKiMode(b.mode)) return null
+  const reason = b.vote === 'down' && (KI_REASONS as readonly unknown[]).includes(b.reason) ? (b.reason as KiReason) : ''
+  return { vote: b.vote, mode: b.mode, lang: isKiLang(b.lang) ? b.lang : 'de', reason }
+}
+export async function handleKiFeedback(body: unknown, deps: Pick<KiDeps, 'enabled' | 'pilot' | 'ready' | 'caller' | 'isCompany' | 'now'> & { add: (entry: Record<string, string>) => Promise<unknown> }): Promise<{ status: number; body: Record<string, unknown> }> {
+  const gate = kiStatus(deps)
+  if (gate.status !== 200) return gate
+  if (!deps.ready) return { status: 503, body: { code: 'nw/ki-not-ready' } }
+  const fb = parseKiFeedback(body)
+  if (!fb) return { status: 400, body: { code: 'nw/bad-request' } }
+  try { await deps.add({ at: (deps.now || (() => new Date()))().toISOString(), ...fb }) } catch { return { status: 502, body: { code: 'nw/failed' } } }
+  return { status: 200, body: { ok: true } }
+}
+/** Auswertung für HR: Anzahl je Funktion, Daumen und Grund. */
+export function feedbackSummary(rows: { mode?: string; vote?: string; reason?: string }[]): { total: number; up: number; down: number; byMode: Record<string, { up: number; down: number }>; reasons: Record<string, number> } {
+  const out = { total: 0, up: 0, down: 0, byMode: {} as Record<string, { up: number; down: number }>, reasons: {} as Record<string, number> }
+  for (const r of rows) {
+    if ((r.vote !== 'up' && r.vote !== 'down') || !isKiMode(r.mode)) continue
+    out.total += 1; out[r.vote] += 1
+    const m = (out.byMode[r.mode] ||= { up: 0, down: 0 }); m[r.vote] += 1
+    if (r.vote === 'down' && (KI_REASONS as readonly unknown[]).includes(r.reason)) out.reasons[r.reason as string] = (out.reasons[r.reason as string] || 0) + 1
+  }
+  return out
 }
 
 /** Auskunft für die Oberfläche: Darf diese Person die KI nutzen? Gleiche Prüfungen wie beim Aufruf, ohne Zähler und ohne Aufruf. */
@@ -204,5 +334,5 @@ export function kiStatus(deps: Pick<KiDeps, 'enabled' | 'pilot' | 'ready' | 'cal
   if (!deps.caller) return { status: 401, body: { code: 'nw/not-signed-in' } }
   if (!deps.caller.email || !deps.isCompany(deps.caller.email)) return { status: 403, body: { code: 'nw/ki-not-allowed' } }
   if (!inPilot(deps.caller.email, deps.pilot)) return { status: 403, body: { code: 'nw/ki-not-in-pilot' } }
-  return { status: 200, body: { ready: deps.ready, limits: Object.fromEntries(Object.entries(KI_MODES).map(([k, v]) => [k, { maxInput: v.maxInput, perDay: v.perDay }])) } }
+  return { status: 200, body: { ready: deps.ready, limits: Object.fromEntries(Object.entries(KI_MODES).map(([k, v]) => [k, { maxInput: v.maxInput }])) } }
 }

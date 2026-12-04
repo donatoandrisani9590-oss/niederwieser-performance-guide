@@ -73,7 +73,7 @@ test('Passwort ändern: falsches bisheriges wird abgelehnt, Regeln stehen am Fel
   await page.getByLabel('E-Mail-Adresse').fill(USERS.managerB.email);
   await page.getByLabel('Passwort', { exact: true }).fill(USERS.managerB.password);
   await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
-  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.locator('#login-error')).toBeVisible();
   await page.getByLabel('Passwort', { exact: true }).fill('Neu-5678');
   await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
   await expect(page).not.toHaveURL(/\/anmelden/);

@@ -49,25 +49,27 @@ export function CalibrationScreen() {
             <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="cal-stats">
               <StatCard label={c.stats.completed} value={cal.stats.completed} unit={cal.stats.drafts > 0 ? `· ${cal.stats.drafts} ${c.stats.drafts}` : undefined} />
               <StatCard label={c.stats.avg} value={f(cal.stats.avgGps, 2)} sub={`${c.stats.spread}: ${f(cal.stats.stdDev, 2)} (${c.stats.spreadHint})`} />
-              <StatCard label={c.stats.was} value={cal.stats.avgWas > 0 ? f(cal.stats.avgWas, 2) : '–'} />
-              <StatCard label={c.stats.wie} value={cal.stats.avgWie > 0 ? f(cal.stats.avgWie, 2) : '–'} />
+              <StatCard label={c.stats.was} value={cal.stats.avgWas > 0 ? f(cal.stats.avgWas, 2) : '–'} sub={c.stats.wasHint} />
+              <StatCard label={c.stats.wie} value={cal.stats.avgWie > 0 ? f(cal.stats.avgWie, 2) : '–'} sub={c.stats.wieHint} />
             </div>
 
-            <div className="mb-5 grid gap-5 lg:grid-cols-2">
-              <Pane>
-                <PaneHeader title={c.warnTitle} />
-                {cal.warnings.length === 0
-                  ? <p className="flex items-center gap-2 p-4 text-sm text-ok" data-testid="cal-ok"><Icon name="check-circle" size={16} />{c.none}</p>
-                  : <ul className="divide-y divide-line" data-testid="cal-warnings">{cal.warnings.map((w, i) => (
-                      <li key={i} className="flex gap-2.5 px-4 py-3 text-sm text-ink"><Icon name={w.kind === 'killer' ? 'alert-triangle' : 'info'} size={16} className={`mt-0.5 shrink-0 ${w.kind === 'killer' ? 'text-danger' : 'text-warn'}`} />{warnText(w)}</li>
-                    ))}</ul>}
-              </Pane>
+            {/* Ohne Befund reicht eine Zeile; die Karte „Hinweise“ erscheint nur, wenn es Hinweise gibt (vorher halb leer) */}
+            {cal.warnings.length === 0 && <p className="mb-5 flex items-center gap-2 rounded-card border border-line bg-white px-4 py-3 text-sm text-ok shadow-card" data-testid="cal-ok"><Icon name="check-circle" size={16} className="shrink-0" /><span><span className="font-semibold">{c.warnTitle}:</span> {c.none}</span></p>}
+            <div className={`mb-5 grid items-start gap-5 ${cal.warnings.length > 0 ? 'lg:grid-cols-2' : ''}`}>
+              {cal.warnings.length > 0 && (
+                <Pane>
+                  <PaneHeader title={c.warnTitle} />
+                  <ul className="divide-y divide-line" data-testid="cal-warnings">{cal.warnings.map((w, i) => (
+                    <li key={i} className="flex gap-2.5 px-4 py-3 text-sm text-ink"><Icon name={w.kind === 'killer' ? 'alert-triangle' : 'info'} size={16} className={`mt-0.5 shrink-0 ${w.kind === 'killer' ? 'text-danger' : 'text-warn'}`} />{warnText(w)}</li>
+                  ))}</ul>
+                </Pane>
+              )}
               <Pane>
                 <PaneHeader title={c.dist} />
                 <ul className="space-y-2 p-4" data-testid="cal-dist">
                   {cal.distribution.slice().reverse().map((d) => (
-                    <li key={d.level} className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)_2rem] items-center gap-3 text-sm">
-                      <span className="truncate text-ink">{c.distRow(d.level, t.levels.resultNames[d.level - 1])}</span>
+                    <li key={d.level} className="grid max-w-3xl grid-cols-[minmax(0,3fr)_minmax(0,2fr)_2rem] items-center gap-3 text-sm">
+                      <span className="leading-snug text-ink">{c.distRow(d.level, t.levels.resultNames[d.level - 1])}</span>
                       <span aria-hidden className="h-2 overflow-hidden rounded-full bg-nw-grey-40"><span className="block h-full rounded-full bg-nw-blue" style={{ width: `${(d.count / max) * 100}%` }} /></span>
                       <span className="text-right font-semibold tnum text-ink">{d.count}</span>
                     </li>

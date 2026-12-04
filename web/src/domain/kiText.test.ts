@@ -41,3 +41,27 @@ test('Mehrere Unterlagen: neuestes Jahr zuerst, Grenze mit Hinweis, Namen für d
   assert.equal(recordsText([], L), 'Keine Unterlagen.')
   assert.deepEqual(recordNames(docs), ['Clara Beispiel', 'Anna Leiterin'])
 })
+
+test('Team in der Frage: volle Namen zuerst, Akzente und Großschreibung egal, höchstens drei; Liste mit Rest-Zähler', async () => {
+  const { mentionedMembers, rosterText } = await import('./kiText.ts')
+  const team = [{ id: '1', name: 'David Muster', position: 'Teamleiter' }, { id: '2', name: 'Clara Beispiel', position: '' }, { id: '3', name: 'Rossi Alessandro', position: 'PM' }, { id: '4', name: 'André Muster', position: '' }]
+  assert.deepEqual(mentionedMembers('Wie war die Beurteilung von david muster 2025?', team).map((m) => m.id), ['1', '4'])
+  assert.deepEqual(mentionedMembers('Was wünscht sich Andre?', team).map((m) => m.id), ['4'])
+  assert.deepEqual(mentionedMembers('Vergleiche Alessandro Rossi und Clara', team).map((m) => m.id), ['3', '2'])
+  assert.deepEqual(mentionedMembers('Wie läuft das Jahr?', team), [])
+  assert.equal(mentionedMembers('Muster Beispiel Rossi André', team, 3).length, 3)
+  const r = rosterText(team, (n) => `und ${n} weitere`, 2)
+  assert.equal(r.text, '- David Muster (Teamleiter)\n- Clara Beispiel\nund 2 weitere')
+  assert.deepEqual(r.names, ['David Muster', 'Clara Beispiel'])
+})
+
+test('Gruß: Vorname aus dem Anzeigenamen, nur vor der ersten Antwort', async () => {
+  const { firstName, greetingLine } = await import('./kiText.ts')
+  assert.equal(firstName('Anna Muster'), 'Anna')
+  assert.equal(firstName('Muster, Anna Maria'), 'Anna')
+  assert.equal(firstName('a.muster@niederwiesergroup.com'), '')
+  assert.equal(firstName(''), '')
+  assert.equal(greetingLine('Anna Muster', false), 'Begrüßung: erste Nachricht des Gesprächs, Vorname Anna')
+  assert.equal(greetingLine('Anna Muster', true), '')
+  assert.equal(greetingLine('', false), '')
+})

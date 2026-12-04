@@ -1,12 +1,12 @@
 'use client'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@/features/auth/auth'
 import { useMyArea } from '@/data/myArea'
 import { acknowledgeReview } from '@/data/documents'
 import { DocReader, type ReaderKind } from '@/features/reader/DocReader'
 import type { AppraisalDoc } from '@/domain/placement'
-import { Button } from '@/ui/components/Button'
+import { Button, linkButton } from '@/ui/components/Button'
 import { useUiStore } from '@/state/uiStore'
 import { AccountPane } from './AccountPane'
 import { isSubmitted, myAreaYears, namedGoals, type MyAreaYear } from '@/domain/myArea'
@@ -85,7 +85,8 @@ function Line({ label, testid, chip, children }: { label: string; testid: string
 }
 
 function YearPane({ y, current, t, view, lights, pct, unverified, onOpen }: { y: MyAreaYear; current: boolean; unverified: boolean; t: Texts['me']; view: string; lights: Texts['progress']['lights']; pct: (n: number) => string; onOpen: (doc: AppraisalDoc, kind: ReaderKind, year: string) => void }) {
-  const open = (doc: AppraisalDoc, kind: ReaderKind, label: string) => <button type="button" aria-label={`${label}: ${view}`} onClick={() => onOpen(doc, kind, y.year)} className="ml-2 inline-flex min-h-6 items-center rounded-sm font-medium text-nw-blue underline-offset-2 hover:underline">{view}</button>
+  const [goalsOpen, setGoalsOpen] = useState(false)
+  const open = (doc: AppraisalDoc, kind: ReaderKind, label: string) => <button type="button" aria-label={`${label}: ${view}`} onClick={() => onOpen(doc, kind, y.year)} className="inline-flex min-h-6 items-center rounded-sm font-medium text-nw-blue underline-offset-2 hover:underline">{view}</button>
   const goals = namedGoals(y.goals)
   // Zwischenstand der Führungskraft: Ampel, Datum und Fortschritt (die Notiz bleibt bei der Führungskraft)
   const progress = goalRows(y.goals)
@@ -104,22 +105,28 @@ function YearPane({ y, current, t, view, lights, pct, unverified, onOpen }: { y:
           <Line label={t.rows.goals} testid="row-goals" chip={y.goals ? { tone: 'ok', icon: 'check' } : { tone: 'neutral' }}>
             {!y.goals ? (unverified ? <span data-testid="needs-verify">{t.needsVerify}</span> : t.goals.none) : y.goals.type !== 'goals' ? t.goals.pdf : (
               <>
-                <span className="text-ink">{t.goals.some(goals.length, day((y.goals.formData as { date?: string } | undefined)?.date || y.goals.updatedAt || y.goals.createdAt))}</span>{open(y.goals, 'goals', t.rows.goals)}
-                {goals.length > 0 && (
-                  <details className="group mt-1">
-                    <summary className="inline-flex min-h-6 cursor-pointer list-none items-center gap-1 rounded-sm font-medium text-nw-blue underline-offset-2 hover:underline [&::-webkit-details-marker]:hidden">
-                      <span aria-hidden className="inline-block transition-transform duration-150 group-open:rotate-90">›</span>{t.goals.show}
-                    </summary>
+                {/* Eine Zeile: Stand, die ganze Unterlage ansehen, die Ziele hier aufklappen */}
+                <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <span className="text-ink">{t.goals.some(goals.length, day((y.goals.formData as { date?: string } | undefined)?.date || y.goals.updatedAt || y.goals.createdAt))}</span>
+                  {open(y.goals, 'goals', t.rows.goals)}
+                  {goals.length > 0 && (
+                    <button type="button" data-testid="goals-toggle" aria-expanded={goalsOpen} aria-controls={`my-goals-${y.year}`} onClick={() => setGoalsOpen((v) => !v)} className="inline-flex min-h-6 items-center gap-1 rounded-sm font-medium text-nw-blue underline-offset-2 hover:underline">
+                      <Icon name="chevron-right" size={14} className={`transition-transform duration-150 motion-reduce:transition-none ${goalsOpen ? 'rotate-90' : ''}`} />{t.goals.show}
+                    </button>
+                  )}
+                </span>
+                {goals.length > 0 && goalsOpen && (
+                  <div id={`my-goals-${y.year}`}>
                     <ul className="mt-2 divide-y divide-line rounded-lg border border-line">
                       {goals.map((g, i) => (
                         <li key={i} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-3 py-2">
-                          <span className="min-w-0 text-ink">{g.name}</span>
+                          <span className="min-w-0 whitespace-pre-line break-words text-ink">{g.name}</span>
                           {progress[i]?.last && <span className="flex items-center gap-2" data-testid="my-goal-progress"><Chip tone={({ green: 'ok', amber: 'warn', red: 'danger' } as const)[progress[i].last!.light]}>{lights[progress[i].last!.light]}</Chip><span className="tnum text-ink-60">{day(progress[i].last!.at)}{progress[i].pct !== null ? ' · ' + pct(progress[i].pct!) : ''}</span></span>}
                           {g.weight > 0 && <span className="shrink-0 tnum text-ink-60"><span className="sr-only">{t.goals.weight}: </span>{g.weight} %</span>}
                         </li>
                       ))}
                     </ul>
-                  </details>
+                  </div>
                 )}
               </>
             )}
@@ -127,13 +134,13 @@ function YearPane({ y, current, t, view, lights, pct, unverified, onOpen }: { y:
           <Line label={t.rows.self} testid="row-self" chip={selfState}>
             {!y.self
               ? (y.selfPdf ? t.self.pdf : current ? t.self.notStarted : t.self.none)
-              : <><span className="text-ink">{selfDone ? t.self.submitted(selfWhen) : current ? t.self.draft(selfWhen) : t.self.oldDraft(selfWhen)}</span>{y.selfOthers > 0 && <span className="text-xs"> · {t.self.others(y.selfOthers)}</span>}{open(y.self, 'self', t.rows.self)}</>}
+              : <><span className="text-ink">{selfDone ? t.self.submitted(selfWhen) : current ? t.self.draft(selfWhen) : t.self.oldDraft(selfWhen)}</span>{y.selfOthers > 0 && <span className="text-xs"> · {t.self.others(y.selfOthers)}</span>}<span className="ml-4">{open(y.self, 'self', t.rows.self)}</span></>}
           </Line>
           <Line label={t.rows.review} testid="row-review" chip={y.review ? { tone: 'ok', icon: 'check' } : { tone: 'neutral' }}>
             {!y.review ? (unverified ? t.needsVerify : t.review.none) : (
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="text-ink">{t.review.shared(day(y.review.sharedWithEmployeeAt))}{y.review.employeeAcknowledgedAt ? ` · ${t.review.read(day(y.review.employeeAcknowledgedAt))}` : ''}</span>
-                {gps !== null && <Chip tone="brand">{t.review.gps} {fmt(gps)}</Chip>}{open(y.review, 'review', t.rows.review)}
+                {gps !== null && <Chip tone="brand">{t.review.gps} {fmt(gps)}</Chip>}<span className="ml-2">{open(y.review, 'review', t.rows.review)}</span>
               </span>
             )}
           </Line>
@@ -152,6 +159,18 @@ export function MyAreaScreen() {
   const years = myAreaYears(area.docs, cur)
   const curSelf = years.find((y) => y.year === cur)?.self || null
   const [opened, setOpened] = useState<{ doc: AppraisalDoc; kind: ReaderKind; year: string } | null>(null)
+  // Die Lese-Ansicht hat keine eigene Adresse. Damit „Zurück“ im Browser wieder zu „Mein Bereich“ führt (und nicht zur
+  // Seite davor), bekommt sie einen Eintrag im Verlauf auf derselben Adresse. Keine neue Route, kein neuer Parameter.
+  const openDoc = (o: { doc: AppraisalDoc; kind: ReaderKind; year: string }) => {
+    setOpened(o)
+    try { window.history.pushState({ ...(window.history.state || {}), nwReader: true }, '') } catch { /* ohne Verlauf bleibt es beim Knopf „Zurück“ der Ansicht */ }
+  }
+  const closeDoc = () => { if ((window.history.state as { nwReader?: boolean } | null)?.nwReader) window.history.back(); else setOpened(null) }
+  useEffect(() => {
+    const pop = () => setOpened(null)
+    window.addEventListener('popstate', pop)
+    return () => window.removeEventListener('popstate', pop)
+  }, [])
   // Gezeigt wird ein Geschäftsjahr zur Zeit; vorgewählt ist das laufende
   const [picked, setPicked] = useState<string | null>(null)
   const range = yearRange(years.map((y) => y.year), cur)
@@ -168,11 +187,15 @@ export function MyAreaScreen() {
         useUiStore.getState().showToast(all.reader.ackDone, 'success')
       } catch { useUiStore.getState().showToast(all.reader.ackFailed, 'error') }
     }
-    return <DocReader doc={d} kind={opened.kind} year={opened.year} onBack={() => setOpened(null)}
+    return <DocReader doc={d} kind={opened.kind} year={opened.year} onBack={closeDoc}
       extra={opened.kind === 'review' ? (
         <div className="no-print mb-4 flex flex-wrap items-center gap-2" data-testid="reader-shared">
           <Chip tone="ok">{all.reader.sharedOn(day(d.sharedWithEmployeeAt))}</Chip>
           {d.employeeAcknowledgedAt ? <Chip tone="neutral">{all.reader.readOn(day(d.employeeAcknowledgedAt))}</Chip> : <Button size="sm" variant="primary" onClick={ack}>{all.reader.ack}</Button>}
+        </div>
+      ) : opened.kind === 'self' && opened.year === cur && curSelf && d.id === curSelf.id ? (
+        <div className="no-print mb-4 flex flex-wrap items-center gap-2" data-testid="reader-self-edit">
+          <Link href="/ich/selbstreflexion" className={linkButton('primary', 'lg')}><Icon name="pencil" size={14} />{isSubmitted(curSelf) ? all.selfForm.edit : all.selfForm.resume}</Link>
         </div>
       ) : undefined} />
   }
@@ -189,10 +212,12 @@ export function MyAreaScreen() {
             <div data-testid="my-next" className="mb-5 flex flex-wrap gap-3 rounded-card border border-nw-blue-25 bg-nw-blue-06 px-4 py-3.5">
               <Icon name={curSelf && isSubmitted(curSelf) ? 'check-circle' : 'pencil'} size={18} className="mt-0.5 shrink-0 text-nw-blue" />
               <div className="min-w-0 flex-1"><h2 className="text-sm font-semibold text-nw-blue">{t.nextTitle(cur)}</h2><p className="mt-0.5 text-sm text-ink">{next}</p></div>
-              <Link href="/ich/selbstreflexion" className="inline-flex h-9 shrink-0 items-center self-center rounded-lg bg-nw-blue px-3.5 text-sm font-medium text-white max-sm:h-11 max-sm:w-full max-sm:justify-center transition-colors duration-150 hover:bg-nw-blue-90">{!curSelf ? all.selfForm.start : isSubmitted(curSelf) ? all.selfForm.edit : all.selfForm.resume}</Link>
+              <Link href="/ich/selbstreflexion" className={`${linkButton('primary', 'lg')} self-center max-sm:w-full`}>{!curSelf ? all.selfForm.start : isSubmitted(curSelf) ? all.selfForm.edit : all.selfForm.resume}</Link>
             </div>
+            <h2 className="eyebrow mb-2">{t.docsHead}</h2>
             <YearBar years={years.map((y) => y.year)} value={year} current={cur} onChange={setPicked} hint={all.yearBar.me(year)} />
-            <YearPane key={shownYear.year} y={shownYear} current={shownYear.year === cur} unverified={area.unverified} t={t} view={all.reader.view} lights={all.progress.lights} pct={all.progress.pct} onOpen={(doc, kind, y) => setOpened({ doc, kind, year: y })} />
+            <YearPane key={shownYear.year} y={shownYear} current={shownYear.year === cur} unverified={area.unverified} t={t} view={all.reader.view} lights={all.progress.lights} pct={all.progress.pct} onOpen={(doc, kind, y) => openDoc({ doc, kind, year: y })} />
+            <h2 className="eyebrow mb-2 mt-8" data-testid="my-account-head">{t.accountHead}</h2>
             <AccountPane />
             <p className="mt-4 text-xs text-ink-60">{t.readOnly}</p>
           </div>

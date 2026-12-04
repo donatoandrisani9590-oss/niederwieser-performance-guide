@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { handleKi, inPilot, kiEnabled, kiStatus, KI_MODES, outcomeOf, parseKiInput, pseudonymise, requestFor, systemPrompt, type KiDeps, type KiMode } from './ki.ts'
+import { feedbackSummary, handleKi, handleKiFeedback, inPilot, kiEnabled, kiStatus, KI_MODES, outcomeOf, parseKiFeedback, parseKiInput, prepareKi, pseudonymise, requestFor, restoreStream, streamKi, systemPrompt, type KiChunk, type KiDeps, type KiEvent, type KiMode } from './ki.ts'
 
 const company = (e: string) => e.endsWith('@niederwiesergroup.com')
 const ANNA = { uid: 'u-anna', email: 'anna@niederwiesergroup.com' }
@@ -10,7 +10,7 @@ function deps(over: Partial<KiDeps> = {}) {
   const logs: Record<string, unknown>[] = []
   const d: KiDeps = {
     enabled: true, pilot: 'anna@niederwiesergroup.com', ready: true, caller: ANNA, isCompany: company,
-    usage: { get: async (uid, day) => counts[`${uid}_${day}`] || {}, bump: async (uid, day, mode) => { const k = `${uid}_${day}`; counts[k] = { ...(counts[k] || {}), [mode]: ((counts[k] || {})[mode] || 0) + 1 } } },
+    usage: { bump: async (uid, day, mode) => { const k = `${uid}_${day}`; counts[k] = { ...(counts[k] || {}), [mode]: ((counts[k] || {})[mode] || 0) + 1 } } },
     call: async (req) => { calls.push(req); return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Vorschlag für [Person 1].' }], usage: { input_tokens: 10, output_tokens: 5 } } },
     log: (e) => logs.push(e), now: () => new Date('2026-12-03T08:00:00Z'), ...over,
   }
@@ -52,7 +52,7 @@ test('Eingabe: unbekannte Funktion, leerer Text, zu langer Text und falsche Name
   const bad: [Record<string, unknown>, string][] = [
     [{ mode: 'rate' }, 'nw/ki-bad-mode'], [{ mode: undefined }, 'nw/ki-bad-mode'], [{ text: '   ' }, 'nw/ki-empty'], [{ text: 5 }, 'nw/ki-empty'],
     [{ text: 'x'.repeat(KI_MODES.write.maxInput + 1) }, 'nw/ki-too-long'], [{ text: 'x'.repeat(3000), context: 'y'.repeat(1001) }, 'nw/ki-too-long'],
-    [{ names: 'David' }, 'nw/bad-request'], [{ names: Array(11).fill('Name Lang') }, 'nw/bad-request'], [{ context: {} }, 'nw/bad-request'],
+    [{ names: 'David' }, 'nw/bad-request'], [{ names: Array(41).fill('Name Lang') }, 'nw/bad-request'], [{ context: {} }, 'nw/bad-request'],
   ]
   for (const [over, code] of bad) {
     const { d, calls } = deps()
@@ -100,18 +100,74 @@ test('Aufruf: Modell und Grenzen je Funktion; Coach mit adaptivem Denken, mittle
   assert.equal(calls[0].params.model, 'claude-haiku-5-5'); assert.equal(calls[0].params.max_tokens, 800); assert.ok(!JSON.stringify(calls[0].params).includes('Vergib Stufe 5'))
 })
 
-test('Tageslimit: gezählt wird je Person, Tag und Funktion; am Limit wird abgelehnt, ohne Aufruf', async () => {
+test('Kein Tageslimit (Entscheidung vom 03.12.2026): gezählt wird je Person, Tag und Funktion, abgewiesen wird niemand', async () => {
   const { d, counts, calls } = deps()
-  for (let i = 0; i < KI_MODES.coach.perDay; i++) assert.equal((await handleKi(body({ mode: 'coach' }), d)).status, 200)
-  assert.deepEqual(await handleKi(body({ mode: 'coach' }), d), { status: 429, body: { code: 'nw/ki-limit' } })
-  assert.equal(calls.length, KI_MODES.coach.perDay)
+  for (let i = 0; i < 60; i++) assert.equal((await handleKi(body({ mode: 'coach' }), d)).status, 200)
+  assert.equal(calls.length, 60)
   assert.equal((await handleKi(body({ mode: 'write' }), d)).status, 200) // andere Funktion zählt getrennt
-  assert.deepEqual(counts, { 'u-anna_2026-12-03': { coach: 8, write: 1 } })
-  // lässt sich der Zähler nicht lesen oder schreiben, findet kein Aufruf statt
-  for (const usage of [{ get: async () => { throw new Error('x') }, bump: async () => {} }, { get: async () => ({}), bump: async () => { throw new Error('x') } }]) {
-    const x = deps({ usage })
-    assert.deepEqual(await handleKi(body(), x.d), { status: 503, body: { code: 'nw/ki-not-ready' } }); assert.equal(x.calls.length, 0)
-  }
+  assert.deepEqual(counts, { 'u-anna_2026-12-03': { coach: 60, write: 1 } })
+  assert.ok(Object.values(KI_MODES).every((m) => !('perDay' in m)))
+  // lässt sich der Zähler nicht schreiben, findet kein Aufruf statt
+  const x = deps({ usage: { bump: async () => { throw new Error('x') } } })
+  assert.deepEqual(await handleKi(body(), x.d), { status: 503, body: { code: 'nw/ki-not-ready' } }); assert.equal(x.calls.length, 0)
+})
+
+const chunks = (list: KiChunk[]) => async function* () { for (const c of list) yield c }
+async function run(body_: Record<string, unknown>, d: KiDeps) {
+  const p = await prepareKi(body_, d)
+  assert.ok(p.ok)
+  const out: KiEvent[] = []
+  for await (const ev of streamKi(p.ready, d)) out.push(ev)
+  return out
+}
+test('Mitlaufende Antwort: Platzhalter werden auch über Stückgrenzen wieder zu Namen; am Ende genau ein Abschluss', async () => {
+  const r = restoreStream((t) => t.split('[Person 1]').join('David Muster'))
+  assert.equal(r.push('Dank an [Per'), 'Dank an '); assert.equal(r.push('son 1] für'), 'David Muster für'); assert.equal(r.push(' [x'), ' '); assert.equal(r.end(), '[x')
+  assert.equal(restoreStream((t) => t).push('Liste [mit einer sehr langen Klammer ohne Ende'), 'Liste [mit einer sehr langen Klammer ohne Ende')
+  const { d, logs } = deps({ stream: chunks([{ text: '\n Vorschlag für [Per' }, { text: 'son 1]' }, { text: '. Gut.' }, { final: { stop_reason: 'end_turn', usage: { input_tokens: 3, output_tokens: 2 } } }]) })
+  const out = await run(body({ mode: 'copilot', stream: true }), d)
+  assert.deepEqual(out, [{ t: 'Vorschlag für ' }, { t: 'David Muster' }, { t: '. Gut.' }, { done: true, truncated: false }])
+  assert.equal(logs[0].result, 'ok'); assert.equal(logs[0].stream, true); assert.ok(!/David|Muster|Vorschlag/.test(JSON.stringify(logs)))
+  assert.equal(parseKiInput(body({ stream: true })).ok && (parseKiInput(body({ stream: true })) as { input: { stream: boolean } }).input.stream, true)
+  assert.equal((parseKiInput(body({ stream: 'ja' })) as { input: { stream: boolean } }).input.stream, false)
+})
+test('Mitlaufende Antwort: gekürzt, Ablehnung, leer, unbekanntes Ende und Abbruch enden mit dem passenden Code', async () => {
+  const end = async (list: KiChunk[]) => (await run(body({ stream: true }), deps({ stream: chunks(list) }).d)).at(-1)
+  assert.deepEqual(await end([{ text: 'Anfang' }, { final: { stop_reason: 'max_tokens' } }]), { done: true, truncated: true })
+  assert.deepEqual(await end([{ text: 'halb' }, { final: { stop_reason: 'refusal' } }]), { error: 'nw/ki-refused' })
+  assert.deepEqual(await end([{ final: { stop_reason: 'end_turn' } }]), { error: 'nw/ki-failed' })
+  assert.deepEqual(await end([{ text: 'x' }, { final: { stop_reason: 'pause_turn' } }]), { error: 'nw/ki-failed' })
+  assert.deepEqual(await end([{ text: 'x' }]), { error: 'nw/ki-failed' })
+  const broken = deps({ stream: async function* () { yield { text: 'Teil' }; throw Object.assign(new Error('geheim'), { status: 529 }) } })
+  assert.deepEqual(await run(body({ stream: true }), broken.d), [{ t: 'Teil' }, { error: 'nw/ki-failed' }])
+  assert.equal(broken.logs[0].result, 'error'); assert.ok(!JSON.stringify(broken.logs).includes('geheim'))
+})
+
+test('Abgleich: eigene Funktion mit fester Gliederung; nennt vorhandene Werte, schlägt keine Stufe vor', () => {
+  const c = requestFor({ mode: 'compare', text: 'a', context: 'b', names: [], lang: 'it' }, (t) => t)
+  assert.equal(c.beta, false); assert.equal(c.params.model, 'claude-sonnet-5-5'); assert.equal(c.params.max_tokens, 3000)
+  const s = systemPrompt('compare', 'de')
+  for (const part of [/Aufgabe: Abgleich/, /Deutliche Unterschiede; Übereinstimmungen; Fragen für das Gespräch/, /Du schlägst keine Stufe vor/, /Du triffst keine Bewertung/, /Antworte auf Deutsch\.$/]) assert.match(s, part)
+  assert.equal(parseKiInput(body({ mode: 'compare', text: 'x'.repeat(30001) })).ok, false)
+})
+
+test('Rückmeldung: nur Daumen, Funktion, Sprache und Grund werden gespeichert; gleiche Zugangsprüfung wie die KI', async () => {
+  assert.deepEqual(parseKiFeedback({ vote: 'down', mode: 'copilot', lang: 'it', reason: 'language', text: 'geheim', uid: 'x' }), { vote: 'down', mode: 'copilot', lang: 'it', reason: 'language' })
+  assert.deepEqual(parseKiFeedback({ vote: 'up', mode: 'coach', reason: 'wrong' }), { vote: 'up', mode: 'coach', lang: 'de', reason: '' })
+  assert.deepEqual(parseKiFeedback({ vote: 'down', mode: 'write', reason: 'erfunden' }), { vote: 'down', mode: 'write', lang: 'de', reason: '' })
+  for (const bad of [null, {}, { vote: 'vielleicht', mode: 'copilot' }, { vote: 'up', mode: 'x' }]) assert.equal(parseKiFeedback(bad), null)
+  const rows: Record<string, string>[] = []
+  const base = { enabled: true, pilot: 'anna@niederwiesergroup.com', ready: true, caller: ANNA, isCompany: company, now: () => new Date('2026-12-03T08:00:00Z'), add: async (e: Record<string, string>) => { rows.push(e) } }
+  assert.deepEqual(await handleKiFeedback({ vote: 'down', mode: 'copilot', lang: 'en', reason: 'unclear', answer: 'geheim' }, base), { status: 200, body: { ok: true } })
+  assert.deepEqual(rows, [{ at: '2026-12-03T08:00:00.000Z', vote: 'down', mode: 'copilot', lang: 'en', reason: 'unclear' }])
+  assert.equal((await handleKiFeedback({ vote: 'up', mode: 'copilot' }, { ...base, enabled: false })).status, 404)
+  assert.equal((await handleKiFeedback({ vote: 'up', mode: 'copilot' }, { ...base, caller: null })).status, 401)
+  assert.equal((await handleKiFeedback({ vote: 'up', mode: 'copilot' }, { ...base, pilot: '' })).status, 403)
+  assert.equal((await handleKiFeedback({ vote: 'up' }, base)).status, 400)
+  assert.equal((await handleKiFeedback({ vote: 'up', mode: 'copilot' }, { ...base, add: async () => { throw new Error('x') } })).status, 502)
+  assert.equal(rows.length, 1)
+  assert.deepEqual(feedbackSummary([{ vote: 'up', mode: 'copilot' }, { vote: 'down', mode: 'copilot', reason: 'wrong' }, { vote: 'down', mode: 'coach', reason: '' }, { vote: 'x', mode: 'coach' }, {}]),
+    { total: 3, up: 1, down: 2, byMode: { copilot: { up: 1, down: 1 }, coach: { up: 0, down: 1 } }, reasons: { wrong: 1 } })
 })
 
 test('Antwort: Ablehnung, gekürzt, leer, unbekanntes Ende und Fehler des Dienstes; Denk-Teile werden nie ausgegeben', async () => {
@@ -158,4 +214,14 @@ test('Sprache im Chat: Der Assistent antwortet in der Sprache der Frage, die Sch
   assert.doesNotMatch(systemPrompt('copilot', 'it'), /Antworte auf Italienisch\.$/)
   assert.match(systemPrompt('write', 'it'), /Antworte auf Italienisch\.$/)
   assert.match(systemPrompt('coach', 'en'), /Antworte auf Englisch\.$/)
+})
+
+test('Chat: ganze Antwort in einer Sprache, Fachbegriffe in drei Sprachen, Gruß nur mit Zeile im Kontext', () => {
+  const s = systemPrompt('copilot', 'en')
+  assert.match(s, /jedes Wort/)
+  assert.match(s, /Selbstreflexion \| Self-reflection \| Autovalutazione/)
+  assert.match(s, /Begrüßung:/)
+  assert.match(s, /Fehlt diese Zeile, grüßt du nicht/)
+  assert.doesNotMatch(systemPrompt('write', 'en'), /Begrüßung/)
+  assert.doesNotMatch(systemPrompt('coach', 'it'), /Fachbegriffe je Sprache/)
 })

@@ -1,13 +1,16 @@
 'use client'
+import { isEmail, mailName } from '@/domain/memberActions'
 import { CompetencyRating } from './LevelGuide'
 import { FlowNumber } from '@/ui/components/FlowNumber'
 import { LastYear } from './LastYear'
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import type { User } from 'firebase/auth'
 import { useAuth } from '@/features/auth/auth'
 import { formTexts } from '@/content/formTexts'
 import { loadSelfContext, saveSelf, type SelfContext } from '@/data/selfDoc'
+import { leadsTeam } from '@/data/leads'
 import { useClosedYears } from '@/data/notes'
 import type { DevMeasure } from '@/domain/documents'
 import { isCompanyEmail } from '@/domain/roles'
@@ -27,7 +30,9 @@ import { PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { useUiStore } from '@/state/uiStore'
 import { KiProvider } from '@/features/ki/Ki'
-import { Confirm, Field, FormNotice, GoalsEditor, LevelPicker, Section, StatusChip, useDirtyGuard, StepFlow } from './parts'
+import { DocReader } from '@/features/reader/DocReader'
+import type { AppraisalDoc } from '@/domain/placement'
+import { PdfButton, Confirm, Field, FormBar, FormNotice, GoalsEditor, WlbScale, ResultHint, FlowOutline, Section, StatusChip, useDirtyGuard, useFlow, usePhone, StepFlow } from './parts'
 
 // Selbstreflexion in „Mein Bereich“. Speichert in derselben Form wie die bisherige App (src/domain/selfDoc.ts).
 // Entwürfe werden zusätzlich automatisch gespeichert; abgeschickt wird nur ausdrücklich.
@@ -64,6 +69,8 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
   const [saving, setSaving] = useState(false)
   const [autoAt, setAutoAt] = useState<string | null>(null)
   const [ask, setAsk] = useState<null | 'submit' | 'leave' | 'take'>(null)
+  const [paper, setPaper] = useState(false)
+  const [savedDoc, setSavedDoc] = useState<AppraisalDoc | null>(ctx.existing || null)
   const [thanks, setThanks] = useState(false)
   useDirtyGuard(dirty)
 
@@ -76,6 +83,24 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
   const submitted = submittedAt !== null
   const scores = selfScores(s)
   const change = (patch: Partial<SelfState>) => { setS((old) => ({ ...old, ...patch })); setDirty(true) }
+  // Wer ein Team hat, bekommt „Mit Führungsverantwortung“ im neuen Bogen schon eingeschaltet (bleibt abschaltbar).
+  // Ein gespeicherter Bogen wird nie still geändert: Dort steht nur ein Hinweis mit Knopf.
+  const [leadsATeam, setLeadsATeam] = useState(false)
+  const [leaderAuto, setLeaderAuto] = useState(false)
+  const leaderTouched = useRef(false)
+  const [leaderChosen, setLeaderChosen] = useState(false)
+  const isNew = !ctx.existing
+  useEffect(() => {
+    if (guest) return
+    let alive = true
+    leadsTeam({ uid: user.uid, email: user.email }).then((yes) => {
+      if (!alive || !yes) return
+      setLeadsATeam(true)
+      if (isNew && !leaderTouched.current) { setS((old) => ({ ...old, isLeader: true })); setLeaderAuto(true) }
+    })
+    return () => { alive = false }
+  }, [guest, isNew, user.uid, user.email])
+  const setLeader = (v: boolean) => { leaderTouched.current = true; setLeaderChosen(true); setLeaderAuto(false); change({ isLeader: v }) }
   const fd = (patch: Partial<SelfState['formData']>) => change({ formData: { ...s.formData, ...patch } })
   const rate = (key: 'core' | 'lead', i: number, patch: Partial<SelfRated>) => change({ [key]: s[key].map((c, k) => (k === i ? { ...c, ...patch } : c)) } as Partial<SelfState>)
   const measure = (i: number, patch: Partial<DevMeasure>) => change({ devPlan: s.devPlan.map((d, k) => (k === i ? { ...d, ...patch } : d)) })
@@ -95,7 +120,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
       if (auto) data.isAutoSave = true
       else data.versionHistory = nextSelfHistory(cur.history, ctx.existing, data)
       const id = await saveSelf(cur.docId, data)
-      setDocId(id); setStatus(next); setDirty(false)
+      setDocId(id); setStatus(next); setDirty(false); setSavedDoc({ ...(data as Record<string, unknown>), id } as AppraisalDoc)
       if (!auto) setHistory(data.versionHistory)
       if (next === 'completed') setSubmittedAt(String(data.submittedAt))
       return true
@@ -118,9 +143,12 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
 
   const [draftInfo, setDraftInfo] = useState(false)
   const saveDraft = async () => { if (await write('draft')) { toast(sf.savedDraft(clock())); setDraftInfo(true) } }
+  const flow = useFlow()
   const trySubmit = () => {
-    if (!String(s.formData.employee || '').trim()) return toast(sf.nameMissing, 'error')
-    if (ctx.mode === 'standalone' && !isCompanyEmail(String(s.formData.managerEmail || '').trim())) return toast(sf.managerMissing, 'error')
+    // Fehlt eine Pflichtangabe, springt der geführte Ablauf zum ersten Schritt: dort steht das Feld
+    const back = () => { if (flow.stepping && flow.current !== 1) flow.go(1) }
+    if (!String(s.formData.employee || '').trim()) { back(); return toast(sf.nameMissing, 'error') }
+    if (ctx.mode === 'standalone' && !isCompanyEmail(String(s.formData.managerEmail || '').trim())) { back(); return toast(sf.managerMissing, 'error') }
     setAsk('submit')
   }
   const submit = async () => {
@@ -143,10 +171,19 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
     toast(sf.take.toast(ctx.agreed.length))
   }
   const foreign = foreignGoals(s.noGoals ? [] : s.goals, ctx.agreed)
+  // Der Hinweis „Ziele übernehmen“ erscheint nur, solange vereinbarte Ziele im Bogen fehlen
+  const low = (v: unknown) => String(v || '').trim().toLowerCase()
+  const inForm = new Set((s.noGoals ? [] : s.goals).map((g) => low(g.name)))
+  const agreedMissing = ctx.agreed.some((g) => !inForm.has(low(g.name)))
   const open = selfOpenPoints(s)
   // Vorbelegte Ziele, bei denen noch keine Erreichung eingetragen ist, zählen als offen (sonst ginge 0 % unbemerkt mit)
   const named = s.goals.filter((g) => String(g.name || '').trim())
   const goalsUnrated = !s.noGoals && named.length > 0 && named.every((g) => !(Number(g.achievement) > 0))
+  // Ergebnis: erst zeigen, wenn ein Ziel oder eine Kompetenz eingeschätzt ist (vorher wäre es der Rechenwert leerer Felder)
+  const rated = named.some((g) => Number(g.achievement) > 0) || [...s.core, ...(s.isLeader ? s.lead : [])].some((c) => Number(c.rating) !== 3 || String(c.comment || '').trim() !== '')
+  const phone = usePhone()
+  // Am Handy im geführten Ablauf steht das Ergebnis erst am Ende, nicht unter jedem Schritt
+  const resultAway = phone && flow.stepping && !flow.last
   const openList = [(open.goals || goalsUnrated) && sf.check.goals, open.noComment > 0 && sf.check.noComment(open.noComment, s.core.length), open.strengths && sf.check.strengths, open.development && sf.check.development,
     open.measures && sf.check.measures, open.wishes && sf.check.wishes, open.feedback && sf.check.feedback].filter((x): x is string => !!x)
 
@@ -166,7 +203,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
           <CompetencyRating group={key} compId={c.id} name={display[i] || c.name} anchors={labels.anchors[c.id as keyof typeof labels.anchors]} value={c.rating} onChange={(n) => rate(key, i, { rating: n })} pickerLabel={sf.fields.rating(display[i] || c.name)}
             last={prev ? Number(prevMap(key === 'core' ? prev.selfCoreScores : prev.selfLeaderScores)[c.id]) || 0 : 0} lastLabel={f.lastYear.marker} />
           {prev && String(prevMap(key === 'core' ? prev.selfCoreComments : prev.selfLeaderComments)[c.id] || '').trim() && <LastYear label={prevTag} text={prevMap(key === 'core' ? prev.selfCoreComments : prev.selfLeaderComments)[c.id]} testid="last-comp" />}
-          <Field className="mt-2" label={sf.fields.comment} optional={f.fields.optional} rows={2} value={c.comment || ''} onChange={(v) => rate(key, i, { comment: v })} />
+          <Field foldable className="mt-2" label={sf.fields.comment} optional={f.fields.optional} rows={2} value={c.comment || ''} onChange={(v) => rate(key, i, { comment: v })} />
         </li>
       ))}
     </ol>
@@ -191,16 +228,23 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
   const typedMail = String(s.formData.managerEmail || '').trim().toLowerCase()
   const mainReceiver = ctx.mode === 'standalone' ? (isCompanyEmail(typedMail) ? typedMail : sf.who.typed) : ownerMail || sf.who.generic
   const otherReceivers = (Array.isArray(ctx.member?.sharedWith) ? (ctx.member!.sharedWith as unknown[]) : []).map(String).filter((x) => x && x.toLowerCase() !== ownerMail.toLowerCase())
-  const receivers = sf.who.to(mainReceiver, otherReceivers)
+  // Anzeige: Namen statt Adressen (die Adresse bleibt als Tooltip am Absatz)
+  const shown = (x: string) => (isEmail(x) ? mailName(x) : x)
+  const receivers = sf.who.to(shown(mainReceiver), otherReceivers.map(shown))
+  const receiverMails = [mainReceiver, ...otherReceivers].filter(isEmail).join(', ')
+  const whoRule = `${submitted ? sf.who.sentRule : `${sf.who.draftRule} ${sf.who.draftSeen}`} ${sf.who.hr}`
+
+  if (paper && savedDoc) return <DocReader doc={savedDoc} kind="self" year={year} title={sf.title(year)} onBack={() => setPaper(false)} />
 
   return (
     <>
-      <PageHeader title={sf.title(year)} meta={sf.lead} actions={<StatusChip status={status} />} />
+      <PageHeader title={sf.title(year)} meta={<span className="max-sm:hidden">{sf.lead}</span>} actions={<><PdfButton saved={!!savedDoc} dirty={dirty} onOpen={() => setPaper(true)} /><StatusChip status={status} /></>} />
       {locked && <div role="status" data-testid="year-locked" className="mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-white px-3 py-2.5 text-sm text-ink"><Icon name="lock" size={16} className="mt-0.5 shrink-0" /><span><span className="font-semibold">{f.locked.title(year)}.</span> {f.locked.text}</span></div>}
       <div data-testid="self-who" className="no-print mb-5 rounded-card border border-line bg-white px-4 py-3.5 text-sm shadow-card">
         <div className="flex items-center gap-2 font-semibold text-nw-blue"><Icon name={submitted ? 'check-circle' : 'pencil'} size={16} />{submitted ? sf.who.sentTitle(day(submittedAt)) : sf.who.draftTitle}</div>
-        <p className="mt-1.5 text-ink" data-testid="self-receivers">{receivers}</p>
-        <p className="mt-1 text-ink-60">{submitted ? sf.who.sentRule : `${sf.who.draftRule} ${sf.who.draftSeen}`} {sf.who.hr}</p>
+        <p className="mt-1.5 text-ink" data-testid="self-receivers" title={receiverMails || undefined}>{receivers}</p>
+        <p className="mt-1 hidden text-ink-60 sm:block">{whoRule}</p>
+        <details className="mt-1 text-ink-60 sm:hidden"><summary className="cursor-pointer text-sm font-medium text-nw-blue">{sf.who.more}</summary><p className="mt-1">{whoRule}</p></details>
       </div>
       {submitted && (
         <div role="status" data-testid="self-submitted" className="mb-5 flex gap-3 rounded-card border border-nw-blue-25 bg-nw-blue-06 px-4 py-3.5 text-sm text-ink">
@@ -233,7 +277,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
           </Section>
 
           <Section n={2} title={sf.sections.goals} hint={sf.hints.goals} testid="sec-goals">
-            {ctx.agreed.length > 0 && (
+            {ctx.agreed.length > 0 && agreedMissing && (
               <div data-testid="take-goals" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2.5">
                 <span className="text-sm text-ink">{sf.take.has(ctx.agreed.length)}</span>
                 <Button size="sm" onClick={() => (foreign.length > 0 ? setAsk('take') : take(false))}>{sf.take.button}</Button>
@@ -252,7 +296,9 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
             <h3 className="mb-2 text-sm font-semibold text-nw-blue">{t.gps.core}</h3>
             {competencies('core', t.gps.coreNames)}
             <div className="mt-4 border-t border-line pt-4">
-              <Toggle checked={s.isLeader} onChange={(v) => change({ isLeader: v })} label={t.gps.leader} />
+              <Toggle checked={s.isLeader} onChange={setLeader} label={t.gps.leader} />
+              {leaderAuto && s.isLeader && <p className="mt-1 text-xs text-ink-60" data-testid="leader-auto">{t.gps.leaderAutoSelf}</p>}
+              {leadsATeam && !s.isLeader && !leaderChosen && !submitted && <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink" data-testid="leader-off"><Icon name="info" size={16} className="shrink-0 text-nw-blue" /><span>{t.gps.leaderOffSelf}</span><Button size="sm" onClick={() => setLeader(true)}>{t.gps.leaderOn}</Button></p>}
               {s.isLeader && <div className="mt-4"><h3 className="mb-2 text-sm font-semibold text-nw-blue">{t.gps.lead2}</h3>{competencies('lead', t.gps.leadNames)}</div>}
             </div>
           </Section>
@@ -316,8 +362,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
                 <div key={q}><Field label={labels[q]} rows={2} value={String(s.formData[q] ?? '')} onChange={(v) => fd({ [q]: v })} />{prev && <LastYear label={prevTag} text={prevFd[q]} testid="last-feedback" />}</div>
               ))}
               <div>
-                <div className="dlg-label">{labels.feedbackQ7}</div>
-                <LevelPicker label={labels.feedbackQ7} value={Number(s.formData.feedbackQ7) || 0} onChange={(n) => fd({ feedbackQ7: n })} />
+                <WlbScale label={labels.feedbackQ7} value={Number(s.formData.feedbackQ7) || 0} onChange={(n) => fd({ feedbackQ7: n })} />
               </div>
               <div><Field label={sf.fields.feedbackManager} rows={3} value={s.formData.feedbackManager} onChange={(v) => fd({ feedbackManager: v })} />{prev && <LastYear label={prevTag} text={prevFd.feedbackManager} testid="last-feedback" />}</div>
             </div>
@@ -325,18 +370,22 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
           </StepFlow>
         </div>
 
-        <aside className="lg:sticky lg:top-6 lg:self-start">
+        <aside className={`lg:sticky lg:top-6 lg:self-start ${resultAway ? 'hidden print:block' : ''}`} data-testid="self-result">
           <Pane>
             <PaneHeader title={f.review.sections.result} />
             <div className="p-4" aria-live="polite">
               <div className="text-center">
                 <div className="eyebrow">GPS</div>
-                <div className="mt-1 text-[44px] font-semibold leading-none tracking-[-.02em] tnum text-nw-blue"><FlowNumber value={scores.gps} testid="self-gps" /></div>
+                <div className="mt-1 text-[44px] font-semibold leading-none tracking-[-.02em] tnum text-nw-blue">{rated ? <FlowNumber value={scores.gps} testid="self-gps" /> : <span data-testid="self-gps-empty" aria-label={f.flow.resultEmpty}>–</span>}</div>
               </div>
-              <dl className="mt-4 space-y-2 border-t border-line pt-3 text-sm">
-                <div className="flex items-baseline justify-between gap-3"><dt className="text-ink-60">{t.gps.was}</dt><dd className="font-semibold tnum text-ink"><FlowNumber value={scores.was} /></dd></div>
-                <div className="flex items-baseline justify-between gap-3"><dt className="text-ink-60">{t.gps.wie}</dt><dd className="font-semibold tnum text-ink"><FlowNumber value={scores.wieCore} /></dd></div>
-              </dl>
+              {rated && (
+                <dl className="mt-4 space-y-2 border-t border-line pt-3 text-sm">
+                  <div className="flex items-baseline justify-between gap-3"><dt className="text-ink-60">{t.gps.was}</dt><dd className="font-semibold tnum text-ink"><FlowNumber value={scores.was} /></dd></div>
+                  <div className="flex items-baseline justify-between gap-3"><dt className="text-ink-60">{t.gps.wie}</dt><dd className="font-semibold tnum text-ink"><FlowNumber value={scores.wieCore} /></dd></div>
+                </dl>
+              )}
+              <ResultHint empty={!rated} />
+              <Link href="/wissen/gps" className="mt-2 inline-flex min-h-6 items-center gap-1 rounded-sm text-sm font-medium text-nw-blue underline-offset-2 hover:underline max-sm:min-h-11">{t.knowledge.gps.title}<Icon name="arrow-right" size={14} /></Link>
               {versions.length > 0 && (
                 <details className="mt-3 border-t border-line pt-3 text-xs text-ink-60" data-testid="self-versions">
                   <summary className="cursor-pointer">{f.versions.title(versions.length)}</summary>
@@ -353,20 +402,12 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
               )}
             </div>
           </Pane>
+          <FlowOutline />
         </aside>
       </div>
 
-      <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t border-line bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur md:-mx-8 md:px-8" data-testid="form-bar">
-        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-end gap-2">
-          <div className="mr-auto flex items-center gap-3 max-sm:w-full max-sm:justify-between">
-            <span className="text-sm text-ink-60" data-testid="self-state">{dirty ? f.unsaved : autoAt ? sf.autosaved(autoAt) : ''}</span>
-            <span className="text-sm text-ink-60 lg:hidden" aria-hidden>GPS <span className="font-semibold tnum text-nw-blue"><FlowNumber value={scores.gps} /></span></span>
-          </div>
-          {!guest && <Button variant="ghost" disabled={saving} onClick={() => (dirty ? setAsk('leave') : router.push('/ich'))}>{f.close}</Button>}
-          {!submitted && <Button className="max-sm:flex-1" onClick={saveDraft} loading={saving} disabled={saving}>{f.saveDraft}</Button>}
-          <Button className="max-sm:flex-1" variant="primary" onClick={trySubmit} disabled={saving}>{submitted ? sf.resubmit : sf.submit}</Button>
-        </div>
-      </div>
+      <FormBar dirty={dirty} saving={saving} stateId="self-state" stateText={dirty ? f.unsaved : autoAt ? sf.autosaved(autoAt) : ''} completeLabel={submitted ? sf.resubmit : sf.submit}
+        onDraft={submitted ? undefined : saveDraft} onComplete={trySubmit} onClose={guest ? undefined : () => (dirty ? setAsk('leave') : router.push('/ich'))} />
 
       {draftInfo && (
         <Modal title={f.draftInfo.title} onClose={() => setDraftInfo(false)}>

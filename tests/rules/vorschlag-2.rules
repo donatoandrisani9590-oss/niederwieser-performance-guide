@@ -261,6 +261,26 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Kommentare zur Beurteilung (neue App): Führungskräfte, die die Person führen (eigene oder mit ihnen geteilte), und HR.
+    // Die beurteilte Person liest sie nie. Verknüpfung (Beurteilung, Person, Stelle, Verfasser) ist nach dem Anlegen fest;
+    // gelöscht wird nie.
+    match /reviewComments/{commentId} {
+      function leads(employeeId) {
+        let m = get(/databases/$(database)/documents/teamMembers/$(employeeId)).data;
+        return isHRAdmin() || m.userId == request.auth.uid ||
+               (request.auth.token.email != null && request.auth.token.email.lower() in m.get('sharedWith', []));
+      }
+      allow read: if isAccount() && (resource == null || leads(resource.data.employeeId));
+      allow create: if isAccount() && leads(request.resource.data.employeeId) && request.resource.data.createdByUid == request.auth.uid;
+      allow update: if isAccount() && leads(resource.data.employeeId)
+                    && request.resource.data.appraisalId == resource.data.appraisalId
+                    && request.resource.data.employeeId == resource.data.employeeId
+                    && request.resource.data.anchor == resource.data.anchor
+                    && request.resource.data.createdByUid == resource.data.createdByUid
+                    && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false;
+    }
+
     // Abgeschlossene Beurteilungsjahre (neue App): alle Konten lesen, nur HR schließt ab oder öffnet wieder.
     match /cycleLocks/{year} {
       allow read: if isAccount();

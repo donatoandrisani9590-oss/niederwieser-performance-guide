@@ -5,13 +5,14 @@ import { useAuth } from '@/features/auth/auth'
 import type { TeamMember } from '@/data/team'
 import { addMember, clearSchedule, removeMember, saveMemberEmail, setMeeting, setSchedule, shareReview, shareWithManager, unshareManager } from '@/data/members'
 import { deletePdf, pdfViewUrl, uploadPdf } from '@/data/pdf'
-import { isEmail, nameConfirmed } from '@/domain/memberActions'
+import { isEmail, mailName, nameConfirmed } from '@/domain/memberActions'
 import { checkPdfFile, pdfPeriod, type PdfKind } from '@/domain/pdf'
 import { nameKey } from '@/domain/myArea'
 import type { AppraisalDoc, MemberStatus } from '@/domain/placement'
 import { useTexts } from '@/i18n'
 import { openOutlookDraft } from '@/features/common/outlook'
 import { Button } from '@/ui/components/Button'
+import { Icon } from '@/ui/components/Icon'
 import { Menu, type MenuItem } from '@/ui/components/Menu'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { useUiStore } from '@/state/uiStore'
@@ -86,34 +87,34 @@ export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatu
   const meeting = (kind: 'review' | 'goal', on: boolean) => run(() => setMeeting(m, kind, on, year, user!), on ? a.meetingSaved(name, year) : a.meetingRemoved(name, year))
 
   const items: MenuItem[] = [
-    { label: s.scheduledAt ? a.scheduleChange : a.schedule, icon: 'calendar', onSelect: () => { setValue(localInput(s.scheduledAt)); setDialog('schedule') } },
+    { label: s.scheduledAt ? a.scheduleChange : a.schedule, icon: 'calendar', groupLabel: a.groups.meeting, onSelect: () => { setValue(localInput(s.scheduledAt)); setDialog('schedule') } },
     { label: s.meetingDone ? a.meetingUndo : a.meetingDone, icon: s.meetingDone ? 'undo' : 'check', onSelect: () => meeting('review', !s.meetingDone) },
     { label: s.goalMeetingDone ? a.goalUndo : a.goalDone, icon: s.goalMeetingDone ? 'undo' : 'check', onSelect: () => meeting('goal', !s.goalMeetingDone) },
   ]
   // Einladung: der persönliche Link zur Selbstreflexion (ohne Konto)
   if (m.accessCode && m.accessCode !== 'pending') {
-    items.push({ label: a.invite, icon: 'send', separatorBefore: true, onSelect: () => setDialog('invite') })
+    items.push({ label: a.invite, icon: 'send', groupLabel: a.groups.self, onSelect: () => setDialog('invite') })
     items.push({ label: a.copyLink, icon: 'copy', onSelect: () => {
       const link = `${window.location.origin}/s?accessCode=${encodeURIComponent(String(m.accessCode))}`
       navigator.clipboard.writeText(link).then(() => toast(a.linkCopied(name)), () => toast(a.linkFailed(link), 'info'))
     } })
   }
-  if (!String(m.email || '').trim()) items.push({ label: a.emailAdd, icon: 'send', onSelect: () => { setValue(''); setDialog('email') } })
+  if (!String(m.email || '').trim()) items.push({ label: a.emailAdd, icon: 'send', groupLabel: items.some((it) => it.groupLabel === a.groups.self) ? undefined : a.groups.self, onSelect: () => { setValue(''); setDialog('email') } })
   if (!m.shared && review) {
     const ready = review.status === 'completed'
     items.push(shared
-      ? { label: a.unshare, icon: 'lock', separatorBefore: true, onSelect: () => setDialog('unshare') }
-      : { label: a.share, icon: 'eye', separatorBefore: true, disabled: !ready || !String(m.email || '').trim(), title: !ready ? a.shareNeedsDone : !String(m.email || '').trim() ? a.shareNeedsEmail(name) : undefined, onSelect: () => setDialog('share') })
+      ? { label: a.unshare, icon: 'lock', groupLabel: a.groups.review, onSelect: () => setDialog('unshare') }
+      : { label: a.share, icon: 'eye', groupLabel: a.groups.review, disabled: !ready || !String(m.email || '').trim(), title: !ready ? a.shareNeedsDone : !String(m.email || '').trim() ? a.shareNeedsEmail(name) : undefined, onSelect: () => setDialog('share') })
   }
 
-  items.push({ label: t.file.title, icon: 'file-text', separatorBefore: true, onSelect: () => router.push(`/team/akte?m=${encodeURIComponent(m.id)}`) })
+  items.push({ label: t.file.title, icon: 'file-text', groupLabel: a.groups.docs, onSelect: () => router.push(`/team/akte?m=${encodeURIComponent(m.id)}`) })
   items.push({ label: t.progress.open, icon: 'sliders', onSelect: () => router.push(`/team/zwischenstand?m=${encodeURIComponent(m.id)}`) })
   items.push({ label: a.pdf, icon: 'upload', onSelect: () => setDialog('pdf') })
 
   // Mit einer zweiten Führungskraft teilen (nur die eigene Führungskraft), geteilte Person aus der Ansicht nehmen, entfernen
   const sharedList = (Array.isArray(m.sharedWith) ? m.sharedWith : []) as string[]
   if (!m.shared) {
-    items.push({ label: a.shareMgr, icon: 'user-plus', separatorBefore: true, onSelect: () => { setValue(''); setDialog('shareMgr') } })
+    items.push({ label: a.shareMgr, icon: 'user-plus', groupLabel: a.groups.team, onSelect: () => { setValue(''); setDialog('shareMgr') } })
     items.push({ label: a.remove, icon: 'trash', danger: true, separatorBefore: true, onSelect: () => { setValue(''); setDialog('remove') } })
   }
   // Geteilte Person: sich selbst austragen. Es wird nichts gelöscht, nur die eigene Adresse verlässt die Teilen-Liste.
@@ -324,6 +325,43 @@ export function BulkInvite({ people }: { people: TeamMember[] }) {
             })}
           </ul>
           <div className="mt-4 flex items-center justify-between gap-3"><span className="text-sm text-ink-60" role="status">{a.bulk.progress(done.length, people.length)}</span><Button onClick={() => setOpen(false)}>{t.form.close}</Button></div>
+        </Modal>
+      )}
+    </>
+  )
+}
+
+/** In der Team-Übersicht: mit wem ein eigener Mitarbeiter geteilt ist. Ein Klick zeigt die Liste; dort lässt sich jede Person wieder entfernen. */
+export function SharedWith({ m }: { m: TeamMember }) {
+  const t = useTexts()
+  const a = t.teamActions
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const list = (Array.isArray(m.sharedWith) ? (m.sharedWith as unknown[]) : []).map(String).filter(Boolean)
+  if (list.length === 0) return null
+  const names = list.slice(0, 3).map(mailName).join(', ')
+  const stop = async (mail: string) => {
+    setBusy(true)
+    try { await unshareManager(m, mail); toast(a.shareMgrStopped(mail)); if (list.length <= 1) setOpen(false) } catch { toast(a.failed, 'error') } finally { setBusy(false) }
+  }
+  return (
+    <>
+      <button type="button" data-testid="shared-with" title={t.team.sharedWithList(list.join(', '))} aria-label={a.sharedOpen(String(m.name || ''), list.length)} onClick={() => setOpen(true)}
+        className="mt-0.5 flex max-w-full items-start gap-1 text-left text-xs font-normal text-ink-60 underline-offset-2 transition-colors duration-150 hover:text-nw-blue hover:underline">
+        <Icon name="users" size={12} className="mt-0.5 shrink-0" /><span>{t.team.sharedWithNames(names, list.length - Math.min(list.length, 3))}</span>
+      </button>
+      {open && (
+        <Modal title={a.sharedTitle(String(m.name || ''))} onClose={() => setOpen(false)} busy={busy}>
+          <p className="mb-3 text-sm text-ink">{a.sharedLead}</p>
+          <ul className="divide-y divide-line rounded-lg border border-line" data-testid="shared-list">
+            {list.map((mail) => (
+              <li key={mail} className="flex items-center justify-between gap-2 px-3 py-2 text-sm text-ink">
+                <span className="min-w-0"><span className="font-medium">{mailName(mail)}</span><span className="block truncate text-xs text-ink-60">{mail}</span></span>
+                <Button size="sm" icon="x" disabled={busy} aria-label={a.shareMgrStop(mail)} onClick={() => stop(mail)}>{a.sharedRemove}</Button>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-5 flex justify-end"><Button variant="primary" onClick={() => setOpen(false)}>{a.pdfClose}</Button></div>
         </Modal>
       )}
     </>

@@ -19,13 +19,14 @@ test('Führungskraft: Stand je Mitarbeiter im laufenden Jahr, Vorjahr am richtig
   await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toHaveText('Mein Team');
   await expect(page).toHaveTitle('Mein Team · Performance Manager · Niederwieser');
   await expect(page.getByTestId('team-table').locator('tbody tr')).toHaveCount(4);
-  await expect(page.getByTestId('team-table').locator('thead th')).toHaveText(['Mitarbeiter', 'Selbstreflexion', 'Beurteilung', 'Gespräch', `Zielvereinbarung ${NEXT_YEAR}`, 'Nächster Schritt', 'Aktionen']);
+  await expect(page.getByTestId('team-table').locator('thead th')).toHaveText(['Mitarbeiter', 'Selbstreflexion', 'Beurteilung', 'Gespräch', `Ziele für ${NEXT_YEAR} (Folgejahr)`, 'Nächster Schritt', 'Aktionen']);
 
   // Laufendes Jahr
   await expect(row(page, 'tm-clara').locator('[data-col="review"]')).toContainText('3,9');
-  expect(await cells(page, 'tm-clara')).toEqual(['Eingereicht Lesen', 'Abgeschlossen Öffnen GPS 3,9', 'Geführt', 'Offen Beginnen', `Ziele für ${NEXT_YEAR} vereinbaren`]);
-  expect(await cells(page, 'tm-david')).toEqual(['Entwurf', 'Entwurf Weiter bearbeiten', 'Offen', 'Offen Beginnen', 'Beurteilung abschließen']);
-  expect(await cells(page, 'tm-emil')).toEqual(['Offen', 'Offen Beginnen', 'Offen', 'Vereinbart Öffnen', 'Selbstreflexion anfordern Beurteilung schon beginnen Du musst nicht auf die Selbstreflexion warten.']);
+  expect(await cells(page, 'tm-clara')).toEqual(['Eingereicht Lesen', 'Abgeschlossen Öffnen GPS 3,9', 'Geführt', 'Offen', `Ziele für ${NEXT_YEAR} vereinbaren`]);
+  // Je Person ein Hauptschritt: Die Spalte, die zum selben Bogen führt wie „Nächster Schritt“, zeigt nur noch den Stand.
+  expect(await cells(page, 'tm-david')).toEqual(['Entwurf', 'Entwurf', 'Offen', 'Offen Beginnen', 'Beurteilung abschließen']);
+  expect(await cells(page, 'tm-emil')).toEqual(['Offen', 'Offen Beginnen', 'Offen', 'Vereinbart Öffnen', 'Selbstreflexion anfordern Beurteilung schon beginnen']);
   // geteilte Mitarbeiterin: sichtbar und gekennzeichnet, mit der Beurteilung der anderen Führungskraft
   await expect(row(page, 'tm-frieda').locator('th')).toContainText('Geteilt');
   expect(await cells(page, 'tm-frieda')).toEqual(['Offen', 'Abgeschlossen Öffnen GPS 3,8', 'Offen', 'Offen Beginnen', 'Gespräch führen']);
@@ -36,10 +37,10 @@ test('Führungskraft: Stand je Mitarbeiter im laufenden Jahr, Vorjahr am richtig
 
   // Vorjahr: Davids Beurteilung wurde im Januar geführt und mit dem Kalenderjahr gespeichert; sie gehört zum Vorjahr
   await page.getByRole('group', { name: 'Jahr' }).getByRole('button', { name: PREV_YEAR }).click();
-  await expect(page.getByTestId('team-table').locator('thead th').nth(4)).toHaveText(`Zielvereinbarung ${YEAR}`);
+  await expect(page.getByTestId('team-table').locator('thead th').nth(4)).toHaveText(`Ziele für ${YEAR} (Folgejahr)`);
   expect(await cells(page, 'tm-david')).toEqual(['Offen', 'Abgeschlossen Öffnen GPS 3,4', 'Offen', 'Vereinbart Öffnen', 'Gespräch führen']);
   expect(await cells(page, 'tm-clara')).toEqual(['Offen', 'Abgeschlossen Öffnen GPS 3,2', 'Offen', 'Offen Beginnen', 'Gespräch führen']);
-  expect(await cells(page, 'tm-emil')).toEqual(['Offen', 'Offen Beginnen', 'Offen', 'Vereinbart Öffnen', 'Selbstreflexion anfordern Beurteilung schon beginnen Du musst nicht auf die Selbstreflexion warten.']);
+  expect(await cells(page, 'tm-emil')).toEqual(['Offen', 'Offen Beginnen', 'Offen', 'Vereinbart Öffnen', 'Selbstreflexion anfordern Beurteilung schon beginnen']);
   await expect(page.getByTestId('team-progress')).toHaveText('33 %');
 
   // Nur lesen: Die neue App hat an keiner Unterlage etwas verändert
@@ -90,4 +91,26 @@ test('Die Führungskraft liest die Selbstreflexion eines Mitarbeiters; es wird n
   await page.goto(`/team/selbst?m=tm-david&jahr=${YEAR}`);
   await expect(page.getByTestId('form-notice')).toContainText('Die Selbstreflexion ist noch ein Entwurf.');
   expect(await snapshot()).toBe(before);
+});
+
+// 03.12.2026: Filter der Übersicht (nur Anzeige). Die Zahlen stehen im Filter, die Auswahl ändert nichts an den Daten.
+test('Filter: bei mir offen, wartet auf Mitarbeiter, fertig; leere Auswahl lässt sich zurücksetzen', async ({ page, guard }) => {
+  const before = await snapshot();
+  await openTeam(page, USERS.managerA);
+  const filter = page.getByTestId('team-filter');
+  await expect(filter.getByRole('button')).toHaveText(['Alle (4)', 'Bei mir offen (3)', 'Wartet auf Mitarbeiter (1)', 'Fertig (0)']);
+  await filter.getByRole('button', { name: 'Wartet auf Mitarbeiter (1)' }).click();
+  await expect(page.getByTestId('team-table').locator('tbody tr')).toHaveCount(1);
+  await expect(row(page, 'tm-emil')).toBeVisible();
+  await filter.getByRole('button', { name: 'Bei mir offen (3)' }).click();
+  await expect(page.getByTestId('team-table').locator('tbody tr')).toHaveCount(3);
+  await expect(row(page, 'tm-emil')).toHaveCount(0);
+  await filter.getByRole('button', { name: 'Fertig (0)' }).click();
+  await expect(page.getByTestId('team-none')).toContainText('Kein Mitarbeiter passt zu dieser Auswahl.');
+  await page.getByTestId('team-none').getByRole('button', { name: 'Alle anzeigen' }).click();
+  await expect(page.getByTestId('team-table').locator('tbody tr')).toHaveCount(4);
+  // die Kennzahlen zählen immer das ganze Team, nicht die Auswahl
+  await expect(page.getByTestId('team-stats')).toContainText('von 4');
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
 });

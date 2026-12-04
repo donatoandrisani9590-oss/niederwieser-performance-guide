@@ -194,6 +194,27 @@ Entscheidung des Auftraggebers vom 03.12.2026: „Sonnet und vollständig ausrol
   Personen jeden Arbeitstag 30 lange Fragen stellen: rund 9.000 $ im Monat. Realistisch ist ein kleiner Bruchteil.
   Das monatliche Ausgabenlimit im Anthropic-Konto ist damit wichtiger als vorher.
 
+### Nachtrag 03.12.2026 (2): Antwort läuft mit, kein Tageslimit, Rückmeldung, Abgleich
+
+Entscheidung des Auftraggebers vom 03.12.2026 („1 machen, 3 keine Tageslimits, 4 ok, 6 ja“):
+
+- **Antwort läuft mit.** Im Chat, im Gesprächsleitfaden und im Abgleich erscheint der Text, während er entsteht.
+  Die Oberfläche schickt dafür `stream: true`; die Route antwortet dann zeilenweise (`application/x-ndjson`:
+  `{"t": "…"}` je Textstück, am Ende `{"done": true, "truncated": …}` oder `{"error": "…"}`). Ohne `stream` bleibt
+  die Antwort wie bisher. Die Schreibhilfe bleibt ohne Mitlaufen, weil ihr Vorschlag als Ganzes übernommen wird.
+  Platzhalter für Namen werden auch im laufenden Text zurückgesetzt.
+- **Kein Tageslimit mehr.** Die Spalte „Tageslimit je Person“ in Abschnitt 3 und Prüfung 4 gelten nicht mehr. Der
+  Zähler `aiUsage` wird weiter geschrieben (nur Zahlen), begrenzt aber nichts. Die Kosten deckelt allein das
+  **monatliche Ausgabenlimit im Anthropic-Konto**; die Höchstlängen je Frage und Antwort bleiben.
+- **Rückmeldung.** Unter jeder Antwort stehen Daumen hoch und Daumen runter, bei Daumen runter ein Grund
+  (falsch, unverständlich, falsche Sprache, zu lang oder zu kurz, anderes). Gespeichert werden nur Zeitpunkt, Daumen,
+  Funktion, Sprache und Grund in der neuen Sammlung `kiFeedback`; keine Frage, keine Antwort, keine Person. HR sieht
+  die Summen auf der HR-Seite (Karte „KI-Rückmeldungen“). Route: `POST`/`GET /api/ki/feedback`.
+- **Abgleich.** Im Beurteilungsbogen gibt es im KI-Fenster den dritten Reiter „Abgleich“, wenn für dieselbe Person
+  und dasselbe Jahr eine eingereichte Selbstreflexion vorliegt. Die KI stellt Selbstreflexion und Beurteilung
+  gegenüber (deutliche Unterschiede, Übereinstimmungen, Fragen für das Gespräch). Sie schlägt keine Stufe vor und
+  ändert nichts. Bis 30.000 Zeichen hinein, bis 3.000 Token Antwort, Modell wie der Copilot.
+
 ## 8. Tests
 
 - Alle Tests mit nachgebildetem Anthropic (kein echter Aufruf, kein Schlüssel nötig): Schalter aus, ohne Anmeldung,

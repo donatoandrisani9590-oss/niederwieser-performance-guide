@@ -73,6 +73,28 @@ export async function listAccounts(): Promise<{ uid: string; email: string; veri
 }
 /** Trägt die Adresse des Kontos als bestätigt ein. Sonst ändert sich am Konto nichts. */
 export const markEmailVerified = (uid: string) => call(`${AUTH}/projects/${AUTH_PROJECT}/accounts:update`, 'POST', { localId: uid, emailVerified: true })
+/** Das Konto zu einer Adresse, oder null. */
+export async function accountByEmail(email: string): Promise<{ uid: string; email: string; lastLoginAt: string } | null> {
+  const data = await call(`${AUTH}/projects/${AUTH_PROJECT}/accounts:lookup`, 'POST', { email: [email.toLowerCase()] })
+  const u = data?.users?.[0]
+  return u?.localId ? { uid: String(u.localId), email: String(u.email || '').toLowerCase(), lastLoginAt: String(u.lastLoginAt || '') } : null
+}
+/** Setzt ein neues Passwort; die Adresse gilt als bestätigt (HR bürgt für die Firmen-Adresse). */
+export const setAccountPassword = (uid: string, password: string) => call(`${AUTH}/projects/${AUTH_PROJECT}/accounts:update`, 'POST', { localId: uid, password, emailVerified: true })
+/** Legt ein Konto mit Passwort an und gibt die Kennung zurück. */
+export async function createAccount(email: string, password: string, displayName: string): Promise<string> {
+  const data = await call(`${AUTH}/projects/${AUTH_PROJECT}/accounts`, 'POST', { email: email.toLowerCase(), password, emailVerified: true, ...(displayName ? { displayName } : {}) })
+  if (!data?.localId) throw new Error('nw/google create')
+  return String(data.localId)
+}
+/** Gibt es die Unterlage? */
+export const docExists = async (path: string) => (await call(`${DOCS}/${path}`, 'GET')) !== null
+/** Setzt nur die genannten Felder; legt die Unterlage an, wenn es sie nicht gibt. Andere Felder bleiben unberührt. */
+export async function mergeFields(path: string, data: Record<string, string | boolean>): Promise<void> {
+  const mask = Object.keys(data).map((k) => 'updateMask.fieldPaths=' + encodeURIComponent(k)).join('&')
+  const res = await call(`${DOCS}/${path}?${mask}`, 'PATCH', { fields: fieldsOf(data) })
+  if (!res) throw new Error('nw/google merge')
+}
 export const deleteAccount = (uid: string) => call(`${AUTH}/projects/${AUTH_PROJECT}/accounts:delete`, 'POST', { localId: uid })
 
 /** Anzahl der Mitarbeiter-Einträge, die diesem Konto gehören (höchstens `limit` werden gezählt). */
@@ -82,6 +104,7 @@ export async function ownedMembers(uid: string, limit = 50): Promise<number> {
 }
 
 type Plain = Record<string, string | boolean>
+function fieldsOf(data: Plain) { return fields(data) }
 const fields = (data: Plain) => Object.fromEntries(Object.entries(data).map(([k, v]) => [k, typeof v === 'boolean' ? { booleanValue: v } : { stringValue: v }]))
 /** Ändert nur die genannten Felder einer vorhandenen Unterlage; legt nichts an. False, wenn es sie nicht gibt. */
 export async function patchExisting(path: string, data: Plain): Promise<boolean> {
@@ -89,6 +112,12 @@ export async function patchExisting(path: string, data: Plain): Promise<boolean>
   try { return (await call(`${DOCS}/${path}?${mask}&currentDocument.exists=true`, 'PATCH', { fields: fields(data) })) !== null } catch { return false }
 }
 export const addEntry = (collection: string, data: Plain) => call(`${DOCS}/${collection}`, 'POST', { fields: fields(data) })
+/** Text-Felder der Einträge einer Sammlung (höchstens `limit`). Nur für Sammlungen, die der Server selbst schreibt. */
+export async function listEntries(collection: string, limit = 1000): Promise<Record<string, string>[]> {
+  const rows = await call(`${DOCS}:runQuery`, 'POST', { structuredQuery: { from: [{ collectionId: collection }], limit } })
+  if (!Array.isArray(rows)) return []
+  return rows.filter((r) => r.document).map((r) => Object.fromEntries(Object.entries((r.document.fields || {}) as Record<string, { stringValue?: string }>).filter(([, v]) => typeof v?.stringValue === 'string').map(([k, v]) => [k, v.stringValue as string])))
+}
 
 // KI-Assistent: Tageszähler (neue Sammlung aiUsage, nur der Server schreibt). Sonst wird hier nichts gelesen oder geändert.
 /** Zahlen-Felder einer Unterlage, oder {} wenn es sie nicht gibt. */

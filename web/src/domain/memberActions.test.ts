@@ -1,7 +1,7 @@
 process.env.TZ = 'Europe/Rome'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { nameConfirmed, shareWithManagerUpdate, trashHead, unshareManagerUpdate, emailUpdate, isEmail, meetingUpdate, newAccessCode, newMemberDoc, scheduleClear, scheduleUpdate, shareUpdate, managerHistory, reassignUpdate } from './memberActions.ts'
+import { docNameUpdate, mailName, masterUpdate, mergeDocUpdate, mergePlan, hrShareUpdate, parseEmails, nameConfirmed, shareWithManagerUpdate, trashHead, unshareManagerUpdate, emailUpdate, isEmail, meetingUpdate, newAccessCode, newMemberDoc, scheduleClear, scheduleUpdate, shareUpdate, managerHistory, reassignUpdate } from './memberActions.ts'
 
 const NOW = new Date('2026-11-29T10:00:00.000Z')
 
@@ -64,4 +64,70 @@ test('Neu zuordnen: Besitzer wechselt, Verlauf wird angehängt, sonst ändert si
   assert.deepEqual(u2.sharedWith, ['dora@x.com', 'bernd@x.com'])
   assert.deepEqual(managerHistory({ id: 'x' }), [])
   assert.deepEqual(managerHistory({ id: 'x', managerHistory: 'kaputt' }), [])
+})
+
+test('HR teilt ein Profil: nur neue Adressen kommen dazu, Besitzer und alles andere bleibt', () => {
+  const m = { id: 'm1', userId: 'u-sabine', ownerEmail: 's@firma.com', sharedWith: ['h@firma.com'] } as never
+  assert.deepEqual(hrShareUpdate(m, ['S@firma.com', 'h@firma.com', 'M@Firma.com', 'm@firma.com']), { sharedWith: ['h@firma.com', 'm@firma.com'] })
+  assert.equal(hrShareUpdate(m, ['h@firma.com', 's@firma.com']), null)
+  // Eintrag ohne ownerEmail: die Adresse der Führungskraft kommt von außen und wird ebenfalls übersprungen
+  assert.deepEqual(hrShareUpdate({ id: 'm2', userId: 'u-sabine' } as never, ['s@firma.com', 'x@firma.com'], 's@firma.com'), { sharedWith: ['x@firma.com'] })
+  assert.deepEqual(parseEmails(' A@firma.com, b@firma.com;\n a@firma.com  '), ['a@firma.com', 'b@firma.com'])
+})
+
+test('Teilen durch jemand anderen als den Besitzer trägt dessen Adresse nicht als Besitzer ein', () => {
+  const m = { id: 'm1', userId: 'u-sabine' } as never
+  assert.deepEqual(shareWithManagerUpdate(m, 'h@firma.com', 'hr@firma.com', 'u-hr'), { sharedWith: ['h@firma.com'] })
+  assert.deepEqual(shareWithManagerUpdate(m, 'h@firma.com', 's@firma.com', 'u-sabine'), { sharedWith: ['h@firma.com'], ownerEmail: 's@firma.com' })
+})
+
+test('Stammdaten korrigieren: nur geänderte Felder, der bisherige Wert steht im Verlauf', () => {
+  const now = new Date('2026-12-03T10:00:00.000Z')
+  const m = { id: 'm1', userId: 'u1', name: 'Martina', position: 'Rauch', email: 'falsch@firma.com' } as never
+  assert.equal(masterUpdate(m, { name: 'Martina', position: 'Rauch', email: 'falsch@firma.com' }, 'hr@firma.com', now), null)
+  assert.equal(masterUpdate(m, { name: '  ', position: 'x', email: '' }, 'hr@firma.com', now), null)
+  assert.equal(masterUpdate(m, { name: 'Martina', position: 'Rauch', email: 'kaputt' }, 'hr@firma.com', now), null)
+  const u = masterUpdate(m, { name: ' Martina Rauch ', position: 'Rauch', email: 'M.Rauch@Firma.com' }, 'hr@firma.com', now)!
+  assert.deepEqual(Object.keys(u).sort(), ['email', 'masterChanges', 'name'])
+  assert.deepEqual([u.name, u.email], ['Martina Rauch', 'm.rauch@firma.com'])
+  assert.deepEqual(u.masterChanges, [{ at: now.toISOString(), by: 'hr@firma.com', changes: { name: { from: 'Martina', to: 'Martina Rauch' }, email: { from: 'falsch@firma.com', to: 'm.rauch@firma.com' } } }])
+  // zweite Korrektur: der erste Eintrag im Verlauf bleibt stehen
+  const u2 = masterUpdate({ ...(m as object), ...u } as never, { name: 'Martina Rauch', position: 'Leitung', email: 'm.rauch@firma.com' }, 'hr@firma.com', now)!
+  assert.equal((u2.masterChanges as unknown[]).length, 2)
+  assert.deepEqual((u2.masterChanges as unknown[])[0], (u.masterChanges as unknown[])[0])
+})
+
+test('Name in Unterlagen nachziehen: nur wo genau der alte Wert steht, sonst bleibt alles', () => {
+  const ch = { name: { from: 'Martina', to: 'Martina Rauch' } }
+  assert.deepEqual(docNameUpdate({ id: 'a', employeeName: 'Martina', formData: { employee: 'Martina', position: 'Rauch' } }, ch), { employeeName: 'Martina Rauch', 'formData.employee': 'Martina Rauch' })
+  assert.deepEqual(docNameUpdate({ id: 'b', employeeName: 'Martina', formData: { employee: 'M. Rauch (Team Süd)' } }, ch), { employeeName: 'Martina Rauch' })
+  assert.equal(docNameUpdate({ id: 'c', employeeName: 'Jemand anders' }, ch), null)
+  assert.deepEqual(docNameUpdate({ id: 'd', formData: { position: 'Rauch' } }, { position: { from: 'Rauch', to: 'Leitung' } }), { 'formData.position': 'Leitung' })
+  assert.equal(docNameUpdate({ id: 'e', formData: {} }, { email: { from: 'a', to: 'b' } }), null)
+})
+
+test('Einträge zusammenführen: Unterlagen wandern, nichts wird überschrieben, Teilen-Listen werden vereint', () => {
+  const a = { id: 'A', userId: 'u1', ownerEmail: 'chef@firma.com', sharedWith: ['s@firma.com'] } as never
+  const b = { id: 'B', userId: 'u2', sharedWith: ['S@firma.com', 'chef@firma.com', 'h@firma.com'] } as never
+  const review = { id: 'r1', employeeId: 'B', type: 'review', period: '2026' }
+  const ok = mergePlan(b, a, [review], [{ id: 'g1', employeeId: 'A', type: 'goals', period: '2026' }, { id: 'p1', employeeId: 'A', type: 'goals_pdf', period: '2026' }])
+  assert.deepEqual(ok, { ok: true, docIds: ['r1'], sharedWith: ['s@firma.com', 'h@firma.com'] })
+  assert.deepEqual(mergePlan(b, { id: 'A', sharedWith: ['s@firma.com', 'h@firma.com'], ownerEmail: 'chef@firma.com' } as never, [], []), { ok: true, docIds: [], sharedWith: null })
+  // gleiche Art im selben Jahr am bleibenden Eintrag: nichts passiert
+  const clash = mergePlan(b, a, [review], [{ id: 'r0', employeeId: 'A', type: 'review', period: '2026' }])
+  assert.deepEqual([clash.ok, !clash.ok && clash.reason, !clash.ok && clash.docs.map((d) => d.id)], [false, 'conflict', ['r1']])
+  // dasselbe Jahr, andere Art, oder dieselbe Art in einem anderen Jahr ist kein Konflikt
+  assert.equal(mergePlan(b, a, [review], [{ id: 'r0', employeeId: 'A', type: 'review', period: '2025' }]).ok, true)
+  // hochgeladenes PDF am doppelten Eintrag und derselbe Eintrag: gesperrt
+  const pdf = mergePlan(b, a, [{ id: 'goals_pdf_B_2026', employeeId: 'B', type: 'goals_pdf', period: '2026' }], [])
+  assert.deepEqual([pdf.ok, !pdf.ok && pdf.reason], [false, 'pdf'])
+  assert.deepEqual([mergePlan(a, a, [], []).ok], [false])
+  const now = new Date('2026-12-03T10:00:00.000Z')
+  assert.deepEqual(mergeDocUpdate(b, a, 'hr@firma.com', now), { employeeId: 'A', mergedFromEmployeeId: 'B', mergedAt: now.toISOString(), mergedBy: 'hr@firma.com' })
+})
+
+test('Name aus einer Adresse für die Anzeige', () => {
+  assert.equal(mailName('s.niederwieser@niederwiesergroup.com'), 'S. Niederwieser')
+  assert.equal(mailName('anna-maria.muster@firma.com'), 'Anna Maria Muster')
+  assert.equal(mailName(''), '')
 })

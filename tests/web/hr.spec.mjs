@@ -22,7 +22,7 @@ test('HR: Stand je Führungskraft und Unterlagen des Jahres, Suche und Filter, �
   await expect(process.nth(0).locator('td').nth(3)).toHaveText('David Muster, Emil Probe');
   await expect(process.nth(1)).toContainText('Bernd Testmann');
   await expect(process.nth(1).locator('td').nth(3)).toHaveText('Niemand');
-  await expect(page.getByTestId('hr-process').locator('thead th').nth(3)).toHaveText(`Zielvereinbarung ${NEXT_YEAR}`);
+  await expect(page.getByTestId('hr-process').locator('thead th').nth(3)).toHaveText(`Ziele für ${NEXT_YEAR} (Folgejahr)`);
   expect(await axe(page)).toEqual([]);
 
   const docs = page.getByTestId('hr-docs').locator('tbody tr');
@@ -103,7 +103,9 @@ test('Sammel-Freigabe: alle abgeschlossenen Beurteilungen des Jahres auf einmal,
     expect([d.sharedWithEmployee, d.sharedWithEmployeeBy, typeof d.sharedSnapshot]).toEqual([true, USERS.hr.email, 'object']);
   }
   expect(await readDoc('teamAppraisals/ap-david-draft')).toEqual(draftBefore);
-  await expect(bulk.getByRole('button')).toBeDisabled();
+  // UX-Auftrag vom 03.12.2026, Punkt 34: statt eines blassen, gesperrten Knopfs steht der Grund da
+  await expect(bulk.getByRole('button')).toHaveCount(0);
+  await expect(bulk.getByTestId('hr-bulk-none')).toHaveText(`Keine Beurteilungen ${YEAR} zur Freigabe`);
 });
 
 test('Kennzahlen, CSV-Export wie bisher, Unterlage löschen geht über den Papierkorb und lässt sich wiederherstellen', async ({ page }) => {

@@ -41,6 +41,10 @@ const SIZE: Record<ButtonSize, string> = {
 const ICON_ONLY: Record<ButtonSize, string> = { sm: 'w-7 px-0', md: 'w-8 px-0', lg: 'w-9 px-0' }
 const ICON_PX: Record<ButtonSize, number> = { sm: 14, md: 16, lg: 16 }
 
+/** Dieselbe Optik für einen Link, der wie ein Knopf aussieht (z. B. next/link): eine Quelle für Höhe, Radius und Farben. */
+export const linkButton = (variant: ButtonVariant = 'secondary', size: ButtonSize = 'md') =>
+  `inline-flex shrink-0 select-none max-sm:min-h-11 items-center justify-center whitespace-nowrap border font-medium leading-none transition-[color,background-color,border-color] duration-150 ${VARIANT[variant]} ${SIZE[size]}`
+
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   { variant = 'secondary', size = 'md', icon, iconRight, iconOnly, loading, disabled, className, children, type = 'button', ...rest },
   ref,

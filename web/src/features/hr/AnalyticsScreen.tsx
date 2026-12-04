@@ -9,6 +9,7 @@ import { reviewYears, type AppraisalDoc } from '@/domain/placement'
 import { locale, useTexts } from '@/i18n'
 import { Chip } from '@/ui/components/Badge'
 import { Button } from '@/ui/components/Button'
+import { SearchField } from '@/ui/components/Field'
 import { EmptyState, PageHeader, Pane, PaneHeader, Skeleton, StatCard } from '@/ui/components/Layout'
 import { Segmented } from '@/ui/components/Tabs'
 import { YearBar } from '@/features/common/YearBar'
@@ -81,7 +82,7 @@ function Distribution({ docs, year }: { docs: AppraisalDoc[]; year: string }) {
             <ul className="space-y-3 p-4" data-testid="dist-chart">
               {r.buckets.map((b) => (
                 <li key={b.grade} data-grade={b.grade}>
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm"><span className="font-medium text-ink">{d.grades[b.grade]}</span><span className="tnum text-ink-60">{d.row(num(b.percent, 0), b.count, num(b.expectedPercent, 0))}</span></div>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm"><span className="font-medium text-ink">{t.comp.level(b.grade)} · {t.levels.resultNames[b.grade - 1]}</span><span className="tnum text-ink-60">{d.row(num(b.percent, 0), b.count, num(b.expectedPercent, 0))}</span></div>
                   <div aria-hidden className="relative mt-1 h-3 rounded-full bg-nw-grey-40">
                     <div className="absolute inset-y-0 left-0 rounded-full bg-nw-blue-25" style={{ width: `${(b.expectedPercent / (r.maxPercent || 1)) * 100}%` }} />
                     <div className="absolute inset-y-0 left-0 rounded-full bg-nw-blue" style={{ width: `${(b.percent / (r.maxPercent || 1)) * 100}%`, height: '50%', top: '25%' }} />
@@ -185,10 +186,14 @@ function Radar({ docs, year }: { docs: AppraisalDoc[]; year: string }) {
   const num = useNum()
   const [ids, setIds] = useState<string[]>([])
   const [lead, setLead] = useState(false)
+  // Suche in der Auswahl: filtert nur die Anzeige im Browser; Gewähltes bleibt gewählt, auch wenn es gerade ausgeblendet ist
+  const [find, setFind] = useState('')
   const r = radar(docs, ids, { showLeadership: lead, year })
   const names = (id: string) => { const i = (CORE_IDS as readonly string[]).indexOf(id), j = (LEAD_IDS as readonly string[]).indexOf(id); return i >= 0 ? t.gps.coreNames[i] : j >= 0 ? t.gps.leadNames[j] : id }
   const who = (p: { employee: string | null }) => p.employee || x.noName
   if (r.candidates.length === 0) return <Pane><EmptyState icon="table" title={t.hr.stats.noData} /></Pane>
+  const fq = find.trim().toLowerCase()
+  const shownCands = r.candidates.filter((cand) => !fq || `${who(cand)} ${cand.manager || ''}`.toLowerCase().includes(fq))
   const size = 360, c = size / 2, R = 130, n = r.axes.length
   const point = (i: number, v: number) => { const a = -Math.PI / 2 + (2 * Math.PI * i) / n; const rad = (v / 5) * R; return [c + rad * Math.cos(a), c + rad * Math.sin(a)] }
   const issue = (q: QualityIssue) => { const i = x.quality.issues; return q.key === 'extremes_unjustified' ? i.extremes_unjustified(q.extremes) : q.key === 'extremes_brief' ? i.extremes_brief(q.extremes, q.length, q.minChars) : q.key === 'extremes_justified' ? i.extremes_justified(q.extremes) : q.key === 'top_performer_docs' ? i.top_performer_docs(num(q.gps, 2)) : q.key === 'low_performer_docs' ? i.low_performer_docs(num(q.gps, 2)) : i[q.key] }
@@ -200,9 +205,11 @@ function Radar({ docs, year }: { docs: AppraisalDoc[]; year: string }) {
         <div className="flex flex-wrap items-center gap-4 border-b border-line px-4 py-3 text-sm">
           <label className="flex items-center gap-2 text-ink"><input type="checkbox" className="h-4 w-4 accent-nw-blue" checked={lead} onChange={(e) => setLead(e.target.checked)} />{x.lead}</label>
           {ids.length > 0 && <Button size="sm" variant="ghost" icon="x" onClick={() => setIds([])}>{x.clear}</Button>}
+          {r.candidates.length >= 5 && <SearchField className="min-w-[200px] flex-1 sm:max-w-xs" value={find} onChange={setFind} placeholder={x.search} ariaLabel={x.search} />}
         </div>
+        {shownCands.length === 0 && <p role="status" className="px-4 pt-4 text-sm text-ink-60" data-testid="radar-none">{x.searchNone}</p>}
         <ul className="grid gap-2 p-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="radar-pick">
-          {r.candidates.map((cand) => {
+          {shownCands.map((cand) => {
             const on = ids.includes(cand.id), full = !on && ids.length >= RADAR_MAX
             return (
               <li key={cand.id}>

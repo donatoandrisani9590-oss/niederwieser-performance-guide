@@ -72,3 +72,40 @@ export function recordNames(docs: AppraisalDoc[]): string[] {
   for (const d of docs) for (const v of [d.employeeName, d.managerName, rec(d.formData).employee, rec(d.formData).manager]) { const n = text(v); if (n.length >= 3 && n.length <= 80) names.add(n) }
   return [...names].slice(0, 8)
 }
+
+/** Mitarbeiter, die zur angemeldeten Führungskraft gehören (eigene und mit ihr geteilte; für HR alle). */
+export interface KiMember { id: string; name: string; position: string }
+const fold = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const tokens = (v: string) => fold(v).split(/[^a-z0-9]+/).filter((w) => w.length >= 3)
+/**
+ * Wen meint die Frage? Verglichen werden ganze Wörter mit den Namensteilen der Team-Mitglieder (ohne Akzente, Groß- und
+ * Kleinschreibung egal). Wer mit vollem Namen genannt ist, steht vorn. Höchstens `max` Personen.
+ */
+export function mentionedMembers(question: string, members: KiMember[], max = 3): KiMember[] {
+  const words = new Set(tokens(question))
+  return members
+    .map((m) => { const parts = tokens(m.name); const hit = parts.filter((w) => words.has(w)).length; return { m, hit, full: parts.length > 0 && hit === parts.length } })
+    .filter((x) => x.hit > 0)
+    .sort((a, b) => Number(b.full) - Number(a.full) || b.hit - a.hit)
+    .slice(0, max).map((x) => x.m)
+}
+/** Liste des Teams für die Anfrage: Name und Position, höchstens `max` Zeilen; der Rest wird nur gezählt. */
+export function rosterText(members: KiMember[], more: (n: number) => string, max = 30): { text: string; names: string[] } {
+  const shown = members.slice(0, max)
+  const lines = shown.map((m) => `- ${m.name}${m.position ? ` (${m.position})` : ''}`)
+  if (members.length > shown.length) lines.push(more(members.length - shown.length))
+  return { text: lines.join('\n'), names: shown.map((m) => m.name).filter((n) => n.length >= 3 && n.length <= 80) }
+}
+
+/** Vorname für den Gruß des Assistenten: aus „Anna Muster“ oder „Muster, Anna“. Leer, wenn der Name eine Adresse ist. */
+export function firstName(displayName: string): string {
+  const raw = String(displayName || '').trim()
+  if (!raw || raw.includes('@')) return ''
+  const part = raw.includes(',') ? raw.split(',')[1] : raw
+  return (part || '').trim().split(/\s+/)[0] || ''
+}
+/** Zeile im Kontext, an der der Assistent erkennt, dass er grüßen soll (nur vor der ersten Antwort eines Gesprächs). */
+export const greetingLine = (displayName: string, answered: boolean): string => {
+  const name = answered ? '' : firstName(displayName)
+  return name ? `Begrüßung: erste Nachricht des Gesprächs, Vorname ${name}` : ''
+}

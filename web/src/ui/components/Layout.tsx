@@ -28,8 +28,8 @@ export function PageHeader({
 }) {
   return (
     <header className={`mb-4 ${className ?? ''}`}>
-      <div className="flex items-start gap-4">
-        <div className="min-w-0 flex-1">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-4">
+        <div className="min-w-0 sm:flex-1">
           {back && (
             <Button variant="ghost" size="sm" icon="arrow-left" onClick={back.onClick} className="-ml-2 mb-1 text-nw-blue">
               {back.label}
@@ -42,7 +42,7 @@ export function PageHeader({
         {/* Die rechte Ecke gehört den Aktionen des Bildschirms. Die App-Sprache
             saß hier kurzzeitig mit drin; sie wohnt seit dem 03.09.2026 in der
             Seitenleiste neben Start und Zurück — ein Ort für die ganze App. */}
-        {actions && <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 pt-0.5">{actions}</div>}
+        {actions && <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end sm:pt-0.5">{actions}</div>}
       </div>
       {children}
     </header>
@@ -67,7 +67,7 @@ export function Pane({
   dataTour?: string
 }) {
   return (
-    <As data-tour={dataTour} className={`rounded-card border border-line bg-white ${className ?? ''}`}>
+    <As data-tour={dataTour} className={`rounded-card border border-line bg-white shadow-card ${className ?? ''}`}>
       {children}
     </As>
   )
@@ -127,7 +127,12 @@ export function StatCard({
   tone = 'neutral',
   action,
   className,
+  icon,
+  progress,
 }: {
+  // Symbol oben rechts und ein schmaler Fortschrittsbalken (0 bis 100): beides freiwillig
+  icon?: IconName
+  progress?: number
   label: string
   value: ReactNode
   unit?: ReactNode
@@ -140,12 +145,16 @@ export function StatCard({
   const labelColor = tone === 'warn' ? 'text-warn' : tone === 'danger' ? 'text-danger' : 'text-ink-60'
   const valueColor = tone === 'warn' ? 'text-warn' : tone === 'danger' ? 'text-danger' : tone === 'ok' ? 'text-ok' : 'text-ink'
   return (
-    <div className={`rounded-card border bg-white px-4 py-3.5 transition-colors duration-300 ${border} ${className ?? ''}`}>
-      <div className={`eyebrow transition-colors duration-300 ${labelColor}`}>{label}</div>
+    <div className={`rounded-card border bg-white px-4 py-3.5 shadow-card transition-colors duration-300 ${border} ${className ?? ''}`}>
+      <div className="flex items-start justify-between gap-2">
+        <div className={`eyebrow min-w-0 hyphens-auto [overflow-wrap:anywhere] transition-colors duration-300 ${labelColor}`}>{label}</div>
+        {icon && <span aria-hidden className="hidden h-8 w-8 shrink-0 place-items-center rounded-lg bg-nw-blue-06 text-nw-blue sm:grid"><Icon name={icon} size={16} /></span>}
+      </div>
       <div className="mt-2 flex items-baseline gap-2">
         <span className={`text-xl font-semibold tracking-[-.02em] tnum transition-colors duration-300 ${valueColor}`}>{value}</span>
         {unit && <span className="text-sm text-ink-60">{unit}</span>}
       </div>
+      {progress !== undefined && <div aria-hidden className="mt-2.5 h-1 overflow-hidden rounded-full bg-nw-blue-12"><div className="h-full rounded-full bg-nw-blue transition-[width] duration-300" style={{ width: `${Math.max(0, Math.min(100, progress))}%` }} /></div>}
       {sub && <div className="mt-1 text-xs text-ink-60">{sub}</div>}
       {action && <div className="mt-1.5 -ml-2">{action}</div>}
     </div>

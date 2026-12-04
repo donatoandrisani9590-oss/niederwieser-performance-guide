@@ -134,6 +134,41 @@ test('Copilot und Coach: Antwort im Fenster, Bonus geht nicht mit, am Bogen änd
   expect(await snapshot()).toBe(before);
 });
 
+test('Abgleich und Rückmeldung: Selbstreflexion gegen Beurteilung im eigenen Reiter; Daumen speichert nur Zahlen, keine Inhalte', async ({ page, request }) => {
+  await kiOn(page);
+  await openReview(page);
+  const before = await snapshot();
+  await page.getByTestId('ki-open').click();
+  const panel = page.getByRole('dialog', { name: 'KI-Assistent' });
+  await panel.getByRole('group', { name: 'Bereich' }).getByRole('button', { name: 'Abgleich' }).click();
+  const compare = panel.getByTestId('ki-compare');
+  await compare.getByTestId('ki-compare-start').click();
+  const answer = compare.getByTestId('ki-compare-answer');
+  await expect(answer.getByRole('heading', { name: 'Deutliche Unterschiede' })).toBeVisible();
+  // der Name kam als Platzhalter in Stücken zurück und steht wieder richtig da
+  await expect(answer).toContainText('Fachkompetenz: Clara Beispiel sieht Stufe 4, die Führungskraft Stufe 3.');
+  const sent = (await (await request.get(MOCK + '/last')).json()).last;
+  expect(sent.stream).toBe(true);
+  expect(JSON.stringify(sent.system)).toContain('Aufgabe: Abgleich');
+  const asked = JSON.stringify(sent.messages);
+  expect(asked).toContain('Entwurf der Beurteilung (Sicht der Führungskraft)');
+  expect(asked).toContain('Selbstreflexion (Sicht der Person)');
+  expect(asked).toContain('Ich kenne mich gut aus');
+  expect(asked).not.toContain('Clara');
+  expect(asked).not.toMatch(/Bonus|plannedBonus/i);
+  // Rückmeldung: Daumen runter fragt nach dem Grund; gespeichert werden nur Funktion, Sprache, Daumen, Grund, Zeit
+  await answer.getByTestId('ki-vote-down').click();
+  await answer.getByTestId('ki-vote-language').click();
+  await expect(answer.getByTestId('ki-vote-thanks')).toHaveText('Danke für die Rückmeldung.');
+  await expect.poll(async () => (await listDocs('kiFeedback')).length).toBe(1);
+  const fb = await readDoc('kiFeedback/' + (await listDocs('kiFeedback'))[0].name.split('/').pop());
+  expect(Object.keys(fb).sort()).toEqual(['at', 'lang', 'mode', 'reason', 'vote']);
+  expect([fb.mode, fb.vote, fb.reason, fb.lang]).toEqual(['compare', 'down', 'language', 'de']);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('form-dirty')).toHaveCount(0);
+  expect(await snapshot()).toBe(before);
+});
+
 test('Zielvereinbarung: SMART-Prüfung je Ziel stellt Rückfragen und ändert das Ziel nicht', async ({ page }) => {
   await kiOn(page);
   await login(page, USERS.managerA);
@@ -193,6 +228,71 @@ test('Seitenleiste: derselbe Assistent von jeder Seite, dort ohne Bogen und ohne
   expect(second).not.toContain('Meine Unterlagen aus allen Jahren');
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
+});
+
+test('Team-Wissen: die KI weiß, wer fragt und wer zum Team gehört; wird jemand genannt, gehen dessen Unterlagen mit, Namen bleiben ersetzt', async ({ page, request }) => {
+  // Wunsch des Auftraggebers vom 03.12.2026
+  const before = await snapshot();
+  await kiOn(page);
+  await login(page, USERS.managerA);
+  await page.getByTestId('ki-nav').filter({ visible: true }).click();
+  const panel = page.getByRole('dialog', { name: 'KI-Assistent' });
+  await panel.getByLabel('Deine Frage').fill('Wer gehört zu meinem Team?');
+  await panel.getByRole('button', { name: 'Fragen', exact: true }).click();
+  await expect(panel.getByTestId('ki-copilot-answer')).toBeVisible();
+  const first = JSON.stringify((await (await request.get(MOCK + '/last')).json()).last.messages);
+  expect(first).toContain('Angemeldet ist');
+  expect(first).toContain('Mein Team (4 Mitarbeiter, eigene und mit mir geteilte)');
+  expect(first).toContain('(Teamleiter Produktion)');
+  expect(first).not.toContain('Unterlagen von');
+  // Namen des Teams und der eigene Name gehen nie im Klartext hinaus
+  for (const name of ['Clara Beispiel', 'David Muster', 'Emil Probe', 'Frieda Geteilt', 'Anna Testleiterin']) expect(first).not.toContain(name);
+  await panel.getByLabel('Deine Frage').fill('Welche Stärken stehen in der Beurteilung von Clara Beispiel?');
+  await page.keyboard.press('Enter');
+  await expect(panel.getByTestId('ki-chat-answer')).toHaveCount(1);
+  const second = JSON.stringify((await (await request.get(MOCK + '/last')).json()).last.messages);
+  expect(second).toMatch(/Unterlagen von \[Person \d+\] \(Sachbearbeiterin Einkauf\) aus allen Jahren/);
+  expect(second).toContain('Beurteilung');
+  expect(second).not.toContain('Clara Beispiel');
+  // gelesen wird nur; keine Unterlage ändert sich
+  expect(await snapshot()).toBe(before);
+});
+
+test('Die KI kennt den Stand: Knopf auf jeder Seite, „Das steht bei dir an“, offene Schritte und nächster Schritt gehen als Kontext mit', async ({ page, request }) => {
+  // Wunsch des Auftraggebers vom 03.12.2026: Führungskräfte mit wenig Zeit fragen die KI, was zu tun ist
+  const before = await snapshot();
+  await kiOn(page);
+  await login(page, USERS.managerA);
+  const launch = page.getByTestId('ki-launch');
+  await expect(launch).toBeVisible({ timeout: 15000 });
+  await expect(launch).toHaveAccessibleName('KI-Assistent');
+  await page.goto('/team');
+  await expect(launch).toBeVisible({ timeout: 15000 }); // auf jeder Seite
+  await launch.click();
+  const panel = page.getByRole('dialog', { name: 'KI-Assistent' });
+  await expect(launch).toHaveCount(0);
+  const todo = panel.getByTestId('ki-todo');
+  await expect(todo).toContainText('Das steht bei dir an', { timeout: 15000 });
+  await expect(todo.getByRole('link').first()).toBeVisible();
+  await panel.getByTestId('ki-ask-next').click();
+  await expect(panel.getByTestId('ki-chat-me')).toHaveText('Was muss ich als Nächstes tun?');
+  await expect(panel.getByTestId('ki-copilot-answer')).toBeVisible();
+  const sent = JSON.stringify((await (await request.get(MOCK + '/last')).json()).last.messages);
+  expect(sent).toContain('Stand heute im Geschäftsjahr');
+  expect(sent).toContain('Mein Team: 4 Personen');
+  expect(sent).toMatch(/\[Person \d+\]: Selbstreflexion (offen|Entwurf|abgeschlossen|als PDF vorhanden); Beurteilung /);
+  expect(sent).toContain('Nächster Schritt: ');
+  expect(sent).toContain('Hinweis für die Antwort');
+  for (const name of ['Clara Beispiel', 'David Muster', 'Emil Probe', 'Frieda Geteilt', 'Anna Testleiterin']) expect(sent).not.toContain(name);
+  // Folgefragen zum Anklicken halten das Gespräch in Gang
+  await expect(panel.getByTestId('ki-follow').getByRole('button')).toHaveCount(2);
+  // ausgeschaltet geht auch der Stand nicht mit
+  await panel.getByText('Meine Unterlagen mitsenden').click();
+  await panel.getByTestId('ki-follow').getByRole('button', { name: 'Wo klicke ich dafür?' }).click();
+  await expect(panel.getByTestId('ki-chat-answer')).toHaveCount(1);
+  expect(JSON.stringify((await (await request.get(MOCK + '/last')).json()).last.messages)).not.toContain('Stand heute im Geschäftsjahr');
+  // gelesen wird nur; keine Unterlage ändert sich
+  expect(await snapshot()).toBe(before);
 });
 
 test('Chat-Fenster: sperrt die Seite nicht, lässt sich verschieben, aus- und einblenden; der Verlauf bleibt und geht bei Nachfragen mit', async ({ page, request }) => {
@@ -279,4 +379,42 @@ test('Chat-Fenster am Handy: Blatt am unteren Rand über die ganze Breite, ausbl
   expect(Math.round(box.y + box.height)).toBe(844);
   await win.getByRole('button', { name: 'Ausblenden' }).click();
   await expect(win).toBeHidden();
+});
+
+test('Gesprächstermin über die KI: Hinweis beim Öffnen, Vorschlag als Karte, gespeichert wird erst mit dem Klick und nur der Termin', async ({ page, request }) => {
+  // Wunsch des Auftraggebers vom 03.12.2026
+  await kiOn(page);
+  await login(page, USERS.managerA);
+  await page.getByTestId('ki-nav').filter({ visible: true }).click();
+  const panel = page.getByRole('dialog', { name: 'KI-Assistent' });
+  // Empfehlung beim Öffnen: füllt nur das Eingabefeld, sendet nichts
+  await panel.getByTestId('ki-termin-hint').click();
+  await expect(panel.getByLabel('Deine Frage')).toHaveValue(/Trag einen Gesprächstermin ein/);
+  expect((await (await request.get(MOCK + '/last')).json()).count).toBe(0);
+  const before = await readDoc('teamMembers/tm-david');
+  const others = JSON.stringify([await readDoc('teamMembers/tm-clara'), await listDocs('teamAppraisals')]);
+  await panel.getByLabel('Deine Frage').fill('TERMINTEST mit David Muster am 14.01.2027 um 10:30 Uhr');
+  await page.keyboard.press('Enter');
+  const answer = panel.getByTestId('ki-copilot-answer');
+  await expect(answer.getByTestId('ki-termin-what')).toContainText('David Muster');
+  await expect(answer.getByTestId('ki-termin-what')).toContainText('14.01.2027');
+  // die Marke der KI ist nicht zu sehen; die KI kennt das heutige Datum, aber keinen Namen im Klartext
+  await expect(answer).not.toContainText('@@');
+  const sent = JSON.stringify((await (await request.get(MOCK + '/last')).json()).last.messages);
+  expect(sent).toContain('Heute: ');
+  expect(sent).not.toContain('David Muster');
+  // bis zum Klick ist nichts gespeichert
+  expect((await readDoc('teamMembers/tm-david')).scheduledAt ?? null).toBe(before.scheduledAt ?? null);
+  await answer.getByTestId('ki-termin-save').click();
+  await expect(answer.getByTestId('ki-termin-saved')).toBeVisible();
+  const after = await readDoc('teamMembers/tm-david');
+  expect(new Date(after.scheduledAt).getTime()).toBe(await page.evaluate(() => new Date(2027, 0, 14, 10, 30).getTime()));
+  expect([after.scheduledSource, after.scheduledByName]).toEqual(['manual', 'Anna Testleiterin']);
+  // sonst ändert sich am Eintrag nichts, und keine andere Unterlage
+  const strip = ({ scheduledAt, scheduledSource, scheduledByName, ...rest }) => rest;
+  expect(strip(after)).toEqual(strip(before));
+  expect(JSON.stringify([await readDoc('teamMembers/tm-clara'), await listDocs('teamAppraisals')])).toBe(others);
+  // der Termin steht in der Team-Übersicht
+  await page.goto('/team');
+  await expect(page.getByTestId('team-table').locator('tr[data-member="tm-david"]')).toContainText('14.01.', { timeout: 15000 });
 });

@@ -1,7 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { claimPending, pendingName, usePendingSelf } from '@/data/pending'
-import { Button } from '@/ui/components/Button'
+import { Button, linkButton } from '@/ui/components/Button'
 import { useUiStore } from '@/state/uiStore'
 import Link from 'next/link'
 import { useAuth } from '@/features/auth/auth'
@@ -9,12 +9,14 @@ import { useMyArea } from '@/data/myArea'
 import { useTeam } from '@/data/team'
 import { isSubmitted, myAreaYears } from '@/domain/myArea'
 import { currentCycleYear, memberStatus } from '@/domain/placement'
-import { openSteps } from '@/domain/teamView'
+import { openSteps, teamStats } from '@/domain/teamView'
+import { KiStartCard } from '@/features/ki/Ki'
 import { dueFollowUps } from '@/domain/progress'
 import { YearCycle } from '@/features/common/YearCycle'
 import { entriesFor } from '@/features/shell/nav'
 import { locale, useTexts } from '@/i18n'
-import { EmptyState, PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
+import { shownName } from '@/domain/memberActions'
+import { EmptyState, Pane, PaneHeader, Skeleton, StatCard } from '@/ui/components/Layout'
 import type { IconName } from '@/ui/components/Icon'
 import { Icon } from '@/ui/components/Icon'
 import { Tag } from '@/ui/components/Badge'
@@ -26,7 +28,10 @@ export function StartScreen() {
   const team = useTeam(user?.uid, user?.email)
   const area = useMyArea(user)
   const year = currentCycleYear(), nextYear = String(Number(year) + 1)
-  const steps = openSteps(team.members.map((m) => ({ who: m.name || '–', status: memberStatus(m, year, team.appraisals) })))
+  const statuses = team.members.map((m) => ({ who: m.name || '–', status: memberStatus(m, year, team.appraisals) }))
+  const steps = openSteps(statuses)
+  const stats = teamStats(statuses.map((x) => x.status))
+  const pct = (n: number) => (stats.total > 0 ? Math.round((n / stats.total) * 100) : 0)
   // Fällige Wiedervorlagen zu Entwicklungsmaßnahmen (eigene Zeile je Mitarbeiter, führt zum Zwischenstand)
   const followUps = dueFollowUps(team.members, team.appraisals).slice(0, 5)
   const stepIcon: Record<(typeof steps)[number]['step'], IconName> = { self: 'send', reviewStart: 'pencil', reviewFinish: 'check-circle', meeting: 'calendar', goalsStart: 'file-text', goalsFinish: 'check-circle' }
@@ -34,8 +39,11 @@ export function StartScreen() {
   const mySelf = myAreaYears(area.docs, year).find((y) => y.year === year)?.self || null
   const selfDue = area.status === 'ready' && !(mySelf && isSubmitted(mySelf))
   const loading = team.loading || area.status === 'loading'
+  const openCount = (selfDue ? 1 : 0) + steps.length + followUps.length
   const names = (who: string[]) => who.slice(0, 3).join(', ') + (who.length > 3 ? ' ' + t.start.more(who.length - 3) : '')
-  const first = displayName.split(/[\s.]+/)[0] || displayName
+  // Begrüßung mit dem Vornamen; steht im Konto kein Name, mit dem lesbaren Namen aus der Adresse („D. Muster“)
+  const nice = shownName(user?.displayName, user?.email) || displayName
+  const first = user?.displayName ? (displayName.split(/[\s.]+/)[0] || displayName) : nice
   const pending = usePendingSelf(user?.uid, user?.email)
   const [claiming, setClaiming] = useState(false)
   const claim = async () => {
@@ -51,7 +59,22 @@ export function StartScreen() {
 
   return (
     <>
-      <PageHeader eyebrow={`${new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${t.yearBar.label} ${year}`} title={t.start.hello(first.charAt(0).toUpperCase() + first.slice(1))} meta={t.start.lead} />
+      {/* Kopf der Startseite: Begrüßung und die wichtigste Aktion in einer ruhigen Fläche */}
+      <header className="mb-5 flex flex-col gap-4 rounded-card border border-nw-blue-12 bg-nw-blue-06 px-5 py-5 sm:flex-row sm:items-center sm:justify-between md:px-6" data-testid="start-hero">
+        <div className="min-w-0">
+          <div className="eyebrow mb-1">{new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · {t.yearBar.label} {year}</div>
+          <h1 className="text-2xl font-semibold tracking-[-.014em] text-nw-blue">{t.start.hello(first.charAt(0).toUpperCase() + first.slice(1))}</h1>
+          <p className="mt-1 text-sm text-ink-60" data-testid="start-lead">{loading ? t.start.lead : openCount > 0 ? t.start.openCount(openCount) : t.start.allDone}</p>
+        </div>
+        {!loading && (selfDue || steps.length > 0) && (
+          <Link href={selfDue ? '/ich/selbstreflexion' : '/team'} data-testid="start-cta" className={linkButton('primary', 'lg')}>
+            {selfDue ? t.start.mySelf.cta : t.start.toTeam}<Icon name="arrow-right" size={16} />
+          </Link>
+        )}
+      </header>
+
+      {/* gleich unter der Begrüßung: Wer wenig Zeit hat, fragt den Assistenten nach dem nächsten Schritt */}
+      <KiStartCard />
 
       {pending.length > 0 && (
         <Pane className="mb-5 p-4">
@@ -76,13 +99,13 @@ export function StartScreen() {
           <ul data-testid="now-list">
             {selfDue && (
               <li className="border-b border-line last:border-0">
-                <Link href="/ich" className="group flex items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-nw-blue-06/60">
+                <Link href="/ich/selbstreflexion" data-testid="now-self" className="group flex items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-nw-blue-06/60">
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-nw-blue-06 text-nw-blue"><Icon name="user" size={18} /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold text-ink">{t.start.mySelf.title(year)}</span>
-                    <span className="block truncate text-sm text-ink-60">{mySelf ? t.start.mySelf.draft : t.start.mySelf.notStarted}</span>
+                    <span className="block text-sm text-ink-60 sm:truncate">{mySelf ? t.start.mySelf.draft : t.start.mySelf.notStarted}</span>
                   </span>
-                  <span className="hidden shrink-0 text-sm font-medium text-nw-blue sm:inline">{t.start.toMe}</span>
+                  <span className="hidden shrink-0 text-sm font-medium text-nw-blue sm:inline">{t.start.mySelf.open}</span>
                   <Icon name="chevron-right" size={16} className="shrink-0 text-ink-60 transition-transform duration-150 group-hover:translate-x-0.5" />
                 </Link>
               </li>
@@ -93,7 +116,7 @@ export function StartScreen() {
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-nw-blue-06 text-nw-blue"><Icon name={stepIcon[g.step]} size={18} /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold text-ink">{t.start.tasks[g.step](g.who.length, nextYear)}</span>
-                    <span className="block truncate text-sm text-ink-60">{names(g.who)}</span>
+                    <span className="block text-sm text-ink-60 sm:truncate">{names(g.who)}</span>
                   </span>
                   <span className="hidden shrink-0 text-sm font-medium text-nw-blue sm:inline">{t.start.toTeam}</span>
                   <Icon name="chevron-right" size={16} className="shrink-0 text-ink-60 transition-transform duration-150 group-hover:translate-x-0.5" />
@@ -106,7 +129,7 @@ export function StartScreen() {
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-nw-blue-06 text-nw-blue"><Icon name="history" size={18} /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold text-ink">{t.progress.followUps(x.measures.length)}: {x.member.name || '–'}</span>
-                    <span className="block truncate text-sm text-ink-60">{x.measures.join(', ')}</span>
+                    <span className="block text-sm text-ink-60 sm:truncate">{x.measures.join(', ')}</span>
                   </span>
                   <span className="hidden shrink-0 text-sm font-medium text-nw-blue sm:inline">{t.progress.open}</span>
                   <Icon name="chevron-right" size={16} className="shrink-0 text-ink-60 transition-transform duration-150 group-hover:translate-x-0.5" />
@@ -117,23 +140,34 @@ export function StartScreen() {
         )}
       </Pane>
 
+      {!loading && stats.total > 0 && (
+        <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="start-stats">
+          <StatCard icon="users" label={t.start.statTeam} value={stats.total} sub={t.start.statYear(year)} />
+          <StatCard icon="send" progress={pct(stats.selfsDone)} label={t.team.stats.selfs} value={stats.selfsDone} unit={t.team.stats.of(stats.total)} />
+          <StatCard icon="check-circle" progress={pct(stats.reviewsDone)} label={t.team.stats.reviews} value={stats.reviewsDone} unit={t.team.stats.of(stats.total)} />
+          <StatCard icon="file-text" progress={pct(stats.goalsDone)} label={t.team.stats.goals(nextYear)} value={stats.goalsDone} unit={t.team.stats.of(stats.total)} />
+        </div>
+      )}
+
       <section aria-labelledby="cycle-title" className="mb-6">
         <h2 id="cycle-title" className="mb-2 text-lg font-semibold tracking-[-.012em] text-nw-blue">{t.start.cycleTitle}</h2>
-        <YearCycle />
+        <YearCycle compact />
       </section>
 
-      <section aria-labelledby="areas-title" data-tour="areas">
+      {/* Die Bereiche stehen am großen Bildschirm schon fest in der Seitenleiste; dort wäre die Liste eine Wiederholung.
+          Auf Handy und Tablet (Menü eingeklappt) bleibt sie als Schnellzugriff. Was zu tun ist, steht oben unter „Jetzt dran“. */}
+      <section aria-labelledby="areas-title" data-tour="areas" className="lg:hidden">
         <h2 id="areas-title" className="mb-2 text-lg font-semibold tracking-[-.012em] text-nw-blue">{t.start.areasTitle}</h2>
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul className="grid gap-2 sm:grid-cols-2 sm:gap-3">
           {areas.map((a) => (
             <li key={a.href}>
-              <Link href={a.href} className="group flex h-full items-start gap-3 rounded-card border border-line bg-white px-4 py-3.5 shadow-card transition-[border-color,box-shadow] duration-150 hover:border-nw-blue-25 hover:shadow-float">
+              <Link href={a.href} className="group flex h-full items-center gap-3 rounded-card border border-line bg-white px-4 py-2.5 shadow-card sm:items-start sm:py-3.5 transition-[border-color,box-shadow] duration-150 hover:border-nw-blue-25 hover:shadow-float">
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-nw-blue-06 text-nw-blue"><Icon name={a.icon} size={18} /></span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2 text-md font-semibold text-nw-blue">{a.label}{a.stage > 0 && <Tag tone="neutral">{t.soon.stage(a.stage)}</Tag>}</span>
-                  <span className="mt-0.5 block text-sm text-ink-60">{a.text}</span>
+                  <span className="mt-0.5 hidden text-sm text-ink-60 sm:block">{a.text}</span>
                 </span>
-                <Icon name="chevron-right" size={16} className="mt-1 shrink-0 text-ink-60 transition-transform duration-150 group-hover:translate-x-0.5" />
+                <Icon name="chevron-right" size={16} className="shrink-0 text-ink-60 sm:mt-1 transition-transform duration-150 group-hover:translate-x-0.5" />
               </Link>
             </li>
           ))}

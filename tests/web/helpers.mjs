@@ -13,7 +13,11 @@ export const test = base.extend({
   // Hinweis-Fenster „Als Entwurf gespeichert“: In den meisten Tests stört es nur den weiteren Ablauf und wird deshalb
   // von selbst bestätigt. Tests, die das Fenster prüfen, setzen test.use({ draftInfo: 'keep' }).
   draftInfo: ['dismiss', { option: true }],
-  guard: [async ({ page, draftInfo }, use) => {
+  // Lesemodus: Eine abgeschlossene Beurteilung öffnet zuerst nur zum Lesen (seit 03.12.2026). Die meisten Tests wollen
+  // sie ändern; für sie wird „Bearbeiten“ von selbst geklickt. Tests des Lesemodus setzen test.use({ readMode: 'keep' }).
+  readMode: ['unlock', { option: true }],
+  guard: [async ({ page, draftInfo, readMode }, use) => {
+    if (readMode === 'unlock') await page.addLocatorHandler(page.getByTestId('form-edit'), async (btn) => { await btn.click(); });
     if (draftInfo === 'dismiss') await page.addLocatorHandler(page.getByTestId('draft-info'), async (box) => { await box.getByRole('button').click(); });
     const real = [], errors = [];
     // nach Rechnername, nicht nach Adresse: Der Emulator führt „googleapis.com“ im Pfad

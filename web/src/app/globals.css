@@ -22,9 +22,18 @@ html { color-scheme: light only; }
 
 /* Druck: nur der Inhalt, ohne Menü, Kopfzeile und Knöpfe */
 @media print {
-  .no-print, [data-testid='form-bar'], [data-testid='skip-link'] { display: none !important; }
+  /* Schwebendes (Meldungen, KI-Knopf und KI-Fenster) gehört nicht in die gedruckte Unterlage */
+  .no-print, [data-testid='form-bar'], [data-testid='skip-link'], [data-sonner-toaster], [data-testid='ki-launch'], [data-testid='ki-window'] { display: none !important; }
   body { background: #fff !important; }
   main { padding: 0 !important; }
+  /* Unterlage auf A4 mit Seitenzahl; Farben (Ergebnis-Feld, Linien) bleiben im PDF erhalten */
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { height: auto !important; overflow: visible !important; }
+}
+@page {
+  size: A4;
+  margin: 15mm 15mm 18mm;
+  @bottom-right { content: counter(page) ' / ' counter(pages); font-size: 9pt; color: var(--color-ink-60); }
 }
 
 /* Rollbereiche (breite Tabellen): Unsichtbare Screenreader-Texte (.sr-only, absolut positioniert) bleiben im Rollbereich.

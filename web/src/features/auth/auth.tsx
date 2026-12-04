@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { onAuthStateChanged, signOut as fbSignOut, type User } from 'firebase/auth'
 import { collection, doc, getCountFromServer, getDoc, query, where } from 'firebase/firestore'
 import { firebase } from '@/data/firebase'
-import { verifyRequired, watchLocked } from '@/data/users'
+import { verifyRequired, watchLocked, watchMustChange } from '@/data/users'
 import { isHrAdmin, type Role } from '@/domain/roles'
 import { accessFor, accessKey, type SalaryAccessDoc } from '@/domain/salary'
 
@@ -16,7 +16,7 @@ interface AuthState {
   /** Zugriff auf das Ziel-Dashboard: HR oder eingeladen */
   goalsBoard: boolean
   /** 'verify': Das Konto muss erst seine E-Mail-Adresse bestätigen · 'checking': wird geprüft */
-  gate: 'verify' | 'checking' | null
+  gate: 'verify' | 'password' | 'checking' | null
   lockedOut: boolean
   displayName: string
   /** Nach einer Änderung am eigenen Konto (Name): Anzeige neu lesen */
@@ -50,7 +50,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     verifyRequired(uid).then((required) => { if (alive) setVerify({ uid, required }) })
     return () => { alive = false }
   }, [user])
-  const gate: AuthState['gate'] = !user || user.emailVerified ? null : verify && verify.uid === user.uid ? (verify.required ? 'verify' : null) : 'checking'
+  // Initialpasswort von HR: erst ein eigenes Passwort festlegen (neues Feld mustChangePassword im Konto-Eintrag)
+  const [mustChange, setMustChange] = useState<{ uid: string; must: boolean } | null>(null)
+  useEffect(() => {
+    if (!user) return
+    const uid = user.uid
+    return watchMustChange(uid, (must) => setMustChange({ uid, must }))
+  }, [user])
+  const verifyGate: AuthState['gate'] = !user || user.emailVerified ? null : verify && verify.uid === user.uid ? (verify.required ? 'verify' : null) : 'checking'
+  const gate: AuthState['gate'] = verifyGate || (user && mustChange && mustChange.uid === user.uid && mustChange.must ? 'password' : null)
 
   // Führungskraft ist, wer ein eigenes Team hat (wie in der bisherigen App). Nur zählen, keine Inhalte laden.
   useEffect(() => {

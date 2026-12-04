@@ -368,3 +368,207 @@ In „Mein Bereich“ steht der Abschnitt „Mein Konto“.
 - **KI-Chat:** Der Assistent antwortet in der Sprache, in der die Frage gestellt ist, unabhängig von der Sprache der
   Oberfläche (`systemPrompt` in `web/src/server/ki.ts`). Schreibhilfe und Gesprächsleitfaden bleiben bei der Sprache
   der App.
+
+## HR teilt Profile und bestätigt alle Konten (03.12.2026, Auftrag des Auftraggebers: Belastungstest)
+
+Anlass: Sabine Niederwieser, Hannes Niederwieser und Matthias Schweizer sollen acht Profile samt früherer Jahre sehen.
+Dabei fielen zwei Lücken auf.
+
+- **Berichtslinien, neuer Knopf „Teilen“ (nur HR):** HR trägt weitere Führungskräfte in die Teilen-Liste eines
+  Mitarbeiters ein (mehrere Adressen auf einmal) oder nimmt eine wieder heraus. Geschrieben wird nur
+  `teamMembers.sharedWith` (vorhandenes Feld, es wird nur angehängt oder eine Adresse entfernt). Besitzer (`userId`,
+  `ownerEmail`) und alle Unterlagen bleiben unberührt. Protokoll: `member_shared_by_hr`, `member_unshared_by_hr` in
+  `auditLog` (neue Werte im vorhandenen Feld `action`). Wer schreibt: HR.
+- **Benutzerliste zeigt alle Konten:** Bisher standen dort nur Konten mit Eintrag in `registeredUsers` (im Echtbestand
+  4 von 143). Jetzt kommen die übrigen Anmelde-Konten vom Server dazu (nur für HR, gekennzeichnet „Aus der bisherigen
+  App“). Für sie gibt es „Passwort-Reset senden“ und „Adresse bestätigen“; „Alle Firmen-Adressen bestätigen“ zählt sie
+  mit und arbeitet in Päckchen zu 20. Es entsteht kein neuer Eintrag und kein neues Feld. Die Antwort von
+  `GET /api/konten/bestaetigen` (eigene Route der neuen App) nennt zusätzlich die Adresse je Konto.
+- **Korrektur:** Teilt jemand, der nicht Besitzer ist, wird seine Adresse nicht mehr als `ownerEmail` nachgetragen.
+- **Anzeige:** Fehlt `ownerEmail` an einem Eintrag, zeigt die Berichtslinie die Adresse, die an anderen Einträgen
+  derselben Führungskraft steht, statt „Ohne Zuordnung“. Gespeichert wird dabei nichts.
+
+## Korrigieren, Zusammenführen, Geteilt-mit und PDF-Knopf (03.12.2026, Auftrag des Auftraggebers)
+
+- **PDF in jedem Bogen:** Beurteilung, Zielvereinbarung und Selbstreflexion haben im Kopf den Knopf „PDF / Drucken“. Er
+  zeigt den gespeicherten Stand in der Lese-Ansicht; von dort drucken oder als PDF speichern. Ungespeicherte Eingaben:
+  Hinweis, zuerst zu speichern. Es wird nichts geschrieben.
+- **Geteilt mit:** In „Mein Team“ stehen die Namen direkt in der Zeile; ein Klick zeigt die Liste mit „Entfernen“.
+  In HR → Berichtslinien steht je Adresse Name, Adresse und ein Entfernen-Knopf.
+- **HR korrigiert Stammdaten** (Berichtslinien → „Korrigieren“): Name, Position, E-Mail-Adresse eines Eintrags.
+  - Was kommt dazu: `teamMembers.masterChanges` (neu, optional): Liste aus `{ at, by, changes: { feld: { from, to } } }`.
+  - Wo wird geschrieben: `teamMembers/{id}` (nur die geänderten Felder und der Verlauf). Auf Wunsch ziehen
+    `employeeName`, `formData.employee`, `formData.position` in den Unterlagen der Person nach, nur wo genau der
+    bisherige Wert steht; frühere Fassungen und die Lese-Fassung für den Mitarbeiter bleiben unberührt.
+  - Wer schreibt: nur HR. Protokoll: `member_edited_by_hr` mit alten und neuen Werten.
+- **HR führt doppelte Einträge zusammen** (im selben Dialog, nur bei gleichem Namen angeboten; ausdrücklicher Auftrag
+  des Auftraggebers): Die Unterlagen des doppelten Eintrags bekommen den bleibenden Eintrag.
+  - Was kommt dazu: `teamAppraisals.mergedFromEmployeeId`, `mergedAt`, `mergedBy` (neu, optional);
+    `trash.mergedInto`, `trash.movedDocs` (neu, optional).
+  - Was sich an bestehenden Feldern ändert: nur `employeeId` der gewanderten Unterlagen. Inhalt, Jahr, Art, Status und
+    Verfasser bleiben. Nichts wird überschrieben: Gibt es am bleibenden Eintrag schon dieselbe Art im selben Jahr, oder
+    hängt am doppelten Eintrag ein hochgeladenes PDF, passiert nichts.
+  - Der doppelte Eintrag liegt danach im Papierkorb. Rückweg: Eintrag aus dem Papierkorb wiederherstellen und bei den
+    im Protokoll (`members_merged_by_hr`, `movedDocs`) genannten Unterlagen `employeeId` auf `mergedFromEmployeeId` setzen.
+  - Wer schreibt: nur HR.
+
+## Kommentare zur Beurteilung, Team-Wissen der KI, Seitenbreite (03.12.2026, Wünsche des Auftraggebers)
+
+**Kommentare wie in einem Word-Dokument.** Im Beurteilungsbogen steht an jedem Ziel, an jeder Kompetenz und an den
+Stärken eine Marke „Kommentieren“. Führungskräfte, die eine Person gemeinsam führen, schreiben dort, was sie anders
+sehen („Sehe ich anders“ mit Begründung und freiwilligem Vorschlag einer Stufe, oder „Hinweis“), antworten einander
+und markieren den Kommentar als erledigt (wieder öffnen geht). Oben im Bogen steht, wie viele Kommentare offen und wie
+viele neu sind. Vorbild für Aufbau und Regeln: Thread-Modell von Liveblocks (Anker als Daten am Faden), Regeln von
+Outline (eine Antwort-Ebene, erledigt mit Person und Zeit); nachgebaut, keine neue Abhängigkeit.
+
+- Neue Sammlung **`reviewComments`**, ein Eintrag je Kommentar-Faden: `appraisalId`, `employeeId`,
+  `anchor { key, label }`, `valueAtCreate`, `kind`, `proposal`, `status`, `resolvedAt`, `resolvedBy`, `createdByUid`,
+  `createdBy`, `createdByName`, `createdAt`, `updatedAt`, `posts[]`, `readBy{}`.
+- Geschrieben wird nur von der neuen App, von Führungskräften der Person (eigene oder geteilte) und HR.
+- Die Beurteilung selbst wird nie angefasst (im Test Feld für Feld verglichen); ein Vorschlag wird nie von selbst
+  übernommen. Kommentare werden nicht gedruckt und stehen nicht in der Lese-Fassung des Mitarbeiters.
+- Braucht eine neue Regel (in `tests/rules/vorschlag-2.rules` und `vorschlag-2b.rules`, Block `reviewComments`):
+  lesen und schreiben nur, wer die Person führt, und HR; Verknüpfung nach dem Anlegen fest; löschen nie.
+  **Solange die Regel nicht eingespielt ist, bleibt die Funktion in der App unsichtbar** (die Sammlung lässt sich
+  dann nicht lesen). Das ist der Schalter.
+
+**KI kennt das eigene Team.** Fragt eine Führungskraft (oder HR) im Chat außerhalb eines Bogens, gehen mit: wer
+angemeldet ist, die Liste des eigenen Teams (eigene und geteilte Mitarbeiter, höchstens 30 Zeilen) und, sobald ein
+Name aus dem Team in der Frage steht, die Unterlagen dieser Person aus allen Jahren (höchstens drei Personen je Frage;
+eine Selbstreflexion im Entwurf bleibt verborgen). Gelesen wird mit den Rechten der angemeldeten Person, geschrieben
+wird nichts. Alle Namen werden wie bisher vor dem Aufruf ersetzt; dafür nimmt die eigene Server-Route jetzt bis zu
+40 Namen an (bisher 10). Schalter und Pilotgruppe der KI gelten unverändert.
+
+**Darstellung.** Seiten und Bögen nutzen die ganze Seitenbreite. „Mein Team“: „Geteilt mit“ steht ruhig unter der
+Position, der frühe Beginn der Beurteilung ist ein kleiner Textlink. „Mein Bereich“: In der Zeile der Selbstreflexion
+und in ihrer Ansicht steht direkt „Weiter ausfüllen“ (bzw. „Selbstreflexion starten“, „Ändern“).
+
+## Zugang mit Initialpasswort (03.12.2026, Auftrag des Auftraggebers)
+
+- **Was kommt dazu:** im Konto-Eintrag `registeredUsers/<Kennung>` die neuen, optionalen Felder `mustChangePassword`,
+  `initialPasswordAt`, `initialPasswordBy` und `passwordChangedAt`. Fehlen sie, verhält sich die App wie vorher.
+- **Wo wird geschrieben:** neue Server-Route `POST /api/konten/zugang` (nur HR, nur Firmen-Adressen, nie das eigene und
+  nie ein HR-Konto). Sie legt das Konto an oder setzt das Passwort neu und trägt `mustChangePassword` ein. Das
+  Initialpasswort entsteht auf dem Server, steht nur in der Antwort an HR und wird nirgends gespeichert.
+- **Wer schreibt:** der Server im Auftrag von HR (HR → Benutzer → „Zugang mit Initialpasswort“); die Person selbst
+  setzt nach der ersten Anmeldung ihr eigenes Passwort und damit `mustChangePassword` auf falsch (Sperrseite
+  „Lege dein eigenes Passwort fest“). Protokoll: `initial_password_set`, `account_created_by_hr`, `initial_password_changed`.
+- Vorhandene Felder und Unterlagen werden nicht verändert.
+
+## Teams der Führungskräfte (03.12.2026, Auftrag des Auftraggebers)
+
+Neue HR-Seite `/hr/teams` (Kachel unter HR, Werkzeuge, Personen; auch über die Suche). HR wählt eine Führungskraft und
+sieht ihre eigenen und die mit ihr geteilten Mitarbeiter. Ein bestehender Mitarbeiter lässt sich dazunehmen, ohne ihn
+jemandem wegzunehmen:
+
+- **Teilen**: hängt nur die Adresse der Führungskraft an `sharedWith` (dieselbe Funktion wie unter Berichtslinien).
+- **Allein zuordnen**: nur möglich, wenn die Person keine zuständige Führungskraft mit Konto hat. Schreibt `userId`,
+  `ownerEmail` und einen Eintrag in `managerHistory` (dieselbe Funktion wie „Neu zuordnen“).
+
+Kein neues Feld, keine neue Sammlung, keine Unterlage wird angefasst. Ein Wechsel der zuständigen Führungskraft bleibt
+bewusst unter Berichtslinien. Test: `tests/web/teams.spec.mjs`.
+
+## KI-Assistent: eine Sprache je Antwort, Gruß mit Vornamen (03.12.2026, Meldung des Auftraggebers)
+
+- In englischen und italienischen Antworten standen deutsche Wörter. Die feste Anweisung verlangt jetzt die ganze
+  Antwort in der Sprache der Frage und enthält die Fachbegriffe in Deutsch, Englisch und Italienisch. Wörtliche Zitate
+  aus Unterlagen bleiben unverändert.
+- Vor der ersten Antwort eines Gesprächs schickt die Oberfläche eine Zeile „Begrüßung: … Vorname …“ im Kontext mit;
+  der Assistent grüßt dann kurz mit dem Vornamen. Bei jeder weiteren Nachricht fehlt die Zeile.
+- Keine Änderung an Daten, Schnittstelle oder Grenzen des Assistenten.
+
+## KI-Assistent: Antwort läuft mit, kein Tageslimit, Rückmeldung, Abgleich (03.12.2026, Auftrag des Auftraggebers)
+
+Auftrag: „1 machen, 3 keine Tageslimits, 4 ok um zu verbessern für uns, 6 ja“. Einzelheiten:
+`docs/konzept/KI-ASSISTENT.md`, Nachtrag 03.12.2026 (2).
+
+- **Neue Sammlung `kiFeedback`** (ein Eintrag je Daumen, Kennung vom Server vergeben): `at` (Zeitpunkt), `vote`
+  (`up`/`down`), `mode` (Funktion), `lang` (Sprache der Oberfläche), `reason` (leer oder einer von vier festen
+  Gründen). Kein Text der Frage oder Antwort, keine Person, keine Kennung. **Geschrieben und gelesen nur vom Server**
+  mit dem Dienst-Schlüssel (`/api/ki/feedback`: schreiben darf, wer die KI nutzen darf; lesen nur HR). Eine neue
+  Firestore-Regel ist nicht nötig.
+- **Kein Tageslimit:** `aiUsage` wird weiter gezählt, sperrt aber nicht mehr. Kein Feld geändert; für den Abgleich
+  kommt dort der neue, optionale Zähler `compare` dazu (schreibt nur der Server).
+- **Schnittstelle `/api/ki`:** neues optionales Feld `stream` in der Anfrage und neue Funktion `compare`. Ohne beides
+  verhält sich die Route wie vorher.
+- Bestehende Unterlagen werden nur gelesen (Selbstreflexion für den Abgleich, nur was die Person ohnehin sieht).
+- Tests: `web/src/server/ki.test.ts`, `tests/web/ki.spec.mjs` („Abgleich und Rückmeldung“).
+- **Offen:** Eine echte, mitlaufende Antwort ist nur im Test mit Nachbildung geprüft, nicht gegen Anthropic.
+
+## Handy-Ansicht aufgeräumt, Namen statt Adressen, Warnung bei doppelter Adresse (03.12.2026, Auftrag des Auftraggebers)
+
+Nur Darstellung, kein neues Feld, keine Unterlage wird angefasst.
+
+- Seitenkopf: Am Handy stehen Titel und Aktionen untereinander (vorher wurde der Titel neben den Knöpfen gequetscht).
+- Selbstreflexion: Empfänger als Namen statt Adressen (Adresse als Tooltip); der Regeltext zum Entwurf klappt am Handy auf.
+- Startseite am Handy: vom Ablauf nur der aktuelle Schritt (Rest aufklappbar), Bereiche kompakt, Texte unter „Jetzt dran“
+  brechen um statt abgeschnitten zu werden.
+- Hinweise auf die „bisherige App“ unter Mein Bereich und Mein Team entfernt.
+- HR-Startseite: Warnhinweis, wenn eine E-Mail-Adresse in mehreren Einträgen steht (diese Personen bekommen ihre
+  Selbstreflexion sonst nicht zugeordnet), mit Sprung zu den Berichtslinien.
+- Tests: `tests/web/handy.spec.mjs` (neu: Ablauf und Kopf am Handy), `tests/web/teilen-vermerke.spec.mjs` angepasst
+  (Namen statt Adressen, mit Begründung im Test).
+
+## Selbstreflexion und Beurteilung: Handy wie eine App, Rechner mit Inhaltsverzeichnis (03.12.2026, Auftrag des Auftraggebers)
+
+Nur Darstellung, kein neues Feld, keine Unterlage wird angefasst. Berechnung (GPS, WAS, WIE), Speichern und
+Abschicken sind unverändert. Alle bisherigen Funktionen bleiben erreichbar.
+
+- Handy, beide Bögen: ein Schritt je Bildschirm. Oben ein fester Kopf („Schritt 2 von 6“, Titel, Fortschrittsbalken),
+  ein Tipp darauf öffnet die Liste aller Schritte und die Wahl „Alles auf einer Seite“. Unten eine Leiste mit einer
+  Hauptaktion („Weiter“, im letzten Schritt „Abschicken“ bzw. „Abschließen“), Zurück-Pfeil und „Weitere Aktionen“
+  (Entwurf speichern, Abschicken/Abschließen, Schließen).
+- Handy: leere freiwillige Textfelder (Anmerkung, Kommentar) sind eingeklappt („Kommentar hinzufügen“); das Ergebnis
+  steht in der Selbstreflexion erst im letzten Schritt.
+- Handy, ganze App: Leiste unten mit den wichtigsten Bereichen und „Mehr“ (in den Bögen ausgeblendet).
+- Rechner, beide Bögen: rechts unter dem Ergebnis ein Inhaltsverzeichnis. Es zeigt den Abschnitt, in dem man gerade
+  ist, und springt per Klick zu jedem Abschnitt (in beiden Ansichten).
+- Ergebnis: Solange nichts eingeschätzt ist, steht „–“ statt 2,00, mit dem Satz, wann das Ergebnis erscheint. Danach
+  steht darunter in einem Satz, was GPS, WAS und WIE bedeuten, mit Sprung zu „So entsteht dein GPS“. Die gespeicherte
+  Zahl ist dieselbe wie vorher.
+- Startseite: „Deine Selbstreflexion“ unter „Jetzt dran“ öffnet direkt den Bogen (vorher Umweg über Mein Bereich).
+- Selbstreflexion: Der Hinweis „Ziele übernehmen“ erscheint nur noch, wenn vereinbarte Ziele im Bogen fehlen.
+- Anmeldung: Hinweis für Personen, die schon ein Initialpasswort bekommen haben, damit sie nicht in die Registrierung
+  laufen.
+- Bewusst nicht geändert (Entscheidung des Auftraggebers): Ein Bogen darf auch mit leeren Feldern abgeschickt werden.
+
+## KI-Assistent: Gesprächstermin eintragen (03.12.2026, Wunsch des Auftraggebers)
+
+Kein neues Feld, keine neue Sammlung. Gespeichert werden dieselben drei Felder wie bei „Termin planen“ unter Mein
+Team (`scheduledAt`, `scheduledSource: 'manual'`, `scheduledByName` am Mitarbeiter-Eintrag), mit den Rechten der
+angemeldeten Person.
+
+- Führungskraft oder HR schreibt dem Assistenten, mit wem und wann das Gespräch vereinbart ist. Die KI bestätigt in
+  einem Satz und hängt eine Marke an ihre Antwort. Die App zeigt dazu eine Karte „Gesprächstermin“ mit Person, Datum
+  und Uhrzeit und den Knöpfen „Termin speichern“ und „Nicht speichern“.
+- Die KI speichert nie selbst. Geschrieben wird erst mit dem Klick, im Browser der Person. Der Server der KI hat
+  weiterhin keinen Schreibweg.
+- Die Person wird nur zugeordnet, wenn sie eindeutig im eigenen Team steht (genauer Name oder ein einziger Treffer).
+  Sonst sagt die Karte, dass der Termin unter Mein Team einzutragen ist. Fehlen Datum oder Uhrzeit, fragt die KI nach.
+- Die KI bekommt dafür zusätzlich die Zeile „Heute: Wochentag, Datum“. Namen bleiben wie bisher durch Platzhalter
+  ersetzt.
+- Beim Öffnen des Assistenten steht für Führungskräfte und HR der Hinweis „Gesprächstermin eintragen“. Ein Klick
+  füllt nur das Eingabefeld vor, gesendet wird nichts.
+- Code: `web/src/domain/kiTermin.ts` (mit Test), `web/src/features/ki/Ki.tsx`, Anweisung in `web/src/server/ki.ts`.
+  Test: `tests/web/ki.spec.mjs` (Gesprächstermin über die KI).
+
+## Startseite moderner, Karten leicht angehoben (03.12.2026, Wunsch des Auftraggebers)
+
+Nur Darstellung. Farben, Schriftgrößen und Radien stammen unverändert aus dem Designsystem; keine neue Abhängigkeit.
+Vorlage war das offene Projekt `Kiranism/next-shadcn-dashboard-starter` (Aufbau: Begrüßung, Kennzahlen-Kacheln,
+ruhige Karten). Kein Code übernommen. Das genannte Dribbble-Beispiel war aus der Arbeitsumgebung nicht abrufbar
+(Bot-Schutz der Seite) und ist deshalb nicht eingeflossen.
+
+- Startseite: Begrüßung als Kopfkarte mit der wichtigsten Aktion („Selbstreflexion ausfüllen“ oder „Zum Team“).
+- Führungskräfte: vier Kennzahlen-Kacheln (Team, Selbstreflexionen, Beurteilungen, Ziele des Folgejahres), dieselben
+  Zahlen wie unter Mein Team (`teamStats`), mit Symbol und Fortschrittsbalken.
+- KI-Assistent als eigene Kachel auf der Startseite (nur für Konten, die die KI nutzen dürfen).
+- Alle Karten (`Pane`, `StatCard`) tragen den vorhandenen Schatten `shadow-card`; Kacheln unter Mein Team haben
+  Symbol und Fortschrittsbalken.
+
+## Gezielte UX-Optimierung, erster Schritt (03.12.2026)
+
+Liste mit Befund, Nutzen, Aufwand, Risiko und Stand: `docs/konzept/UX-OPTIMIERUNG.md`. Umgesetzt sind die Punkte 1
+bis 9 (Startseite als Aktionszentrale, Filter und Suche unter Mein Team, dauerhafter Speicherstand in Beurteilung und
+Zielvereinbarung, Abschnitte in Mein Bereich, einheitliche Link-Knöpfe, Handy-Korrekturen). Nur Darstellung; keine
+neuen Felder, nichts wird anders gespeichert.

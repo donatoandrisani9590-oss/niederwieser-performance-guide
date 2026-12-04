@@ -56,13 +56,29 @@ export function shareUpdate(member: MemberDoc, doc: AppraisalDoc, share: boolean
   return { sharedWithEmployee: true, sharedWithEmployeeAt: iso, sharedWithEmployeeBy: by, sharedEmployeeEmail: String(member.email).toLowerCase(), sharedSnapshot: JSON.parse(JSON.stringify(rest)) }
 }
 
-/** Mit einer zweiten Führungskraft teilen: Adresse an sharedWith anhängen; fehlt ownerEmail noch, jetzt setzen. Null, wenn schon geteilt. */
-export function shareWithManagerUpdate(member: MemberDoc, email: string, ownerEmail: string | null | undefined): Record<string, unknown> | null {
+/** Mit einer zweiten Führungskraft teilen: Adresse an sharedWith anhängen; fehlt ownerEmail noch, setzt der Besitzer sie jetzt. Null, wenn schon geteilt. */
+export function shareWithManagerUpdate(member: MemberDoc, email: string, ownerEmail: string | null | undefined, actorUid?: string): Record<string, unknown> | null {
   const list = (Array.isArray(member.sharedWith) ? member.sharedWith : []) as string[]
   if (list.map((e) => String(e).toLowerCase()).includes(email.toLowerCase())) return null
   const update: Record<string, unknown> = { sharedWith: [...list, email.toLowerCase()] }
-  if (!member.ownerEmail && ownerEmail) update.ownerEmail = ownerEmail
+  // die eigene Adresse nur am eigenen Mitarbeiter nachtragen (HR oder eine geteilte Führungskraft ist nicht der Besitzer)
+  if (!member.ownerEmail && ownerEmail && (actorUid === undefined || String(member.userId || '') === actorUid)) update.ownerEmail = ownerEmail
   return update
+}
+
+/** Adressen aus einer Eingabe lesen (Komma, Strichpunkt, Leerzeichen oder Zeilen), klein geschrieben, ohne Doppelte. */
+export const parseEmails = (raw: string): string[] => [...new Set(raw.split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean))]
+/**
+ * HR teilt einen Mitarbeiter mit weiteren Führungskräften: Adressen an sharedWith anhängen. Besitzer (userId, ownerEmail)
+ * und Unterlagen bleiben unberührt. Die Adresse des Besitzers und schon eingetragene Adressen werden übersprungen.
+ * Null, wenn nichts dazukommt.
+ */
+export function hrShareUpdate(member: MemberDoc, emails: string[], ownerEmail = ''): { sharedWith: string[] } | null {
+  const low = (v: unknown) => String(v || '').trim().toLowerCase()
+  const list = (Array.isArray(member.sharedWith) ? member.sharedWith : []) as string[]
+  const have = new Set([...list.map(low), low(member.ownerEmail), low(ownerEmail)].filter(Boolean))
+  const add = [...new Set(emails.map(low))].filter((e) => e && !have.has(e))
+  return add.length ? { sharedWith: [...list, ...add] } : null
 }
 
 /** Eine Adresse aus sharedWith nehmen (Teilen beenden, oder die geteilte Person aus der eigenen Ansicht entfernen). */
@@ -101,3 +117,74 @@ export function reassignUpdate(member: MemberDoc, from: Person, to: Person, opts
   if (JSON.stringify(shared) !== JSON.stringify(Array.isArray(member.sharedWith) ? member.sharedWith : [])) update.sharedWith = shared
   return update
 }
+
+/** Lesbarer Name aus einer Firmen-Adresse, nur für die Anzeige: aus „s.muster@…“ wird „S. Muster“. */
+export const mailName = (mail: string): string => {
+  const parts = String(mail || '').split('@')[0].split(/[._-]+/).filter(Boolean)
+  return parts.length ? parts.map((p) => (p.length === 1 ? p.toUpperCase() + '.' : p[0].toUpperCase() + p.slice(1))).join(' ') : String(mail || '')
+}
+
+/** Der Name, den die Oberfläche für ein Konto zeigt: der hinterlegte Name, sonst lesbar aus der Adresse
+ *  („d.muster@…“ wird „D. Muster“). Eine Quelle für Kopfzeile, Begrüßung und Konto. Nur für die Anzeige:
+ *  Gespeichert wird weiterhin, was im Konto steht. */
+export const shownName = (name: string | null | undefined, mail: string | null | undefined): string => String(name || '').trim() || mailName(String(mail || ''))
+
+/** Eine Korrektur der Stammdaten (teamMembers.masterChanges, neu und optional): was vorher stand und was jetzt steht. */
+export interface MasterChange { at: string; by: string; changes: Record<string, { from: string; to: string }> }
+export type MasterInput = { name: string; position: string; email: string }
+/**
+ * HR korrigiert Name, Position oder E-Mail-Adresse eines Mitarbeiter-Eintrags. Geschrieben werden nur die Felder, die
+ * sich ändern; der bisherige Wert steht danach im Verlauf (masterChanges). Null, wenn sich nichts ändert oder der Name leer ist.
+ */
+export function masterUpdate(member: MemberDoc, input: MasterInput, by: string, now = new Date()): Record<string, unknown> | null {
+  const next: MasterInput = { name: input.name.trim(), position: input.position.trim(), email: input.email.trim().toLowerCase() }
+  if (!next.name || (next.email && !isEmail(next.email))) return null
+  const changes: MasterChange['changes'] = {}
+  for (const k of ['name', 'position', 'email'] as const) {
+    const from = String(member[k] ?? '')
+    if (from !== next[k]) changes[k] = { from, to: next[k] }
+  }
+  if (Object.keys(changes).length === 0) return null
+  const update: Record<string, unknown> = {}
+  for (const [k, c] of Object.entries(changes)) update[k] = c.to
+  const history = Array.isArray(member.masterChanges) ? (member.masterChanges as MasterChange[]) : []
+  update.masterChanges = [...history, { at: now.toISOString(), by, changes }]
+  return update
+}
+/**
+ * Name und Position in einer Unterlage nachziehen: nur dort, wo genau der bisherige Wert steht (wer im Bogen etwas
+ * anderes eingetragen hat, behält es). Frühere Fassungen und die Lese-Fassung für den Mitarbeiter bleiben, wie sie sind.
+ */
+export function docNameUpdate(doc: AppraisalDoc, changes: MasterChange['changes']): Record<string, unknown> | null {
+  const update: Record<string, unknown> = {}
+  const fd = (doc.formData && typeof doc.formData === 'object' ? doc.formData : {}) as Record<string, unknown>
+  if (changes.name) {
+    if (String(doc.employeeName ?? '') === changes.name.from && doc.employeeName !== undefined) update.employeeName = changes.name.to
+    if (fd.employee !== undefined && String(fd.employee) === changes.name.from) update['formData.employee'] = changes.name.to
+  }
+  if (changes.position && fd.position !== undefined && String(fd.position) === changes.position.from) update['formData.position'] = changes.position.to
+  return Object.keys(update).length ? update : null
+}
+
+/**
+ * Zwei Einträge derselben Person zusammenführen: Die Unterlagen des doppelten Eintrags wandern zum bleibenden Eintrag.
+ * Nichts wird überschrieben: Gibt es am bleibenden Eintrag schon eine Unterlage derselben Art im selben Jahr, oder
+ * hängt am doppelten Eintrag ein hochgeladenes PDF (dessen Kennung den Eintrag enthält), wird nicht zusammengeführt.
+ */
+export function mergePlan(source: MemberDoc, target: MemberDoc, sourceDocs: AppraisalDoc[], targetDocs: AppraisalDoc[]):
+  { ok: true; docIds: string[]; sharedWith: string[] | null } | { ok: false; reason: 'same' | 'conflict' | 'pdf'; docs: AppraisalDoc[] } {
+  if (source.id === target.id) return { ok: false, reason: 'same', docs: [] }
+  const pdf = sourceDocs.filter((d) => String(d.type || '').endsWith('_pdf') || d.isPdfUpload === true)
+  if (pdf.length) return { ok: false, reason: 'pdf', docs: pdf }
+  const key = (d: AppraisalDoc) => `${String(d.type || 'review')}|${String(d.period || '')}`
+  const taken = new Set(targetDocs.map(key))
+  const conflict = sourceDocs.filter((d) => taken.has(key(d)))
+  if (conflict.length) return { ok: false, reason: 'conflict', docs: conflict }
+  const low = (v: unknown) => String(v || '').trim().toLowerCase()
+  const have = (Array.isArray(target.sharedWith) ? target.sharedWith : []) as string[]
+  const skip = new Set([...have.map(low), low(target.ownerEmail)])
+  const add = ((Array.isArray(source.sharedWith) ? source.sharedWith : []) as string[]).map(low).filter((e) => e && !skip.has(e))
+  return { ok: true, docIds: sourceDocs.map((d) => d.id), sharedWith: add.length ? [...have, ...new Set(add)] : null }
+}
+/** Was an einer Unterlage beim Zusammenführen geschrieben wird: der neue Eintrag und woher sie kam (neu und optional). */
+export const mergeDocUpdate = (source: MemberDoc, target: MemberDoc, by: string, now = new Date()) => ({ employeeId: target.id, mergedFromEmployeeId: source.id, mergedAt: now.toISOString(), mergedBy: by })

@@ -12,11 +12,13 @@ import { CommandSearch } from './CommandSearch'
 import { SIGN_OUT, useFormGuard } from '@/features/forms/guard'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { useLang, useTexts } from '@/i18n'
+import { shownName } from '@/domain/memberActions'
 import { IS_LIVE } from '@/data/firebase'
 import { Icon } from '@/ui/components/Icon'
 import { Tag } from '@/ui/components/Badge'
 import { Skeleton } from '@/ui/components/Layout'
 import { VerifyGate } from '@/features/auth/VerifyGate'
+import { PasswordGate } from '@/features/auth/PasswordGate'
 import { activeEntry, crumbs, entriesFor, pageTitles } from './nav'
 import { TourLayer, TourReplay } from '@/features/tour/Tour'
 import { KiNavEntry, KiPanel } from '@/features/ki/Ki'
@@ -80,9 +82,15 @@ export function AppShell({ children }: { children: ReactNode }) {
     watch.observe(document.head, { childList: true, subtree: true, characterData: true })
     return () => watch.disconnect()
   }, [lang, pageLabel, pathname, t])
-  const initials = displayName.split(/[\s.]+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '?'
+  // Handy und Tablet: Leiste unten mit den wichtigsten Bereichen. In einem Bogen gehört der Platz der Fußleiste des Bogens.
+  const inForm = ['/ich/selbstreflexion', '/team/beurteilung', '/team/ziele'].some((x) => pathname === x || pathname.startsWith(x + '/'))
+  const tabs = entries.slice(0, 4)
+  // Anzeige des eigenen Namens: überall dieselbe Regel (domain/memberActions.shownName)
+  const shown = shownName(user?.displayName, user?.email) || displayName
+  const initials = shown.split(/[\s.]+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '?'
 
   if (user && gate === 'verify') return <VerifyGate />
+  if (user && gate === 'password') return <PasswordGate />
   if (!user || gate === 'checking') {
     return (
       <div className="grid min-h-full place-items-center p-6" aria-busy="true">
@@ -127,7 +135,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="flex items-center gap-2.5 px-1">
         <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-nw-blue text-xs font-semibold tracking-[.04em] text-white">{initials}</span>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-semibold text-ink">{displayName}</div>
+          <div className="truncate text-sm font-semibold text-ink">{shown}</div>
           <div className="truncate text-xs text-ink-60">{role}</div>
         </div>
       </div>
@@ -176,8 +184,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Desktop: Seitenleiste im Fluss */}
       <aside className="no-print sticky top-0 hidden h-screen w-[264px] shrink-0 p-3 pr-0 lg:block">{side}</aside>
 
-      <main id="nw-main" tabIndex={-1} className="min-w-0 flex-1 px-4 pb-[calc(4rem+env(safe-area-inset-bottom))] pt-5 focus:outline-none md:px-8 lg:pt-7">
-        <div className="mx-auto w-full max-w-5xl animate-fade-in">
+      <main id="nw-main" tabIndex={-1} className={`min-w-0 flex-1 px-4 pt-5 focus:outline-none md:px-8 lg:pb-16 lg:pt-7 ${inForm ? 'pb-0' : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]'}`}>
+        <div className="w-full animate-fade-in">
           {trail.length > 1 && (
             <nav aria-label={t.nav.here} data-testid="crumbs" className="no-print mb-3">
               <ol className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-sm text-ink-60">
@@ -195,6 +203,21 @@ export function AppShell({ children }: { children: ReactNode }) {
           {children}
         </div>
       </main>
+      {!inForm && (
+        <nav aria-label={t.nav.tabs} data-testid="tab-bar" className={`no-print fixed inset-x-0 z-20 flex border-t border-line bg-white/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden ${readOnly ? 'bottom-9' : 'bottom-0'}`}>
+          {tabs.map((e) => {
+            const on = active?.href === e.href
+            return (
+              <Link key={e.href} href={e.href} aria-current={on ? 'page' : undefined} onClick={guard(e.href)} className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-medium transition-colors duration-150 ${on ? 'text-nw-blue' : 'text-ink-60'}`}>
+                <Icon name={e.icon} size={22} className="shrink-0" /><span className="max-w-full truncate px-0.5">{e.label}</span>
+              </Link>
+            )
+          })}
+          <button type="button" onClick={() => setOpen(true)} aria-expanded={open} className="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-medium text-ink-60">
+            <Icon name="more" size={22} className="shrink-0" /><span className="max-w-full truncate px-0.5">{t.nav.more}</span>
+          </button>
+        </nav>
+      )}
       <TourLayer pathname={pathname} role={roles[0]} />
       <KiPanel role={role} />
       {leaveTo && (

@@ -12,8 +12,19 @@ import type { Texts } from '@/i18n/de'
 import { Chip, Tag, type Tone } from '@/ui/components/Badge'
 import type { IconName } from '@/ui/components/Icon'
 import { EmptyState, PageHeader, Pane, Skeleton, StatCard } from '@/ui/components/Layout'
-import { AddMember, BulkInvite, RowActions } from './TeamActions'
+import { AddMember, BulkInvite, RowActions, SharedWith } from './TeamActions'
 import { YearBar } from '@/features/common/YearBar'
+import { Button, linkButton } from '@/ui/components/Button'
+import { SearchField } from '@/ui/components/Field'
+import { Segmented } from '@/ui/components/Tabs'
+
+// Filter der Übersicht: nur Anzeige. „Bei mir offen“ = der nächste Schritt liegt bei der Führungskraft,
+// „Wartet auf Mitarbeiter“ = die Selbstreflexion fehlt noch, „Fertig“ = alle Schritte des Jahres erledigt.
+type TeamFilter = 'all' | 'mine' | 'waiting' | 'done'
+const FILTERS: TeamFilter[] = ['all', 'mine', 'waiting', 'done']
+const filterOf = (s: MemberStatus): Exclude<TeamFilter, 'all'> => { const n = nextStep(s); return n === 'done' ? 'done' : n === 'self' ? 'waiting' : 'mine' }
+/** Ab dieser Teamgröße erscheint das Suchfeld (darunter findet man jeden mit einem Blick) */
+const SEARCH_FROM = 8
 
 // Mein Team: Wer ist wie weit? Je Mitarbeiter und Jahr dieselben Plätze wie in der bisherigen App
 // (src/domain/placement.ts). In dieser Etappe nur lesen.
@@ -41,7 +52,10 @@ function MeetingChip({ s, t }: { s: MemberStatus; t: Texts['team'] }) {
 // Ein Stand, der in einen Bogen führt: Plakette und daneben das Wort für die Aktion mit Pfeil. So ist auf den ersten
 // Blick klar, was sich anklicken lässt (vorher war nur die Plakette selbst der Link).
 const linkCls = 'group inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg'
-const Act = ({ label }: { label: string }) => <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-sm font-medium text-nw-blue underline-offset-2 group-hover:underline">{label}<Icon name="chevron-right" size={14} /></span>
+// Je Person gibt es genau einen Hauptschritt: den Knopf in „Nächster Schritt“. Die Wörter in den Spalten sind
+// Nebenwege und deshalb zurückhaltend (grau, normale Stärke). Führt eine Spalte zum selben Bogen wie der Hauptschritt,
+// entfällt ihr Wort ganz; die Plakette bleibt anklickbar.
+const Act = ({ label }: { label: string }) => <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-sm text-ink-60 underline-offset-2 group-hover:text-nw-blue group-hover:underline">{label}<Icon name="chevron-right" size={14} /></span>
 const actFor = (doc: AppraisalDoc | undefined, t: Texts['team']) => (!doc ? t.act.start : doc.status === 'completed' ? t.act.open : t.act.resume)
 const formHref = (kind: 'ziele' | 'beurteilung', m: TeamMember, year: string, doc: AppraisalDoc | undefined) => `/team/${kind}?m=${encodeURIComponent(m.id)}&jahr=${year}${doc ? `&id=${encodeURIComponent(doc.id)}` : ''}`
 
@@ -55,15 +69,17 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
       <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
         <span className="font-semibold text-ink">{m.name || '–'}</span>
         {m.shared && <Tag tone="brand" title={[t.sharedHint, m.ownerEmail ? t.sharedOwner(String(m.ownerEmail)) : ''].filter(Boolean).join(' ')}>{t.shared}</Tag>}
-        {!m.shared && sharedList.length > 0 && <Tag tone="neutral" title={t.sharedWithList(sharedList.join(', '))}><span data-testid="shared-with">{t.sharedWithN(sharedList.length)}</span></Tag>}
       </span>
       {m.position && <span className="block text-xs font-normal text-ink-60">{m.position}</span>}
+      {!m.shared && sharedList.length > 0 && <SharedWith m={m} />}
     </>
   )
   // Beurteilung: öffnet die digitale Fassung oder beginnt eine neue (ein PDF wird nicht im Bogen geöffnet)
   const reviewHref = formHref('beurteilung', m, year, s.reviewDigital)
+  const reviewIsNext = step === 'reviewStart' || step === 'reviewFinish'
+  const goalsIsNext = step === 'goalsStart' || step === 'goalsFinish'
   const reviewChip = s.reviewPdf && !s.reviewDigital ? <DocChip doc={s.review} done={t.state.reviewDone} t={t} />
-    : <Link href={reviewHref} aria-label={`${t.cols.review}: ${m.name || ''} – ${actFor(s.reviewDigital, t)}`} className={linkCls}><DocChip doc={s.reviewDigital} done={t.state.reviewDone} t={t} /><Act label={actFor(s.reviewDigital, t)} /></Link>
+    : <Link href={reviewHref} aria-label={`${t.cols.review}: ${m.name || ''} – ${actFor(s.reviewDigital, t)}`} className={linkCls}><DocChip doc={s.reviewDigital} done={t.state.reviewDone} t={t} />{!reviewIsNext && <Act label={actFor(s.reviewDigital, t)} />}</Link>
   const review = (
     <span className="inline-flex flex-wrap items-center gap-2">
       {reviewChip}
@@ -76,8 +92,8 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
   const goalsHref = formHref('ziele', m, nextYear, s.goalsDigital)
   const goalsLabel = `${t.cols.goals(nextYear)}: ${m.name || ''} – ${actFor(s.goalsDigital, t)}`
   const goalsCell: ReactNode = s.goalsPdf && !s.goalsDigital ? <DocChip doc={s.goals} done={t.state.goalsDone} t={t} />
-    : <Link href={goalsHref} aria-label={goalsLabel} className={linkCls}><DocChip doc={s.goalsDigital} done={t.state.goalsDone} t={t} /><Act label={actFor(s.goalsDigital, t)} /></Link>
-  const nextHref = step === 'goalsStart' || step === 'goalsFinish' ? goalsHref : step === 'reviewStart' || step === 'reviewFinish' ? reviewHref : null
+    : <Link href={goalsHref} aria-label={goalsLabel} className={linkCls}><DocChip doc={s.goalsDigital} done={t.state.goalsDone} t={t} />{!goalsIsNext && <Act label={actFor(s.goalsDigital, t)} />}</Link>
+  const nextHref = goalsIsNext ? goalsHref : reviewIsNext ? reviewHref : null
   const stepBtn = 'inline-flex min-h-8 items-center gap-1 rounded-lg border border-nw-blue bg-white px-3 py-1 text-sm font-medium text-nw-blue transition-colors duration-150 hover:bg-nw-blue-06'
   // Fehlt noch die Selbstreflexion, kann die Führungskraft trotzdem schon mit der Beurteilung anfangen: Das steht dabei
   const early = step === 'self' && !(s.reviewPdf && !s.reviewDigital) && s.reviewDigital?.status !== 'completed'
@@ -85,13 +101,18 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
     ? <Link href={nextHref} data-testid="next-step" className={stepBtn}>{next}<Icon name="arrow-right" size={14} /></Link>
     : early
       ? (
-        <span className="grid justify-items-start gap-1.5">
+        <span className="grid justify-items-start gap-0.5">
           <span className="text-ink">{next}</span>
-          <Link href={reviewHref} data-testid="next-early" className={stepBtn}>{s.reviewDigital ? t.early.resume : t.early.start}<Icon name="arrow-right" size={14} /></Link>
-          <span className="text-xs text-ink-60">{t.early.hint}</span>
+          <Link href={reviewHref} data-testid="next-early" title={t.early.hint} className="inline-flex items-center gap-1 text-xs font-medium text-nw-blue underline-offset-2 hover:underline">{s.reviewDigital ? t.early.resume : t.early.start}<Icon name="arrow-right" size={12} /></Link>
         </span>
       )
-      : <span className={step === 'done' ? 'text-ok' : 'text-ink'}>{next}</span>
+      : (
+        <span className="grid justify-items-start gap-0.5">
+          <span className={step === 'done' ? 'text-ok' : 'text-ink'}>{next}</span>
+          {/* Beurteilung liegt vor, die Selbstreflexion blieb aber ein Entwurf: dazusagen, damit „erledigt“ und „Entwurf“ zusammenpassen */}
+          {step === 'done' && s.selfDigital && !isSelfSubmitted(s.selfDigital) && <span className="text-xs text-ink-60" data-testid="next-self-draft">{t.next.doneSelfDraft}</span>}
+        </span>
+      )
   // Selbstreflexion: die digitale Fassung lässt sich lesen
   // (ein Entwurf bleibt verborgen, bis der Mitarbeiter abschickt)
   const selfCell: ReactNode = s.selfDigital && isSelfSubmitted(s.selfDigital)
@@ -106,11 +127,14 @@ export function TeamScreen() {
   const { user } = useAuth()
   const { members, appraisals, loading, error } = useTeam(user?.uid, user?.email)
   const [picked, setPicked] = useState<string | null>(null)
+  const [filter, setFilter] = useState<TeamFilter>('all')
+  const [query, setQuery] = useState('')
   const years = reviewYears(appraisals)
   const year = picked && years.includes(picked) ? picked : currentCycleYear()
   const nextYear = String(Number(year) + 1)
   const rows = members.map((m) => ({ m, s: memberStatus(m, year, appraisals) }))
   const stats = teamStats(rows.map((r) => r.s))
+  const pct = (n: number) => (stats.total > 0 ? Math.round((n / stats.total) * 100) : 0)
 
   const meta = loading ? undefined : (
     <>
@@ -136,26 +160,36 @@ export function TeamScreen() {
   else if (loading) body = <div aria-busy="true" className="space-y-3"><Skeleton className="h-20 w-full" /><Skeleton className="h-56 w-full" /></div>
   else if (members.length === 0) body = <Pane><EmptyState icon="users" title={<span className="font-semibold text-ink">{t.emptyTitle}</span>} hint={t.emptyHint} action={<AddMember />} /></Pane>
   else {
-    const cells = rows.map((r) => ({ id: r.m.id, ...rowCells({ ...r, year, t, shareLabel: all.teamActions.sharedChip, docs: appraisals.filter((a) => a.employeeId === r.m.id) }) }))
+    const q = query.trim().toLowerCase()
+    const shown = rows.filter((r) => (filter === 'all' || filterOf(r.s) === filter) && (!q || `${r.m.name || ''} ${r.m.position || ''}`.toLowerCase().includes(q)))
+    const count = (k: TeamFilter) => (k === 'all' ? rows.length : rows.filter((r) => filterOf(r.s) === k).length)
+    const cells = shown.map((r) => ({ id: r.m.id, ...rowCells({ ...r, year, t, shareLabel: all.teamActions.sharedChip, docs: appraisals.filter((a) => a.employeeId === r.m.id) }) }))
     body = (
       <>
         <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="team-stats">
-          <StatCard label={t.stats.selfs} value={stats.selfsDone} unit={t.stats.of(stats.total)} />
-          <StatCard label={t.stats.reviews} value={stats.reviewsDone} unit={t.stats.of(stats.total)} />
-          <StatCard label={t.stats.goals(nextYear)} value={stats.goalsDone} unit={t.stats.of(stats.total)} />
-          <StatCard label={t.stats.avg} value={stats.avgGps === null ? '–' : fmt(stats.avgGps)} />
+          <StatCard icon="send" progress={pct(stats.selfsDone)} label={t.stats.selfs} value={stats.selfsDone} unit={t.stats.of(stats.total)} />
+          <StatCard icon="check-circle" progress={pct(stats.reviewsDone)} label={t.stats.reviews} value={stats.reviewsDone} unit={t.stats.of(stats.total)} />
+          <StatCard icon="file-text" progress={pct(stats.goalsDone)} label={t.stats.goals(nextYear)} value={stats.goalsDone} unit={t.stats.of(stats.total)} />
+          <StatCard icon="sparkles" label={t.stats.avg} value={stats.avgGps === null ? '–' : fmt(stats.avgGps)} />
         </div>
 
-        <p className="mb-2 flex items-center gap-1.5 text-xs text-ink-60" data-testid="team-hint"><Icon name="info" size={14} />{t.clickHint}</p>
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="team-filter">
+          <div className="max-w-full overflow-x-auto"><Segmented className="[&>button]:whitespace-nowrap" ariaLabel={t.filter.label} value={filter} onChange={setFilter} options={FILTERS.map((k) => ({ value: k, label: t.filter[k](count(k)) }))} /></div>
+          {rows.length >= SEARCH_FROM && <SearchField className="min-w-[200px] flex-1 sm:max-w-xs" value={query} onChange={setQuery} placeholder={t.filter.search} ariaLabel={t.filter.search} />}
+        </div>
+
+        <p className="mb-2 flex items-center gap-1.5 text-xs text-ink-60" data-testid="team-hint"><Icon name="info" size={14} className="shrink-0" /><span>{t.clickHint} <span className="hidden md:inline">{t.clickHintWide}</span><span className="md:hidden">{t.clickHintCards}</span></span></p>
+
+        {cells.length === 0 && <Pane><div data-testid="team-none"><EmptyState icon="search" title={<span className="font-semibold text-ink">{t.filter.none}</span>} action={<Button onClick={() => { setFilter('all'); setQuery('') }}>{t.filter.reset}</Button>} /></div></Pane>}
 
         {/* Ab Tablet: Tabelle */}
-        <Pane className="hidden md:block">
+        <Pane className={cells.length === 0 ? 'hidden' : 'hidden md:block'}>
           <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
             <table className="w-full text-sm" data-testid="team-table">
               <caption className="sr-only">{t.caption(year)}</caption>
               <thead>
                 <tr className="border-b border-line text-left text-xs text-ink-60">
-                  <th scope="col" className="px-4 py-2.5 font-medium">{t.cols.name}</th>
+                  <th scope="col" className="w-[22%] px-4 py-2.5 font-medium">{t.cols.name}</th>
                   <th scope="col" className="px-3 py-2.5 font-medium">{t.cols.self}</th>
                   <th scope="col" className="px-3 py-2.5 font-medium">{t.cols.review}</th>
                   <th scope="col" className="px-3 py-2.5 font-medium">{t.cols.meeting}</th>
@@ -196,7 +230,6 @@ export function TeamScreen() {
           ))}
         </ul>
 
-        <p className="mt-4 text-xs text-ink-60">{t.readOnly}</p>
       </>
     )
   }
@@ -208,7 +241,7 @@ export function TeamScreen() {
       {!loading && !error && members.length > 0 && <YearBar years={years} value={year} current={currentCycleYear()} onChange={setPicked} hint={all.yearBar.team(year, String(Number(year) + 1))} />}
       {!loading && !error && members.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center justify-end gap-2" data-testid="team-tools">
-          <Link href="/team/kalibrierung" className="inline-flex h-8 items-center rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-nw-blue-25 hover:text-nw-blue">{all.cal.open}</Link>
+          <Link href="/team/kalibrierung" className={linkButton()}>{all.cal.open}</Link>
           <BulkInvite people={inviteCandidates(rows)} />
           <AddMember existing={members} />
         </div>

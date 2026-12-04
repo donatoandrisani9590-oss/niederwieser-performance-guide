@@ -29,7 +29,7 @@ test('Entwurf weiterführen: Ziele aus der Vereinbarung, speichern ohne Doppel, 
   await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toHaveText(`Selbstreflexion ${YEAR}`);
   await expect(page).toHaveTitle('Selbstreflexion · Performance Manager · Niederwieser');
   // der gespeicherte Entwurf ist geladen (auch die Stufen einer älteren Fassung ohne Liste)
-  await expect(page.getByTestId('sec-strengths').getByLabel(/Fachliche Stärken/)).toHaveValue('Planung');
+  await expect(page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ })).toHaveValue('Planung');
   const fach = page.getByTestId('self-core').locator('[data-comp="fach"]');
   await expect(fach.getByRole('button', { name: /: 4$/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(fach.getByLabel('Kommentar')).toHaveValue('Entwurf-Kommentar');
@@ -79,7 +79,7 @@ test('Neu beginnen: automatisch gespeichert, eine einzige Unterlage am Mitarbeit
   await openSelf(page, PERSON.emil, 'Selbstreflexion starten');
   await expect(page.getByTestId('sec-about').getByLabel('Mitarbeiter')).toHaveValue('Emil Probe');
   await expect(page.getByTestId('sec-about').getByLabel('E-Mail-Adresse deiner Führungskraft')).toHaveCount(0); // direkte Zuordnung
-  await page.getByTestId('sec-strengths').getByLabel(/Fachliche Stärken/).fill('Anlagen im Griff');
+  await page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ }).fill('Anlagen im Griff');
   await expect(page.getByTestId('self-state')).toHaveText('Nicht gespeicherte Änderungen');
   await page.clock.fastForward(31_000);
   await expect(page.getByTestId('self-state')).toContainText('Automatisch gespeichert um', { timeout: 10000 });
@@ -100,7 +100,7 @@ test('Neu beginnen: automatisch gespeichert, eine einzige Unterlage am Mitarbeit
   await page.getByTestId('my-next').getByRole('link', { name: 'Ändern' }).click();
   await expect(page.getByTestId('self-submitted')).toContainText('Abgeschickt am');
   await expect(page.getByRole('button', { name: 'Entwurf speichern' })).toHaveCount(0);
-  await page.getByTestId('sec-strengths').getByLabel(/Persönliche Stärken/).fill('Ruhig');
+  await page.getByTestId('sec-strengths').getByRole('textbox', { name: /Persönliche Stärken/ }).fill('Ruhig');
   await page.clock.fastForward(61_000);
   expect((await readDoc('teamAppraisals/' + created[0])).status).toBe('completed');
   expect((await readDoc('teamAppraisals/' + created[0])).formData.strengths2).toBe('');
@@ -118,11 +118,13 @@ test('Ohne Mitarbeiter-Eintrag: die Adresse der Führungskraft ist Pflicht; die 
   await expect(page.getByTestId('sec-about').getByLabel('E-Mail-Adresse deiner Führungskraft')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   await page.getByTestId('sec-about').getByLabel('Mitarbeiter').fill('Bernd Testmann');
-  await page.getByRole('button', { name: 'Abschicken' }).click();
+  // Angepasst (03.12.2026): Am Handy zeigt die Fußleiste „Weiter“; „Abschicken“ steht vor dem letzten Schritt unter „Weitere Aktionen“
+  const send = async () => { await page.getByRole('button', { name: 'Weitere Aktionen' }).click(); await page.getByRole('menuitem', { name: 'Abschicken' }).click(); };
+  await send();
   await expect(page.getByRole('status').filter({ hasText: 'Bitte trag die E-Mail-Adresse deiner Führungskraft ein' })).toBeVisible();
   expect(await selfIds()).toEqual(before);
   await page.getByTestId('sec-about').getByLabel('E-Mail-Adresse deiner Führungskraft').fill('Test.FK.Anna@niederwiesergroup.com');
-  await page.getByRole('button', { name: 'Abschicken' }).click();
+  await send();
   await page.getByRole('dialog').getByRole('button', { name: 'Jetzt abschicken' }).click();
   await expect(page).toHaveURL(/\/ich$/);
   const created = (await selfIds()).filter((id) => !before.includes(id));
@@ -152,7 +154,7 @@ test('Vorjahr in der Selbstreflexion: eigene Eingaben des Vorjahres an den Felde
   await openSelf(page, PERSON.david, 'Weiter ausfüllen');
   const tag = `Selbstreflexion ${PREV_YEAR}`;
   // der Bogen dieses Jahres bleibt der Entwurf dieses Jahres
-  await expect(page.getByTestId('sec-strengths').getByLabel(/Fachliche Stärken/)).toHaveValue('Planung');
+  await expect(page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ })).toHaveValue('Planung');
   await expect(page.getByTestId('last-goals')).toContainText(`${tag}: Ziele`);
   await expect(page.getByTestId('last-goals')).toContainText('Rüstzeit senken · Erreichung 90 %');
   const fach = page.getByTestId('self-core').locator('[data-comp="fach"]');

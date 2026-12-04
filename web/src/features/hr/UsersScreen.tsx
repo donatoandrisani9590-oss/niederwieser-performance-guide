@@ -4,10 +4,10 @@ import Link from 'next/link'
 import { useAuth } from '@/features/auth/auth'
 import { downloadJson } from '@/data/backup'
 import { useHrData } from '@/data/hr'
-import { canDeleteAccounts, confirmEmails, deleteUserAccount, loadVerified, logExport, renameUser, sendReset, setUserLocked } from '@/data/users'
+import { canDeleteAccounts, confirmEmails, deleteUserAccount, loadAccounts, type AccountState, logExport, renameUser, sendReset, setUserLocked } from '@/data/users'
 import { isReadOnly } from '@/data/write'
 import { isCompanyEmail } from '@/domain/roles'
-import { canLock, cleanFullName, filterUsers, userCounts, userExport, userRows, type UserFilter, type UserRow } from '@/domain/users'
+import { canLock, cleanFullName, filterUsers, userCounts, userExport, userRows, userUid, type UserFilter, type UserRow } from '@/domain/users'
 import { locale, useTexts } from '@/i18n'
 import { Chip } from '@/ui/components/Badge'
 import { Button } from '@/ui/components/Button'
@@ -16,6 +16,7 @@ import { Menu, type MenuItem } from '@/ui/components/Menu'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { Segmented } from '@/ui/components/Tabs'
 import { useUiStore } from '@/state/uiStore'
+import { InitialAccess } from './InitialAccess'
 
 // Benutzer (nur HR): Konten ansehen, Namen ändern, sperren und entsperren, Passwort-Reset, Export.
 // Konto löschen läuft über den Server (nur wenn er bereit ist) und nur für Konten ohne eigenes Team.
@@ -33,6 +34,7 @@ export function UsersScreen() {
   const [ask, setAsk] = useState<{ kind: 'rename' | 'reset' | 'lock' | 'delete'; row: UserRow } | null>(null)
   // Adresse bestätigt? Nur bekannt, wenn der Server-Teil bereit ist (sonst bleibt die Anzeige weg)
   const [verified, setVerified] = useState<Record<string, boolean> | null>(null)
+  const [accounts, setAccounts] = useState<AccountState[] | null>(null)
   const [confirm, setConfirm] = useState<UserRow[] | null>(null)
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
@@ -41,13 +43,15 @@ export function UsersScreen() {
     if (!isHr || !user || isReadOnly()) return
     let on = true
     void canDeleteAccounts().then((ok) => { if (on) setServer(ok) })
-    void loadVerified().then((v) => { if (on) setVerified(v) })
+    void loadAccounts().then((list) => { if (!on) return; setAccounts(list); setVerified(list ? Object.fromEntries(list.map((a) => [a.uid, a.verified])) : null) })
     return () => { on = false }
   }, [isHr, user])
 
   if (!isHr) return <Pane><div role="alert" data-testid="hr-denied"><EmptyState icon="lock" title={<span className="font-semibold text-ink">{t.hr.onlyHr}</span>} action={<Link href="/" className="text-sm font-medium text-nw-blue underline-offset-2 hover:underline">{t.hr.toStart}</Link>} /></div></Pane>
 
-  const all = userRows(users, members)
+  // Konten, die sich anmelden können, aber (noch) keinen Eintrag in der Liste haben: aus der bisherigen App, vor der Liste angelegt
+  const known = new Set(users.map(userUid))
+  const all = userRows([...users, ...(accounts || []).filter((a) => !known.has(a.uid)).map((a) => ({ id: a.uid, uid: a.uid, email: a.email, noEntry: true }))], members)
   const counts = userCounts(all)
   const rows = filterUsers(all, filter, search)
   const day = (raw: unknown) => { const d = new Date(String(raw || '')); return isNaN(d.getTime()) ? '–' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
@@ -75,6 +79,7 @@ export function UsersScreen() {
     toast(h.exported(data.teamMembers.length, data.teamAppraisals.length))
   }
   const items = (r: UserRow): MenuItem[] => {
+    if (r.u.noEntry === true) return [{ label: h.reset, icon: 'send', disabled: !r.u.email, onSelect: () => setAsk({ kind: 'reset', row: r }) }, ...(open(r) ? [{ label: h.verify.one, icon: 'shield-check', onSelect: () => setConfirm([r]) } as MenuItem] : [])]
     const list: MenuItem[] = [
       { label: h.rename, icon: 'pencil', onSelect: () => { setValue(String(r.u.fullName || r.u.name || '')); setAsk({ kind: 'rename', row: r }) } },
       { label: h.reset, icon: 'send', disabled: !r.u.email, onSelect: () => setAsk({ kind: 'reset', row: r }) },
@@ -90,6 +95,7 @@ export function UsersScreen() {
   return (
     <>
       <PageHeader title={h.title} meta={h.lead} />
+      {server && <InitialAccess ownEmail={user?.email || ''} />}
       {error ? <Pane><EmptyState icon="alert-triangle" title={<span className="font-semibold text-ink">{t.hr.errorTitle}</span>} hint={t.hr.errorHint} /></Pane>
         : loading ? <div aria-busy="true"><Skeleton className="h-64 w-full" /></div>
         : (
@@ -117,7 +123,7 @@ export function UsersScreen() {
                         <td className="px-3 py-2.5 text-ink">{h.roles[r.role]}</td>
                         <td className="px-3 py-2.5 text-right tnum text-ink">{r.team || ''}</td>
                         <td className="px-3 py-2.5 tnum text-ink-60">{day(r.u.createdAt)}</td>
-                        <td className="px-3 py-2.5" data-col="status"><span className="inline-flex flex-wrap items-center gap-1.5">{r.disabled ? <Chip tone="danger" icon="lock">{h.locked}</Chip> : <Chip tone="ok" icon="check">{h.active}</Chip>}{verified && verified[r.uid] !== undefined && (verified[r.uid] ? <Chip tone="ok" icon="shield-check">{h.verify.yes}</Chip> : <Chip tone="warn">{h.verify.no}</Chip>)}</span></td>
+                        <td className="px-3 py-2.5" data-col="status"><span className="inline-flex flex-wrap items-center gap-1.5">{r.disabled ? <Chip tone="danger" icon="lock">{h.locked}</Chip> : <Chip tone="ok" icon="check">{h.active}</Chip>}{r.u.noEntry === true && <Chip title={h.noEntryHint}>{h.noEntry}</Chip>}{verified && verified[r.uid] !== undefined && (verified[r.uid] ? <Chip tone="ok" icon="shield-check">{h.verify.yes}</Chip> : <Chip tone="warn">{h.verify.no}</Chip>)}</span></td>
                         <td className="px-4 py-1.5 text-right"><Menu items={items(r)} trigger={<Button size="sm" iconRight="chevron-down" aria-label={h.menu(r.name)} title={h.menu(r.name)}>{t.team.cols.actions}</Button>} /></td>
                       </tr>
                     ))}

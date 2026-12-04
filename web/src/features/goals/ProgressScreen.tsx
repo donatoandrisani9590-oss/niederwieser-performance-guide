@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import { Icon } from '@/ui/components/Icon'
 import { useSearchParams } from 'next/navigation'
 import { useAuth } from '@/features/auth/auth'
 import { fetchMember } from '@/data/documents'
@@ -100,7 +101,7 @@ export function ProgressScreen() {
               <li key={g.id} data-goal={g.id} className="p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <h3 className="text-md font-semibold text-nw-blue">{g.name}</h3>
+                    <h3 className="whitespace-pre-line break-words text-md font-semibold text-nw-blue">{g.name}</h3>
                     <p className="mt-0.5 text-sm text-ink-60">{p.weight(g.weight)}{g.target ? ' · ' + p.target(g.target) : ''}</p>
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
@@ -121,7 +122,7 @@ export function ProgressScreen() {
                 </div>
                 {g.history.length > 1 && (
                   <details className="group mt-2 text-sm">
-                    <summary className="inline-flex min-h-6 cursor-pointer items-center gap-1 font-medium text-nw-blue"><span aria-hidden className="inline-block transition-transform duration-150 group-open:rotate-90">›</span>{p.history(g.history.length)}</summary>
+                    <summary className="inline-flex min-h-6 cursor-pointer items-center gap-1 font-medium text-nw-blue"><Icon name="chevron-right" size={14} className="transition-transform duration-150 motion-reduce:transition-none group-open:rotate-90" />{p.history(g.history.length)}</summary>
                     <ol className="mt-2 space-y-1.5">
                       {g.history.map((c, i) => <li key={i} className="flex flex-wrap items-center gap-2"><span className="w-20 shrink-0 tnum text-ink-60">{day(c.at)}</span><Chip tone={TONE[c.light]}>{p.lights[c.light]}</Chip>{c.value !== undefined && <span className="tnum text-ink">{fmt(c.value)}{g.measure?.unit ? ' ' + g.measure.unit : ''}</span>}{c.note && <span className="text-ink">{c.note}</span>}</li>)}
                     </ol>

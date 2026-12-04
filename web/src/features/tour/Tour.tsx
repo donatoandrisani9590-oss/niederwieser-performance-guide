@@ -13,8 +13,8 @@ const available = (s: TourStep) => !s.target || !!visibleTarget(s.target)
 
 // Rundgang: Beim ersten Besuch einer Seite wird eine Stelle nach der anderen hervorgehoben und kurz erklärt.
 // Der Rest der Seite ist solange abgedunkelt. „Überspringen“ und Esc beenden ihn; über „Rundgang“ im Menü startet er erneut.
-export const useTour = create<{ active: TourId | null; start: (id: TourId) => void; stop: () => void }>((set) => ({
-  active: null, start: (id) => set({ active: id }), stop: () => set({ active: null }),
+export const useTour = create<{ active: TourId | null; offer: TourId | null; start: (id: TourId) => void; stop: () => void; setOffer: (id: TourId | null) => void }>((set) => ({
+  active: null, offer: null, start: (id) => set({ active: id, offer: null }), stop: () => set({ active: null }), setOffer: (offer) => set({ offer }),
 }))
 
 const PAD = 6, GAP = 12
@@ -22,9 +22,13 @@ const PAD = 6, GAP = 12
 const autoAllowed = () => !navigator.webdriver || (window as { __nwTourAuto?: boolean }).__nwTourAuto === true
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** Startet den Rundgang einer Seite beim ersten Besuch, sobald ihr Inhalt steht und kein Fenster offen ist. */
-function useAutoStart(pathname: string) {
+/** Bietet den Rundgang einer Seite beim ersten Besuch an (kleiner Hinweis am Rand, kein Fenster), sobald ihr Inhalt
+ *  steht und kein Fenster offen ist. Gäbe es nur einen einzigen Schritt, bleibt der Hinweis weg. */
+function useAutoStart(pathname: string, count: (id: TourId) => number) {
+  const counter = useRef(count)
+  useEffect(() => { counter.current = count })
   useEffect(() => {
+    useTour.getState().setOffer(null)
     const id = tourIdFor(pathname)
     if (!id || !autoAllowed() || seenTours().includes(id)) return
     let tries = 0, calm = 0
@@ -33,7 +37,7 @@ function useAutoStart(pathname: string) {
       if (useTour.getState().active) return
       // erst, wenn nichts mehr lädt und kein Fenster offen ist, und das zweimal hintereinander
       calm = document.querySelector('[role="dialog"], [role="alertdialog"], #nw-main [aria-busy="true"]:not(button)') ? 0 : calm + 1
-      if (calm >= 2) { window.clearInterval(timer); if (!seenTours().includes(id)) useTour.getState().start(id) }
+      if (calm >= 2) { window.clearInterval(timer); if (!seenTours().includes(id) && counter.current(id) >= 2) useTour.getState().setOffer(id) }
       else if (tries > 60) window.clearInterval(timer)
     }, 350)
     return () => window.clearInterval(timer)
@@ -43,11 +47,29 @@ function useAutoStart(pathname: string) {
 export function TourLayer({ pathname, role }: { pathname: string; role?: Role }) {
   const t = useTexts()
   const active = useTour((s) => s.active)
-  useAutoStart(pathname)
+  const offer = useTour((s) => s.offer)
+  useAutoStart(pathname, (id) => tourFor(id, t, role).filter(available).length)
   // Seitenwechsel beendet einen laufenden Rundgang
   useEffect(() => () => useTour.getState().stop(), [pathname])
-  if (!active) return null
+  if (!active) return offer ? <TourOffer id={offer} /> : null
   return <TourRun key={active} id={active} steps={tourFor(active, t, role)} />
+}
+
+/** Dezenter Hinweis statt eines Fensters: Die Seite bleibt bedienbar; der Rundgang startet nur auf Wunsch. */
+function TourOffer({ id }: { id: TourId }) {
+  const t = useTexts().tour
+  const dismiss = () => { markSeen(id); useTour.getState().setOffer(null) }
+  return createPortal(
+    <div role="status" data-testid="tour-offer" className="no-print fixed bottom-[calc(9.5rem+env(safe-area-inset-bottom))] right-3 z-40 flex max-w-[min(340px,calc(100vw-24px))] items-start gap-2.5 rounded-card border border-line bg-white p-3 shadow-float motion-safe:animate-fade-in md:bottom-6 md:right-6">
+      <Icon name="info" size={16} className="mt-0.5 shrink-0 text-nw-blue" />
+      <div className="min-w-0 flex-1">
+        <p className="text-sm text-ink">{t.offer}</p>
+        <div className="mt-2"><Button size="sm" variant="primary" data-testid="tour-offer-start" onClick={() => useTour.getState().start(id)}>{t.offerStart}</Button></div>
+      </div>
+      <button type="button" onClick={dismiss} aria-label={t.offerClose} title={t.offerClose} className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-ink-60 hover:bg-nw-blue-06 hover:text-nw-blue max-sm:h-11 max-sm:w-11"><Icon name="x" size={16} /></button>
+    </div>,
+    document.body,
+  )
 }
 
 interface Rect { top: number; left: number; width: number; height: number }
@@ -167,16 +189,20 @@ function TourRun({ id, steps: all }: { id: TourId; steps: TourStep[] }) {
   const rect = spot.rect
   // Einleitung ohne Stelle: alles abgedunkelt, Karte in der Mitte
   const r = rect ?? { top: vh / 2, left: vw / 2, width: 0, height: 0 }
-  const below = r.top + r.height + GAP + cardH <= vh - 8
-  const above = r.top - GAP - cardH >= 8
-  // Passt sie weder darunter noch darüber, dann daneben; erst wenn auch das nicht geht, über den unteren Teil der Stelle
-  const right = r.left + r.width + GAP + cardW <= vw - 8
-  const beside = !!rect && !below && !above && (right || r.left - GAP - cardW >= 8)
-  const top = !rect ? Math.max(8, (vh - cardH) / 2) : below ? r.top + r.height + GAP : above ? r.top - GAP - cardH
-    : beside ? Math.max(8, Math.min(r.top, vh - cardH - 12)) : Math.max(8, vh - cardH - 12)
-  const left = beside ? (right ? r.left + r.width + GAP : r.left - GAP - cardW) : Math.max(12, Math.min(r.left + r.width / 2 - cardW / 2, vw - cardW - 12))
-  // Kleiner Zeiger von der Karte zur Stelle, wenn die Karte darunter oder darüber steht
-  const pointer = !!rect && (below || above) ? { left: Math.max(left + 16, Math.min(r.left + r.width / 2 - 5, left + cardW - 26)), top: below ? top - 5 : top + cardH - 5 } : null
+  // Feste Plätze: Die Karte steht unten (am Rechner rechts unten), damit „Weiter“ nicht von Schritt zu Schritt wandert.
+  // Liegt die hervorgehobene Stelle genau dort, nimmt sie den nächsten freien festen Platz (oben rechts, unten links,
+  // oben links). Nur wenn alle belegt sind, rückt sie direkt über oder unter die Stelle.
+  const EDGE = vw >= 640 ? 24 : 12
+  const left = vw >= 640 ? vw - cardW - EDGE : (vw - cardW) / 2
+  const bottomTop = vh - cardH - EDGE
+  const headH = document.querySelector<HTMLElement>('[data-tour="head"]')?.offsetHeight ?? 0
+  const topY = headH + EDGE
+  const hit = (x: number, y: number, gap: number) => r.left < x + cardW + gap && r.left + r.width > x - gap && r.top < y + cardH + gap && r.top + r.height > y - gap
+  const docks: [number, number][] = vw >= 640 ? [[left, bottomTop], [left, topY], [EDGE, bottomTop], [EDGE, topY]] : [[left, bottomTop], [left, topY]]
+  const beside: [number, number] | null = r.top - GAP - cardH >= 4 ? [left, r.top - GAP - cardH] : r.top + r.height + GAP + cardH <= vh - 4 ? [left, r.top + r.height + GAP] : null
+  const dock = !rect ? docks[0] : docks.find(([x, y]) => !hit(x, y, GAP)) ?? docks.find(([x, y]) => !hit(x, y, 0)) ?? beside ?? docks[0]
+  const top = !rect ? Math.max(8, (vh - cardH) / 2) : dock[1]
+  const centered = !rect
   const hold = (e: React.MouseEvent) => e.preventDefault()
 
   return createPortal(
@@ -187,9 +213,8 @@ function TourRun({ id, steps: all }: { id: TourId; steps: TourStep[] }) {
       </svg>
       {/* Die Stelle selbst bleibt hell, ist während des Rundgangs aber gesperrt */}
       {rect && <div aria-hidden data-testid="tour-spot" onMouseDown={hold} className="fixed z-[80] rounded-lg border-2 border-nw-blue" style={{ top: r.top, left: r.left, width: r.width, height: r.height }} />}
-      {pointer && ready && <span aria-hidden className={`fixed z-[82] h-2.5 w-2.5 rotate-45 border-line bg-white ${below ? 'border-l border-t' : 'border-b border-r'}`} style={pointer} />}
       <div ref={card} role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-text" tabIndex={-1} data-testid="tour-card"
-        className="fixed z-[81] max-h-[calc(100dvh-16px)] overflow-y-auto rounded-card border border-line bg-white p-4 shadow-float outline-none motion-safe:animate-fade-in" style={{ top, left, width: cardW, visibility: ready ? 'visible' : 'hidden' }}>
+        className="fixed z-[81] max-h-[calc(100dvh-16px)] overflow-y-auto rounded-card border border-line bg-white p-4 shadow-float outline-none motion-safe:animate-fade-in" style={{ top, left: centered ? Math.max(12, (vw - cardW) / 2) : dock[0], width: cardW, visibility: ready ? 'visible' : 'hidden' }}>
         <div className="flex items-start gap-2">
           <h2 id="tour-title" className="min-w-0 flex-1 text-md font-semibold text-nw-blue">{step.title}</h2>
           <button type="button" onClick={close} aria-label={t.close} title={t.close} className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-ink-60 hover:bg-nw-blue-06 hover:text-nw-blue"><Icon name="x" size={16} /></button>

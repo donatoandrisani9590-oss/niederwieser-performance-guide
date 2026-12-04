@@ -46,8 +46,8 @@ test('HR: Stand je Führungskraft und Unterlagen des Jahres, Suche und Filter, �
   await page.locator('#hr-status').selectOption('all');
   await expect(page.getByTestId('hr-docs').locator('tr[data-doc="ap-david-review-legacy"]')).toContainText('3,4');
 
-  // Öffnen führt in den Bogen der Unterlage
-  await page.getByTestId('hr-docs').locator('tr[data-doc="ap-david-review-legacy"]').getByRole('link').click();
+  // Öffnen führt in den Bogen der Unterlage (die Zeile hat seit U01 zwei Links: Name → Akte, Unterlage → Bogen)
+  await page.getByTestId('hr-docs').locator('tr[data-doc="ap-david-review-legacy"]').getByRole('link', { name: /^Beurteilung \d{4} von David Muster öffnen$/ }).click();
   await expect(page).toHaveURL(/\/team\/beurteilung\?m=tm-david&jahr=\d{4}&id=ap-david-review-legacy$/);
   await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toHaveText(`Beurteilung ${PREV_YEAR}`);
   await page.getByRole('button', { name: 'Schließen', exact: true }).click();

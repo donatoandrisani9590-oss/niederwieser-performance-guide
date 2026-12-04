@@ -17,6 +17,7 @@ import { hrCsv, hrKpis } from '@/domain/hrCsv'
 import { StatCard } from '@/ui/components/Layout'
 import { useLang } from '@/i18n'
 import { YearBar } from '@/features/common/YearBar'
+import { PersonLink } from '@/features/common/PersonLink'
 import { openOutlookDraft } from '@/features/common/outlook'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { currentCycleYear, reviewYears } from '@/domain/placement'
@@ -73,6 +74,8 @@ export function HrScreen() {
   const sameName = new Set(managers.map((r) => r.name).filter((n, i, list) => list.indexOf(n) !== i))
   const total = managers.reduce((acc, r) => ({ n: acc.n + r.n, review: acc.review + r.review }), { n: 0, review: 0 })
   const all = docRows(members, appraisals, managers, year)
+  // Der Name führt nur dann in die Akte, wenn es den Mitarbeiter noch gibt (sonst landete man bei „nicht gefunden“)
+  const known = new Set(members.map((m) => m.id))
   const kpi = hrKpis(all.map((r) => r.doc))
   const exportCsv = () => {
     const m = h.more
@@ -252,7 +255,7 @@ export function HrScreen() {
                         const to = href(r)
                         return (
                           <tr key={r.doc.id} data-doc={r.doc.id} className="group/row border-b border-line transition-colors duration-150 last:border-0 hover:bg-nw-blue-06/60">
-                            <th scope="row" className="px-4 py-2.5 text-left font-medium text-ink">{r.employee || '–'}</th>
+                            <th scope="row" className="px-4 py-2.5 text-left font-medium text-ink">{r.employee && known.has(String(r.doc.employeeId || '')) ? <PersonLink id={String(r.doc.employeeId)}>{r.employee}</PersonLink> : (r.employee || '–')}</th>
                             <td className="px-3 py-2.5">{to ? <Link href={to} aria-label={h.docs.open(label, r.employee)} className="font-medium text-nw-blue underline-offset-2 hover:underline">{label}</Link> : label}</td>
                             <td className="px-3 py-2.5">{r.doc.status === 'draft' ? <Chip tone="warn" icon="pencil">{t.form.status.draft}</Chip> : <Chip tone="ok" icon="check">{r.kind === 'pdf' ? t.team.state.pdf : t.form.status.completed}</Chip>}</td>
                             <td className="px-3 py-2.5 text-right font-semibold tnum text-nw-blue">{r.gps === null ? '' : r.gps.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</td>

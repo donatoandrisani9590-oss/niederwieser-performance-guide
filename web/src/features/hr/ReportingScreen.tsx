@@ -3,6 +3,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@/features/auth/auth'
 import { useHrData } from '@/data/hr'
+import { PersonLink } from '@/features/common/PersonLink'
 import { hrEditMember, hrMergeMembers, hrShareMember, hrUnshareMember, MergeBlocked, reassignMember } from '@/data/members'
 import { hrShareUpdate, isEmail, mailName, managerHistory, masterUpdate, parseEmails, type Person } from '@/domain/memberActions'
 import { isCompanyEmail } from '@/domain/roles'
@@ -130,7 +131,7 @@ export function ReportingScreen() {
                       const shared = (Array.isArray(m.sharedWith) ? m.sharedWith : []) as string[]
                       return (
                         <tr key={m.id} data-member={m.id} className="border-b border-line align-top last:border-0">
-                          <th scope="row" className="px-4 py-3 text-left font-medium text-ink">{String(m.name || '–')}<span className="block text-xs font-normal text-ink-60">{String(m.position || '')}</span></th>
+                          <th scope="row" className="px-4 py-3 text-left font-medium text-ink">{m.name ? <PersonLink id={m.id}>{String(m.name)}</PersonLink> : '–'}<span className="block text-xs font-normal text-ink-60">{String(m.position || '')}</span></th>
                           <td className="px-3 py-3 text-ink" data-col="manager">{owner.name}</td>
                           <td className="px-3 py-2 text-ink" data-col="shared">
                             {shared.length > 0 && (

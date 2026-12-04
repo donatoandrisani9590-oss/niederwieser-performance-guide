@@ -14,6 +14,7 @@ import type { IconName } from '@/ui/components/Icon'
 import { EmptyState, PageHeader, Pane, Skeleton, StatCard } from '@/ui/components/Layout'
 import { AddMember, BulkInvite, RowActions, SharedWith } from './TeamActions'
 import { YearBar } from '@/features/common/YearBar'
+import { PersonLink } from '@/features/common/PersonLink'
 import { Button, linkButton } from '@/ui/components/Button'
 import { SearchField } from '@/ui/components/Field'
 import { Segmented } from '@/ui/components/Tabs'
@@ -67,7 +68,8 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
   const name = (
     <>
       <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-        <span className="font-semibold text-ink">{m.name || '–'}</span>
+        {/* Der Name führt in die Akte; ohne Namen bleibt der Strich reiner Text (ein Link „–“ hätte keinen brauchbaren Namen) */}
+        {m.name ? <PersonLink id={m.id}>{m.name}</PersonLink> : <span className="font-semibold text-ink">–</span>}
         {m.shared && <Tag tone="brand" title={[t.sharedHint, m.ownerEmail ? t.sharedOwner(String(m.ownerEmail)) : ''].filter(Boolean).join(' ')}>{t.shared}</Tag>}
       </span>
       {m.position && <span className="block text-xs font-normal text-ink-60">{m.position}</span>}
@@ -178,7 +180,7 @@ export function TeamScreen() {
           {rows.length >= SEARCH_FROM && <SearchField className="min-w-[200px] flex-1 sm:max-w-xs" value={query} onChange={setQuery} placeholder={t.filter.search} ariaLabel={t.filter.search} />}
         </div>
 
-        <p className="mb-2 flex items-center gap-1.5 text-xs text-ink-60" data-testid="team-hint"><Icon name="info" size={14} className="shrink-0" /><span>{t.clickHint} <span className="hidden md:inline">{t.clickHintWide}</span><span className="md:hidden">{t.clickHintCards}</span></span></p>
+        <p className="mb-2 flex items-center gap-1.5 text-xs text-ink-60" data-testid="team-hint"><Icon name="info" size={14} className="shrink-0" /><span>{t.clickHint} <span className="hidden md:inline">{t.clickHintWide}</span><span className="md:hidden">{t.clickHintCards}</span> {t.clickHintName}</span></p>
 
         {cells.length === 0 && <Pane><div data-testid="team-none"><EmptyState icon="search" title={<span className="font-semibold text-ink">{t.filter.none}</span>} action={<Button onClick={() => { setFilter('all'); setQuery('') }}>{t.filter.reset}</Button>} /></div></Pane>}
 

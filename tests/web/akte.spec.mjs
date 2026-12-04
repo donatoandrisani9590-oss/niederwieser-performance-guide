@@ -1,6 +1,6 @@
 // Neue App, Ausbau: Akte je Person. Alles zu einem Mitarbeiter auf einer Seite, Jahr für Jahr. Nur lesen.
-import { test, expect, seed, USERS, nav, login, axe, patchDoc } from './helpers.mjs';
-import { YEAR, PREV_YEAR, NEXT_YEAR, listDocs } from '../e2e/seed.mjs';
+import { test, expect, seed, USERS, nav, login, axe, patchDoc, readDoc } from './helpers.mjs';
+import { YEAR, PREV_YEAR, NEXT_YEAR, listDocs, setDoc } from '../e2e/seed.mjs';
 
 test.beforeEach(async () => { await seed(); });
 const snapshot = async () => JSON.stringify([await listDocs('teamMembers'), await listDocs('teamAppraisals')]);
@@ -56,4 +56,63 @@ test('Akte: fremdes Team gesperrt; HR sieht jede Person; am Handy ohne Querlauf'
   await expect(page.getByTestId('file-year-' + YEAR)).toBeVisible({ timeout: 15000 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(await axe(page)).toEqual([]);
+});
+
+// U01: Der Name in den Personenlisten ist ein echter Link in die Akte (auch Strg-Klick, neuer Tab). Der Menü-Weg bleibt.
+test('Name öffnet die Akte: Team-Tabelle und am Handy die Karten; Kennzeichen bleiben außerhalb des Links; nichts wird geschrieben', async ({ page, guard }) => {
+  const before = await snapshot();
+  await login(page, USERS.managerA);
+  await nav(page).getByRole('link', { name: 'Mein Team', exact: true }).click();
+  await expect(page.getByTestId('team-hint')).toContainText('Ein Klick auf den Namen öffnet die Akte.', { timeout: 15000 });
+  const table = page.getByTestId('team-table');
+  const clara = table.locator('tr[data-member="tm-clara"] th').getByRole('link', { name: 'Clara Beispiel', exact: true });
+  await expect(clara).toHaveAttribute('href', '/team/akte?m=tm-clara');
+  // „Geteilt“ steht neben dem Namen, nicht im Link
+  await expect(table.locator('tr[data-member="tm-frieda"] th').getByRole('link')).toHaveText('Frieda Geteilt');
+  await expect(table.locator('tr[data-member="tm-frieda"] th')).toContainText('Geteilt');
+  expect(await axe(page)).toEqual([]);
+  await clara.click();
+  await expect(page).toHaveURL(/\/team\/akte\?m=tm-clara$/);
+  await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toHaveText('Clara Beispiel');
+
+  // Handy: derselbe Weg über die Karten, Zielgröße mindestens 24 px
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/team');
+  const david = page.getByTestId('team-cards').locator('li[data-member="tm-david"]').getByRole('link', { name: 'David Muster', exact: true });
+  await expect(david).toBeVisible({ timeout: 15000 });
+  expect((await david.boundingBox()).height).toBeGreaterThanOrEqual(24);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await axe(page)).toEqual([]);
+  await david.click();
+  await expect(page).toHaveURL(/\/team\/akte\?m=tm-david$/);
+  await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toHaveText('David Muster');
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});
+
+test('Name öffnet die Akte: HR-Unterlagen und Berichtslinien; zu einer Person, die es nicht mehr gibt, kein Link', async ({ page, guard }) => {
+  // Unterlage, deren Mitarbeiter-Eintrag fehlt (synthetisch): Der Name bleibt Text, damit kein Link ins „nicht gefunden“ führt
+  const anna = (await readDoc('teamMembers/tm-clara')).userId;
+  await setDoc('teamAppraisals/ap-weg-review', { id: 'ap-weg-review', type: 'review', status: 'draft', period: YEAR, employeeId: 'tm-weg', employeeName: 'Gustav Weg',
+    userId: anna, managerId: anna, managerName: 'Testleitung', createdAt: `${YEAR}-11-01T08:00:00.000Z`, updatedAt: `${YEAR}-11-15T08:00:00.000Z` });
+  await login(page, USERS.hr);
+  await page.goto('/hr');
+  const docs = page.getByTestId('hr-docs');
+  await expect(docs.locator('tr[data-doc="ap-clara-review"] th').getByRole('link', { name: 'Clara Beispiel' })).toHaveAttribute('href', '/team/akte?m=tm-clara', { timeout: 15000 });
+  await expect(docs.locator('tr[data-doc="ap-weg-review"] th')).toHaveText('Gustav Weg');
+  await expect(docs.locator('tr[data-doc="ap-weg-review"] th').getByRole('link')).toHaveCount(0);
+  // der Link zur Unterlage bleibt daneben
+  await expect(docs.locator('tr[data-doc="ap-clara-review"]').getByRole('link', { name: /^Beurteilung \d{4} von Clara Beispiel öffnen$/ })).toBeVisible();
+
+  await page.goto('/hr/zuordnung');
+  const lines = page.getByTestId('lines-table');
+  const frieda = lines.locator('tr[data-member="tm-frieda"] th').getByRole('link', { name: 'Frieda Geteilt' });
+  await expect(frieda).toHaveAttribute('href', '/team/akte?m=tm-frieda', { timeout: 15000 });
+  await expect(lines.locator('tr[data-member="tm-frieda"] th')).toContainText('Controllerin');
+  await expect(lines.locator('tr[data-member="tm-frieda"] th').getByRole('link')).toHaveText('Frieda Geteilt');
+  expect(await axe(page)).toEqual([]);
+  await frieda.click();
+  await expect(page).toHaveURL(/\/team\/akte\?m=tm-frieda$/);
+  await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toHaveText('Frieda Geteilt');
+  expect(guard.errors).toEqual([]);
 });

@@ -660,3 +660,24 @@ gespeichert“ laufen unverändert. Keine neue Speicherlogik.
   Speichern eines geänderten Inhalts eine Fassung an (höchstens 15), ältere fallen dadurch früher heraus. Ob das
   Fenster nur einmal je Öffnen erscheinen soll, entscheidet der Auftraggeber.
 - Keine neuen Felder, Sammlungen, Schreibwege, Routen oder Speicher-Schlüssel.
+
+## Suche: Kürzel am Knopf, Strg K öffnet direkt nach Esc wieder (04.12.2026, UX-Punkt U13, nur Anzeige)
+
+- Am Knopf „Suchen“ in der Seitenleiste steht rechts das Kürzel als kleines `kbd`: „Strg K“ (de) bzw. „Ctrl K“ (it, en)
+  aus dem vorhandenen Text `search.shortcut`, auf Mac, iPhone und iPad „⌘K“. Für Screenreader ausgeblendet, auf
+  Touch-Geräten nicht angezeigt. Der Hinweis beim Darüberfahren folgt demselben Kürzel, `aria-keyshortcuts` nennt jetzt
+  „Control+K Meta+K“ (der Handler nahm Cmd K schon immer an). Der Knopf heißt weiter „Suchen“; die kompakte Lupe in der
+  Kopfzeile am Handy ist unverändert. Das Betriebssystem liest der neue Hook `useIsMac()` in
+  `web/src/ui/components/shortcut.ts`; Server und erstes Zeichnen zeigen „Strg K“, ohne Hydration-Abweichung.
+- Damit „Suchen“ in der 264 px breiten Seitenleiste neben dem Kürzel ungekürzt bleibt (vorher wäre es zu „Suc…“
+  abgeschnitten worden), hat der Knopf jetzt Innenabstand und Lücke wie die Sprachwahl daneben (8 px statt 10 px,
+  6 px statt 8 px).
+- Befund U-05 aus der Nutzer-Simulation vom 01.12.2026 behoben: Strg K direkt nach dem Schließen mit Esc öffnete die
+  Suche nicht wieder, weil der kurze Abgang des Fensters 130 ms später das Schließen nachholte. Jedes Kürzel baut den
+  Suchdialog jetzt frisch auf (neuer `key`); `Modal` und der Fokus-Stapel sind unverändert. Folge: Strg K bei schon
+  offener Suche beginnt sie neu mit leerem Feld.
+- Die Fußzeile „Pfeiltasten wählen, Eingabe öffnet, Esc schließt.“ bleibt Text. „/“ für die Listensuchen kommt
+  später als eigener Schritt.
+- Code: `web/src/features/shell/CommandSearch.tsx`, `web/src/ui/components/shortcut.ts`. Test:
+  `tests/web/suche.spec.mjs` (Kürzel am Knopf, Wieder-Öffnen nach Esc, Mac-Anzeige mit Cmd K).
+- Keine neuen Texte, Felder, Sammlungen, Schreibwege, Routen oder Speicher-Schlüssel.

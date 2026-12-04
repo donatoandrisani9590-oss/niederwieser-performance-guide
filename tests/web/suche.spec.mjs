@@ -181,3 +181,54 @@ test('Ungespeicherter Bogen: Suche, Logo und Abmelden fragen erst nach', async (
   await page.getByRole('link', { name: /Niederwieser – Start/ }).filter({ visible: true }).click();
   await expect(ask).toBeVisible();
 });
+
+test('Kürzel steht am Knopf; Strg K direkt nach Esc öffnet die Suche wieder (U-05)', async ({ page, guard }) => {
+  await login(page, USERS.managerA);
+  const button = page.getByTestId('search-open').filter({ visible: true });
+  // Kürzel sichtbar, für Screenreader über aria-keyshortcuts; der Name bleibt „Suchen“
+  await expect(button).toHaveAccessibleName('Suchen');
+  await expect(button).toHaveAttribute('aria-keyshortcuts', 'Control+K Meta+K');
+  await expect(button).toHaveAttribute('title', 'Suchen (Strg K)');
+  await expect(button.locator('kbd')).toBeVisible();
+  await expect(button.locator('kbd')).toHaveText('Strg K');
+  // „Suchen“ steht neben dem Kürzel ungekürzt
+  expect(await button.getByText('Suchen', { exact: true }).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await openByKey(page);
+  const dialog = page.getByRole('dialog', { name: 'Suchen' });
+  const input = dialog.getByRole('combobox', { name: 'Person, Seite oder Begriff' });
+  await input.fill('clara');
+  // Esc spielt den kurzen Abgang; das Kürzel gleich danach öffnet die Suche wieder, frisch und mit Fokus im Feld
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+k');
+  await page.waitForTimeout(500); // länger als der Abgang: vorher schloss ihn an dieser Stelle das verspätete Schließen
+  await expect(dialog).toHaveCount(1);
+  await expect(dialog).toBeVisible();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('');
+  await expect(page.locator('body')).toHaveCSS('overflow', 'hidden');
+  await input.fill('kal');
+  await expect(results(page).first()).toContainText('Kalibrierung');
+  expect(await axe(page)).toEqual([]);
+  // Esc schließt wie bisher: kein Dialog, keine Scroll-Sperre
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden');
+  expect(guard.errors).toEqual([]);
+});
+
+test.describe('Mac', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36' });
+  test('Mac: am Knopf steht ⌘K, Cmd K öffnet die Suche', async ({ page, guard }) => {
+    await login(page, USERS.managerA);
+    const button = page.getByTestId('search-open').filter({ visible: true });
+    await expect(button.locator('kbd')).toHaveText('⌘K');
+    await expect(button).toHaveAttribute('title', 'Suchen (⌘K)');
+    await expect(button).toHaveAccessibleName('Suchen');
+    await expect(async () => {
+      await page.keyboard.press('Meta+k');
+      await expect(page.getByRole('dialog', { name: 'Suchen' })).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 10000 });
+    await expect(page.getByRole('dialog', { name: 'Suchen' }).getByRole('combobox')).toBeFocused();
+    expect(guard.errors).toEqual([]);
+  });
+});

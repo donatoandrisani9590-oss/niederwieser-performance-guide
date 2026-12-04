@@ -1,10 +1,18 @@
 'use client'
+import { useSyncExternalStore } from 'react'
+
 // Tastenkürzel je Betriebssystem (Erstnutzer-Test 05.09.2026, Befund 36):
 // „⌘K" sagt einer Windows-Nutzerin nichts — dort heißt es „Strg+K".
 export function isMacLike(): boolean {
   if (typeof navigator === 'undefined') return false
   const p = `${navigator.platform ?? ''} ${navigator.userAgent ?? ''}`
   return /Mac|iPhone|iPad|iPod/i.test(p)
+}
+
+const noSubscribe = () => () => {}
+/** Mac-artiges Gerät? Auf dem Server und beim ersten Zeichnen false (keine Hydration-Abweichung), danach der Wert des Browsers (UX-Punkt U13). */
+export function useIsMac(): boolean {
+  return useSyncExternalStore(noSubscribe, isMacLike, () => false)
 }
 
 export function searchShortcutLabel(): string {

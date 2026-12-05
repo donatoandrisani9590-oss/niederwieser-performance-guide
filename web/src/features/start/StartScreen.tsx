@@ -9,7 +9,7 @@ import { useMyArea } from '@/data/myArea'
 import { useTeam } from '@/data/team'
 import { isSubmitted, myAreaYears } from '@/domain/myArea'
 import { currentCycleYear, memberStatus } from '@/domain/placement'
-import { nextStep, openSteps, teamStats } from '@/domain/teamView'
+import { nextStep, openSteps, teamHrefForSteps, teamStats } from '@/domain/teamView'
 import { mostUrgentSelfDue } from '@/domain/hrView'
 import { KiStartCard } from '@/features/ki/Ki'
 import { dueFollowUps } from '@/domain/progress'
@@ -72,8 +72,9 @@ export function StartScreen() {
           <h1 className="text-2xl font-semibold tracking-[-.014em] text-nw-blue">{t.start.hello(first.charAt(0).toUpperCase() + first.slice(1))}</h1>
           <p className="mt-1 text-sm text-ink-60" data-testid="start-lead">{loading ? t.start.lead : openCount > 0 ? t.start.openCount(openCount) : t.start.allDone}</p>
         </div>
+        {/* Ist die eigene Selbstreflexion fällig, führt der Knopf dorthin; sonst in die passend gefilterte Team-Liste (U10) */}
         {!loading && (selfDue || steps.length > 0) && (
-          <Link href={selfDue ? '/ich/selbstreflexion' : '/team'} data-testid="start-cta" className={linkButton('primary', 'lg')}>
+          <Link href={selfDue ? '/ich/selbstreflexion' : teamHrefForSteps(steps.map((g) => g.step))} data-testid="start-cta" className={linkButton('primary', 'lg')}>
             {selfDue ? t.start.mySelf.cta : t.start.toTeam}<Icon name="arrow-right" size={16} />
           </Link>
         )}
@@ -116,9 +117,11 @@ export function StartScreen() {
                 </Link>
               </li>
             )}
+            {/* Jeder Schritt öffnet die Team-Liste mit dem passenden Filter (U10): Selbstreflexion „Wartet auf Mitarbeiter“,
+                alle anderen „Bei mir offen“ */}
             {steps.map((g) => (
               <li key={g.step} className="border-b border-line last:border-0">
-                <Link href="/team" className="group flex items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-nw-blue-06/60">
+                <Link href={teamHrefForSteps([g.step])} className="group flex items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-nw-blue-06/60">
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-nw-blue-06 text-nw-blue"><Icon name={stepIcon[g.step]} size={18} /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold text-ink">{t.start.tasks[g.step](g.who.length, nextYear)}</span>

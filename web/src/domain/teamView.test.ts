@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { memberStatus, type AppraisalDoc } from './placement.ts'
-import { cellState, inviteCandidates, nextStep, openSteps, readTeamView, sortTeamRows, storedGps, teamHrefFor, teamStats, teamViewQuery, TEAM_FILTERS } from './teamView.ts'
+import { cellState, inviteCandidates, nextStep, openSteps, readTeamView, sortTeamRows, storedGps, teamHrefFor, teamHrefForSteps, teamStats, teamViewQuery, TEAM_FILTERS } from './teamView.ts'
 
 const d = (id: string, type: string, status: string, period: string, extra: Record<string, unknown> = {}): AppraisalDoc =>
   ({ id, employeeId: 'm', type, status, period, createdAt: '2026-11-10T09:00:00.000Z', ...extra })
@@ -128,4 +128,24 @@ test('Adresse der Team-Übersicht (U02): Standardwerte entfallen, feste Reihenfo
   assert.equal(teamHrefFor({ uid: 'u1', query: '' }, 'u1'), '/team')
   assert.equal(teamHrefFor({ uid: '', query: '' }, undefined), '/team')
   assert.equal(teamHrefFor({ uid: '', query: 'filter=mine' }, ''), '/team')
+})
+
+test('Jetzt dran (U10): jeder Schritt führt in die passend gefilterte Team-Liste, nie in eine leere Auswahl', () => {
+  // Selbstreflexion: „Wartet auf Mitarbeiter“; jeder Schritt der Führungskraft: „Bei mir offen“
+  assert.equal(teamHrefForSteps(['self']), '/team?filter=waiting')
+  for (const step of ['reviewStart', 'reviewFinish', 'meeting', 'goalsStart', 'goalsFinish'] as const) assert.equal(teamHrefForSteps([step]), '/team?filter=mine')
+  // Knopf im Kopf der Startseite: „Bei mir offen“, sobald ein Schritt bei der Führungskraft liegt, sonst „Wartet auf Mitarbeiter“
+  assert.equal(teamHrefForSteps(['self', 'reviewFinish', 'meeting', 'goalsStart']), '/team?filter=mine')
+  assert.equal(teamHrefForSteps(['self', 'self']), '/team?filter=waiting')
+  assert.equal(teamHrefForSteps([]), '/team')
+  // Dieselbe Personenmenge wie in der Liste: Die Adresse liest sich als genau dieser Filter im laufenden Jahr
+  const read = (href: string) => readTeamView(new URLSearchParams(href.split('?')[1] || ''), ['2026', '2025'], '2026')
+  assert.deepEqual(read(teamHrefForSteps(['self'])), { jahr: '2026', filter: 'waiting' })
+  assert.deepEqual(read(teamHrefForSteps(['meeting'])), { jahr: '2026', filter: 'mine' })
+  // Die Gruppen von „Jetzt dran“ und der Filter der Liste beruhen auf demselben nächsten Schritt
+  const st = (id: string, docs: AppraisalDoc[]) => ({ who: id, status: memberStatus({ id }, '2026', docs.map((x) => ({ ...x, employeeId: id }))) })
+  const groups = openSteps([st('a', [d('r', 'review', 'draft', '2026'), d('s', 'self', 'completed', '2026')]), st('b', [])])
+  assert.deepEqual(groups.map((g) => [g.step, teamHrefForSteps([g.step])]), [['self', '/team?filter=waiting'], ['reviewFinish', '/team?filter=mine']])
+  // Erzeugt dieselbe Query wie die Liste selbst beim Wählen des Filters
+  assert.equal(teamHrefForSteps(['self']), `/team?${teamViewQuery({ filter: 'waiting' }, '2026')}`)
 })

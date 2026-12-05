@@ -26,8 +26,9 @@ export function takeRememberedMember(): string | null {
 // 2. Jahr und Filter der Liste (U02): Die Team-Liste schreibt bei jeder Änderung ihrer Adresse die bereinigte Query
 //    hierher (domain/teamView.teamViewQuery, nie die Suche). Die Zurück-Wege der Bögen und der Wegweiser „Mein Team“
 //    führen damit dorthin zurück. Je Konto wie die zuletzt Gesuchten der Suche (useRecent in CommandSearch): Nach einem
-//    Kontowechsel im selben Fenster passt die uid nicht mehr, und der Rückweg ist wieder /team. Menüpunkt, Start-Kachel
-//    und „Jetzt dran“ führen bewusst weiter auf /team (frischer Einstieg).
+//    Kontowechsel im selben Fenster passt die uid nicht mehr, und der Rückweg ist wieder /team. Menüpunkt und
+//    Start-Kachel führen bewusst weiter auf /team, „Jetzt dran“ seit U10 auf /team mit dem passenden Filter
+//    (domain/teamView.teamHrefForSteps); beides ist ein frischer Einstieg im laufenden Jahr, ohne die gemerkte Query.
 const useTeamView = create<{ uid: string; query: string }>(() => ({ uid: '', query: '' }))
 
 /** Merkt die Query der Team-Liste für dieses Konto ('' = Standardansicht). */

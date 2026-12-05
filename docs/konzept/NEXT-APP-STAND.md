@@ -807,7 +807,8 @@ Adresse, die Suche nicht. Wer 2025 mit „Bei mir offen“ abarbeitet, landet na
   „Zum Team“ bzw. „Zurück zum Team“ in den Leer- und Fehlerzuständen von Akte, Zwischenstand und Kalibrierung. Nach
   einem Kontowechsel im selben Fenster passt das Konto nicht mehr, der Rückweg ist dann wieder `/team`.
 - Bewusst unverändert als frischer Einstieg auf `/team`: Menüpunkt und untere Leiste „Mein Team“, Start-Kachel und
-  „Jetzt dran“. Die Scrollposition wird nicht wiederhergestellt (die zuletzt geöffnete Person holt weiter U14 ins Bild).
+  „Jetzt dran“ (seit U10 mit passendem Filter, siehe unten). Die Scrollposition wird nicht wiederhergestellt (die
+  zuletzt geöffnete Person holt weiter U14 ins Bild).
 - Code: reine Helfer `TEAM_FILTERS`, `readTeamView`, `teamViewQuery` und `teamHrefFor` in
   `web/src/domain/teamView.ts` (Test `teamView.test.ts`), `TeamScreen.tsx` liest Jahr und Filter mit
   `useSearchParams`, `app/(app)/team/page.tsx` hat dafür eine Suspense-Hülle mit dem vorhandenen Platzhalter. Test:
@@ -815,3 +816,24 @@ Adresse, die Suche nicht. Wer 2025 mit „Bei mir offen“ abarbeitet, landet na
   Neuladen, Leser, Menüpunkt, „Alle anzeigen“, ungültige Werte, axe).
 - Keine Datenmodell-Änderung: keine neuen Texte, Felder, Sammlungen, Schreibwege oder Speicher-Schlüssel; die Route
   `/team` bleibt. Die geschützten Adress-Parameter der bisherigen App (PROTECTED.md §6) sind nicht betroffen.
+
+## „Jetzt dran“ öffnet die passend gefilterte Team-Liste (05.12.2026, UX-Punkt U10, nur Anzeige)
+
+Entscheidung des Auftraggebers vom 04.12.2026: Nur „Jetzt dran“ und der Knopf im Kopf der Startseite verlinken
+gefiltert; die Kennzahl-Kacheln bleiben ohne Link (sie zählen Erledigtes, die Filter zeigen Offenes).
+
+- Jeder Schritt unter „Jetzt dran“ führt auf `/team` mit dem Filter aus U02: „Selbstreflexion fehlt noch“ auf
+  `/team?filter=waiting` (genau dieselben Personen, beide nach dem nächsten Schritt), Beurteilung, Gespräch und
+  Zielvereinbarung auf `/team?filter=mine` (eine Obermenge, die jede gemeinte Person enthält). Kein Jahr in der Adresse:
+  Die Startseite zeigt das laufende Jahr, und das ist die Vorgabe der Team-Liste. Texte, Symbole und Fristen bleiben.
+- Knopf im Kopf der Startseite: Ist die eigene Selbstreflexion fällig, führt er wie bisher dorthin. Sonst auf
+  `/team?filter=mine`, sobald ein Schritt bei der Führungskraft liegt, andernfalls `/team?filter=waiting`; so landet
+  niemand in einer leeren Auswahl.
+- Der Filter kommt aus der Adresse (U02), auch wenn das Framework eine früher besuchte Team-Seite samt Zustand
+  bereithält. Menüpunkt, untere Leiste und Start-Kachel führen weiter auf `/team` ohne Filter.
+- Code: reiner Helfer `teamHrefForSteps` in `web/src/domain/teamView.ts` (Test `teamView.test.ts`), verwendet in
+  `web/src/features/start/StartScreen.tsx`. Tests: `tests/web/fundament.spec.mjs` (Einträge mit Ziel, Emil allein unter
+  „Wartet auf Mitarbeiter“, früherer Besuch mit „Fertig“, Menüpunkt volle Liste, Knopf nach abgeschickter eigener
+  Selbstreflexion, axe); der bisherige Klick auf „Beurteilung abschließen“ erwartet jetzt `/team?filter=mine`.
+- Keine Datenmodell-Änderung: keine neuen Texte, Felder, Sammlungen, Schreibwege oder Speicher-Schlüssel; die Route
+  `/team` und ihr Verhalten ohne Parameter bleiben.

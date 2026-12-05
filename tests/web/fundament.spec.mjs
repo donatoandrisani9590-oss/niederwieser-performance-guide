@@ -1,7 +1,7 @@
 // Neue App, Etappe 0 (Fundament): Anmeldung, Hülle, Startseite, Erklärseite. Plan: docs/konzept/NEXT-APP-PLAN.md.
 // Nur Emulator und Testdaten; Anfragen an echte Firebase-Server werden abgebrochen und gezählt.
 import { test, expect, seed, USERS, nav, crumbs, login, axe, patchDoc, readDoc } from './helpers.mjs';
-import { YEAR, NEXT_YEAR } from '../e2e/seed.mjs';
+import { YEAR, NEXT_YEAR, listDocs } from '../e2e/seed.mjs';
 
 test.beforeEach(async () => { await seed(); });
 // U07c: Ab dem Tag nach der Beurteilungsfrist (31.01.) zeigt die offene Selbstreflexion des Teams diese Frist. Für Tests
@@ -66,8 +66,94 @@ test('Führungskraft: Startseite mit Begrüßung, Jahreskreis und nur den eigene
   await expect(page.getByTestId('year-cycle').locator('[aria-current="step"]')).toHaveCount(1);
   await expect(page.locator('h1:visible')).toHaveCount(1);
   expect(await axe(page)).toEqual([]);
+  // Angepasst für U10 (Entscheidung des Auftraggebers vom 04.12.2026): Der Schritt öffnet die Team-Liste schon gefiltert
+  // (vorher /team ohne Filter). „Beurteilung abschließen“ liegt bei der Führungskraft, also „Bei mir offen“: Clara, David
+  // und Frieda. Das Framework hält die vorige Seite unsichtbar bereit; deshalb nur Sichtbares prüfen.
   await now.nth(2).getByRole('link').click();
+  await expect(page).toHaveURL(/\/team\?filter=mine$/);
+  await expect(page.getByTestId('team-filter').filter({ visible: true }).getByRole('button', { name: 'Bei mir offen (3)' })).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 });
+  await expect(page.getByTestId('team-table').filter({ visible: true }).locator('tbody tr')).toHaveCount(3);
+  expect(guard.errors).toEqual([]);
+});
+
+// U10 (Entscheidung des Auftraggebers vom 04.12.2026): „Jetzt dran“ öffnet die Team-Liste passend gefiltert. Die
+// Selbstreflexion führt auf „Wartet auf Mitarbeiter“ (genau dieselben Personen), jeder andere Schritt auf „Bei mir offen“.
+// Der Filter kommt aus der Adresse, auch wenn das Framework eine früher besuchte Team-Seite samt Zustand bereithält; der
+// Menüpunkt bleibt die volle Liste. Next hält zuvor besuchte Seiten versteckt im DOM: geprüft wird nur das Sichtbare.
+test('Führungskraft: „Jetzt dran“ öffnet die passend gefilterte Team-Liste, auch nach einem früheren Besuch mit anderem Filter', async ({ page, guard }) => {
+  await login(page, USERS.managerA);
+  const now = page.getByTestId('now-list').filter({ visible: true }).getByRole('listitem');
+  const filter = page.getByTestId('team-filter').filter({ visible: true });
+  const table = page.getByTestId('team-table').filter({ visible: true });
+  const ids = () => table.locator('tbody tr').evaluateAll((trs) => trs.map((tr) => tr.getAttribute('data-member')));
+  const all = filter.getByRole('button', { name: 'Alle (4)' });
+  const waiting = filter.getByRole('button', { name: 'Wartet auf Mitarbeiter (1)' });
+  const done = filter.getByRole('button', { name: 'Fertig (0)' });
+  // Ziele der Einträge: Selbstreflexion „Wartet auf Mitarbeiter“, Beurteilung, Gespräch und Ziele „Bei mir offen“; Text bleibt
+  await expect(now.nth(1)).toContainText('1 Selbstreflexion fehlt noch');
+  await expect(now.nth(1).getByRole('link')).toHaveAttribute('href', '/team?filter=waiting');
+  for (const i of [2, 3, 4]) await expect(now.nth(i).getByRole('link')).toHaveAttribute('href', '/team?filter=mine');
+  for (const i of [1, 2, 3, 4]) await expect(now.nth(i).getByRole('link')).toContainText('Zum Team');
+  // Selbstreflexion fehlt (Emil): genau diese eine Zeile
+  await now.nth(1).getByRole('link').click();
+  await expect(page).toHaveURL(/\/team\?filter=waiting$/);
+  await expect(waiting).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 });
+  await expect(all).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(ids).toEqual(['tm-emil']);
+  expect(await axe(page)).toEqual([]);
+
+  // Team-Seite über den Menüpunkt (volle Liste), dort „Fertig“ wählen, zurück zur Startseite und den Eintrag anklicken:
+  // Es gilt der Filter aus der Adresse, nicht der zuletzt gewählte
+  await nav(page).getByRole('link', { name: 'Mein Team' }).click();
   await expect(page).toHaveURL(/\/team$/);
+  await expect(all).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 });
+  await expect(table.locator('tbody tr')).toHaveCount(4);
+  await done.click();
+  await expect(page).toHaveURL(/\/team\?filter=done$/);
+  await expect(done).toHaveAttribute('aria-pressed', 'true');
+  await nav(page).getByRole('link', { name: 'Start', exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await now.nth(1).getByRole('link').click();
+  await expect(page).toHaveURL(/\/team\?filter=waiting$/);
+  await expect(waiting).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 });
+  await expect(done).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(ids).toEqual(['tm-emil']);
+
+  // Ebenso von „Fertig“ zu „Bei mir offen“ über einen Schritt der Führungskraft
+  await done.click();
+  await expect(page).toHaveURL(/\/team\?filter=done$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await now.nth(3).getByRole('link').click();
+  await expect(page).toHaveURL(/\/team\?filter=mine$/);
+  await expect(filter.getByRole('button', { name: 'Bei mir offen (3)' })).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 });
+  await expect.poll(ids).toEqual(['tm-clara', 'tm-david', 'tm-frieda']);
+
+  // /team ohne Parameter bleibt die volle Liste
+  await nav(page).getByRole('link', { name: 'Mein Team' }).click();
+  await expect(page).toHaveURL(/\/team$/);
+  await expect(all).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 });
+  await expect(table.locator('tbody tr')).toHaveCount(4);
+  expect(guard.errors).toEqual([]);
+});
+
+// U10: Der Knopf im Kopf der Startseite führt zur eigenen Selbstreflexion, solange sie fällig ist (unverändert), sonst in
+// die gefilterte Team-Liste. Die abgeschickte eigene Selbstreflexion ist ein Testdatensatz, nur im Emulator.
+test('Führungskraft: Ist die eigene Selbstreflexion abgeschickt, öffnet der Knopf „Zum Team“ die Liste „Bei mir offen“', async ({ page, guard }) => {
+  await login(page, USERS.managerA);
+  const cta = page.getByTestId('start-cta');
+  await expect(cta).toHaveAttribute('href', '/ich/selbstreflexion', { timeout: 15000 });
+  await expect(cta).toContainText('Selbstreflexion ausfüllen');
+  const anna = (await listDocs('registeredUsers')).map((d) => Object.fromEntries(Object.entries(d.fields).map(([k, v]) => [k, Object.values(v)[0]]))).find((u) => u.email === USERS.managerA.email).uid;
+  await patchDoc('teamAppraisals/self-anna', { type: 'self_assessment_standalone', status: 'submitted_self', period: YEAR, createdByUid: anna, isSelfAssessment: true, createdAt: `${YEAR}-11-10T09:00:00.000Z`, updatedAt: `${YEAR}-11-12T09:00:00.000Z`, formData: { employee: 'Anna Testleiterin', date: `${YEAR}-11-10` } });
+  await page.reload();
+  await expect(cta).toHaveAttribute('href', '/team?filter=mine', { timeout: 15000 });
+  await expect(cta).toContainText('Zum Team');
+  await expect(page.getByTestId('now-self')).toHaveCount(0);
+  await cta.click();
+  await expect(page).toHaveURL(/\/team\?filter=mine$/);
+  await expect(page.getByTestId('team-filter').filter({ visible: true }).getByRole('button', { name: 'Bei mir offen (3)' })).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 });
+  await expect(page.getByTestId('team-table').filter({ visible: true }).locator('tbody tr')).toHaveCount(3);
   expect(guard.errors).toEqual([]);
 });
 

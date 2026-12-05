@@ -112,6 +112,20 @@ export function teamViewQuery(view: { jahr?: string | null; filter?: string | nu
   return parts.join('&')
 }
 
+/**
+ * „Jetzt dran“ auf der Startseite (U10): Ziel in der Team-Liste für einen offenen Schritt oder, beim Knopf im Kopf der
+ * Startseite, für alle offenen Schritte zusammen. Die Selbstreflexion führt auf „Wartet auf Mitarbeiter“: genau dieselben
+ * Personen, weil beide nach nextStep === 'self' gehen. Jeder andere Schritt führt auf „Bei mir offen“, eine Obermenge,
+ * die jede gemeinte Person enthält. Liegt mindestens ein Schritt bei der Führungskraft, gilt „Bei mir offen“, sonst
+ * „Wartet auf Mitarbeiter“; so landet niemand in einer leeren Auswahl. Ohne offenen Schritt /team wie bisher. Ein Jahr
+ * steht nie darin: Die Startseite zeigt das laufende Jahr, und das ist die Vorgabe der Team-Liste.
+ */
+export function teamHrefForSteps(steps: readonly Exclude<NextStep, 'done'>[]): string {
+  if (steps.length === 0) return '/team'
+  const filter: TeamFilter = steps.some((s) => s !== 'self') ? 'mine' : 'waiting'
+  return `/team?filter=${filter}`
+}
+
 /** Rückweg in die Team-Liste (U02): mit der gemerkten Query nur für dasselbe Konto, sonst /team wie bisher. */
 export function teamHrefFor(saved: { uid: string; query: string }, uid: string | null | undefined): string {
   return uid && saved.uid === uid && saved.query ? `/team?${saved.query}` : '/team'

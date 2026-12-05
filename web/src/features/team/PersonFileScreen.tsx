@@ -1,9 +1,9 @@
 'use client'
 import type { ReactNode } from 'react'
 import Link from 'next/link'
-import { useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { managerHistory } from '@/domain/memberActions'
-import { personFile, type FileYear } from '@/domain/personFile'
+import { fileActor, personFile, type FileYear } from '@/domain/personFile'
 import { currentCycleYear, memberStatus } from '@/domain/placement'
 import { formHref, nextTarget, type CellState } from '@/domain/teamView'
 import { shownDue } from '@/domain/hrView'
@@ -19,9 +19,11 @@ import { linkButton } from '@/ui/components/Button'
 import { Icon } from '@/ui/components/Icon'
 import { EmptyState, PageHeader, Pane, PaneHeader, Sep, Skeleton } from '@/ui/components/Layout'
 import { useMemberFile } from './useMemberFile'
+import { RowActions } from './TeamActions'
 import { useTeamHref } from '@/state/teamNav'
 
-// Akte je Person: alles zu einem Mitarbeiter auf einer Seite, Jahr für Jahr. Nur lesen; jede Zeile führt in den Bogen.
+// Akte je Person: alles zu einem Mitarbeiter auf einer Seite, Jahr für Jahr. Jede Zeile führt in den Bogen. Geschrieben
+// wird nur über die „Aktionen“ im Kopf (U21), dieselben wie in der Team-Liste.
 const TONE: Record<CellState, Tone> = { open: 'neutral', draft: 'warn', done: 'ok', pdf: 'ok' }
 const LIGHT = { green: 'ok', amber: 'warn', red: 'danger' } as const
 const linkCls = 'font-medium text-nw-blue underline-offset-2 hover:underline'
@@ -32,6 +34,7 @@ export function PersonFileScreen() {
   const m = useSearchParams().get('m') || ''
   const load = useMemberFile(m)
   const { user } = useAuth()
+  const router = useRouter()
   // Zurück in die Team-Liste mit dem zuletzt gewählten Jahr und Filter (U02)
   const teamHref = useTeamHref()
   if (load.status === 'loading') return <div aria-busy="true"><Skeleton className="h-64 w-full" /></div>
@@ -64,6 +67,14 @@ export function PersonFileScreen() {
     : target.href ? <Link href={target.href} data-testid="file-next-step" className={`${linkButton('primary')} max-sm:w-full`}>{stepText}<Icon name="arrow-right" size={16} /></Link>
     : target.early ? <Link href={target.early.href} data-testid="file-next-early" title={all.team.early.hint} className={`${linkButton('secondary')} max-sm:w-full`}>{target.early.resume ? all.team.early.resume : all.team.early.start}<Icon name="arrow-right" size={16} /></Link>
     : null
+  // Aktionen im Kopf (U21): dieselben wie in der Team-Liste, mit denselben Rechten. Nur wer die Person selbst führt
+  // (eigenes Team oder mit mir geteilt, Eigentum geht vor); HR in fremden Teams sieht kein Menü. Das Jahr ist immer das
+  // laufende (wie die Team-Liste ohne eigene Wahl), frühere Jahre bleiben hier nur lesbar. Nach einer Änderung lädt die
+  // Akte still neu; nach „Entfernen“ oder „Aus meiner Ansicht entfernen“ geht es zurück in die Team-Liste.
+  const actor = fileActor(member, user)
+  const changed = (kind?: 'removed' | 'left') => { if (kind) router.replace(teamHref); else load.reload() }
+  const menu = actor ? <div className="max-sm:ml-auto"><RowActions m={{ ...member, shared: load.shared }} s={curStatus} year={cur} docs={docs} inFile onChanged={changed} /></div> : null
+  const headActions = headAction || menu ? <>{headAction}{menu}</> : null
   const Row = ({ label, chip, children, testid }: { label: string; chip: ReactNode; children?: ReactNode; testid: string }) => (
     <div role="listitem" data-testid={testid} className="grid gap-x-4 gap-y-1 border-b border-line px-4 py-3 last:border-0 sm:grid-cols-[220px_140px_minmax(0,1fr)] sm:items-baseline">
       <span className="text-sm font-medium text-ink">{label}</span><span>{chip}</span><div className="min-w-0 text-sm text-ink-60">{children}</div>
@@ -97,6 +108,8 @@ export function PersonFileScreen() {
               {s.reviewPdf && !s.reviewDigital ? null : <Link href={form('beurteilung', y.year, s.reviewDigital?.id)} className={linkCls}>{s.reviewDigital ? t.open : t.start}</Link>}
               <ul className="mt-1.5 space-y-0.5">
                 {s.meetingDone && <li>{t.meeting(day(s.meetingDoneAt))}</li>}
+                {/* Geplanter Termin im laufenden Jahr (U21), wie die Plakette in der Team-Liste */}
+                {y.year === cur && !s.meetingDone && s.scheduledAt && <li>{all.team.state.planned(day(s.scheduledAt))}</li>}
                 {y.shared && <li>{t.shared}{y.acknowledgedAt ? ' · ' + t.acknowledged(day(y.acknowledgedAt)) : ''}</li>}
                 {y.followUpsDue > 0 && <li><Link href={`/team/zwischenstand?m=${id}`} className={linkCls}>{all.progress.followUps(y.followUpsDue)}</Link></li>}
               </ul>
@@ -113,7 +126,7 @@ export function PersonFileScreen() {
 
   return (
     <>
-      <PageHeader title={String(member.name || t.title)} leading={member.name ? <Initials name={String(member.name)} /> : undefined} actions={headAction}
+      <PageHeader title={String(member.name || t.title)} leading={member.name ? <Initials name={String(member.name)} /> : undefined} actions={headActions}
         meta={<>
           {member.position ? <span>{String(member.position)}</span> : null}{member.email ? <><span aria-hidden>·</span><span>{String(member.email)}</span></> : null}
           {member.position || member.email ? <Sep /> : null}

@@ -3,6 +3,7 @@
 import { memberStatus, reviewYears, type AppraisalDoc, type MemberDoc, type MemberStatus } from './placement.ts'
 import { cellState, storedGps, type CellState } from './teamView.ts'
 import { goalRows, measureRows, type GoalRow } from './progress.ts'
+import { managesMember } from './roles.ts'
 
 export interface FileYear {
   year: string; nextYear: string; status: MemberStatus
@@ -27,4 +28,15 @@ export function personFile(member: MemberDoc, docs: AppraisalDoc[], now = new Da
       goals: goalRows(s.goalsForReview), followUpsDue: review?.status === 'completed' ? measureRows(review, now).filter((r) => r.due).length : 0,
     }
   })
+}
+
+/**
+ * Aktionen im Kopf der Akte (U21): nur für das Konto, das die Person selbst führt, mit denselben Rechten wie in der
+ * Team-Liste (data/team). Eigenes Team: shared=false. Mit mir geteilt: shared=true (Eigentum geht vor). Kein eigenes
+ * Team-Verhältnis, etwa HR in einem fremden Team: null, dann gibt es kein Menü (HR hat dafür eigene Wege mit Protokoll).
+ */
+export function fileActor(member: { userId?: unknown; sharedWith?: unknown }, user: { uid: string; email?: string | null } | null | undefined): { shared: boolean } | null {
+  if (!user) return null
+  if (member.userId === user.uid) return { shared: false }
+  return managesMember(member, user, false) ? { shared: true } : null
 }

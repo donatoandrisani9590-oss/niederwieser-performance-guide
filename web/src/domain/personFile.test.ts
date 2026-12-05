@@ -1,7 +1,7 @@
 process.env.TZ = 'Europe/Rome'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { personFile } from './personFile.ts'
+import { fileActor, personFile } from './personFile.ts'
 import { currentCycleYear } from './placement.ts'
 
 const cur = currentCycleYear(), prev = String(Number(cur) - 1), next = String(Number(cur) + 1)
@@ -25,4 +25,21 @@ test('Akte: je Jahr der Stand; fremde Unterlagen zählen nicht; laufendes Jahr i
   assert.deepEqual(file[0].goals.map((g) => [g.name, g.last?.light]), [['Umsatz', 'amber']])
   assert.equal(file[1].acknowledgedAt, '2026-01-10T08:00:00.000Z')
   assert.deepEqual(personFile(m, []).map((y) => y.year), [cur])
+})
+
+// U21: Aktionen im Kopf der Akte nur für das Konto, das die Person selbst führt (wie in der Team-Liste)
+test('Akte-Aktionen: eigenes Team ohne Teilen, geteilt mit Teilen, Eigentum geht vor; HR ohne eigenes Team-Verhältnis bekommt nichts', () => {
+  const anna = { uid: 'A', email: 'anna@x.test' }, bernd = { uid: 'B', email: 'Bernd@X.test' }, hr = { uid: 'H', email: 'hr@x.test' }
+  const clara = { userId: 'A' }, frieda = { userId: 'B', sharedWith: ['anna@x.test'] }, beide = { userId: 'A', sharedWith: ['anna@x.test'] }
+  assert.deepEqual(fileActor(clara, anna), { shared: false })
+  assert.deepEqual(fileActor(frieda, anna), { shared: true })
+  // Eigentum geht vor: steht die eigene Adresse zusätzlich in sharedWith, bleibt es das eigene Team
+  assert.deepEqual(fileActor(beide, anna), { shared: false })
+  // Adresse ohne Rücksicht auf Groß- und Kleinschreibung
+  assert.deepEqual(fileActor({ userId: 'A', sharedWith: ['bernd@x.test'] }, bernd), { shared: true })
+  // HR in einem fremden Team, fremde Führungskraft, ohne Konto: kein Menü
+  assert.equal(fileActor(clara, hr), null)
+  assert.equal(fileActor(clara, bernd), null)
+  assert.equal(fileActor(clara, null), null)
+  assert.equal(fileActor({ userId: 'B', sharedWith: [''] }, { uid: 'C', email: '' }), null)
 })

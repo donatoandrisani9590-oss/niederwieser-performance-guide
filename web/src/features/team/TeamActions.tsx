@@ -68,10 +68,10 @@ export function AddMember({ existing = [] }: { existing?: { id: string; name?: u
 
 // Gespräch (U11): die drei Einträge der Gruppe „Gespräch“, eine Quelle für „Aktionen“ und das Gesprächs-Menü der Zeile.
 // Gleiche Texte, Symbole und Reihenfolge wie bisher; „Termin planen/ändern“ steht immer oben, damit der zuerst
-// fokussierte Eintrag nie den Vermerk zurücknimmt.
-function meetingItems(s: MemberStatus, a: Texts['teamActions'], onSchedule: () => void, onMeeting: (kind: 'review' | 'goal', on: boolean) => unknown): MenuItem[] {
+// fokussierte Eintrag nie den Vermerk zurücknimmt. groupLabel: in der Akte mit dem Jahr, für das vermerkt wird (U21).
+function meetingItems(s: MemberStatus, a: Texts['teamActions'], onSchedule: () => void, onMeeting: (kind: 'review' | 'goal', on: boolean) => unknown, groupLabel = a.groups.meeting): MenuItem[] {
   return [
-    { label: s.scheduledAt ? a.scheduleChange : a.schedule, icon: 'calendar', groupLabel: a.groups.meeting, onSelect: onSchedule },
+    { label: s.scheduledAt ? a.scheduleChange : a.schedule, icon: 'calendar', groupLabel, onSelect: onSchedule },
     { label: s.meetingDone ? a.meetingUndo : a.meetingDone, icon: s.meetingDone ? 'undo' : 'check', onSelect: () => onMeeting('review', !s.meetingDone) },
     { label: s.goalMeetingDone ? a.goalUndo : a.goalDone, icon: s.goalMeetingDone ? 'undo' : 'check', onSelect: () => onMeeting('goal', !s.goalMeetingDone) },
   ]
@@ -79,7 +79,8 @@ function meetingItems(s: MemberStatus, a: Texts['teamActions'], onSchedule: () =
 
 // Termin planen, ändern oder löschen: dasselbe Fenster für „Aktionen“ und das Gesprächs-Menü (U11), mit denselben
 // Schreibwegen (setSchedule, clearSchedule) und Meldungen. Nach dem Speichern oder Löschen schließt es sich.
-function ScheduleDialog({ m, s, onClose }: { m: TeamMember; s: MemberStatus; onClose: () => void }) {
+// onChanged (nur aus der Akte, U21): nach Erfolg, damit die Akte still neu lädt.
+function ScheduleDialog({ m, s, onClose, onChanged }: { m: TeamMember; s: MemberStatus; onClose: () => void; onChanged?: () => void }) {
   const t = useTexts()
   const a = t.teamActions
   const { user } = useAuth()
@@ -91,7 +92,7 @@ function ScheduleDialog({ m, s, onClose }: { m: TeamMember; s: MemberStatus; onC
   const run = async (work: () => Promise<unknown>, done: string) => {
     if (!user) return
     setBusy(true)
-    try { await work(); toast(done); onClose() } catch { toast(a.failed, 'error') } finally { setBusy(false) }
+    try { await work(); toast(done); onClose(); onChanged?.() } catch { toast(a.failed, 'error') } finally { setBusy(false) }
   }
   return (
     <Modal title={a.scheduleTitle(name)} onClose={onClose} busy={busy}>
@@ -140,7 +141,13 @@ export function MeetingMenu({ m, s, year, trigger }: { m: TeamMember; s: MemberS
   )
 }
 
-export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatus; year: string; docs: AppraisalDoc[] }) {
+/**
+ * „Aktionen“ einer Person: in der Team-Liste je Zeile, in der Akte im Seitenkopf (U21). Die Akte übergibt inFile (ohne
+ * den Eintrag „Akte“, die Gruppe „Gespräch“ nennt das Jahr) und onChanged: Er läuft nach jeder erfolgreichen Änderung,
+ * damit die Akte still neu lädt ('removed' und 'left': die Person ist nicht mehr in der eigenen Ansicht). Die Team-Liste
+ * übergibt beides nicht; sie läuft über onSnapshot ohnehin mit.
+ */
+export function RowActions({ m, s, year, docs, inFile = false, onChanged }: { m: TeamMember; s: MemberStatus; year: string; docs: AppraisalDoc[]; inFile?: boolean; onChanged?: (kind?: 'removed' | 'left') => void }) {
   const t = useTexts()
   const router = useRouter()
   const a = t.teamActions
@@ -152,18 +159,19 @@ export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatu
   const review = s.reviewDigital
   const shared = !!review?.sharedWithEmployee
 
-  const run = async (work: () => Promise<unknown>, done: string) => {
+  const run = async (work: () => Promise<unknown>, done: string, kind?: 'left') => {
     if (!user) return
     // Geschlossen wird nur das Fenster, aus dem die Aktion kam. Öffnet jemand inzwischen ein anderes
     // (z. B. gleich nach „Gespräch geführt“), bleibt es offen, statt von selbst zu verschwinden.
     const from = dialog
     setBusy(true)
-    try { await work(); toast(done); setDialog((d) => (d === from ? null : d)) } catch { toast(a.failed, 'error') } finally { setBusy(false) }
+    try { await work(); toast(done); setDialog((d) => (d === from ? null : d)); onChanged?.(kind) } catch { toast(a.failed, 'error') } finally { setBusy(false) }
   }
   const meeting = (kind: 'review' | 'goal', on: boolean) => run(() => setMeeting(m, kind, on, year, user!), on ? a.meetingSaved(name, year) : a.meetingRemoved(name, year))
 
   // Gruppe „Gespräch“: dieselben drei Einträge wie am Gesprächs-Menü der Zeile (U11, meetingItems)
-  const items: MenuItem[] = meetingItems(s, a, () => setDialog('schedule'), meeting)
+  // In der Akte steht das Jahr dabei (U21): vermerkt wird immer für das laufende Jahr, das die Akte übergibt
+  const items: MenuItem[] = meetingItems(s, a, () => setDialog('schedule'), meeting, inFile ? `${a.groups.meeting} ${year}` : a.groups.meeting)
   // Einladung: der persönliche Link zur Selbstreflexion (ohne Konto)
   if (m.accessCode && m.accessCode !== 'pending') {
     items.push({ label: a.invite, icon: 'send', groupLabel: a.groups.self, onSelect: () => setDialog('invite') })
@@ -180,9 +188,10 @@ export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatu
       : { label: a.share, icon: 'eye', groupLabel: a.groups.review, disabled: !ready || !String(m.email || '').trim(), title: !ready ? a.shareNeedsDone : !String(m.email || '').trim() ? a.shareNeedsEmail(name) : undefined, onSelect: () => setDialog('share') })
   }
 
-  // Akte und Zwischenstand verlassen die Liste: Die Person wird gemerkt, damit sie beim Zurückkommen wieder im Blick steht
-  items.push({ label: t.file.title, icon: 'file-text', groupLabel: a.groups.docs, onSelect: () => { rememberMember(m.id); router.push(`/team/akte?m=${encodeURIComponent(m.id)}`) } })
-  items.push({ label: t.progress.open, icon: 'sliders', onSelect: () => { rememberMember(m.id); router.push(`/team/zwischenstand?m=${encodeURIComponent(m.id)}`) } })
+  // Akte und Zwischenstand verlassen die Liste: Die Person wird gemerkt, damit sie beim Zurückkommen wieder im Blick steht.
+  // In der Akte selbst entfällt der Eintrag „Akte“; die Gruppe „Unterlagen“ beginnt dann mit dem Zwischenstand.
+  if (!inFile) items.push({ label: t.file.title, icon: 'file-text', groupLabel: a.groups.docs, onSelect: () => { rememberMember(m.id); router.push(`/team/akte?m=${encodeURIComponent(m.id)}`) } })
+  items.push({ label: t.progress.open, icon: 'sliders', groupLabel: inFile ? a.groups.docs : undefined, onSelect: () => { rememberMember(m.id); router.push(`/team/zwischenstand?m=${encodeURIComponent(m.id)}`) } })
   items.push({ label: a.pdf, icon: 'upload', onSelect: () => setDialog('pdf') })
 
   // Mit einer zweiten Führungskraft teilen (nur die eigene Führungskraft), geteilte Person aus der Ansicht nehmen, entfernen
@@ -206,7 +215,7 @@ export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatu
         document.body.appendChild(link); link.click(); link.remove()
       } catch (err) { console.warn('Sicherung konnte nicht erstellt werden', err) }
       await removeMember(m, user)
-      toast(a.removeDone(name)); setDialog(null)
+      toast(a.removeDone(name)); setDialog(null); onChanged?.('removed')
     } catch { toast(a.removeFailed, 'error') } finally { setBusy(false) }
   }
 
@@ -216,7 +225,7 @@ export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatu
     <>
       <Menu items={items} trigger={<Button size="sm" iconRight="chevron-down" aria-label={a.menu(name)} title={a.menu(name)}>{t.team.cols.actions}</Button>} />
       {/* Geschlossen wird nur das Termin-Fenster selbst (wie run): Ist inzwischen ein anderes offen, bleibt es offen */}
-      {dialog === 'schedule' && <ScheduleDialog m={m} s={s} onClose={() => setDialog((d) => (d === 'schedule' ? null : d))} />}
+      {dialog === 'schedule' && <ScheduleDialog m={m} s={s} onClose={() => setDialog((d) => (d === 'schedule' ? null : d))} onChanged={onChanged} />}
       {dialog === 'email' && (
         <Modal title={a.emailTitle(name)} onClose={() => setDialog(null)} busy={busy}>
           <label htmlFor={`mail-${m.id}`} className="dlg-label">{a.email}</label>
@@ -256,7 +265,7 @@ export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatu
             </div>
           )}
           <DialogButtons okLabel={a.shareMgrOk} okDisabled={!isEmail(mail) || busy}
-            onOk={async () => { if (!user) return; setBusy(true); try { const ok = await shareWithManager(m, mail, user); toast(ok ? a.shareMgrDone(name, mail) : a.shareMgrAlready, ok ? 'success' : 'info'); if (ok) setDialog(null) } catch { toast(a.failed, 'error') } finally { setBusy(false) } }}
+            onOk={async () => { if (!user) return; setBusy(true); try { const ok = await shareWithManager(m, mail, user); toast(ok ? a.shareMgrDone(name, mail) : a.shareMgrAlready, ok ? 'success' : 'info'); if (ok) { setDialog(null); onChanged?.() } } catch { toast(a.failed, 'error') } finally { setBusy(false) } }}
             onCancel={() => setDialog(null)} />
         </Modal>
       )}
@@ -278,11 +287,11 @@ export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatu
           </Modal>
         )
       })()}
-      {dialog === 'pdf' && <PdfDialog m={m} s={s} year={year} onClose={() => setDialog(null)} />}
+      {dialog === 'pdf' && <PdfDialog m={m} s={s} year={year} onClose={() => setDialog(null)} onChanged={onChanged} />}
       {dialog === 'leave' && user?.email && (
         <Modal title={a.leaveTitle(name)} onClose={() => setDialog(null)} busy={busy}>
           <p className="text-sm text-ink">{a.leaveText}</p>
-          <DialogButtons okLabel={a.leaveOk} okDisabled={busy} onOk={() => run(() => unshareManager(m, user.email!), a.leaveDone(name))} onCancel={() => setDialog(null)} />
+          <DialogButtons okLabel={a.leaveOk} okDisabled={busy} onOk={() => run(() => unshareManager(m, user.email!), a.leaveDone(name), 'left')} onCancel={() => setDialog(null)} />
         </Modal>
       )}
       {dialog === 'remove' && (
@@ -298,8 +307,9 @@ export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatu
   )
 }
 
-// PDF-Unterlagen je Art: hochladen, ersetzen (mit Rückfrage), ansehen, löschen (mit Rückfrage)
-function PdfDialog({ m, s, year, onClose }: { m: TeamMember; s: MemberStatus; year: string; onClose: () => void }) {
+// PDF-Unterlagen je Art: hochladen, ersetzen (mit Rückfrage), ansehen, löschen (mit Rückfrage).
+// onChanged (nur aus der Akte, U21): nach erfolgreichem Hochladen oder Löschen; das Fenster bleibt dabei offen.
+function PdfDialog({ m, s, year, onClose, onChanged }: { m: TeamMember; s: MemberStatus; year: string; onClose: () => void; onChanged?: () => void }) {
   const t = useTexts()
   const a = t.teamActions
   const { user } = useAuth()
@@ -313,7 +323,7 @@ function PdfDialog({ m, s, year, onClose }: { m: TeamMember; s: MemberStatus; ye
   const upload = async (kind: PdfKind, file: File) => {
     if (!user) return
     setBusy(true)
-    try { const r = await uploadPdf(kind, m, pdfPeriod(s, kind, year), file, user); toast(r === 'ok' ? a.pdfUploaded(label(kind)) : a.pdfNoStore, r === 'ok' ? 'success' : 'error') } catch { toast(a.pdfFailed, 'error') } finally { setBusy(false) }
+    try { const r = await uploadPdf(kind, m, pdfPeriod(s, kind, year), file, user); toast(r === 'ok' ? a.pdfUploaded(label(kind)) : a.pdfNoStore, r === 'ok' ? 'success' : 'error'); if (r === 'ok') onChanged?.() } catch { toast(a.pdfFailed, 'error') } finally { setBusy(false) }
   }
   const pick = (kind: PdfKind, has: boolean, file: File | undefined) => {
     if (!file || busy) return
@@ -324,7 +334,7 @@ function PdfDialog({ m, s, year, onClose }: { m: TeamMember; s: MemberStatus; ye
   const view = async (d: AppraisalDoc) => { try { const url = await pdfViewUrl(d); if (!url) throw new Error('leer'); window.open(url, '_blank', 'noopener') } catch { toast(a.pdfOpenFailed, 'error') } }
   const remove = async (kind: PdfKind) => {
     setBusy(true)
-    try { await deletePdf(kind, m, pdfPeriod(s, kind, year)); toast(a.pdfDeleted) } catch { toast(a.pdfFailed, 'error') } finally { setBusy(false); setAsk(null) }
+    try { await deletePdf(kind, m, pdfPeriod(s, kind, year)); toast(a.pdfDeleted); onChanged?.() } catch { toast(a.pdfFailed, 'error') } finally { setBusy(false); setAsk(null) }
   }
   return (
     <>

@@ -206,3 +206,118 @@ test('GPS überall mit zwei Nachkommastellen: Team-Liste, Akte, Kalibrierung und
   expect(await snapshot()).toBe(before);
   expect(guard.errors).toEqual([]);
 });
+
+// U21 (Entscheidung des Auftraggebers vom 04.12.2026): Die Akte hat im Kopf dieselben „Aktionen“ wie die Team-Liste, mit
+// denselben Rechten und Schreibwegen. Vermerkt wird immer für das laufende Jahr (die Gruppe „Gespräch“ nennt es), danach
+// zeigt die Akte den neuen Stand ohne Neuladen. In der Akte selbst gibt es keinen Eintrag „Akte“.
+test('Akte-Aktionen: Termin und „Gespräch geführt“ aus dem Kopf, sofort sichtbar und nur im laufenden Jahr vermerkt; kein Eintrag „Akte“', async ({ page, guard }) => {
+  // synthetischer Vermerk im Vorjahr: Er muss unverändert stehen bleiben
+  const prevMeeting = { reviewDone: true, reviewDoneAt: `${PREV_YEAR}-11-15T09:00:00.000Z` };
+  await patchDoc('teamMembers/tm-david', { meetingsByYear: { [PREV_YEAR]: prevMeeting } });
+  const others = async () => JSON.stringify([(await listDocs('teamMembers')).filter((d) => !d.name.endsWith('/tm-david')), await listDocs('teamAppraisals')]);
+  const before = await others();
+  await login(page, USERS.managerA);
+  await page.goto('/team/akte?m=tm-david');
+  const head = page.locator('header', { has: page.getByRole('heading', { level: 1 }) }).filter({ visible: true });
+  const review = page.getByTestId('file-year-' + YEAR).getByTestId('file-review');
+  await expect(review).toBeVisible({ timeout: 15000 });
+  await page.evaluate(() => { window.__u21 = 'ohne Neuladen'; });
+  const trigger = head.getByRole('button', { name: 'Aktionen für David Muster' });
+  // sekundärer Knopf neben dem Hauptschritt; das Menü geht auch per Tastatur auf
+  await expect(head.getByTestId('file-next-step')).toBeVisible();
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const menu = page.getByRole('menu');
+  await expect(page.getByRole('menuitem', { name: 'Termin planen', exact: true })).toBeFocused();
+  await expect(menu.getByText(`Gespräch ${YEAR}`, { exact: true })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Akte', exact: true })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: 'Zwischenstand', exact: true })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Mitarbeiter entfernen', exact: true })).toBeVisible();
+  expect(await axe(page)).toEqual([]);
+
+  // Termin planen: steht danach in der Beurteilungs-Zeile des laufenden Jahres, das Menü sagt „Termin ändern“
+  await page.getByRole('menuitem', { name: 'Termin planen', exact: true }).click();
+  await page.getByRole('dialog').getByLabel('Datum und Uhrzeit').fill(`${YEAR}-12-05T14:30`);
+  await page.getByRole('dialog').getByRole('button', { name: 'Termin speichern' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Termin für David Muster gespeichert' })).toBeVisible();
+  await expect(review).toContainText(`Termin 05.12.${YEAR}`);
+  await trigger.click();
+  await expect(page.getByRole('menuitem', { name: 'Termin ändern', exact: true })).toBeVisible();
+
+  // „Gespräch geführt“: der Vermerk steht sofort in der Akte, der geplante Termin tritt dahinter zurück
+  await page.getByRole('menuitem', { name: 'Gespräch geführt', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: `Gespräch ${YEAR} mit David Muster als geführt vermerkt` })).toBeVisible();
+  await expect(review).toContainText(/Gespräch geführt am \d{2}\.\d{2}\.\d{4}/);
+  await expect(review).not.toContainText(`Termin 05.12.${YEAR}`);
+  expect(await page.evaluate(() => window.__u21)).toBe('ohne Neuladen');
+  await expect.poll(async () => (await readDoc('teamMembers/tm-david')).meetingsByYear?.[YEAR]?.reviewDone).toBe(true);
+  const david = await readDoc('teamMembers/tm-david');
+  expect([david.meetingDone, david.meetingDoneByName, typeof david.meetingsByYear[YEAR].reviewDoneAt, david.scheduledSource]).toEqual([true, 'Anna Testleiterin', 'string', 'manual']);
+  // nur das laufende Jahr: der Vorjahres-Vermerk bleibt, wie er war, kein weiteres Jahr kommt hinzu
+  expect(david.meetingsByYear[PREV_YEAR]).toEqual(prevMeeting);
+  expect(Object.keys(david.meetingsByYear).sort()).toEqual([PREV_YEAR, YEAR].sort());
+  expect(await others()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});
+
+test('Akte-Aktionen: HR in fremder Akte ohne Menü; geteilte Person ohne Freigabe, Teilen und Entfernen, austragen führt zur Team-Liste', async ({ page, guard }) => {
+  await login(page, USERS.hr);
+  for (const id of ['tm-clara', 'tm-frieda']) {
+    await page.goto('/team/akte?m=' + id);
+    await expect(page.getByTestId('file-year-' + YEAR)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('button', { name: /^Aktionen für/ })).toHaveCount(0);
+  }
+  await page.getByRole('button', { name: 'Abmelden' }).click();
+  await expect(page).toHaveURL(/\/anmelden$/);
+
+  // Frieda ist mit Anna geteilt: dieselben Einträge wie in der Team-Liste für eine geteilte Person
+  await login(page, USERS.managerA);
+  await page.goto('/team/akte?m=tm-frieda');
+  const head = page.locator('header', { has: page.getByRole('heading', { level: 1 }) }).filter({ visible: true });
+  await head.getByRole('button', { name: 'Aktionen für Frieda Geteilt' }).click({ timeout: 15000 });
+  const menu = page.getByRole('menu');
+  await expect(menu.getByText(`Gespräch ${YEAR}`, { exact: true })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: /Beurteilung freigeben|Freigabe zurücknehmen/ })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: /teilen|Mitarbeiter entfernen/i })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: 'Akte', exact: true })).toHaveCount(0);
+  await menu.getByRole('menuitem', { name: 'Aus meiner Ansicht entfernen', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Entfernen', exact: true }).click();
+  // statt „gehört nicht zu deinem Team“ geht es zurück in die Team-Liste
+  await expect(page).toHaveURL(/\/team$/);
+  await expect(page.getByTestId('team-table').filter({ visible: true }).locator('tr[data-member="tm-clara"]')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId('team-table').filter({ visible: true }).locator('tr[data-member="tm-frieda"]')).toHaveCount(0);
+  await expect(page.getByTestId('file-blocked').filter({ visible: true })).toHaveCount(0);
+  const frieda = await readDoc('teamMembers/tm-frieda');
+  expect([frieda.userId === (await readDoc('teamMembers/tm-clara')).userId, (frieda.sharedWith || []).includes(USERS.managerA.email)]).toEqual([false, false]);
+  expect(guard.errors).toEqual([]);
+});
+
+test('Akte-Aktionen: Entfernen führt zur Team-Liste; am Handy ohne Querlauf und mit dem Menü im Bild', async ({ page, guard }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, USERS.managerA);
+  await page.goto('/team/akte?m=tm-david');
+  const head = page.locator('header', { has: page.getByRole('heading', { level: 1 }) }).filter({ visible: true });
+  const trigger = head.getByRole('button', { name: 'Aktionen für David Muster' });
+  await expect(trigger).toBeVisible({ timeout: 15000 });
+  await expect(head.getByTestId('file-next-step')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await axe(page)).toEqual([]);
+  await trigger.click();
+  const box = await page.getByRole('menu').boundingBox();
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await axe(page)).toEqual([]);
+
+  await page.getByRole('menuitem', { name: 'Mitarbeiter entfernen', exact: true }).click();
+  await page.getByRole('dialog').getByLabel(/Zum Bestätigen den Namen eintippen/).fill('David Muster');
+  await page.getByRole('dialog').getByRole('button', { name: 'In den Papierkorb' }).click();
+  await expect(page).toHaveURL(/\/team$/);
+  await expect(page.getByTestId('file-blocked').filter({ visible: true })).toHaveCount(0);
+  await expect.poll(async () => await readDoc('teamMembers/tm-david')).toBeNull();
+  // Das Entfernen läuft in mehreren Schritten: erst weiter, wenn auch alle Unterlagen im Papierkorb sind
+  await expect.poll(async () => (await listDocs('teamAppraisals')).some((d) => d.name.includes('david'))).toBe(false);
+  await expect(page.getByTestId('team-cards').filter({ visible: true }).locator('li[data-member="tm-clara"]')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId('team-cards').filter({ visible: true }).locator('li[data-member="tm-david"]')).toHaveCount(0);
+  expect(guard.errors).toEqual([]);
+});

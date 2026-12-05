@@ -46,6 +46,8 @@ test('HR ordnet neu zu: Besitzer wechselt, Verlauf entsteht, keine Unterlage än
   await expect(dialog.getByLabel('Neue Führungskraft').locator('option')).toHaveCount(3);
   await dialog.getByLabel('Neue Führungskraft').selectOption({ label: `Bernd Testmann (${USERS.managerB.email})` });
   await dialog.getByLabel('Grund').fill('Wechsel in die Fertigung');
+  // U20: Auswahl und Eingabefeld im Dialog sind gleich hoch (32 px wie im Designsystem, vorher 40 und 32 px)
+  await expect.poll(async () => (await Promise.all([dialog.getByLabel('Neue Führungskraft').boundingBox(), dialog.getByLabel('Grund').boundingBox()])).map((b) => Math.round(b.height))).toEqual([32, 32]);
   await dialog.getByRole('checkbox').check();
   expect(await axe(page)).toEqual([]);
   await dialog.getByRole('button', { name: 'Zuordnen', exact: true }).click();

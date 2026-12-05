@@ -48,6 +48,10 @@ test('HR: Kennzahlen, Liste aller Zielvereinbarungen, Jahr, Suche, Einzelansicht
   await expect(list).toHaveCount(3);
   await expect(page.getByLabel('Stand')).toHaveValue('all');
   await expect(page.getByLabel('Mitarbeiter suchen')).toBeFocused();
+  // U20: Suche und Stand stehen gleich hoch nebeneinander (32 px wie im Designsystem)
+  const [find, stand] = await Promise.all([page.locator('#board-search').boundingBox(), page.locator('#board-status').boundingBox()]);
+  expect([Math.round(find.height), Math.round(stand.height)]).toEqual([32, 32]);
+  expect(Math.round(find.y + find.height)).toBe(Math.round(stand.y + stand.height));
   await expect(page.getByTestId('list-shown')).toHaveCount(0);
   await expect(page.getByRole('group', { name: 'Jahr' }).getByRole('button', { name: 'Alle Jahre' })).toHaveAttribute('aria-pressed', 'true');
   expect(await snapshot()).toBe(before);

@@ -64,6 +64,11 @@ test('HR: Stand je Führungskraft und Unterlagen des Jahres, Suche und Filter, �
   await expect(page.getByLabel('Nach Name suchen')).toHaveValue('');
   await expect(page.getByLabel('Nach Name suchen')).toBeFocused();
   await expect(page.getByTestId('list-shown')).toHaveCount(0);
+  // U20: Suche, Art, Stand und die Knöpfe „CSV exportieren“ und „Drucken“ stehen in einer Zeile gleich hoch (32 px wie im Designsystem)
+  const filterRow = page.locator('#hr-search').locator('xpath=../..');
+  const boxes = await Promise.all([page.locator('#hr-search'), page.locator('#hr-kind'), page.locator('#hr-status'), filterRow.getByRole('button', { name: 'CSV exportieren', exact: true }), filterRow.getByRole('button', { name: 'Drucken', exact: true })].map((l) => l.boundingBox()));
+  expect(boxes.map((b) => Math.round(b.height))).toEqual([32, 32, 32, 32, 32]);
+  expect(new Set(boxes.map((b) => Math.round(b.y + b.height))).size).toBe(1);
 
   // Vorjahr
   await page.getByRole('group', { name: 'Jahr' }).getByRole('button', { name: PREV_YEAR }).click();

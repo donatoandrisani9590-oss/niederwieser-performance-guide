@@ -105,7 +105,8 @@ export function Toggle({
   )
 }
 
-// Suchfeld mit Lupe — Listen filtern, Personen finden
+// Suchfeld mit Lupe — Listen filtern, Personen finden. Am Handy hat die Größe md
+// dieselbe Tippfläche von 44 px wie Knöpfe und .dlg-input (U20).
 export function SearchField({
   id,
   value,
@@ -138,7 +139,7 @@ export function SearchField({
         placeholder={placeholder}
         aria-label={ariaLabel}
         className={`w-full rounded-lg border border-line bg-white pl-8 pr-3 text-sm text-ink transition-[border-color,box-shadow] duration-150 placeholder:text-ink-60 focus:border-nw-blue focus:shadow-[0_0_0_3px_#F2F3F8] focus:outline-none ${
-          size === 'sm' ? 'h-7 rounded-[7px] text-xs' : 'h-8'
+          size === 'sm' ? 'h-7 rounded-[7px] text-xs' : 'h-8 max-sm:min-h-11'
         }`}
       />
     </span>

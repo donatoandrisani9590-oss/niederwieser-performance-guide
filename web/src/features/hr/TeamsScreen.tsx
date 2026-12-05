@@ -73,7 +73,6 @@ export function TeamsScreen() {
     setBusy(true)
     try { await hrUnshareMember(m, low(manager.email), user); toast(h.stopped(String(m.name || ''))) } catch { toast(t.hr.lines.failed, 'error') } finally { setBusy(false) }
   }
-  const select = 'h-10 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink transition-[border-color,box-shadow] duration-150 focus:border-nw-blue focus:shadow-[0_0_0_3px_#f2f3f8] focus:outline-none'
   const person = (m: MemberDoc, sub: string, action?: React.ReactNode) => (
     <li key={m.id} data-member={m.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm text-ink">
       <span className="min-w-0"><span className="font-medium">{String(m.name || '–')}</span><span className="block truncate text-xs text-ink-60">{[String(m.position || ''), sub].filter(Boolean).join(' · ')}</span></span>
@@ -91,7 +90,7 @@ export function TeamsScreen() {
             <Pane>
               <div className="p-4">
                 <label htmlFor="teams-manager" className="dlg-label">{h.pick}</label>
-                <select id="teams-manager" className={`${select} max-w-md`} value={uid} onChange={(e) => { setUid(e.target.value); setAdd('') }}>
+                <select id="teams-manager" className="dlg-input w-full max-w-md" value={uid} onChange={(e) => { setUid(e.target.value); setAdd('') }}>
                   <option value="">{h.choose}</option>
                   {accounts.map((p) => <option key={p.uid} value={p.uid}>{h.option(p.name, ownOf(p).length + sharedFor(p).length)}</option>)}
                 </select>
@@ -122,7 +121,7 @@ export function TeamsScreen() {
                   <div className="p-4" data-testid="teams-add">
                     <h2 className="text-sm font-semibold text-nw-blue">{h.addTitle}</h2>
                     <label htmlFor="teams-add-member" className="dlg-label mt-3">{h.addLabel}</label>
-                    <select id="teams-add-member" className={`${select} max-w-md`} value={add} onChange={(e) => choose(e.target.value)}>
+                    <select id="teams-add-member" className="dlg-input w-full max-w-md" value={add} onChange={(e) => choose(e.target.value)}>
                       <option value="">{h.addChoose}</option>
                       {candidates.map((m) => <option key={m.id} value={m.id}>{h.candidate(String(m.name || '–'), ownerOf(m).name)}</option>)}
                     </select>

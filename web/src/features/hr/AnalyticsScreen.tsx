@@ -125,11 +125,10 @@ function Bias({ docs, year }: { docs: AppraisalDoc[]; year: string }) {
   const label = (m: string) => (m === UNKNOWN_MANAGER ? b.unknown : m)
   const tone: Record<BiasType, 'warn' | 'neutral' | 'brand'> = { leniency: 'warn', slight_leniency: 'neutral', neutral: 'brand', slight_strictness: 'neutral', strictness: 'warn' }
   const signed = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '±') + num(Math.abs(n), 2)
-  const select = 'h-9 rounded-lg border border-line bg-white px-3 text-sm text-ink transition-[border-color,box-shadow] duration-150 focus:border-nw-blue focus:shadow-[0_0_0_3px_#f2f3f8] focus:outline-none'
   if (base.reviews.length === 0) return <Pane><EmptyState icon="table" title={t.hr.stats.noData} /></Pane>
   return (
     <div className="space-y-5" data-testid="stats-bias">
-      <div><label htmlFor="bias-manager" className="dlg-label">{b.manager}</label><select id="bias-manager" className={select} value={pickedManager} onChange={(e) => setManager(e.target.value)}><option value="all">{b.all}</option>{base.managers.map((m) => <option key={m} value={m}>{label(m)}</option>)}</select></div>
+      <div><label htmlFor="bias-manager" className="dlg-label">{b.manager}</label><select id="bias-manager" className="dlg-input w-auto" value={pickedManager} onChange={(e) => setManager(e.target.value)}><option value="all">{b.all}</option>{base.managers.map((m) => <option key={m} value={m}>{label(m)}</option>)}</select></div>
       <label className="flex items-center gap-2 text-sm text-ink"><input type="checkbox" className="h-4 w-4 accent-nw-blue" checked={emps === null} onChange={(e) => setEmps(e.target.checked ? null : base.employees)} />{b.allEmployees}</label>
       {emps !== null && (
         <Pane>

@@ -104,7 +104,6 @@ export function ReportingScreen() {
       toast(h.mergeDone(String(editRow.name || ''), n)); setMerge(null)
     } catch (err) { toast(err instanceof MergeBlocked ? (err.reason === 'pdf' ? h.mergePdf : h.mergeConflict) : h.failed, 'error'); setMerge(null) } finally { setBusy(false) }
   }
-  const select = 'h-10 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink transition-[border-color,box-shadow] duration-150 focus:border-nw-blue focus:shadow-[0_0_0_3px_#f2f3f8] focus:outline-none'
   const pickedHistory = pick ? managerHistory(pick) : []
 
   return (
@@ -244,7 +243,7 @@ export function ReportingScreen() {
         <Modal title={h.dialogTitle(String(pick.name || ''))} onClose={() => setPick(null)} busy={busy}>
           <p className="text-sm text-ink">{h.dialogText(ownerOf(pick).name)}</p>
           <label htmlFor="lines-to" className="dlg-label mt-3">{h.to}</label>
-          <select id="lines-to" className={select} value={to} onChange={(e) => setTo(e.target.value)}>
+          <select id="lines-to" className="dlg-input w-full" value={to} onChange={(e) => setTo(e.target.value)}>
             <option value="">{h.choose}</option>
             {accounts.filter((p) => p.uid !== String(pick.userId || '')).map((p) => <option key={p.uid} value={p.uid}>{p.name}{p.email && p.email !== p.name ? ` (${p.email})` : ''}</option>)}
           </select>

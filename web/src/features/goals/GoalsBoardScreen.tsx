@@ -43,7 +43,6 @@ export function GoalsBoardScreen() {
   const state = listState(entries.length, board.entries.length, filtered)
   const num = (n: number, digits: number) => n.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })
   const day = (raw: string) => { const d = new Date(raw); return isNaN(d.getTime()) ? '' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
-  const select = 'h-9 rounded-lg border border-line bg-white px-3 text-sm text-ink transition-[border-color,box-shadow] duration-150 focus:border-nw-blue focus:shadow-[0_0_0_3px_#f2f3f8] focus:outline-none'
   const k = board.kpis
 
   return (
@@ -62,7 +61,7 @@ export function GoalsBoardScreen() {
         <PaneHeader title={b.listTitle} hint={<><ShownCount on={filtered} n={entries.length} all={board.entries.length} />{!filtered && b.count(entries.length)}</>} />
         <div className="flex flex-wrap items-end gap-3 border-b border-line p-4">
           <div className="min-w-[200px] flex-1"><label htmlFor="board-search" className="dlg-label">{b.search}</label><input id="board-search" type="search" className="dlg-input w-full" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
-          <div><label htmlFor="board-status" className="dlg-label">{b.status}</label><select id="board-status" className={select} value={status} onChange={(e) => setStatus(e.target.value as typeof status)}><option value="all">{b.all}</option><option value="completed">{b.completed}</option><option value="draft">{b.draft}</option></select></div>
+          <div><label htmlFor="board-status" className="dlg-label">{b.status}</label><select id="board-status" className="dlg-input w-auto" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}><option value="all">{b.all}</option><option value="completed">{b.completed}</option><option value="draft">{b.draft}</option></select></div>
         </div>
         {state === 'nomatch' ? <NoMatch title={b.empty} onReset={() => { setSearch(''); setStatus('all') }} focusId="board-search" /> : entries.length === 0 ? <EmptyState icon="search" title={b.empty} /> : (
           <ul className="divide-y divide-line" data-testid="board-list">

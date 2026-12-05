@@ -122,7 +122,6 @@ export function HrScreen() {
     if (!m) return null
     return r.kind === 'review' ? `/team/beurteilung?m=${m}&jahr=${r.year}&id=${encodeURIComponent(r.doc.id)}` : r.kind === 'goals' ? `/team/ziele?m=${m}&jahr=${r.year}&id=${encodeURIComponent(r.doc.id)}` : r.kind === 'self' ? `/team/selbst?m=${m}&jahr=${year}` : null
   }
-  const select = 'h-9 rounded-lg border border-line bg-white px-3 text-sm text-ink transition-[border-color,box-shadow] duration-150 focus:border-nw-blue focus:shadow-[0_0_0_3px_#f2f3f8] focus:outline-none'
   const bar = (x: number, n: number) => (
     <span className="flex items-center gap-2">
       <span className={`w-16 shrink-0 text-sm tnum ${x === n ? 'font-semibold text-ok' : 'text-ink'}`}>{h.process.of(x, n)}</span>
@@ -239,9 +238,9 @@ export function HrScreen() {
               <PaneHeader title={h.docs.title} hint={<><ShownCount on={docsFiltered} n={docs.length} all={all.length} />{!docsFiltered && h.docs.count(docs.length)}</>} />
               <div className="flex flex-wrap items-end gap-3 border-b border-line p-4">
                 <div className="min-w-[200px] flex-1"><label htmlFor="hr-search" className="dlg-label">{h.docs.search}</label><input id="hr-search" type="search" className="dlg-input w-full" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
-                <div><label htmlFor="hr-kind" className="dlg-label">{h.docs.kind}</label><select id="hr-kind" className={select} value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}><option value="all">{h.docs.all}</option>{KINDS.map((k) => <option key={k} value={k}>{h.docs.kinds[k]}</option>)}</select></div>
-                <div><label htmlFor="hr-status" className="dlg-label">{h.docs.status}</label><select id="hr-status" className={select} value={status} onChange={(e) => setStatus(e.target.value as typeof status)}><option value="all">{h.docs.all}</option><option value="draft">{t.form.status.draft}</option><option value="done">{t.form.status.completed}</option></select></div>
-                <div className="no-print flex gap-2"><Button size="sm" icon="download" disabled={docs.length === 0} onClick={exportCsv}>{h.more.csv}</Button><Button size="sm" onClick={() => window.print()}>{h.more.print}</Button></div>
+                <div><label htmlFor="hr-kind" className="dlg-label">{h.docs.kind}</label><select id="hr-kind" className="dlg-input w-auto" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}><option value="all">{h.docs.all}</option>{KINDS.map((k) => <option key={k} value={k}>{h.docs.kinds[k]}</option>)}</select></div>
+                <div><label htmlFor="hr-status" className="dlg-label">{h.docs.status}</label><select id="hr-status" className="dlg-input w-auto" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}><option value="all">{h.docs.all}</option><option value="draft">{t.form.status.draft}</option><option value="done">{t.form.status.completed}</option></select></div>
+                <div className="no-print flex gap-2"><Button icon="download" disabled={docs.length === 0} onClick={exportCsv}>{h.more.csv}</Button><Button onClick={() => window.print()}>{h.more.print}</Button></div>
               </div>
               {docsState === 'nomatch' ? <NoMatch title={h.docs.empty} onReset={() => { setSearch(''); setKind('all'); setStatus('all') }} focusId="hr-search" /> : docs.length === 0 ? <EmptyState icon="search" title={h.docs.empty} /> : (
                 <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>

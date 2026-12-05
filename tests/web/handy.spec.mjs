@@ -22,6 +22,25 @@ test('Handy: jede Seite passt in die Breite und ist barrierearm', async ({ page,
   expect(guard.errors).toEqual([]);
 });
 
+test('Handy: Suchfelder und Auswahlfelder der Listen haben eine Tippfläche von 44 px wie die Knöpfe (U20)', async ({ page, guard }) => {
+  await login(page, USERS.hr);
+  const height = async (loc) => { await expect(loc).toBeVisible({ timeout: 15000 }); return Math.round((await loc.boundingBox()).height); };
+  await page.goto('/hr');
+  for (const id of ['#hr-search', '#hr-kind', '#hr-status']) expect(await height(page.locator(id)), id).toBeGreaterThanOrEqual(44);
+  expect(await height(page.getByRole('button', { name: 'CSV exportieren', exact: true }))).toBeGreaterThanOrEqual(44);
+  await page.goto('/ziele');
+  expect(await height(page.locator('#board-status'))).toBeGreaterThanOrEqual(44);
+  await page.goto('/hr/auswertungen');
+  const tabs = page.getByRole('group', { name: 'Auswertung' });
+  await tabs.getByRole('button', { name: 'Rater-Bias' }).click();
+  expect(await height(page.locator('#bias-manager'))).toBeGreaterThanOrEqual(44);
+  await tabs.getByRole('button', { name: 'Kompetenz-Radar' }).click();
+  expect(await height(page.getByTestId('stats-radar').getByRole('searchbox'))).toBeGreaterThanOrEqual(44); // SearchField
+  await page.goto('/hr/teams');
+  expect(await height(page.locator('#teams-manager'))).toBeGreaterThanOrEqual(44);
+  expect(guard.errors).toEqual([]);
+});
+
 test('Handy: Startseite zeigt vom Ablauf nur den aktuellen Schritt, der Rest klappt auf; der Kopf der Selbstreflexion steht untereinander', async ({ page, guard }) => {
   await login(page, USERS.managerA);
   await page.goto('/');

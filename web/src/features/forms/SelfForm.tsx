@@ -157,7 +157,8 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
   // „Speichern und schließen“ in der Rückfrage der Hülle (U19): nicht über den Link, nicht nach dem Abschicken, nicht im
   // gesperrten Jahr, keine Leseprobe. Läuft gerade das automatische Speichern, wird gewartet, bis es fertig und sein
   // Stand übernommen ist (sonst würde write ohne die neue Kennung eine zweite Unterlage anlegen); dann write('draft').
-  // Das Warten und die Meldung bei Zeitablauf (N2a) übernimmt useLeaveSave.
+  // Das Warten übernimmt useLeaveSave (N2a). Bei Zeitablauf liefert es 'timeout'; die Meldung zeigt die Hülle, aber nur,
+  // solange die Rückfrage noch auf diesen Lauf wartet und der Bogen offen ist (N3).
   const leave = useRef({ saving, saveDraft })
   useEffect(() => { leave.current = { saving, saveDraft } })
   useLeaveSave(selfLeaveSave({ guest: !!guest, submitted, locked, readOnly: isReadOnly() }),

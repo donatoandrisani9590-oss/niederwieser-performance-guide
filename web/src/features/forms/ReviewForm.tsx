@@ -212,7 +212,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   // „Speichern und schließen“ in der Rückfrage der Hülle (U19), nur im einfachen Entwurfsfall: nicht abgeschlossen (also
   // auch keine HR-Änderung mit Grund), Jahr offen, keine Leseprobe. Gespeichert wird mit demselben save('draft') wie
   // „Entwurf speichern“. Läuft schon ein Speichern, wartet useLeaveSave zuerst dessen Ergebnis ab (sonst gäbe es eine
-  // Doppel-Unterlage) und meldet einen Zeitablauf selbst (N2a).
+  // Doppel-Unterlage, N2a). Bei Zeitablauf liefert es 'timeout'; die Meldung zeigt die Hülle, aber nur, solange die
+  // Rückfrage noch auf diesen Lauf wartet und der Bogen offen ist (N3).
   const leave = useRef({ saving, save })
   useEffect(() => { leave.current = { saving, save } })
   useLeaveSave(teamLeaveSave({ locked, status: ctx.existing?.status, readOnly: isReadOnly() }),

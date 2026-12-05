@@ -22,6 +22,9 @@ async function openLines(page) {
 }
 const line = (page, id) => page.getByTestId('lines-table').locator(`tr[data-member="${id}"]`);
 // UX-Auftrag vom 03.12.2026, Punkt 17: je Zeile ein Hauptknopf („Neu zuordnen“); Teilen und Korrigieren stehen im Menü daneben
+const bgOf = (loc) => loc.evaluate((el) => getComputedStyle(el).backgroundColor);
+const BLUE_06 = 'rgb(242, 243, 248)'; // --color-nw-blue-06
+const CLEAR = 'rgba(0, 0, 0, 0)';
 const more = async (page, id, item) => { await line(page, id).getByTestId('lines-more').click(); await page.getByRole('menuitem', { name: item, exact: true }).click(); };
 
 test('HR ordnet neu zu: Besitzer wechselt, Verlauf entsteht, keine Unterlage ändert sich, neuer Platz in beiden Apps', async ({ page, browser, guard }) => {
@@ -196,6 +199,14 @@ test('HR korrigiert Stammdaten, entfernt eine Freigabe direkt in der Liste und f
   const moved = await readDoc('teamAppraisals/appr-doppelt');
 
   await openLines(page);
+  // U18a: Solange das Menü „Weitere Aktionen“ offen ist, bleibt seine Zeile markiert (NW-Blau 6 %)
+  await line(page, 'tm-emil').getByTestId('lines-more').click();
+  await expect(page.getByRole('menuitem', { name: 'Korrigieren', exact: true })).toBeVisible();
+  await expect.poll(() => bgOf(line(page, 'tm-emil'))).toBe(BLUE_06);
+  await expect.poll(() => bgOf(line(page, 'tm-frieda'))).toBe(CLEAR);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect.poll(() => bgOf(line(page, 'tm-emil'))).toBe(CLEAR);
   // 1) Korrigieren: Name und Adresse; der alte Wert steht im Verlauf, die Unterlagen ziehen nach
   await more(page, 'tm-emil', 'Korrigieren');
   let dialog = page.getByRole('dialog', { name: 'Emil Probe korrigieren' });

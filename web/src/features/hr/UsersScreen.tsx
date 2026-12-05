@@ -129,7 +129,7 @@ export function UsersScreen() {
                   </thead>
                   <tbody>
                     {shown.map((r) => (
-                      <tr key={r.uid} data-user={String(r.u.email || r.uid)} className="border-b border-line last:border-0">
+                      <tr key={r.uid} data-user={String(r.u.email || r.uid)} className="border-b border-line last:border-0 has-[[aria-expanded=true]]:bg-nw-blue-06">
                         <th scope="row" className="px-4 py-2.5 text-left font-medium text-ink">{r.name}</th>
                         <td className="px-3 py-2.5 text-ink-60">{String(r.u.email || '')}</td>
                         <td className="px-3 py-2.5 text-ink">{h.roles[r.role]}</td>

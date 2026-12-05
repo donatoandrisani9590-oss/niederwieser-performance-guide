@@ -16,6 +16,9 @@ async function openUsers(page) {
   await page.getByTestId('hr-tools').getByRole('link', { name: 'Benutzer' }).click();
   await expect(page.getByTestId('users-table')).toBeVisible({ timeout: 15000 });
 }
+const bgOf = (loc) => loc.evaluate((el) => getComputedStyle(el).backgroundColor);
+const BLUE_06 = 'rgb(242, 243, 248)'; // --color-nw-blue-06
+const CLEAR = 'rgba(0, 0, 0, 0)';
 const logout = async (page) => { await page.getByRole('button', { name: 'Abmelden' }).click(); await expect(page).toHaveURL(/\/anmelden$/); };
 const signIn = async (page, user) => {
   await page.goto('/anmelden');
@@ -40,8 +43,12 @@ test('Konten ansehen, Namen ändern, sperren (meldet ab) und entsperren, Reset, 
   await row(page, USERS.hr).getByRole('button', { name: /^Aktionen für/ }).click();
   await expect(page.getByRole('menuitem', { name: 'Name ändern' }).filter({ visible: true })).toHaveCount(1);
   await expect(page.getByRole('menuitem', { name: 'Konto sperren' }).filter({ visible: true })).toHaveCount(0);
+  // U18a: Solange das Menü offen ist, bleibt seine Zeile markiert (NW-Blau 6 %); die übrigen Zeilen bleiben neutral
+  await expect.poll(() => bgOf(row(page, USERS.hr))).toBe(BLUE_06);
+  await expect.poll(() => bgOf(row(page, USERS.managerA))).toBe(CLEAR);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menuitem').filter({ visible: true })).toHaveCount(0);
+  await expect.poll(() => bgOf(row(page, USERS.hr))).toBe(CLEAR);
 
   // Name ändern: nur Vor- und Nachname
   await menu(page, USERS.managerB, 'Bernd Testmann', 'Name ändern');

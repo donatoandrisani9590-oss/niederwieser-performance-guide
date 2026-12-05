@@ -195,6 +195,45 @@ test('Geteilte Mitarbeiterin: keine Freigabe durch die zweite Führungskraft; Ha
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
 
+// U18a (Entscheidung des Auftraggebers vom 04.12.2026): Das Zeilenmenü hängt als Portal am Ende der Seite. Solange es
+// offen ist, bleibt die zugehörige Zeile (Tabelle) bzw. Karte (Handy) im Ton NW-Blau 6 % markiert, geschlossen ist sie neutral.
+const bgOf = (loc) => loc.evaluate((el) => getComputedStyle(el).backgroundColor);
+const BLUE_06 = 'rgb(242, 243, 248)'; // --color-nw-blue-06
+const CLEAR = 'rgba(0, 0, 0, 0)';
+const WHITE = 'rgb(255, 255, 255)';
+test('Offenes Zeilenmenü: Zeile und Karte bleiben markiert, bis das Menü schließt', async ({ page, guard }) => {
+  await openTeam(page, USERS.managerA);
+  const david = row(page, 'tm-david');
+  const trigger = david.getByRole('button', { name: 'Aktionen für David Muster' });
+  await expect.poll(() => bgOf(david)).toBe(CLEAR);
+  await trigger.click();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  await page.mouse.move(0, 0); // kein Hover über der Zeile: die Markierung kommt allein vom offenen Menü
+  await expect(page.getByRole('menuitem', { name: 'Termin planen', exact: true })).toBeVisible();
+  await expect.poll(() => bgOf(david)).toBe(BLUE_06);
+  await expect.poll(() => bgOf(row(page, 'tm-emil'))).toBe(CLEAR);
+  expect(await axe(page)).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await expect.poll(() => bgOf(david)).toBe(CLEAR);
+
+  // Handy: dieselbe Markierung an der Karte
+  await page.setViewportSize({ width: 390, height: 844 });
+  const card = (id) => page.getByTestId('team-cards').locator(`li[data-member="${id}"]`);
+  const cardTrigger = card('tm-david').getByRole('button', { name: 'Aktionen für David Muster' });
+  await expect.poll(() => bgOf(card('tm-david'))).toBe(WHITE);
+  await cardTrigger.click();
+  await expect(cardTrigger).toHaveAttribute('aria-expanded', 'true');
+  await expect.poll(() => bgOf(card('tm-david'))).toBe(BLUE_06);
+  await expect.poll(() => bgOf(card('tm-emil'))).toBe(WHITE);
+  expect(await axe(page)).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect.poll(() => bgOf(card('tm-david'))).toBe(WHITE);
+  expect(guard.errors).toEqual([]);
+});
+
 test('Mit einer zweiten Führungskraft teilen und das Teilen beenden; die geteilte Führungskraft kann sich nur selbst austragen', async ({ page }) => {
   await openTeam(page, USERS.managerA);
   await menu(page, 'tm-emil', 'Emil Probe', 'Mit Führungskraft teilen');

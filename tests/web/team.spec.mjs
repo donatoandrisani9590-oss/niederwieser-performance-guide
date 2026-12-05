@@ -353,6 +353,9 @@ test('Sortieren: nach Mitarbeiter und nach dem nächsten Schritt, Zustand in ari
 test.describe('Rückkehr in die Liste', () => {
   // Die abgeschlossene Beurteilung bleibt im Lesemodus: „Schließen“ steht dann auch am Handy direkt in der Leiste
   test.use({ readMode: 'keep' });
+  // Angepasst für U18a: Die Karte trägt jetzt immer auch „has-[[aria-expanded=true]]:bg-nw-blue-06“ (Markierung bei offenem
+  // Menü). Geprüft wird deshalb die Klasse „bg-nw-blue-06“ als eigenes Wort, nicht als Teil eines anderen Klassennamens.
+  const FLASH = /(?:^|\s)bg-nw-blue-06(?:\s|$)/;
 
   test('Handy: nach „Schließen“ steht die unterste Karte wieder im Blick, der Fokus liegt auf ihrem Namen; ohne Klick in der Liste bleibt die Seite oben', async ({ page, guard }) => {
     const before = await snapshot();
@@ -367,7 +370,7 @@ test.describe('Rückkehr in die Liste', () => {
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
       await expect(card).not.toBeInViewport();
       expect(await card.evaluate((el) => el.contains(document.activeElement))).toBe(false);
-      await expect(card).not.toHaveClass(/bg-nw-blue-06/);
+      await expect(card).not.toHaveClass(FLASH);
     };
 
     // Über die untere Leiste, ohne vorher in der Liste geklickt zu haben: Die Seite steht oben, die unterste Karte liegt darunter
@@ -387,7 +390,7 @@ test.describe('Rückkehr in die Liste', () => {
     await expect(card.getByTestId('person-link')).toBeFocused();
     expect(await axe(page)).toEqual([]);
     // danach sieht die Karte wieder aus wie die anderen
-    await expect(card).not.toHaveClass(/bg-nw-blue-06/);
+    await expect(card).not.toHaveClass(FLASH);
     await expect(card).toHaveClass(/bg-white/);
 
     // Die Rückkehr wirkt nur einmal: über die Leiste weg und wieder her steht die Seite oben

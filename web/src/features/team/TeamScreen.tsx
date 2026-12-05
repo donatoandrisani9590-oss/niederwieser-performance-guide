@@ -346,7 +346,7 @@ export function TeamScreen() {
               <tbody>
                 {cells.map((c) => (
                   <tr key={c.id} data-member={c.id} onClickCapture={rememberOnLink(c.id)}
-                    className={`border-b border-line transition-colors last:border-0 hover:bg-nw-blue-06/60 ${flash?.id === c.id ? `duration-300 motion-reduce:transition-none${flash.on ? ' bg-nw-blue-06' : ''}` : 'duration-150'}`}>
+                    className={`border-b border-line transition-colors last:border-0 hover:bg-nw-blue-06/60 has-[[aria-expanded=true]]:bg-nw-blue-06 ${flash?.id === c.id ? `duration-300 motion-reduce:transition-none${flash.on ? ' bg-nw-blue-06' : ''}` : 'duration-150'}`}>
                     <th scope="row" className="px-4 py-3 text-left align-top font-normal">{c.name}</th>
                     <td className="px-3 py-3 align-top" data-col="self">{c.self}</td>
                     <td className="px-3 py-3 align-top" data-col="review">{c.review}</td>
@@ -365,7 +365,7 @@ export function TeamScreen() {
         <ul ref={cardsRef} className="space-y-3 md:hidden" data-testid="team-cards">
           {cells.map((c) => (
             <li key={c.id} data-member={c.id} onClickCapture={rememberOnLink(c.id)}
-              className={`rounded-card border border-line px-4 py-3.5 shadow-card ${flash?.id === c.id ? `transition-colors duration-300 motion-reduce:transition-none ${flash.on ? 'bg-nw-blue-06' : 'bg-white'}` : 'bg-white'}`}>
+              className={`rounded-card border border-line px-4 py-3.5 shadow-card has-[[aria-expanded=true]]:bg-nw-blue-06 ${flash?.id === c.id ? `transition-colors duration-300 motion-reduce:transition-none ${flash.on ? 'bg-nw-blue-06' : 'bg-white'}` : 'bg-white'}`}>
               <div className="flex items-start justify-between gap-2"><div className="min-w-0 text-sm">{c.name}</div><div className="-mr-2 -mt-1 shrink-0">{c.actions}</div></div>
               <dl className="mt-3 space-y-2 text-sm">
                 {([[t.cols.self, c.self], [t.cols.review, c.review], [t.cols.meeting, c.meeting], [t.cols.goals(nextYear), c.goals]] as const).map(([label, value]) => (

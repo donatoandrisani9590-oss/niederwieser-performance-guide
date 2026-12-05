@@ -837,3 +837,26 @@ gefiltert; die Kennzahl-Kacheln bleiben ohne Link (sie zählen Erledigtes, die F
   Selbstreflexion, axe); der bisherige Klick auf „Beurteilung abschließen“ erwartet jetzt `/team?filter=mine`.
 - Keine Datenmodell-Änderung: keine neuen Texte, Felder, Sammlungen, Schreibwege oder Speicher-Schlüssel; die Route
   `/team` und ihr Verhalten ohne Parameter bleiben.
+
+## Gespräch direkt in der Spalte „Gespräch“ planen oder vermerken (05.12.2026, UX-Punkt U11, nur Anzeige)
+
+Entscheidung des Auftraggebers vom 04.12.2026: umsetzen; das Menü „Aktionen ▾“ bleibt exakt gleich (Texte,
+Reihenfolge, Gruppen, Meldungen, Schreibwege).
+
+- Die Gesprächs-Plakette der Team-Liste ist jetzt ein Knopf (Tabelle und Karte) und öffnet ein kurzes Menü mit genau den
+  drei Einträgen der Gruppe „Gespräch“ aus „Aktionen“: „Termin planen/ändern“, „Gespräch geführt/doch nicht geführt“,
+  „Zielgespräch geführt/doch nicht geführt“. „Termin planen/ändern“ steht immer oben, damit der zuerst fokussierte
+  Eintrag nie einen Vermerk zurücknimmt. Neben der Plakette steht ein Chevron wie bei den anderen anklickbaren Ständen;
+  der Name des Knopfs („Gespräch: {Name} – {Stand}“) enthält den sichtbaren Text, die Zelle bekommt keinen weiteren Text.
+- Ist das Gespräch der nächste Schritt, steht in „Nächster Schritt“ statt des reinen Texts der Knopf „Gespräch führen“
+  (`data-testid="next-meeting"`, nicht `next-step`; `next-step` bleibt ein Link in einen Bogen, auch für den Rundgang).
+  Dann entfällt das Chevron an der Plakette (ein Hauptschritt je Zeile), die Plakette bleibt anklickbar. Verschwindet der
+  Knopf nach dem Vermerk, springt der Fokus auf die Plakette derselben Zeile.
+- Code: `web/src/features/team/TeamActions.tsx` mit `meetingItems` (eine Quelle für beide Menüs), `ScheduleDialog` (das
+  bisherige Termin-Fenster, jetzt eigene Komponente) und `MeetingMenu`; `RowActions` baut seine Gruppe „Gespräch“ und
+  das Termin-Fenster daraus. `TeamScreen.tsx` setzt die Auslöser in die Zellen. Test: `tests/web/team-aktionen.spec.mjs`
+  (Termin über die Plakette, Vermerk über „Gespräch führen“ samt geschriebener Felder, Fokus, Handy-Karte, axe bei
+  offenem Menü); die bestehenden Tests blieben unverändert.
+- Keine Datenmodell-Änderung: dieselben Schreibwege (`setMeeting`, `setSchedule`, `clearSchedule`) und Felder, keine
+  neuen Texte, Sammlungen, Rechte, Routen oder Speicher-Schlüssel. Der optionale „Rückgängig“-Knopf im Toast ist nicht
+  umgesetzt (eigener Schritt, bräuchte einen neuen Text).

@@ -1,6 +1,6 @@
 // Neue App, Etappe 2: Aktionen der Team-Übersicht. Geschrieben werden dieselben Felder wie in der bisherigen App.
 import { test, expect, seed, USERS, nav, login, axe, readDoc, patchDoc, openOldApp, oldMemberRow } from './helpers.mjs';
-import { YEAR, PREV_YEAR, listDocs } from '../e2e/seed.mjs';
+import { YEAR, PREV_YEAR, NEXT_YEAR, listDocs } from '../e2e/seed.mjs';
 
 test.beforeEach(async () => { await seed(); });
 
@@ -83,6 +83,70 @@ test('Termin planen und löschen; „Gespräch geführt“ je Jahr, ohne den Hak
   expect([clara.meetingsByYear[PREV_YEAR].reviewDone, clara.meetingsByYear[YEAR].reviewDone, clara.meetingsByYear[YEAR].reviewDoneAt.slice(0, 10)]).toEqual([true, true, `${YEAR}-11-20`]);
   await page.getByRole('group', { name: 'Jahr' }).getByRole('button', { name: YEAR }).click();
   await expect(row(page, 'tm-clara').locator('[data-col="meeting"]')).toHaveText('Geführt');
+});
+
+// U11 (Entscheidung des Auftraggebers vom 04.12.2026): Die Gesprächs-Plakette öffnet die drei Gesprächseinträge aus
+// „Aktionen“ direkt in der Zeile (gleiche Texte, Reihenfolge, Schreibwege und Meldungen). Ist das Gespräch der nächste
+// Schritt, steht dort der Knopf „Gespräch führen“ (eigene testid next-meeting; next-step bleibt der Link in einen Bogen),
+// und das Chevron an der Plakette entfällt. „Aktionen“ bleibt vollständig (die Tests oben und unten).
+test('Gespräch direkt in der Zeile: Plakette und „Gespräch führen“ öffnen Termin und Vermerk, auch am Handy', async ({ page, guard }) => {
+  await openTeam(page, USERS.managerA);
+  const cell = (id) => row(page, id).locator('[data-col="meeting"]');
+  const items = page.getByRole('menu').getByRole('menuitem');
+  // David: Gespräch offen, dran ist die Beurteilung. Die Plakette ist ein Menüknopf mit Chevron, sein Name nennt den sichtbaren Stand
+  const david = cell('tm-david').getByRole('button', { name: 'Gespräch: David Muster – Offen' });
+  await expect(david).toHaveAttribute('aria-haspopup', 'menu');
+  await expect(david.locator('svg')).toHaveCount(1);
+  await expect(cell('tm-david')).toHaveText('Offen');
+  await david.click();
+  await expect(david).toHaveAttribute('aria-expanded', 'true');
+  await expect(items).toHaveText(['Termin planen', 'Gespräch geführt', 'Zielgespräch geführt']);
+  await expect(page.getByRole('menuitem', { name: 'Termin planen', exact: true })).toBeFocused();
+  expect(await axe(page)).toEqual([]);
+  await page.getByRole('menuitem', { name: 'Termin planen', exact: true }).click();
+  await page.getByRole('dialog').getByLabel('Datum und Uhrzeit').fill(`${YEAR}-12-05T14:30`);
+  await page.getByRole('dialog').getByRole('button', { name: 'Termin speichern' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Termin für David Muster gespeichert' })).toBeVisible();
+  await expect(cell('tm-david')).toHaveText(`Termin 05.12.${YEAR}`);
+  await expect(cell('tm-david').getByRole('button', { name: `Gespräch: David Muster – Termin 05.12.${YEAR}` })).toBeVisible();
+  await expect.poll(async () => (await readDoc('teamMembers/tm-david')).scheduledSource).toBe('manual');
+  const d = await readDoc('teamMembers/tm-david');
+  expect([d.scheduledByName, new Date(d.scheduledAt).getFullYear(), !!d.meetingDone]).toEqual(['Anna Testleiterin', Number(YEAR), false]);
+
+  // Frieda (geteilt): Das Gespräch ist der nächste Schritt. Dort steht der Knopf, die Plakette bleibt anklickbar, ohne Chevron
+  const frieda = row(page, 'tm-frieda');
+  const next = frieda.getByTestId('next-meeting');
+  await expect(next).toHaveText('Gespräch führen');
+  await expect(frieda.getByTestId('next-step')).toHaveCount(0);
+  await expect(cell('tm-frieda').getByRole('button', { name: 'Gespräch: Frieda Geteilt – Offen' }).locator('svg')).toHaveCount(0);
+  await next.click();
+  await expect(next).toHaveAttribute('aria-expanded', 'true');
+  await expect(items).toHaveText(['Termin planen', 'Gespräch geführt', 'Zielgespräch geführt']);
+  expect(await axe(page)).toEqual([]);
+  await page.getByRole('menuitem', { name: 'Gespräch geführt', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: `Gespräch ${YEAR} mit Frieda Geteilt als geführt vermerkt` })).toBeVisible();
+  await expect(cell('tm-frieda')).toHaveText('Geführt');
+  await expect.poll(async () => (await readDoc('teamMembers/tm-frieda')).meetingDone).toBe(true);
+  const f = await readDoc('teamMembers/tm-frieda');
+  expect([f.meetingDoneByName, f.meetingsByYear[YEAR].reviewDone]).toEqual(['Anna Testleiterin', true]);
+  // Danach ist die Zielvereinbarung dran (wieder ein Link in den Bogen); der Fokus geht nicht verloren, er steht auf der Plakette
+  await expect(frieda.getByTestId('next-meeting')).toHaveCount(0);
+  await expect(frieda.getByTestId('next-step')).toHaveText(`Ziele für ${NEXT_YEAR} vereinbaren`);
+  const done = cell('tm-frieda').getByRole('button', { name: 'Gespräch: Frieda Geteilt – Geführt' });
+  await expect(done).toBeFocused();
+  await expect(done.locator('svg')).toHaveCount(2); // Haken der Plakette und Chevron
+
+  // Handy: dieselben Knöpfe in der Karte, ohne Überlauf
+  await page.setViewportSize({ width: 390, height: 844 });
+  const card = page.getByTestId('team-cards').locator('li[data-member="tm-david"]');
+  await card.getByRole('button', { name: `Gespräch: David Muster – Termin 05.12.${YEAR}` }).click();
+  await expect(items).toHaveText(['Termin ändern', 'Gespräch geführt', 'Zielgespräch geführt']);
+  expect(await axe(page)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(card.getByRole('button', { name: `Gespräch: David Muster – Termin 05.12.${YEAR}` })).toBeFocused();
+  expect(guard.errors).toEqual([]);
 });
 
 test('E-Mail ergänzen und Beurteilung freigeben: die Person sieht genau die freigegebene Fassung; zurücknehmen blendet sie aus', async ({ page }) => {

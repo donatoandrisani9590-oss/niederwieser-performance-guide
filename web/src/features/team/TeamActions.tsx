@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useId, useState, type ReactElement } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/features/auth/auth'
 import type { TeamMember } from '@/data/team'
@@ -10,6 +10,7 @@ import { checkPdfFile, pdfPeriod, type PdfKind } from '@/domain/pdf'
 import { nameKey } from '@/domain/myArea'
 import type { AppraisalDoc, MemberStatus } from '@/domain/placement'
 import { useTexts } from '@/i18n'
+import type { Texts } from '@/i18n/de'
 import { openOutlookDraft } from '@/features/common/outlook'
 import { Button } from '@/ui/components/Button'
 import { Icon } from '@/ui/components/Icon'
@@ -65,6 +66,80 @@ export function AddMember({ existing = [] }: { existing?: { id: string; name?: u
   )
 }
 
+// Gespräch (U11): die drei Einträge der Gruppe „Gespräch“, eine Quelle für „Aktionen“ und das Gesprächs-Menü der Zeile.
+// Gleiche Texte, Symbole und Reihenfolge wie bisher; „Termin planen/ändern“ steht immer oben, damit der zuerst
+// fokussierte Eintrag nie den Vermerk zurücknimmt.
+function meetingItems(s: MemberStatus, a: Texts['teamActions'], onSchedule: () => void, onMeeting: (kind: 'review' | 'goal', on: boolean) => unknown): MenuItem[] {
+  return [
+    { label: s.scheduledAt ? a.scheduleChange : a.schedule, icon: 'calendar', groupLabel: a.groups.meeting, onSelect: onSchedule },
+    { label: s.meetingDone ? a.meetingUndo : a.meetingDone, icon: s.meetingDone ? 'undo' : 'check', onSelect: () => onMeeting('review', !s.meetingDone) },
+    { label: s.goalMeetingDone ? a.goalUndo : a.goalDone, icon: s.goalMeetingDone ? 'undo' : 'check', onSelect: () => onMeeting('goal', !s.goalMeetingDone) },
+  ]
+}
+
+// Termin planen, ändern oder löschen: dasselbe Fenster für „Aktionen“ und das Gesprächs-Menü (U11), mit denselben
+// Schreibwegen (setSchedule, clearSchedule) und Meldungen. Nach dem Speichern oder Löschen schließt es sich.
+function ScheduleDialog({ m, s, onClose }: { m: TeamMember; s: MemberStatus; onClose: () => void }) {
+  const t = useTexts()
+  const a = t.teamActions
+  const { user } = useAuth()
+  const [value, setValue] = useState(() => localInput(s.scheduledAt))
+  const [busy, setBusy] = useState(false)
+  const name = String(m.name || '')
+  const parsed = value ? new Date(value) : null
+  const dateOk = !!parsed && !isNaN(parsed.getTime())
+  const run = async (work: () => Promise<unknown>, done: string) => {
+    if (!user) return
+    setBusy(true)
+    try { await work(); toast(done); onClose() } catch { toast(a.failed, 'error') } finally { setBusy(false) }
+  }
+  return (
+    <Modal title={a.scheduleTitle(name)} onClose={onClose} busy={busy}>
+      <label htmlFor={`sched-${m.id}`} className="dlg-label">{a.scheduleLabel}</label>
+      <input id={`sched-${m.id}`} type="datetime-local" className="dlg-input w-full" value={value} onChange={(e) => setValue(e.target.value)} />
+      <DialogButtons okLabel={a.scheduleSave} okDisabled={!dateOk || busy} onOk={() => run(() => setSchedule(m, parsed!, user!), a.scheduled(name))} onCancel={onClose}
+        extra={s.scheduledAt ? <Button variant="danger" disabled={busy} onClick={() => run(() => clearSchedule(m), a.scheduleDeleted)}>{a.scheduleDelete}</Button> : undefined} />
+    </Modal>
+  )
+}
+
+/** data-testid der Gesprächs-Plakette in der Team-Liste: Ziel des Fokus, wenn der Knopf „Gespräch führen“ nach dem Vermerk entfällt */
+export const MEETING_TRIGGER = 'meeting-menu'
+
+/**
+ * Gespräch direkt in der Team-Liste (U11): dasselbe kurze Menü wie die Gruppe „Gespräch“ in „Aktionen“ (meetingItems),
+ * mit denselben Schreibwegen (setMeeting, setSchedule, clearSchedule) und Meldungen. Auslöser ist die Plakette in der
+ * Spalte „Gespräch“ oder der Hauptschritt „Gespräch führen“. Verschwindet der Auslöser nach dem Vermerk (der nächste
+ * Schritt wechselt), springt der Fokus auf die Plakette derselben Zeile, statt verloren zu gehen.
+ */
+export function MeetingMenu({ m, s, year, trigger }: { m: TeamMember; s: MemberStatus; year: string; trigger: ReactElement<Record<string, unknown>> }) {
+  const t = useTexts()
+  const a = t.teamActions
+  const { user } = useAuth()
+  const [dialog, setDialog] = useState<null | 'schedule'>(null)
+  // Kennung der Hülle: Darüber findet der Fokus nach dem Vermerk die Zeile (kein Ref, das Menü bekommt die Einträge beim Zeichnen)
+  const boxId = useId()
+  const name = String(m.name || '')
+  const meeting = async (kind: 'review' | 'goal', on: boolean) => {
+    if (!user) return
+    const row = document.getElementById(boxId)?.closest('[data-member]')
+    try {
+      await setMeeting(m, kind, on, year, user)
+      toast(on ? a.meetingSaved(name, year) : a.meetingRemoved(name, year))
+      window.setTimeout(() => {
+        const active = document.activeElement
+        if (row?.isConnected && (!active || active === document.body)) row.querySelector<HTMLElement>(`[data-testid="${MEETING_TRIGGER}"]`)?.focus()
+      }, 0)
+    } catch { toast(a.failed, 'error') }
+  }
+  return (
+    <span id={boxId} className="contents">
+      <Menu items={meetingItems(s, a, () => setDialog('schedule'), meeting)} trigger={trigger} />
+      {dialog === 'schedule' && <ScheduleDialog m={m} s={s} onClose={() => setDialog(null)} />}
+    </span>
+  )
+}
+
 export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatus; year: string; docs: AppraisalDoc[] }) {
   const t = useTexts()
   const router = useRouter()
@@ -87,11 +162,8 @@ export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatu
   }
   const meeting = (kind: 'review' | 'goal', on: boolean) => run(() => setMeeting(m, kind, on, year, user!), on ? a.meetingSaved(name, year) : a.meetingRemoved(name, year))
 
-  const items: MenuItem[] = [
-    { label: s.scheduledAt ? a.scheduleChange : a.schedule, icon: 'calendar', groupLabel: a.groups.meeting, onSelect: () => { setValue(localInput(s.scheduledAt)); setDialog('schedule') } },
-    { label: s.meetingDone ? a.meetingUndo : a.meetingDone, icon: s.meetingDone ? 'undo' : 'check', onSelect: () => meeting('review', !s.meetingDone) },
-    { label: s.goalMeetingDone ? a.goalUndo : a.goalDone, icon: s.goalMeetingDone ? 'undo' : 'check', onSelect: () => meeting('goal', !s.goalMeetingDone) },
-  ]
+  // Gruppe „Gespräch“: dieselben drei Einträge wie am Gesprächs-Menü der Zeile (U11, meetingItems)
+  const items: MenuItem[] = meetingItems(s, a, () => setDialog('schedule'), meeting)
   // Einladung: der persönliche Link zur Selbstreflexion (ohne Konto)
   if (m.accessCode && m.accessCode !== 'pending') {
     items.push({ label: a.invite, icon: 'send', groupLabel: a.groups.self, onSelect: () => setDialog('invite') })
@@ -138,21 +210,13 @@ export function RowActions({ m, s, year, docs }: { m: TeamMember; s: MemberStatu
     } catch { toast(a.removeFailed, 'error') } finally { setBusy(false) }
   }
 
-  const parsed = value ? new Date(value) : null
-  const dateOk = !!parsed && !isNaN(parsed.getTime())
   const mail = value.trim().toLowerCase()
 
   return (
     <>
       <Menu items={items} trigger={<Button size="sm" iconRight="chevron-down" aria-label={a.menu(name)} title={a.menu(name)}>{t.team.cols.actions}</Button>} />
-      {dialog === 'schedule' && (
-        <Modal title={a.scheduleTitle(name)} onClose={() => setDialog(null)} busy={busy}>
-          <label htmlFor={`sched-${m.id}`} className="dlg-label">{a.scheduleLabel}</label>
-          <input id={`sched-${m.id}`} type="datetime-local" className="dlg-input w-full" value={value} onChange={(e) => setValue(e.target.value)} />
-          <DialogButtons okLabel={a.scheduleSave} okDisabled={!dateOk || busy} onOk={() => run(() => setSchedule(m, parsed!, user!), a.scheduled(name))} onCancel={() => setDialog(null)}
-            extra={s.scheduledAt ? <Button variant="danger" disabled={busy} onClick={() => run(() => clearSchedule(m), a.scheduleDeleted)}>{a.scheduleDelete}</Button> : undefined} />
-        </Modal>
-      )}
+      {/* Geschlossen wird nur das Termin-Fenster selbst (wie run): Ist inzwischen ein anderes offen, bleibt es offen */}
+      {dialog === 'schedule' && <ScheduleDialog m={m} s={s} onClose={() => setDialog((d) => (d === 'schedule' ? null : d))} />}
       {dialog === 'email' && (
         <Modal title={a.emailTitle(name)} onClose={() => setDialog(null)} busy={busy}>
           <label htmlFor={`mail-${m.id}`} className="dlg-label">{a.email}</label>

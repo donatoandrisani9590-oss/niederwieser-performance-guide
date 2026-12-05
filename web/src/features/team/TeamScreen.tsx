@@ -14,7 +14,7 @@ import type { Texts } from '@/i18n/de'
 import { Chip, Tag, type Tone } from '@/ui/components/Badge'
 import type { IconName } from '@/ui/components/Icon'
 import { EmptyState, PageHeader, Pane, ShownCount, Skeleton, StatCard } from '@/ui/components/Layout'
-import { AddMember, BulkInvite, RowActions, SharedWith } from './TeamActions'
+import { AddMember, BulkInvite, MEETING_TRIGGER, MeetingMenu, RowActions, SharedWith } from './TeamActions'
 import { YearBar } from '@/features/common/YearBar'
 import { PersonLink } from '@/features/common/PersonLink'
 import { DueNote } from '@/features/common/DueNote'
@@ -64,6 +64,13 @@ function MeetingChip({ s, t }: { s: MemberStatus; t: Texts['team'] }) {
   if (s.meetingDone) return <Chip tone="ok" icon="check">{t.state.meetingDone}</Chip>
   const planned = s.scheduledAt ? day(s.scheduledAt) : ''
   return planned ? <Chip tone="brand" icon="calendar">{t.state.planned(planned)}</Chip> : <Chip tone="neutral">{t.state.open}</Chip>
+}
+// Sichtbarer Text der Gesprächs-Plakette (wie MeetingChip). Steht im Namen ihres Knopfs (U11), damit der Name das
+// enthält, was man sieht (WCAG 2.5.3).
+const meetingText = (s: MemberStatus, t: Texts['team']) => {
+  if (s.meetingDone) return t.state.meetingDone
+  const planned = s.scheduledAt ? day(s.scheduledAt) : ''
+  return planned ? t.state.planned(planned) : t.state.open
 }
 
 // Ein Stand, der in einen Bogen führt: Plakette und daneben das Wort für die Aktion mit Pfeil. So ist auf den ersten
@@ -121,6 +128,19 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
   // Selbstreflexion (U07b): aus dem eingetragenen Gesprächstermin, erst ab 2 Tage davor; greift die nicht, ab 01.02. die
   // abgelaufene Beurteilungsfrist mit Bezug (U07c)
   const due = <DueNote step={step} year={year} scheduledAt={s.scheduledAt} />
+  // Gespräch (U11): Die Plakette öffnet die drei Gesprächseinträge aus „Aktionen“ (Termin, Gespräch geführt, Zielgespräch).
+  // Ist das Gespräch der nächste Schritt, steht der Auslöser als Knopf in „Nächster Schritt“ (eigene testid next-meeting,
+  // next-step bleibt ein Link in einen Bogen); dann entfällt das Chevron an der Plakette, sie bleibt anklickbar.
+  // Kein zusätzlicher Text in den Zellen: Der Name des Plakettenknopfs kommt aus aria-label.
+  const meetingIsNext = step === 'meeting'
+  const meetingCell = (
+    <MeetingMenu m={m} s={s} year={year} trigger={
+      <button type="button" data-testid={MEETING_TRIGGER} aria-label={`${t.cols.meeting}: ${m.name || ''} – ${meetingText(s, t)}`} className={`${linkCls} cursor-pointer`}>
+        <MeetingChip s={s} t={t} />
+        {!meetingIsNext && <Icon name="chevron-down" size={14} className="text-ink-60 group-hover:text-nw-blue" />}
+      </button>
+    } />
+  )
   const nextEl = nextHref
     ? (
       <span className="grid justify-items-start gap-0.5">
@@ -136,20 +156,27 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
           {due}
         </span>
       )
-      : (
-        <span className="grid justify-items-start gap-0.5">
-          <span className={step === 'done' ? 'text-ok' : 'text-ink'}>{next}</span>
-          {/* Beurteilung liegt vor, die Selbstreflexion blieb aber ein Entwurf: dazusagen, damit „erledigt“ und „Entwurf“ zusammenpassen */}
-          {step === 'done' && s.selfDigital && !isSelfSubmitted(s.selfDigital) && <span className="text-xs text-ink-60" data-testid="next-self-draft">{t.next.doneSelfDraft}</span>}
-          {due}
-        </span>
-      )
+      : meetingIsNext
+        ? (
+          <span className="grid justify-items-start gap-0.5">
+            <MeetingMenu m={m} s={s} year={year} trigger={<button type="button" data-testid="next-meeting" className={`${stepBtn} cursor-pointer`}>{next}<Icon name="chevron-down" size={14} /></button>} />
+            {due}
+          </span>
+        )
+        : (
+          <span className="grid justify-items-start gap-0.5">
+            <span className={step === 'done' ? 'text-ok' : 'text-ink'}>{next}</span>
+            {/* Beurteilung liegt vor, die Selbstreflexion blieb aber ein Entwurf: dazusagen, damit „erledigt“ und „Entwurf“ zusammenpassen */}
+            {step === 'done' && s.selfDigital && !isSelfSubmitted(s.selfDigital) && <span className="text-xs text-ink-60" data-testid="next-self-draft">{t.next.doneSelfDraft}</span>}
+            {due}
+          </span>
+        )
   // Selbstreflexion: die digitale Fassung lässt sich lesen
   // (ein Entwurf bleibt verborgen, bis der Mitarbeiter abschickt)
   const selfCell: ReactNode = s.selfDigital && isSelfSubmitted(s.selfDigital)
     ? <Link href={`/team/selbst?m=${encodeURIComponent(m.id)}&jahr=${year}`} aria-label={`${t.cols.self}: ${m.name || ''} – ${t.act.read}`} className={linkCls}><DocChip doc={s.selfDigital} done={t.state.selfDone} t={t} /><Act label={t.act.read} /></Link>
     : <span title={s.selfDigital ? t.selfDraftHidden : undefined}><DocChip doc={s.self} done={t.state.selfDone} t={t} /></span>
-  return { name, self: selfCell, review, meeting: <MeetingChip s={s} t={t} />, goals: goalsCell, next: nextEl, actions: <RowActions m={m} s={s} year={year} docs={docs} /> }
+  return { name, self: selfCell, review, meeting: meetingCell, goals: goalsCell, next: nextEl, actions: <RowActions m={m} s={s} year={year} docs={docs} /> }
 }
 
 export function TeamScreen() {
@@ -198,7 +225,8 @@ export function TeamScreen() {
     if (box.top < head || box.bottom > window.innerHeight) el.scrollIntoView({ block: 'center', behavior: motionAllowed() ? 'smooth' : 'auto' })
     // Fokus auf den Namen (ohne Namen auf den Aktionen-Knopf der Zeile), aber nur, wenn noch nichts anderes den Fokus hat:
     // Suche (Strg K) oder Rundgang behalten ihn. preventScroll, damit der Fokus das ruhige Rollen nicht stört.
-    const target = el.querySelector<HTMLElement>('[data-testid="person-link"]') ?? el.querySelector<HTMLElement>('[aria-haspopup="menu"]')
+    // Die Gesprächs-Menüs der Zeile (U11) sind ausgenommen, gemeint bleibt der Aktionen-Knopf.
+    const target = el.querySelector<HTMLElement>('[data-testid="person-link"]') ?? el.querySelector<HTMLElement>(`[aria-haspopup="menu"]:not([data-testid="${MEETING_TRIGGER}"]):not([data-testid="next-meeting"])`)
     const active = document.activeElement
     if (target && (!active || active === document.body || active.id === 'nw-main')) target.focus({ preventScroll: true })
     // Hervorhebung beginnen. Bewusst ohne Aufräumen: Der Doppellauf im StrictMode würde den Start sonst verwerfen (die

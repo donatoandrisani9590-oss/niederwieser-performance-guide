@@ -276,6 +276,8 @@ test('Die KI kennt den Stand: Knopf auf jeder Seite, „Das steht bei dir an“,
   await expect(todo.getByRole('link').first()).toBeVisible();
   // N2b: dieselben Ziele wie „Jetzt dran“ auf der Startseite: die passend gefilterte Team-Liste, nie die ungefilterte
   await expect(todo.getByRole('link', { name: /1 Selbstreflexion fehlt noch/ })).toHaveAttribute('href', '/team?filter=waiting');
+  // N3: Die eigene Selbstreflexion steht zugleich da (vorher derselbe React-Schlüssel wie der Team-Schritt „Selbstreflexion“)
+  await expect(todo.getByRole('link', { name: /Deine Selbstreflexion/ })).toHaveAttribute('href', '/ich/selbstreflexion');
   const hrefs = await todo.getByRole('link').evaluateAll((links) => links.map((l) => l.getAttribute('href')));
   expect(hrefs.filter((h) => h.startsWith('/team?filter=mine')).length).toBeGreaterThan(0);
   for (const h of hrefs) expect(['/ich/selbstreflexion', '/team?filter=waiting', '/team?filter=mine']).toContain(h);

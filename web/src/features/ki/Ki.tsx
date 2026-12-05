@@ -319,9 +319,10 @@ function useKiStatus() {
   const day = (iso: string) => { const d = new Date(iso); return isNaN(d.getTime()) ? iso : d.toLocaleString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }
   const names = (who: string[]) => who.slice(0, 3).join(', ') + (who.length > 3 ? ' ' + t.start.more(who.length - 3) : '')
   const todo: { key: string; href: string; label: string; sub: string }[] = []
-  if (ownSelf && ownSelf !== 'done') todo.push({ key: 'self', href: '/ich/selbstreflexion', label: t.start.mySelf.title(year), sub: ownSelf === 'draft' ? t.start.mySelf.draft : t.start.mySelf.notStarted })
+  // Schlüssel eindeutig (N3): Die eigene Selbstreflexion und der Team-Schritt „self“ stehen oft zugleich in der Liste
+  if (ownSelf && ownSelf !== 'done') todo.push({ key: 'own-self', href: '/ich/selbstreflexion', label: t.start.mySelf.title(year), sub: ownSelf === 'draft' ? t.start.mySelf.draft : t.start.mySelf.notStarted })
   // Dasselbe Ziel wie „Jetzt dran“ auf der Startseite (U10): die passend gefilterte Team-Liste
-  for (const g of openSteps(rows)) todo.push({ key: g.step, href: teamHrefForSteps([g.step]), label: t.start.tasks[g.step](g.who.length, nextYear), sub: names(g.who) })
+  for (const g of openSteps(rows)) todo.push({ key: `step-${g.step}`, href: teamHrefForSteps([g.step]), label: t.start.tasks[g.step](g.who.length, nextYear), sub: names(g.who) })
   return { text: statusText({ year, ownSelf, rows, day }, t.ki.status), names: rows.map((r) => r.name), todo: todo.slice(0, 4), lead: rows.length > 0 }
 }
 

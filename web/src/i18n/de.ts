@@ -265,7 +265,7 @@ export const de = {
     read: { note: 'Abgeschlossen. Du siehst den Bogen im Lesemodus.', locked: 'Abgeschlossen. Das Jahr ist gesperrt, der Bogen lässt sich nur lesen.', edit: 'Bearbeiten' },
     reopen: { title: 'Abgeschlossene Unterlage wieder öffnen?', text: '„Entwurf speichern“ setzt sie zurück auf Entwurf: Sie zählt dann nicht mehr als abgeschlossen, bis du sie erneut abschließt. Wenn du nur etwas korrigieren willst, nutze „Abschließen“.', ok: 'Zurück auf Entwurf setzen' },
     leave: { title: 'Bogen schließen?', text: 'Nicht gespeicherte Änderungen gehen verloren.', ok: 'Schließen ohne Speichern', keep: 'Weiter bearbeiten', save: 'Speichern und schließen',
-      busy: 'Noch nicht gespeichert: Das Speichern dauert zu lange. Deine Eingaben stehen noch im Bogen. Bitte speichere den Entwurf und versuch es dann noch einmal.' },
+      busy: 'Noch nicht gespeichert. Deine Eingaben stehen noch im Bogen. Warte, bis das Speichern fertig ist, und versuch es dann noch einmal.' },
     review: {
       sections: { comps: 'Kompetenzen', result: 'Ergebnis', strengths: 'Stärken und Entwicklung', career: 'Karriereperspektive', feedback: 'Feedback des Mitarbeiters' },
       hints: { goals: 'Wie weit wurde jedes Ziel erreicht? Aus der Erreichung in Prozent wird die Stufe.', comps: 'Welche Beschreibung passt am besten zum Verhalten in diesem Jahr? Stufe 3 ist der Standard.' },

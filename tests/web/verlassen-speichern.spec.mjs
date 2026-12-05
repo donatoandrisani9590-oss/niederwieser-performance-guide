@@ -103,6 +103,10 @@ test('Beurteilung: Konflikt beim Speichern zeigt den Konflikt-Dialog, die Seite 
   expect(guard.errors).toEqual([]);
 });
 
+// Meldung, wenn die Wartezeit auf ein laufendes Speichern abläuft (N3: „Entwurf speichern“ ist solange gesperrt, deshalb
+// heißt es warten, nicht noch einmal speichern)
+const BUSY = 'Noch nicht gespeichert. Deine Eingaben stehen noch im Bogen. Warte, bis das Speichern fertig ist, und versuch es dann noch einmal.';
+
 // N2a: Hängt ein früheres Speichern länger als die Wartezeit (10 s), wird nicht noch einmal gespeichert. Die Rückfrage
 // schließt, die Seite bleibt mit allen Eingaben, und eine Meldung sagt, warum und was zu tun ist. Die Uhr des Browsers
 // wird dafür vorgespult (keine echten 10 s Wartezeit); Schreibanfragen an den Emulator bleiben dazu unbeantwortet.
@@ -118,8 +122,44 @@ test('Beurteilung: hängt ein früheres Speichern, sagt „Speichern und schlie�
   await ask(page).getByRole('button', { name: 'Speichern und schließen' }).click();
   await expect(ask(page).getByTestId('leave-save')).toHaveAttribute('aria-busy', 'true');
   await page.clock.fastForward(11_000);
-  await expect(page.getByText('Noch nicht gespeichert: Das Speichern dauert zu lange. Deine Eingaben stehen noch im Bogen. Bitte speichere den Entwurf und versuch es dann noch einmal.')).toBeVisible();
+  await expect(page.getByText(BUSY)).toBeVisible();
   await expect(ask(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/team\/beurteilung\?/);
+  await expect(strengths(page)).toHaveValue('Eingabe während eines hängenden Speicherns');
+  await expect(page.getByTestId('form-dirty')).toBeVisible();
+  expect((await readDoc('teamAppraisals/ap-david-draft')).formData.strengths1).toBeUndefined();
+  expect(guard.errors).toEqual([]);
+});
+
+// N3: Wählt die Person während der Wartezeit „Weiter bearbeiten“, wartet die Rückfrage nicht mehr auf diesen Lauf. Läuft
+// die Zeit danach ab, erscheint keine Meldung, und eine inzwischen wieder geöffnete Rückfrage bleibt offen.
+test('Beurteilung: „Weiter bearbeiten“ während der Wartezeit, danach meldet der Zeitablauf nichts', async ({ page, guard }) => {
+  await page.clock.install();
+  await login(page, USERS.managerA);
+  await page.goto(`/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`);
+  await expect(strengths(page)).toBeVisible({ timeout: 15000 });
+  await strengths(page).fill('Eingabe während eines hängenden Speicherns');
+  await page.route('**/google.firestore.v1.Firestore/Write/**', () => {});
+  await page.getByTestId('form-bar').getByRole('button', { name: 'Entwurf speichern' }).click();
+  await nav(page).getByRole('link', { name: 'Wissen', exact: true }).click();
+  await ask(page).getByRole('button', { name: 'Speichern und schließen' }).click();
+  await expect(ask(page).getByTestId('leave-save')).toHaveAttribute('aria-busy', 'true');
+  await ask(page).getByRole('button', { name: 'Weiter bearbeiten' }).click();
+  await expect(ask(page)).toHaveCount(0);
+  // Merkt, ob die Meldung auch nur kurz erscheint
+  await page.evaluate((text) => {
+    window.__busySeen = false;
+    new MutationObserver(() => { if (document.body.textContent.includes(text)) window.__busySeen = true; }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }, BUSY);
+  await page.clock.fastForward(11_000);
+  // erneut wechseln wollen: Der alte Lauf ist zu Ende, sobald der Knopf nicht mehr lädt; er schließt die neue Rückfrage nicht
+  await nav(page).getByRole('link', { name: 'Wissen', exact: true }).click();
+  await expect(ask(page)).toBeVisible();
+  await expect(ask(page).getByTestId('leave-save')).not.toHaveAttribute('aria-busy', 'true');
+  await expect(ask(page)).toBeVisible();
+  expect(await page.evaluate(() => window.__busySeen)).toBe(false);
+  await expect(page.getByText(BUSY)).toHaveCount(0);
+  await ask(page).getByRole('button', { name: 'Weiter bearbeiten' }).click();
   await expect(page).toHaveURL(/\/team\/beurteilung\?/);
   await expect(strengths(page)).toHaveValue('Eingabe während eines hängenden Speicherns');
   await expect(page.getByTestId('form-dirty')).toBeVisible();

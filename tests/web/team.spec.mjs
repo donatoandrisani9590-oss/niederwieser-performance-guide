@@ -119,6 +119,8 @@ test('Handy: eine Karte je Mitarbeiter, nichts ragt über den Rand', async ({ pa
 });
 
 test('Die Führungskraft liest die Selbstreflexion eines Mitarbeiters; es wird nichts geschrieben', async ({ page }) => {
+  // N3: Eine abgeschickte Selbstreflexion trägt ihr GPS (finalGPS, synthetisch gesetzt wie beim Abschicken)
+  await patchDoc('teamAppraisals/ap-clara-self', { finalGPS: 2.7 });
   const before = await snapshot();
   await openTeam(page, USERS.managerA);
   await row(page, 'tm-clara').locator('[data-col="self"]').getByRole('link').click();
@@ -126,7 +128,15 @@ test('Die Führungskraft liest die Selbstreflexion eines Mitarbeiters; es wird n
   const reader = page.getByTestId('doc-reader');
   await expect(reader.getByRole('heading', { level: 1 })).toHaveText(`Selbstreflexion ${YEAR} von Clara Beispiel`);
   await expect(reader).toContainText('Ich kenne mich gut aus');
+  // U25 und N3: Einordnung unter dem GPS auch in der Lese-Ansicht der Selbstreflexion, nur am Bildschirm
+  await expect(reader.getByTestId('reader-gps')).toHaveText('2,70');
+  await expect(reader.getByTestId('reader-gps-band')).toHaveText('Stufe 3 · Erfüllt die Erwartungen');
   expect(await axe(page)).toEqual([]);
+  await page.emulateMedia({ media: 'print' });
+  await expect(reader.getByTestId('reader-gps')).toBeVisible();
+  await expect(reader.getByTestId('reader-gps-band')).toBeHidden();
+  await page.emulateMedia({ media: 'screen' });
+  await expect(reader.getByTestId('reader-gps-band')).toBeVisible();
   await reader.getByRole('button', { name: 'Zurück' }).click();
   await expect(page).toHaveURL(/\/team$/);
   // David: Der Entwurf ist als Stand sichtbar, aber nicht lesbar (Entscheidung vom 02.12.2026: Entwurf bleibt verborgen)

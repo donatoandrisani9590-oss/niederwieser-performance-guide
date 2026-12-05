@@ -165,10 +165,22 @@ test('Handy: Gesprächs-Plakette und nächster Schritt sind 44 px hohe Tippfläc
   expect(await minHeight(row(page, 'tm-david').getByTestId('next-step'))).toBe('32px');
   expect(await minHeight(row(page, 'tm-frieda').getByTestId('next-meeting'))).toBe('32px');
   expect(await height(row(page, 'tm-david').getByRole('button', { name: 'Aktionen für David Muster' }))).toBe(28);
+  // N3: Plaketten-Links (Selbstreflexion, Beurteilung, Zielvereinbarung) und „Beurteilung schon beginnen“ am Rechner wie bisher
+  const cellLinks = (scope) => [
+    scope('tm-clara').getByRole('link', { name: /^Selbstreflexion: Clara Beispiel/ }),
+    scope('tm-clara').getByRole('link', { name: /^Beurteilung: Clara Beispiel/ }),
+    scope('tm-clara').getByRole('link', { name: /^Ziele für .*: Clara Beispiel/ }),
+    scope('tm-emil').getByTestId('next-early'),
+  ];
+  for (const target of cellLinks((id) => row(page, id))) { await expect(target).toBeVisible(); expect(await minHeight(target)).not.toBe('44px'); }
 
   // Handy: dieselben Ziele in der Karte, jeweils mindestens 44 px hoch
   await page.setViewportSize({ width: 390, height: 844 });
   const card = (id) => page.getByTestId('team-cards').locator(`li[data-member="${id}"]`);
+  // N3: auch die Plaketten-Links der Zeilen und „Beurteilung schon beginnen“; die Zeilen der Karte überlappen sich nicht
+  for (const target of cellLinks(card)) expect(await height(target)).toBeGreaterThanOrEqual(44);
+  const claraRows = await card('tm-clara').locator('dl > div').evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; }));
+  for (let i = 1; i < claraRows.length; i++) expect(claraRows[i].top).toBeGreaterThanOrEqual(claraRows[i - 1].bottom);
   const david = card('tm-david').getByRole('button', { name: 'Gespräch: David Muster – Offen' });
   const frieda = card('tm-frieda').getByRole('button', { name: 'Gespräch: Frieda Geteilt – Offen' }); // ohne Chevron
   for (const target of [david, frieda, card('tm-david').getByTestId('next-step'), card('tm-frieda').getByTestId('next-meeting')]) expect(await height(target)).toBeGreaterThanOrEqual(44);

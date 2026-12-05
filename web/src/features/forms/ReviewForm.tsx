@@ -3,7 +3,6 @@ import { cleanReason, reviewContentChanged, reviewStateFromVersion } from '@/dom
 import { logHrChange } from '@/data/documents'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { bonusPayout } from '@/domain/gps'
-import { resultBand } from '@/domain/resultBand'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -15,6 +14,7 @@ import { InternalNote } from './InternalNote'
 import { CommentMark, CommentsBar, CommentsDialog, type CommentAnchor } from './Comments'
 import { useComments } from '@/data/comments'
 import { FlowNumber } from '@/ui/components/FlowNumber'
+import { ResultBand } from '@/ui/components/ResultBand'
 import { CompetencyRating } from './LevelGuide'
 import { LastYear } from './LastYear'
 import { SelfPeek, type PeekRating } from './SelfPeek'
@@ -297,8 +297,6 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
 
   // Ergebnis erst zeigen, wenn ein Ziel oder eine Kompetenz eingeschätzt ist (vorher wäre es der Rechenwert leerer Felder)
   const rated = s.goals.some((g) => String(g.name || '').trim() && Number(g.achievement) > 0) || [...s.core, ...(s.isLeader ? s.lead : [])].some((c) => Number(c.rating) !== 3 || String(c.comment || '').trim() !== '')
-  // Einordnung der angezeigten Zahl in die fünf Ergebnis-Bänder (wie in Wissen › Die fünf Stufen); nur Anzeige
-  const band = rated ? resultBand(scores.gps) : null
   const result = (
     <Pane>
       <PaneHeader title={r.sections.result} />
@@ -306,7 +304,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
         <div className="text-center">
           <div className="eyebrow">GPS</div>
           <div className="mt-1 text-[44px] font-semibold leading-none tracking-[-.02em] tnum text-nw-blue">{rated ? <FlowNumber value={scores.gps} testid="review-gps" /> : <span data-testid="review-gps-empty" aria-label={f.flow.resultEmpty}>–</span>}</div>
-          {band && <p className="mt-2 text-sm text-ink-60 print:hidden" data-testid="review-gps-band">{t.levels.band(band.level, t.levels.resultNames[band.level - 1])}</p>}
+          {/* Einordnung der angezeigten Zahl in die fünf Ergebnis-Bänder (wie in Wissen › Die fünf Stufen); nur Anzeige */}
+          {rated && <ResultBand gps={scores.gps} testid="review-gps-band" className="mt-2" />}
         </div>
         {rated && (<dl className="mt-4 space-y-2 border-t border-line pt-3 text-sm">
           <div className="flex items-baseline justify-between gap-3"><dt className="text-ink-60">{t.gps.was}</dt><dd className="font-semibold tnum text-ink"><FlowNumber value={scores.was} testid="review-was" /></dd></div>

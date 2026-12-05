@@ -77,8 +77,10 @@ const meetingText = (s: MemberStatus, t: Texts['team']) => {
 }
 
 // Ein Stand, der in einen Bogen führt: Plakette und daneben das Wort für die Aktion mit Pfeil. So ist auf den ersten
-// Blick klar, was sich anklicken lässt (vorher war nur die Plakette selbst der Link).
-const linkCls = 'group inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg'
+// Blick klar, was sich anklicken lässt (vorher war nur die Plakette selbst der Link). Am Handy (N2b, N3) ist jeder
+// solche Link wie die Knöpfe eine Tippfläche von mindestens 44 px Höhe, die Plakette steht darin mittig; am Rechner
+// bleibt er so hoch wie die Plakette.
+const linkCls = 'group inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg max-sm:min-h-11'
 // Je Person gibt es genau einen Hauptschritt: den Knopf in „Nächster Schritt“. Die Wörter in den Spalten sind
 // Nebenwege und deshalb zurückhaltend (grau, normale Stärke). Führt eine Spalte zum selben Bogen wie der Hauptschritt,
 // entfällt ihr Wort ganz; die Plakette bleibt anklickbar.
@@ -135,12 +137,12 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
   // Gespräch (U11): Die Plakette öffnet die drei Gesprächseinträge aus „Aktionen“ (Termin, Gespräch geführt, Zielgespräch).
   // Ist das Gespräch der nächste Schritt, steht der Auslöser als Knopf in „Nächster Schritt“ (eigene testid next-meeting,
   // next-step bleibt ein Link in einen Bogen); dann entfällt das Chevron an der Plakette, sie bleibt anklickbar.
-  // Kein zusätzlicher Text in den Zellen: Der Name des Plakettenknopfs kommt aus aria-label. Am Handy (N2b) ist er eine
-  // Tippfläche von 44 px Höhe, die Plakette steht darin mittig; am Rechner bleibt er so hoch wie die Plakette.
+  // Kein zusätzlicher Text in den Zellen: Der Name des Plakettenknopfs kommt aus aria-label. Am Handy (N2b) ist er wie
+  // die Plaketten-Links (linkCls) eine Tippfläche von 44 px Höhe; am Rechner bleibt er so hoch wie die Plakette.
   const meetingIsNext = step === 'meeting'
   const meetingCell = (
     <MeetingMenu m={m} s={s} year={year} trigger={
-      <button type="button" data-testid={MEETING_TRIGGER} aria-label={`${t.cols.meeting}: ${m.name || ''} – ${meetingText(s, t)}`} className={`${linkCls} cursor-pointer max-sm:min-h-11`}>
+      <button type="button" data-testid={MEETING_TRIGGER} aria-label={`${t.cols.meeting}: ${m.name || ''} – ${meetingText(s, t)}`} className={`${linkCls} cursor-pointer`}>
         <MeetingChip s={s} t={t} />
         {!meetingIsNext && <Icon name="chevron-down" size={14} className="text-ink-60 group-hover:text-nw-blue" />}
       </button>
@@ -157,7 +159,7 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
       ? (
         <span className="grid justify-items-start gap-0.5">
           <span className="text-ink">{next}</span>
-          <Link href={early.href} data-testid="next-early" title={t.early.hint} className="inline-flex items-center gap-1 text-xs font-medium text-nw-blue underline-offset-2 hover:underline">{early.resume ? t.early.resume : t.early.start}<Icon name="arrow-right" size={12} /></Link>
+          <Link href={early.href} data-testid="next-early" title={t.early.hint} className="inline-flex items-center gap-1 text-xs font-medium text-nw-blue underline-offset-2 hover:underline max-sm:min-h-11">{early.resume ? t.early.resume : t.early.start}<Icon name="arrow-right" size={12} /></Link>
           {due}
         </span>
       )

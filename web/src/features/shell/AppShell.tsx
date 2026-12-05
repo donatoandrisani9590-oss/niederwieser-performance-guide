@@ -12,7 +12,7 @@ import { CommandSearch } from './CommandSearch'
 import { SIGN_OUT, useFormGuard } from '@/features/forms/guard'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { Button } from '@/ui/components/Button'
-import { showLeaveSave } from '@/domain/leaveSave'
+import { leaveOutcome, showLeaveSave, type LeaveSaveResult } from '@/domain/leaveSave'
 import { useLang, useTexts } from '@/i18n'
 import { shownName } from '@/domain/memberActions'
 import { IS_LIVE } from '@/data/firebase'
@@ -131,9 +131,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   // „Speichern und schließen“ (U19): nur wenn der offene Bogen eine Speicherfunktion angemeldet hat. Während des
   // Speicherns zeigt der Knopf den Ladezustand, und „Schließen ohne Speichern“ ist gesperrt (ein zweiter Klick würde ein
   // zweites Speichern starten). „Weiter bearbeiten“ bricht den Wechsel ab: Ein danach fertiges Speichern wechselt nicht
-  // mehr (leaveRun). Schlägt das Speichern fehl (Meldung, Konflikt-Dialog oder Sperre zeigt der Bogen; eine zu lange
-  // Wartezeit auf ein laufendes Speichern meldet useLeaveSave, N2a), schließt die Rückfrage, die Seite bleibt, Eingaben
-  // und „nicht gespeichert“ bleiben.
+  // mehr (leaveRun). Schlägt das Speichern fehl (Meldung, Konflikt-Dialog oder Sperre zeigt der Bogen), schließt die
+  // Rückfrage, die Seite bleibt, Eingaben und „nicht gespeichert“ bleiben. Dauert ein laufendes Speichern länger als die
+  // Wartezeit (N2a), sagt eine Meldung, dass noch nicht gespeichert ist, aber nur, solange die Rückfrage noch auf genau
+  // diesen Lauf wartet und der Bogen offen ist (N3, leaveOutcome).
   const saveDraft = useFormGuard((g) => g.saveDraft)
   const [leaveSaving, setLeaveSaving] = useState(false)
   const leaveRun = useRef(0)
@@ -143,11 +144,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (!to || !run || leaveSaving) return
     const token = ++leaveRun.current
     setLeaveSaving(true)
-    let ok = false
-    try { ok = await run() } catch { ok = false } finally { setLeaveSaving(false) }
-    if (token !== leaveRun.current) return
+    let result: LeaveSaveResult = false
+    try { result = await run() } catch { result = false } finally { setLeaveSaving(false) }
+    const outcome = leaveOutcome(result, { current: token === leaveRun.current, formOpen: useFormGuard.getState().saveDraft === run })
+    if (outcome === 'ignore') return
     setLeaveTo(null)
-    if (!ok) return
+    if (outcome === 'timeout') useUiStore.getState().showToast(t.form.leave.busy, 'error')
+    if (outcome !== 'go') return
     if (to === SIGN_OUT) signOut(); else router.push(to)
   }
   // Wegweiser „Mein Team“ auf den Team-Unterseiten: derselbe Rückweg wie die Knöpfe der Bögen, mit dem zuletzt gewählten

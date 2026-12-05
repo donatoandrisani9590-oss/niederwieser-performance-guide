@@ -2,13 +2,13 @@
 import type { ReactNode } from 'react'
 import { formTexts } from '@/content/formTexts'
 import { achievementToLevel, CORE_IDS, LEAD_IDS } from '@/domain/gps'
-import { resultBand } from '@/domain/resultBand'
 import type { AppraisalDoc } from '@/domain/placement'
 import { locale, useLang, useTexts } from '@/i18n'
 import { wlbAnswer, wlbQuestion } from '@/domain/wlb'
 import { Chip } from '@/ui/components/Badge'
 import { Button } from '@/ui/components/Button'
 import { PageHeader, Pane, PaneHeader } from '@/ui/components/Layout'
+import { ResultBand } from '@/ui/components/ResultBand'
 import { TableScroll } from '@/ui/components/TableScroll'
 import { useUiStore } from '@/state/uiStore'
 
@@ -60,8 +60,6 @@ export function DocReader({ doc, kind, year, title, onBack, extra }: { doc: Appr
   const withLead = kind === 'review' ? !!(doc.includeLeadership || doc.isManager) : !!doc.isManager
   const lead = !withLead ? [] : kind === 'review' ? scores(LEAD_IDS, doc.leaderScores, doc.leaderComments, 'leadList', t.gps.leadNames) : scores(LEAD_IDS, doc.selfLeaderScores, doc.selfLeaderComments, 'leadList', t.gps.leadNames)
   const gps = kind === 'review' ? Number(doc.gpsScore) || 0 : kind === 'self' ? Number(doc.finalGPS) || 0 : 0
-  // Einordnung des gespeicherten GPS (nur am Bildschirm; die Druckfassung bleibt unverändert)
-  const band = resultBand(gps)
   const measures = list<Record<string, unknown>>(doc.devPlan).filter((d) => d && str(d.measure))
   const devGoals = list<Record<string, unknown>>(doc.devGoals).filter((d) => d && str(d.name))
   const career = list<boolean>(doc.careerChecks).map((on, i) => (on ? labels.careerOptions[i] : null)).filter((x): x is string => !!x)
@@ -124,7 +122,8 @@ export function DocReader({ doc, kind, year, title, onBack, extra }: { doc: Appr
         <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-card border border-nw-blue-25 bg-nw-blue-06 px-4 py-3" data-testid="reader-result">
           <div>
             <div className="eyebrow">GPS</div><div className="text-xl font-semibold tnum text-nw-blue" data-testid="reader-gps">{num(gps)}</div>
-            {band && <p className="text-sm text-ink-60 print:hidden" data-testid="reader-gps-band">{t.levels.band(band.level, t.levels.resultNames[band.level - 1])}</p>}
+            {/* Einordnung des gespeicherten GPS (nur am Bildschirm; die Druckfassung bleibt unverändert) */}
+            <ResultBand gps={gps} testid="reader-gps-band" />
           </div>
           {Number(doc.wasScore) > 0 && <div className="text-sm text-ink-60">{t.gps.was}: <span className="font-semibold tnum text-ink">{num(Number(doc.wasScore))}</span></div>}
           {Number(doc.wieCoreScore) > 0 && <div className="text-sm text-ink-60">{t.gps.wie}: <span className="font-semibold tnum text-ink">{num(Number(doc.wieCoreScore))}</span></div>}

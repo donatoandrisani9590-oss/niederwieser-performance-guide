@@ -34,7 +34,9 @@ import { useUiStore } from '@/state/uiStore'
 import { KiProvider } from '@/features/ki/Ki'
 import { DocReader } from '@/features/reader/DocReader'
 import type { AppraisalDoc } from '@/domain/placement'
-import { PdfButton, Confirm, Field, FormBar, FormNotice, GoalsEditor, WlbScale, ResultHint, FlowOutline, Section, StatusChip, useDirtyGuard, useFlow, usePhone, StepFlow } from './parts'
+import { isReadOnly } from '@/data/write'
+import { selfLeaveSave, whenIdle } from '@/domain/leaveSave'
+import { PdfButton, Confirm, Field, FormBar, FormNotice, GoalsEditor, WlbScale, ResultHint, FlowOutline, Section, StatusChip, leaveForm, useDirtyGuard, useFlow, useLeaveSave, usePhone, StepFlow } from './parts'
 
 // Selbstreflexion in „Mein Bereich“. Speichert in derselben Form wie die bisherige App (src/domain/selfDoc.ts).
 // Entwürfe werden zusätzlich automatisch gespeichert; abgeschickt wird nur ausdrücklich.
@@ -70,7 +72,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
   const [restoreAsk, setRestoreAsk] = useState<SelfVersion | null>(null)
   const [saving, setSaving] = useState(false)
   const [autoAt, setAutoAt] = useState<string | null>(null)
-  const [ask, setAsk] = useState<null | 'submit' | 'leave' | 'take'>(null)
+  const [ask, setAsk] = useState<null | 'submit' | 'take'>(null)
   const [paper, setPaper] = useState(false)
   const [savedDoc, setSavedDoc] = useState<AppraisalDoc | null>(ctx.existing || null)
   const [thanks, setThanks] = useState(false)
@@ -144,7 +146,20 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
   }, [])
 
   const [draftInfo, setDraftInfo] = useState(false)
-  const saveDraft = async () => { if (await write('draft')) { toast(sf.savedDraft(clock())); setDraftInfo(true) } }
+  // leaving (U19): nur Anzeige, beim Verlassen entfällt das Fenster „Als Entwurf gespeichert“; gespeichert wird dasselbe
+  const saveDraft = async (view: { leaving?: boolean } = {}) => {
+    if (!(await write('draft'))) return false
+    toast(sf.savedDraft(clock()))
+    if (!view.leaving) setDraftInfo(true)
+    return true
+  }
+  // „Speichern und schließen“ in der Rückfrage der Hülle (U19): nicht über den Link, nicht nach dem Abschicken, nicht im
+  // gesperrten Jahr, keine Leseprobe. Läuft gerade das automatische Speichern, wird gewartet, bis es fertig und sein
+  // Stand übernommen ist (sonst würde write ohne die neue Kennung eine zweite Unterlage anlegen); dann write('draft').
+  const leave = useRef({ saving, saveDraft })
+  useEffect(() => { leave.current = { saving, saveDraft } })
+  useLeaveSave(selfLeaveSave({ guest: !!guest, submitted, locked, readOnly: isReadOnly() }),
+    async () => (await whenIdle(() => latest.current.saving || leave.current.saving)) && leave.current.saveDraft({ leaving: true }))
   const flow = useFlow()
   const trySubmit = () => {
     // Fehlt eine Pflichtangabe, springt der geführte Ablauf zum ersten Schritt: dort steht das Feld
@@ -412,7 +427,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
       </div>
 
       <FormBar dirty={dirty} saving={saving} stateId="self-state" stateText={dirty ? f.unsaved : autoAt ? sf.autosaved(autoAt) : ''} completeLabel={submitted ? sf.resubmit : sf.submit}
-        onDraft={submitted ? undefined : saveDraft} onComplete={trySubmit} onClose={guest ? undefined : () => (dirty ? setAsk('leave') : router.push('/ich'))} />
+        onDraft={submitted ? undefined : () => { void saveDraft() }} onComplete={trySubmit} onClose={guest ? undefined : () => leaveForm(dirty, '/ich', (h) => router.push(h))} />
 
       {draftInfo && (
         <Modal title={f.draftInfo.title} onClose={() => setDraftInfo(false)}>
@@ -426,7 +441,6 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
       )}
       {ask === 'submit' && <Confirm title={sf.check.title} text={openList.length ? sf.check.empty : sf.check.visible} items={openList} note={receivers} okLabel={sf.check.ok} cancelLabel={sf.check.keep} onOk={submit} onCancel={() => setAsk(null)} />}
       {restoreAsk && <Confirm title={f.versions.askTitle(day(restoreAsk.savedAt))} text={f.versions.askText} note={dirty ? f.versions.askUnsaved : undefined} okLabel={f.versions.ok} onOk={() => restore(restoreAsk)} onCancel={() => setRestoreAsk(null)} />}
-      {ask === 'leave' && <Confirm danger title={f.leave.title} text={f.leave.text} okLabel={f.leave.ok} cancelLabel={f.leave.keep} onOk={() => { setDirty(false); router.push('/ich') }} onCancel={() => setAsk(null)} />}
       {ask === 'take' && (
         <Modal title={sf.take.askTitle} onClose={() => setAsk(null)}>
           <p className="text-sm text-ink">{sf.take.askText(foreign.length)}</p>

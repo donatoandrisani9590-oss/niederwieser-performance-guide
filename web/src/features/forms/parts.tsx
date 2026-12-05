@@ -400,6 +400,26 @@ export function useDirtyGuard(dirty: boolean) {
   }, [dirty])
 }
 
+/** Bogen schließen (U19): Der Knopf „Schließen“ der Fußleiste führt bei ungespeicherten Eingaben in dieselbe Rückfrage
+ *  der Hülle wie Menü, Wegweiser, Suche und Abmelden; sonst direkt zum Ziel. */
+export function leaveForm(dirty: boolean, href: string, push: (href: string) => void) {
+  if (dirty) useFormGuard.getState().askLeave(href)
+  else push(href)
+}
+
+/** Meldet die Speicherfunktion des Bogens für „Speichern und schließen“ in der Rückfrage der Hülle an, solange `offer`
+ *  gilt, und beim Verlassen wieder ab (U19). Die Hülle ruft über eine Ref immer die neueste Fassung von `run` auf. */
+export function useLeaveSave(offer: boolean, run: () => Promise<boolean>) {
+  const latest = useRef(run)
+  useEffect(() => { latest.current = run })
+  useEffect(() => {
+    if (!offer) return
+    const fn = () => latest.current()
+    useFormGuard.getState().setSaveDraft(fn)
+    return () => { if (useFormGuard.getState().saveDraft === fn) useFormGuard.getState().setSaveDraft(null) }
+  }, [offer])
+}
+
 export function FormBar({ dirty, saving, onDraft, onComplete, onClose, completeLabel, stateText, stateId = 'form-dirty', savedText, readOnly }: {
   /** Lesemodus: statt Speichern und Abschließen nur „Schließen“ und (wenn erlaubt) „Bearbeiten“ */
   readOnly?: { note: string; onEdit?: () => void }

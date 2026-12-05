@@ -37,12 +37,14 @@ import { TableScroll } from '@/ui/components/TableScroll'
 import { useUiStore } from '@/state/uiStore'
 import { useTeamHref } from '@/state/teamNav'
 import { DocReader } from '@/features/reader/DocReader'
-import { PdfButton, AuthorNote, Confirm, Field, FormBar, FormNotice, GoalsEditor, WlbScale, ResultHint, FlowOutline, Section, StatusChip, gapTexts, useDirtyGuard, StepFlow, ReadOnlyContext } from './parts'
+import { PdfButton, AuthorNote, Confirm, Field, FormBar, FormNotice, GoalsEditor, WlbScale, ResultHint, FlowOutline, Section, StatusChip, gapTexts, leaveForm, useDirtyGuard, useLeaveSave, StepFlow, ReadOnlyContext } from './parts'
 import { useFormContext } from './useFormContext'
 import { KiOpen, KiProvider, useKiForm } from '@/features/ki/Ki'
 import { isSelfSubmitted } from '@/domain/selfDoc'
 import { changedKeys, contributors, nextAuthors, type FieldAuthors } from '@/domain/authors'
 import { loadAuthors, saveAuthors } from '@/data/authors'
+import { isReadOnly } from '@/data/write'
+import { teamLeaveSave, whenIdle } from '@/domain/leaveSave'
 
 // Beurteilung: Ziele mit Erreichung (WAS), Kompetenzen (WIE), Ergebnis, Stärken, Karriere, Feedback.
 // Speichert in derselben Form wie die bisherige App (src/domain/documents.ts), mit Versionsverlauf.
@@ -63,7 +65,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
   const [savedAt, setSavedAt] = useState('')
-  const [ask, setAsk] = useState<null | 'blocked' | 'complete' | 'reopen' | 'leave' | 'replace'>(null)
+  const [ask, setAsk] = useState<null | 'blocked' | 'complete' | 'reopen' | 'replace'>(null)
   const [paper, setPaper] = useState(false)
   // self: nur die abgeschickte Selbstreflexion (ein Entwurf bleibt verborgen); selfDraft: nur für den Hinweis, dass es einen Entwurf gibt
   const [linked, setLinked] = useState<{ agreement?: AppraisalDoc; self?: AppraisalDoc; selfDraft?: AppraisalDoc; prev?: AppraisalDoc } | null>(null)
@@ -167,11 +169,13 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     setRestored(String(v.savedAt || ''))
     useUiStore.getState().showToast(f.versions.loaded(day(v.savedAt)), 'success')
   }
-  async function save(status: DocStatus, why?: string, force = false) {
-    if (locked) { useUiStore.getState().showToast(f.locked.blocked(year), 'error'); return }
-    if (!user) return
+  // true nur, wenn die Unterlage gespeichert ist (U19: „Speichern und schließen“ wechselt erst dann die Seite).
+  // leaving: nur Anzeige, das Fenster „Als Entwurf gespeichert“ entfällt beim Verlassen; gespeichert wird dasselbe.
+  async function save(status: DocStatus, why?: string, force = false, view: { leaving?: boolean } = {}): Promise<boolean> {
+    if (locked) { useUiStore.getState().showToast(f.locked.blocked(year), 'error'); return false }
+    if (!user) return false
     setAsk(null); setConflict(null)
-    if (hrEdit && !why && reviewContentChanged(ctx.existing!, buildReviewDoc(ctx, s, status))) { setReason(''); setReasonFor(status); return }
+    if (hrEdit && !why && reviewContentChanged(ctx.existing!, buildReviewDoc(ctx, s, status))) { setReason(''); setReasonFor(status); return false }
     setReasonFor(null)
     setSaving(true)
     try {
@@ -190,17 +194,27 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
         const at = new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
         setSavedAt(at)
         useUiStore.getState().showToast(f.savedDraft(f.reviewName, who, at), 'success')
-        setDraftInfo(true)
+        if (!view.leaving) setDraftInfo(true)
       } else {
         useUiStore.getState().showToast(f.completed(f.reviewName, who), 'success')
         router.push(teamHref)
       }
+      return true
     } catch (err) {
-      if (err instanceof ChangedMeanwhile) { setConflict({ status, why, by: err.by, at: new Date(err.at).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) }); return }
+      if (err instanceof ChangedMeanwhile) { setConflict({ status, why, by: err.by, at: new Date(err.at).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) }); return false }
       const code = (err as { code?: string }).code
       useUiStore.getState().showToast(code === 'permission-denied' ? f.denied : code === 'unavailable' || (typeof navigator !== 'undefined' && navigator.onLine === false) ? f.offline : f.notSaved, 'error')
+      return false
     } finally { setSaving(false) }
   }
+
+  // „Speichern und schließen“ in der Rückfrage der Hülle (U19), nur im einfachen Entwurfsfall: nicht abgeschlossen (also
+  // auch keine HR-Änderung mit Grund), Jahr offen, keine Leseprobe. Gespeichert wird mit demselben save('draft') wie
+  // „Entwurf speichern“. Läuft schon ein Speichern, wird zuerst dessen Ergebnis abgewartet (sonst gäbe es eine Doppel-Unterlage).
+  const leave = useRef({ saving, save })
+  useEffect(() => { leave.current = { saving, save } })
+  useLeaveSave(teamLeaveSave({ locked, status: ctx.existing?.status, readOnly: isReadOnly() }),
+    async () => (await whenIdle(() => leave.current.saving)) && leave.current.save('draft', undefined, false, { leaving: true }))
 
   const me = String(user?.email || '').toLowerCase()
   /** Vermerk unter einem Feld: der jüngste Eintrag der genannten Schlüssel */
@@ -519,12 +533,11 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       </div>
       </ReadOnlyContext.Provider>
 
-      <FormBar readOnly={readOnly ? { note: locked ? f.read.locked : f.read.note, onEdit: locked ? undefined : () => setUnlocked(true) } : undefined} dirty={dirty} saving={saving} savedText={savedAt ? t.selfForm.savedDraft(savedAt) : undefined} onDraft={() => (ctx.existing?.status === 'completed' ? setAsk('reopen') : save('draft'))} onComplete={() => setAsk(check.blockedTotal !== null ? 'blocked' : 'complete')} onClose={() => (dirty ? setAsk('leave') : router.push(teamHref))} />
+      <FormBar readOnly={readOnly ? { note: locked ? f.read.locked : f.read.note, onEdit: locked ? undefined : () => setUnlocked(true) } : undefined} dirty={dirty} saving={saving} savedText={savedAt ? t.selfForm.savedDraft(savedAt) : undefined} onDraft={() => (ctx.existing?.status === 'completed' ? setAsk('reopen') : save('draft'))} onComplete={() => setAsk(check.blockedTotal !== null ? 'blocked' : 'complete')} onClose={() => leaveForm(dirty, teamHref, (h) => router.push(h))} />
 
       {ask === 'blocked' && <Confirm title={f.check.blockedTitle} text={f.check.blockedText(check.blockedTotal ?? 0)} note={f.check.blockedNote} okLabel={f.check.understood} cancelLabel={f.check.keep} onOk={() => setAsk(null)} onCancel={() => setAsk(null)} />}
       {ask === 'complete' && (() => { const gaps = gapTexts(check, f.check); return <Confirm title={f.check.title(f.reviewName)} text={gaps.length ? f.check.open : undefined} items={gaps} okLabel={gaps.length ? f.check.anyway : f.complete} cancelLabel={f.check.keep} onOk={() => save('completed')} onCancel={() => setAsk(null)} /> })()}
       {ask === 'reopen' && <Confirm danger title={f.reopen.title} text={f.reopen.text} okLabel={f.reopen.ok} onOk={() => save('draft')} onCancel={() => setAsk(null)} />}
-      {ask === 'leave' && <Confirm danger title={f.leave.title} text={f.leave.text} okLabel={f.leave.ok} cancelLabel={f.leave.keep} onOk={() => { setDirty(false); router.push(teamHref) }} onCancel={() => setAsk(null)} />}
       {reasonFor && (
         <Modal title={f.reason.title} onClose={() => setReasonFor(null)}>
           <p className="text-sm text-ink-60">{f.reason.text}</p>

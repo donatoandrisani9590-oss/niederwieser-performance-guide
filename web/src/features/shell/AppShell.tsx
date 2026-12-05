@@ -11,6 +11,8 @@ import { LangSwitch } from '@/features/common/LangSwitch'
 import { CommandSearch } from './CommandSearch'
 import { SIGN_OUT, useFormGuard } from '@/features/forms/guard'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
+import { Button } from '@/ui/components/Button'
+import { showLeaveSave } from '@/domain/leaveSave'
 import { useLang, useTexts } from '@/i18n'
 import { shownName } from '@/domain/memberActions'
 import { IS_LIVE } from '@/data/firebase'
@@ -126,6 +128,27 @@ export function AppShell({ children }: { children: ReactNode }) {
   const leaveTo = useFormGuard((g) => g.leaveTo)
   const setLeaveTo = useFormGuard((g) => g.askLeave)
   const guard = (href: string) => (ev: { preventDefault: () => void }) => { setOpen(false); if (dirty && href !== pathname) { ev.preventDefault(); setLeaveTo(href) } }
+  // „Speichern und schließen“ (U19): nur wenn der offene Bogen eine Speicherfunktion angemeldet hat. Während des
+  // Speicherns zeigt der Knopf den Ladezustand, und „Schließen ohne Speichern“ ist gesperrt (ein zweiter Klick würde ein
+  // zweites Speichern starten). „Weiter bearbeiten“ bricht den Wechsel ab: Ein danach fertiges Speichern wechselt nicht
+  // mehr (leaveRun). Schlägt das Speichern fehl (Meldung, Konflikt-Dialog oder Sperre zeigt der Bogen), schließt die
+  // Rückfrage, die Seite bleibt, Eingaben und „nicht gespeichert“ bleiben.
+  const saveDraft = useFormGuard((g) => g.saveDraft)
+  const [leaveSaving, setLeaveSaving] = useState(false)
+  const leaveRun = useRef(0)
+  const closeLeave = () => { leaveRun.current += 1; setLeaveTo(null) }
+  const saveAndLeave = async () => {
+    const to = leaveTo, run = useFormGuard.getState().saveDraft
+    if (!to || !run || leaveSaving) return
+    const token = ++leaveRun.current
+    setLeaveSaving(true)
+    let ok = false
+    try { ok = await run() } catch { ok = false } finally { setLeaveSaving(false) }
+    if (token !== leaveRun.current) return
+    setLeaveTo(null)
+    if (!ok) return
+    if (to === SIGN_OUT) signOut(); else router.push(to)
+  }
   // Wegweiser „Mein Team“ auf den Team-Unterseiten: derselbe Rückweg wie die Knöpfe der Bögen, mit dem zuletzt gewählten
   // Jahr und Filter (U02). Menüpunkt und untere Leiste bleiben ein frischer Einstieg auf /team.
   const teamHref = useTeamHref()
@@ -320,10 +343,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       <TourLayer pathname={pathname} role={roles[0]} />
       <KiPanel role={role} />
       {leaveTo && (
-        <Modal title={t.form.leave.title} onClose={() => setLeaveTo(null)}>
+        <Modal title={t.form.leave.title} onClose={closeLeave}>
           <p className="text-sm text-ink">{t.form.leave.text}</p>
-          <DialogButtons danger okLabel={t.form.leave.ok} cancelLabel={t.form.leave.keep} okDisabled={false} onCancel={() => setLeaveTo(null)}
-            onOk={() => { const to = leaveTo; setLeaveTo(null); useFormGuard.getState().setDirty(false); if (to === SIGN_OUT) signOut(); else router.push(to) }} />
+          <DialogButtons danger okLabel={t.form.leave.ok} cancelLabel={t.form.leave.keep} okDisabled={leaveSaving} onCancel={closeLeave}
+            onOk={() => { const to = leaveTo; closeLeave(); useFormGuard.getState().setDirty(false); if (to === SIGN_OUT) signOut(); else router.push(to) }}
+            extra={showLeaveSave({ registered: !!saveDraft, offline, readOnly }) ? <Button data-testid="leave-save" loading={leaveSaving} onClick={saveAndLeave}>{t.form.leave.save}</Button> : undefined} />
         </Modal>
       )}
     </div>

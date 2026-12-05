@@ -4,7 +4,7 @@ import { Icon } from '@/ui/components/Icon'
 import { useClosedYears } from '@/data/notes'
 import { fetchMemberDocs } from '@/data/memberDocs'
 import { devGoalsFromMeasures, latestReview, measuresOf, type DevMeasure } from '@/domain/documents'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/features/auth/auth'
 import { ChangedMeanwhile, saveDocument } from '@/data/documents'
@@ -17,9 +17,11 @@ import { PageHeader, Skeleton } from '@/ui/components/Layout'
 import { useUiStore } from '@/state/uiStore'
 import { useTeamHref } from '@/state/teamNav'
 import { DocReader } from '@/features/reader/DocReader'
-import { PdfButton, Confirm, Field, FormBar, FormNotice, GoalsEditor, Section, StatusChip, gapTexts, useDirtyGuard, StepFlow } from './parts'
+import { PdfButton, Confirm, Field, FormBar, FormNotice, GoalsEditor, Section, StatusChip, gapTexts, leaveForm, useDirtyGuard, useLeaveSave, StepFlow } from './parts'
 import { useFormContext } from './useFormContext'
 import { KiOpen, KiProvider, useKiForm } from '@/features/ki/Ki'
+import { isReadOnly } from '@/data/write'
+import { teamLeaveSave, whenIdle } from '@/domain/leaveSave'
 
 // Zielvereinbarung: Gesprächsdaten, Ziele mit Gewichten, Entwicklungsziele. Speichert in derselben Form wie die
 // bisherige App (src/domain/documents.ts); Maßnahmen aus einer früheren Fassung (devPlan) bleiben unverändert erhalten.
@@ -37,7 +39,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
   const [savedAt, setSavedAt] = useState('')
-  const [ask, setAsk] = useState<null | 'blocked' | 'complete' | 'reopen' | 'leave'>(null)
+  const [ask, setAsk] = useState<null | 'blocked' | 'complete' | 'reopen'>(null)
   const [paper, setPaper] = useState(false)
   useDirtyGuard(dirty)
   // Maßnahmen aus der letzten Beurteilung (nur lesen), zum Übernehmen als Entwicklungsziele
@@ -59,9 +61,10 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
 
   const locked = !canWriteYear(year, useClosedYears(user?.uid).years, roles.includes('hr'))
   const [conflict, setConflict] = useState<{ status: DocStatus; by: string; at: string } | null>(null)
-  async function save(status: DocStatus, force = false) {
-    if (locked) { useUiStore.getState().showToast(f.locked.blocked(year), 'error'); return }
-    if (!user) return
+  // true nur, wenn die Unterlage gespeichert ist (U19: „Speichern und schließen“ wechselt erst dann die Seite)
+  async function save(status: DocStatus, force = false): Promise<boolean> {
+    if (locked) { useUiStore.getState().showToast(f.locked.blocked(year), 'error'); return false }
+    if (!user) return false
     setAsk(null); setConflict(null)
     setSaving(true)
     try {
@@ -76,17 +79,27 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
         useUiStore.getState().showToast(f.completed(f.goalsName, who), 'success')
         router.push(teamHref)
       }
+      return true
     } catch (err) {
-      if (err instanceof ChangedMeanwhile) { setConflict({ status, by: err.by, at: new Date(err.at).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) }); return }
+      if (err instanceof ChangedMeanwhile) { setConflict({ status, by: err.by, at: new Date(err.at).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) }); return false }
       const code = (err as { code?: string }).code
       useUiStore.getState().showToast(code === 'permission-denied' ? f.denied : code === 'unavailable' || (typeof navigator !== 'undefined' && navigator.onLine === false) ? f.offline : f.notSaved, 'error')
+      return false
     } finally { setSaving(false) }
   }
+
+  // „Speichern und schließen“ in der Rückfrage der Hülle (U19), nur im einfachen Entwurfsfall: nicht abgeschlossen
+  // (dort fragt „wieder öffnen?“), Jahr offen, keine Leseprobe. Gespeichert wird mit demselben save('draft') wie
+  // „Entwurf speichern“. Läuft schon ein Speichern, wird zuerst dessen Ergebnis abgewartet (sonst gäbe es eine Doppel-Unterlage).
+  const leave = useRef({ saving, save })
+  useEffect(() => { leave.current = { saving, save } })
+  useLeaveSave(teamLeaveSave({ locked, status: ctx.existing?.status, readOnly: isReadOnly() }),
+    async () => (await whenIdle(() => leave.current.saving)) && leave.current.save('draft'))
 
   useKiForm(() => [`${t.ki.coach.parts.goals}:`, ...s.goals.filter((g) => String(g.name || '').trim()).map((g, i) => `${i + 1}. ${String(g.name)} | ${t.ki.copilot.target}: ${String(g.target || '-')} | ${t.ki.copilot.weight}: ${String(g.weight ?? '-')} %`)].join('\n'), false, memberId)
   const onDraft = () => (ctx.existing?.status === 'completed' ? setAsk('reopen') : save('draft'))
   const onComplete = () => setAsk(check.blockedTotal !== null ? 'blocked' : 'complete')
-  const onClose = () => (dirty ? setAsk('leave') : router.push(teamHref))
+  const onClose = () => leaveForm(dirty, teamHref, (h) => router.push(h))
 
   if (paper && ctx.existing) return <DocReader doc={ctx.existing} kind="goals" year={year} title={`${f.goalsTitle(year)} · ${who}`} onBack={() => setPaper(false)} />
 
@@ -149,7 +162,6 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       {ask === 'complete' && (() => { const gaps = gapTexts(check, f.check); return <Confirm title={f.check.title(f.goalsName)} text={gaps.length ? f.check.open : undefined} items={gaps} okLabel={gaps.length ? f.check.anyway : f.complete} cancelLabel={f.check.keep} onOk={() => save('completed')} onCancel={() => setAsk(null)} /> })()}
       {conflict && <Confirm danger title={f.conflict.title} text={f.conflict.text(conflict.by, conflict.at)} okLabel={f.conflict.ok} cancelLabel={f.conflict.cancel} onOk={() => save(conflict.status, true)} onCancel={() => setConflict(null)} />}
       {ask === 'reopen' && <Confirm danger title={f.reopen.title} text={f.reopen.text} okLabel={f.reopen.ok} onOk={() => save('draft')} onCancel={() => setAsk(null)} />}
-      {ask === 'leave' && <Confirm danger title={f.leave.title} text={f.leave.text} okLabel={f.leave.ok} cancelLabel={f.leave.keep} onOk={() => { setDirty(false); router.push(teamHref) }} onCancel={() => setAsk(null)} />}
     </>
   )
 }

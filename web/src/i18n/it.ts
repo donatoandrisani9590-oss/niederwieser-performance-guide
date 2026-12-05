@@ -261,7 +261,8 @@ export const it: Texts = {
     },
     read: { note: 'Concluso. Vedi il modulo in sola lettura.', locked: 'Concluso. L’anno è bloccato, il modulo è in sola lettura.', edit: 'Modifica' },
     reopen: { title: 'Riaprire il documento concluso?', text: '«Salva bozza» lo riporta a bozza: non conta più come concluso finché non lo concludi di nuovo. Per una semplice correzione usa «Concludi».', ok: 'Riporta a bozza' },
-    leave: { title: 'Chiudere la scheda?', text: 'Le modifiche non salvate andranno perse.', ok: 'Chiudi senza salvare', keep: 'Continua a modificare', save: 'Salva e chiudi' },
+    leave: { title: 'Chiudere la scheda?', text: 'Le modifiche non salvate andranno perse.', ok: 'Chiudi senza salvare', keep: 'Continua a modificare', save: 'Salva e chiudi',
+      busy: 'Non ancora salvato: il salvataggio richiede troppo tempo. I tuoi dati sono ancora nella scheda. Salva la bozza e poi riprova.' },
     review: {
       sections: { comps: 'Competenze', result: 'Risultato', strengths: 'Punti di forza e sviluppo', career: 'Prospettiva di carriera', feedback: 'Feedback del collaboratore' },
       hints: { goals: 'In che misura è stato raggiunto ogni obiettivo? Dal raggiungimento in percentuale si ottiene il livello.', comps: 'Quale descrizione corrisponde meglio al comportamento di quest’anno? Il livello 3 è lo standard.' },

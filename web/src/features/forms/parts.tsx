@@ -10,6 +10,7 @@ import type { CompletionCheck, Goal } from '@/domain/documents'
 import { useTexts } from '@/i18n'
 import { wlbQuestion } from '@/domain/wlb'
 import { draftOnKey, saveKeyAction } from '@/domain/saveShortcut'
+import { saveWhenIdle } from '@/domain/leaveSave'
 import type { Texts } from '@/i18n/de'
 import { Chip } from '@/ui/components/Badge'
 import { Button } from '@/ui/components/Button'
@@ -408,13 +409,17 @@ export function leaveForm(dirty: boolean, href: string, push: (href: string) => 
 }
 
 /** Meldet die Speicherfunktion des Bogens für „Speichern und schließen“ in der Rückfrage der Hülle an, solange `offer`
- *  gilt, und beim Verlassen wieder ab (U19). Die Hülle ruft über eine Ref immer die neueste Fassung von `run` auf. */
-export function useLeaveSave(offer: boolean, run: () => Promise<boolean>) {
-  const latest = useRef(run)
-  useEffect(() => { latest.current = run })
+ *  gilt, und beim Verlassen wieder ab (U19). Die Hülle ruft über eine Ref immer die neueste Fassung von `busy` und `save`
+ *  auf. Läuft gerade ein Speichern (`busy`), wird zuerst dessen Ergebnis abgewartet (sonst gäbe es eine Doppel-Unterlage);
+ *  dauert das länger als die Wartezeit, wird nicht gespeichert und eine Meldung sagt, was zu tun ist (N2a). Die Rückfrage
+ *  schließt dann wie bei jedem anderen Fehlschlag, die Seite bleibt mit allen Eingaben. */
+export function useLeaveSave(offer: boolean, busy: () => boolean, save: () => Promise<boolean>) {
+  const busyText = useTexts().form.leave.busy
+  const latest = useRef({ busy, save, busyText })
+  useEffect(() => { latest.current = { busy, save, busyText } })
   useEffect(() => {
     if (!offer) return
-    const fn = () => latest.current()
+    const fn = () => saveWhenIdle(() => latest.current.busy(), () => latest.current.save(), () => useUiStore.getState().showToast(latest.current.busyText, 'error'))
     useFormGuard.getState().setSaveDraft(fn)
     return () => { if (useFormGuard.getState().saveDraft === fn) useFormGuard.getState().setSaveDraft(null) }
   }, [offer])

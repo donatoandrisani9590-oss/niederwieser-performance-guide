@@ -261,7 +261,8 @@ export const en: Texts = {
     },
     read: { note: 'Completed. You are viewing the form in read mode.', locked: 'Completed. The year is locked, the form is read-only.', edit: 'Edit' },
     reopen: { title: 'Reopen the completed document?', text: '"Save draft" sets it back to draft: it no longer counts as completed until you complete it again. To just correct something, use "Complete".', ok: 'Set back to draft' },
-    leave: { title: 'Close the form?', text: 'Unsaved changes will be lost.', ok: 'Close without saving', keep: 'Keep editing', save: 'Save and close' },
+    leave: { title: 'Close the form?', text: 'Unsaved changes will be lost.', ok: 'Close without saving', keep: 'Keep editing', save: 'Save and close',
+      busy: 'Not saved yet: saving is taking too long. Your entries are still in the form. Please save the draft and then try again.' },
     review: {
       sections: { comps: 'Competencies', result: 'Result', strengths: 'Strengths and development', career: 'Career perspective', feedback: 'Employee feedback' },
       hints: { goals: 'How far was each goal achieved? Achievement in percent becomes the level.', comps: 'Which description fits the behaviour this year best? Level 3 is the standard.' },

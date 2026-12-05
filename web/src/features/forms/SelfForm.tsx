@@ -35,7 +35,7 @@ import { KiProvider } from '@/features/ki/Ki'
 import { DocReader } from '@/features/reader/DocReader'
 import type { AppraisalDoc } from '@/domain/placement'
 import { isReadOnly } from '@/data/write'
-import { selfLeaveSave, whenIdle } from '@/domain/leaveSave'
+import { selfLeaveSave } from '@/domain/leaveSave'
 import { PdfButton, Confirm, Field, FormBar, FormNotice, GoalsEditor, WlbScale, ResultHint, FlowOutline, Section, StatusChip, leaveForm, useDirtyGuard, useFlow, useLeaveSave, usePhone, StepFlow } from './parts'
 
 // Selbstreflexion in „Mein Bereich“. Speichert in derselben Form wie die bisherige App (src/domain/selfDoc.ts).
@@ -156,10 +156,11 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
   // „Speichern und schließen“ in der Rückfrage der Hülle (U19): nicht über den Link, nicht nach dem Abschicken, nicht im
   // gesperrten Jahr, keine Leseprobe. Läuft gerade das automatische Speichern, wird gewartet, bis es fertig und sein
   // Stand übernommen ist (sonst würde write ohne die neue Kennung eine zweite Unterlage anlegen); dann write('draft').
+  // Das Warten und die Meldung bei Zeitablauf (N2a) übernimmt useLeaveSave.
   const leave = useRef({ saving, saveDraft })
   useEffect(() => { leave.current = { saving, saveDraft } })
   useLeaveSave(selfLeaveSave({ guest: !!guest, submitted, locked, readOnly: isReadOnly() }),
-    async () => (await whenIdle(() => latest.current.saving || leave.current.saving)) && leave.current.saveDraft({ leaving: true }))
+    () => latest.current.saving || leave.current.saving, () => leave.current.saveDraft({ leaving: true }))
   const flow = useFlow()
   const trySubmit = () => {
     // Fehlt eine Pflichtangabe, springt der geführte Ablauf zum ersten Schritt: dort steht das Feld

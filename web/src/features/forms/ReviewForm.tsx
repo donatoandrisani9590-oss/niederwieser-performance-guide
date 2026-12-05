@@ -44,7 +44,7 @@ import { isSelfSubmitted } from '@/domain/selfDoc'
 import { changedKeys, contributors, nextAuthors, type FieldAuthors } from '@/domain/authors'
 import { loadAuthors, saveAuthors } from '@/data/authors'
 import { isReadOnly } from '@/data/write'
-import { teamLeaveSave, whenIdle } from '@/domain/leaveSave'
+import { teamLeaveSave } from '@/domain/leaveSave'
 
 // Beurteilung: Ziele mit Erreichung (WAS), Kompetenzen (WIE), Ergebnis, Stärken, Karriere, Feedback.
 // Speichert in derselben Form wie die bisherige App (src/domain/documents.ts), mit Versionsverlauf.
@@ -210,11 +210,12 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
 
   // „Speichern und schließen“ in der Rückfrage der Hülle (U19), nur im einfachen Entwurfsfall: nicht abgeschlossen (also
   // auch keine HR-Änderung mit Grund), Jahr offen, keine Leseprobe. Gespeichert wird mit demselben save('draft') wie
-  // „Entwurf speichern“. Läuft schon ein Speichern, wird zuerst dessen Ergebnis abgewartet (sonst gäbe es eine Doppel-Unterlage).
+  // „Entwurf speichern“. Läuft schon ein Speichern, wartet useLeaveSave zuerst dessen Ergebnis ab (sonst gäbe es eine
+  // Doppel-Unterlage) und meldet einen Zeitablauf selbst (N2a).
   const leave = useRef({ saving, save })
   useEffect(() => { leave.current = { saving, save } })
   useLeaveSave(teamLeaveSave({ locked, status: ctx.existing?.status, readOnly: isReadOnly() }),
-    async () => (await whenIdle(() => leave.current.saving)) && leave.current.save('draft', undefined, false, { leaving: true }))
+    () => leave.current.saving, () => leave.current.save('draft', undefined, false, { leaving: true }))
 
   const me = String(user?.email || '').toLowerCase()
   /** Vermerk unter einem Feld: der jüngste Eintrag der genannten Schlüssel */

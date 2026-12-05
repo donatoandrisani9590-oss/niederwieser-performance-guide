@@ -31,3 +31,16 @@ export async function whenIdle(busy: () => boolean, ms = 10_000, step = 50): Pro
   }
   return true
 }
+
+/**
+ * „Speichern und schließen“: erst warten (whenIdle), dann mit dem Speicher-Handler des Bogens speichern. Läuft die Zeit ab,
+ * wird nicht gespeichert und `onTimeout` meldet es einmal (N2a: sonst schlösse die Rückfrage ohne jedes Wort). Schlägt
+ * das Speichern selbst fehl (Fehler, Konflikt, Sperre), meldet das der Speicher-Handler wie bisher; hier kommt nichts dazu.
+ */
+export async function saveWhenIdle(busy: () => boolean, save: () => Promise<boolean>, onTimeout: () => void, ms = 10_000, step = 50): Promise<boolean> {
+  if (!(await whenIdle(busy, ms, step))) {
+    onTimeout()
+    return false
+  }
+  return save()
+}

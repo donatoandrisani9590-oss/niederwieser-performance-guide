@@ -103,6 +103,30 @@ test('Beurteilung: Konflikt beim Speichern zeigt den Konflikt-Dialog, die Seite 
   expect(guard.errors).toEqual([]);
 });
 
+// N2a: Hängt ein früheres Speichern länger als die Wartezeit (10 s), wird nicht noch einmal gespeichert. Die Rückfrage
+// schließt, die Seite bleibt mit allen Eingaben, und eine Meldung sagt, warum und was zu tun ist. Die Uhr des Browsers
+// wird dafür vorgespult (keine echten 10 s Wartezeit); Schreibanfragen an den Emulator bleiben dazu unbeantwortet.
+test('Beurteilung: hängt ein früheres Speichern, sagt „Speichern und schließen“ nach der Wartezeit, warum die Seite bleibt', async ({ page, guard }) => {
+  await page.clock.install();
+  await login(page, USERS.managerA);
+  await page.goto(`/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`);
+  await expect(strengths(page)).toBeVisible({ timeout: 15000 });
+  await strengths(page).fill('Eingabe während eines hängenden Speicherns');
+  await page.route('**/google.firestore.v1.Firestore/Write/**', () => {});
+  await page.getByTestId('form-bar').getByRole('button', { name: 'Entwurf speichern' }).click();
+  await nav(page).getByRole('link', { name: 'Wissen', exact: true }).click();
+  await ask(page).getByRole('button', { name: 'Speichern und schließen' }).click();
+  await expect(ask(page).getByTestId('leave-save')).toHaveAttribute('aria-busy', 'true');
+  await page.clock.fastForward(11_000);
+  await expect(page.getByText('Noch nicht gespeichert: Das Speichern dauert zu lange. Deine Eingaben stehen noch im Bogen. Bitte speichere den Entwurf und versuch es dann noch einmal.')).toBeVisible();
+  await expect(ask(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/team\/beurteilung\?/);
+  await expect(strengths(page)).toHaveValue('Eingabe während eines hängenden Speicherns');
+  await expect(page.getByTestId('form-dirty')).toBeVisible();
+  expect((await readDoc('teamAppraisals/ap-david-draft')).formData.strengths1).toBeUndefined();
+  expect(guard.errors).toEqual([]);
+});
+
 test('Abgeschlossene Beurteilung (entsperrt und geändert): die Rückfrage hat keinen Speichern-Knopf', async ({ page, guard }) => {
   await login(page, USERS.managerA);
   await page.goto(`/team/beurteilung?m=tm-clara&jahr=${YEAR}&id=ap-clara-review`);

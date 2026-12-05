@@ -131,8 +131,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   // „Speichern und schließen“ (U19): nur wenn der offene Bogen eine Speicherfunktion angemeldet hat. Während des
   // Speicherns zeigt der Knopf den Ladezustand, und „Schließen ohne Speichern“ ist gesperrt (ein zweiter Klick würde ein
   // zweites Speichern starten). „Weiter bearbeiten“ bricht den Wechsel ab: Ein danach fertiges Speichern wechselt nicht
-  // mehr (leaveRun). Schlägt das Speichern fehl (Meldung, Konflikt-Dialog oder Sperre zeigt der Bogen), schließt die
-  // Rückfrage, die Seite bleibt, Eingaben und „nicht gespeichert“ bleiben.
+  // mehr (leaveRun). Schlägt das Speichern fehl (Meldung, Konflikt-Dialog oder Sperre zeigt der Bogen; eine zu lange
+  // Wartezeit auf ein laufendes Speichern meldet useLeaveSave, N2a), schließt die Rückfrage, die Seite bleibt, Eingaben
+  // und „nicht gespeichert“ bleiben.
   const saveDraft = useFormGuard((g) => g.saveDraft)
   const [leaveSaving, setLeaveSaving] = useState(false)
   const leaveRun = useRef(0)

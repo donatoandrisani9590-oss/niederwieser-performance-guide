@@ -260,6 +260,38 @@ test('Akte-Aktionen: Termin und „Gespräch geführt“ aus dem Kopf, sofort si
   expect(guard.errors).toEqual([]);
 });
 
+// N2a: Die Akte bleibt beim Wechsel in einen Bogen als verstecktes Activity stehen (cacheComponents). Wer dort abschließt
+// und zur Akte derselben Person zurückkehrt, sieht nie den überholten Schritt: erst „lädt“, dann den neuen Stand.
+test('Akte: nach dem Abschließen eines Bogens zeigt die Rückkehr nie den überholten Schritt, sondern gleich den neuen', async ({ page, guard }) => {
+  await login(page, USERS.managerA);
+  await page.goto('/team/akte?m=tm-emil');
+  await expect(page.getByTestId('file-next').filter({ visible: true })).toHaveText(`Stand ${YEAR}: Selbstreflexion anfordern`, { timeout: 15000 });
+  await page.getByTestId('file-next-early').filter({ visible: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/team/beurteilung\\?m=tm-emil&jahr=${YEAR}$`));
+  await page.getByRole('button', { name: 'Abschließen' }).first().click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Trotzdem abschließen' }).click();
+  await expect(page).toHaveURL(/\/team$/);
+  // Ab jetzt jede sichtbare Fassung des Kopfs mitschreiben (vor jedem Bild und bei jeder Änderung im Baum)
+  await page.evaluate(() => {
+    window.__stale = [];
+    const look = () => {
+      for (const el of document.querySelectorAll('[data-testid="file-next"], [data-testid="file-next-early"]')) {
+        if (el.checkVisibility() && (el.dataset.testid === 'file-next-early' || el.textContent.includes('Selbstreflexion anfordern'))) window.__stale.push(el.textContent);
+      }
+    };
+    new MutationObserver(look).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true });
+    const tick = () => { look(); requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  });
+  await page.getByTestId('team-table').filter({ visible: true }).locator('tr[data-member="tm-emil"]').getByTestId('person-link').click();
+  await expect(page).toHaveURL(/\/team\/akte\?m=tm-emil$/);
+  await expect(page.getByTestId('file-next').filter({ visible: true })).toHaveText(`Stand ${YEAR}: Gespräch führen`, { timeout: 15000 });
+  await expect(page.getByTestId('file-year-' + YEAR).filter({ visible: true }).getByTestId('file-review')).toContainText('Abgeschlossen');
+  expect(await page.evaluate(() => window.__stale)).toEqual([]);
+  await expect(page.getByTestId('file-next-early').filter({ visible: true })).toHaveCount(0);
+  expect(guard.errors).toEqual([]);
+});
+
 test('Akte-Aktionen: HR in fremder Akte ohne Menü; geteilte Person ohne Freigabe, Teilen und Entfernen, austragen führt zur Team-Liste', async ({ page, guard }) => {
   await login(page, USERS.hr);
   for (const id of ['tm-clara', 'tm-frieda']) {

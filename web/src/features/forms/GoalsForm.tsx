@@ -21,7 +21,7 @@ import { PdfButton, Confirm, Field, FormBar, FormNotice, GoalsEditor, Section, S
 import { useFormContext } from './useFormContext'
 import { KiOpen, KiProvider, useKiForm } from '@/features/ki/Ki'
 import { isReadOnly } from '@/data/write'
-import { teamLeaveSave, whenIdle } from '@/domain/leaveSave'
+import { teamLeaveSave } from '@/domain/leaveSave'
 
 // Zielvereinbarung: Gesprächsdaten, Ziele mit Gewichten, Entwicklungsziele. Speichert in derselben Form wie die
 // bisherige App (src/domain/documents.ts); Maßnahmen aus einer früheren Fassung (devPlan) bleiben unverändert erhalten.
@@ -90,11 +90,12 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
 
   // „Speichern und schließen“ in der Rückfrage der Hülle (U19), nur im einfachen Entwurfsfall: nicht abgeschlossen
   // (dort fragt „wieder öffnen?“), Jahr offen, keine Leseprobe. Gespeichert wird mit demselben save('draft') wie
-  // „Entwurf speichern“. Läuft schon ein Speichern, wird zuerst dessen Ergebnis abgewartet (sonst gäbe es eine Doppel-Unterlage).
+  // „Entwurf speichern“. Läuft schon ein Speichern, wartet useLeaveSave zuerst dessen Ergebnis ab (sonst gäbe es eine
+  // Doppel-Unterlage) und meldet einen Zeitablauf selbst (N2a).
   const leave = useRef({ saving, save })
   useEffect(() => { leave.current = { saving, save } })
   useLeaveSave(teamLeaveSave({ locked, status: ctx.existing?.status, readOnly: isReadOnly() }),
-    async () => (await whenIdle(() => leave.current.saving)) && leave.current.save('draft'))
+    () => leave.current.saving, () => leave.current.save('draft'))
 
   useKiForm(() => [`${t.ki.coach.parts.goals}:`, ...s.goals.filter((g) => String(g.name || '').trim()).map((g, i) => `${i + 1}. ${String(g.name)} | ${t.ki.copilot.target}: ${String(g.target || '-')} | ${t.ki.copilot.weight}: ${String(g.weight ?? '-')} %`)].join('\n'), false, memberId)
   const onDraft = () => (ctx.existing?.status === 'completed' ? setAsk('reopen') : save('draft'))

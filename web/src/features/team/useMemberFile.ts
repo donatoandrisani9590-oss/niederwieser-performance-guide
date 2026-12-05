@@ -33,9 +33,14 @@ export function useMemberFile(memberId: string): MemberFileLoad & { reload: () =
       if (!isHr && member.userId !== user.uid && !shared) return done({ status: 'denied' })
       done({ status: 'ready', member, docs: await fetchMemberDocs(member.id), shared: fileActor(member, user)?.shared === true })
     }).catch((err) => done({ status: (err as { code?: string }).code === 'permission-denied' ? 'denied' : 'error' }))
-    // Kein Zurücksetzen auf „lädt“ beim Aufräumen: Ein neuer Schlüssel zeigt es ohnehin, eine stille Aktualisierung nicht
+    // Hier kein Zurücksetzen auf „lädt“: Eine stille Aktualisierung (rev) behält den alten Stand, bis der neue da ist
     return () => { alive = false }
   }, [key, memberId, user, isHr, rev])
+  // N2a: Verstecken, Abbau oder neuer Schlüssel zeigen wieder „lädt“. Mit cacheComponents bleibt die Akte beim Wechsel in
+  // einen Bogen als verstecktes Activity stehen; ohne dieses Zurücksetzen zeigte sie nach der Rückkehr kurz den alten
+  // Stand (Kopf, nächster Schritt, Aktionen), und man könnte auf einen überholten Schritt klicken. Eigener Effekt nur
+  // mit dem Schlüssel, damit reload() (U21) davon unberührt bleibt.
+  useEffect(() => () => setState({ key: '', load: { status: 'loading' } }), [key])
   const load: MemberFileLoad = state.key === key ? state.load : { status: 'loading' }
   return { ...load, reload }
 }

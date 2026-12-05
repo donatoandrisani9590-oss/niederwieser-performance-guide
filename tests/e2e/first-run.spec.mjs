@@ -1,7 +1,7 @@
 // Erststart ohne Anleitung: Eine neue Führungskraft folgt ausschließlich den sichtbaren Hauptaktionen
 // („Dein nächster Schritt“) – vom ersten Aufruf bis zur ersten abgeschlossenen Beurteilung. Der Guide wird nie geöffnet.
 import { test, expect, openApp } from './fixtures.mjs';
-import { seed, listDocs } from './seed.mjs';
+import { seed, listDocs, confirmEmail } from './seed.mjs';
 
 const field = (d, n) => { const v = d.fields?.[n]; return v ? Object.values(v)[0] : undefined; };
 const nextStep = (page) => page.locator('section', { hasText: 'Dein nächster Schritt' }).getByRole('button').first();
@@ -16,12 +16,17 @@ test('Erststart: vom ersten Aufruf bis zur ersten abgeschlossenen Beurteilung nu
 
   // 2) Registrieren (Formular erklärt sich über Felder und Umschalter)
   await page.getByRole('tab', { name: 'Registrieren' }).click();
-  await page.locator('input[type="email"]').fill('erst.start@test.local');
+  await page.locator('input[type="email"]').fill('test.erst.start@niederwiesergroup.com');
   await page.locator('input[type="text"]').first().fill('Erika Erststart');
   await page.locator('input[type="password"]').nth(0).fill('Test-1234');
   await page.locator('input[type="password"]').nth(1).fill('Test-1234');
   await page.locator('form button[type="submit"]').click();
-  await expect(page.getByText('Noch keine Mitarbeiter')).toBeVisible({ timeout: 15000 });
+  // angepasst (Freigabe 28.11.2026, X1): E-Mail-Adresse bestätigen, dann weiter
+  await expect(page.getByTestId('account-gate-verify')).toBeVisible({ timeout: 15000 });
+  await confirmEmail('test.erst.start@niederwiesergroup.com');
+  await page.getByRole('button', { name: 'Ich habe bestätigt' }).click();
+  // Nach der Bestätigung lädt die App neu und zeigt das Dashboard mit dem nächsten Schritt
+  await expect(page.getByTestId('account-gate-verify')).toHaveCount(0, { timeout: 15000 });
 
   // 3) Dashboard schlägt das Anlegen des Teams vor
   await page.getByText('Dashboard', { exact: true }).first().click();

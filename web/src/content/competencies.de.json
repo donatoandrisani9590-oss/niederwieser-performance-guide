@@ -1,0 +1,501 @@
+{
+ "standard": [
+  {
+   "id": "c1",
+   "category": "core",
+   "title": "Fachkompetenz & Anwendung",
+   "definition": "Bewertet spezifisches Fachwissen und dessen Anwendung. Es geht nicht nur um theoretisches Können, sondern den Beitrag zu Prozesssicherheit und Qualität.",
+   "levels": [
+    {
+     "level": 1,
+     "text": "Der/die Mitarbeitende verfügt nicht über das für die Position zwingend erforderliche fachliche Fundament. Aufgaben werden häufig fehlerhaft oder unvollständig ausgeführt (z. B. falsche Dateneingaben, Fehlbedienung von Anlagen, Falschauskünfte an Kunden), was zu Nacharbeit, Beschwerden oder Risiken führt. Es fehlt das Verständnis für die fachlichen Standards und Regeln des eigenen Bereichs. Auch nach Einarbeitung oder Feedback treten dieselben inhaltlichen Fehler wiederholt auf. Der/die Mitarbeitende zeigt wenig Antrieb, diese Wissenslücken eigenständig zu schließen. Komplexe Zusammenhänge des eigenen Fachgebiets werden nicht durchdrungen; man verlässt sich darauf, dass andere die fachliche Richtigkeit prüfen.",
+     "example": "Admin: Pflegt Stammdaten wiederholt falsch ein, versteht die Auswirkung auf Rechnungen nicht. | Buchhaltung: Versteht USt-Systematik nicht, bucht wiederholt falsch (19% statt 7%), Steuerbescheide müssen korrigiert werden. | HR: Kennt Kündigungsfristen nicht, erstellt fehlerhafte Arbeitsverträge, die nachgebessert werden müssen. | Einkauf: Versteht Incoterms nicht, bestellt mit falschen Lieferbedingungen (DDP statt EXW), verursacht unerwartete Kosten."
+    },
+    {
+     "level": 2,
+     "text": "Der/die Mitarbeitende beherrscht die Standardprozesse und Routineaufgaben seines Fachgebiets sicher und liefert im Tagesgeschäft zuverlässige Ergebnisse. Bei Abweichungen, Spezialfällen oder neuen Anforderungen erkennt er/sie die eigenen Grenzen und holt sich gezielt Unterstützung von erfahrenen Kollegen oder der Führungskraft - ein dem aktuellen Erfahrungsstand angemessenes Vorgehen. Er/Sie beginnt, verfügbare Ressourcen (Dokumentation, Handbücher, System-Hilfen) eigenständig zu nutzen, bevor eskaliert wird. Das Verständnis für das „Warum\" hinter Prozessen entwickelt sich schrittweise. Die Basis für den nächsten Entwicklungsschritt - vollständige Selbstständigkeit auch bei komplexen Themen - ist gelegt.",
+     "example": "IT: Löst Standard-Anfragen (Passwort-Resets, Drucker-Probleme) kompetent und selbstständig. Bei komplexeren Netzwerkproblemen führt er/sie eine erste Diagnose durch (Logs prüfen, Symptome dokumentieren), bevor erfahrene Kollegen hinzugezogen werden. | Buchhaltung: Bucht Standardvorgänge korrekt und termingerecht. Bei Intercompany-Buchungen nutzt er/sie zunehmend die verfügbare Dokumentation und fragt gezielt nach. | HR: Erstellt Routinezeugnisse professionell. Bei Sonderfällen recherchiert er/sie Vorlagen und bespricht kritische Punkte mit der Führungskraft. | Controlling: Erstellt Standardreports zuverlässig. Bei komplexen Nachfragen holt er/sie sich Unterstützung."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: Der/die Mitarbeitende beherrscht sein Aufgabengebiet souverän und liefert konstant qualitativ hochwertige Ergebnisse (korrekte Auftragsabwicklung, stabile Systemverfügbarkeit, präzise Werkstücke). Er/Sie arbeitet im Tagesgeschäft vollkommen selbstständig. Auftretende fachliche Probleme löst er/sie zügig eigenständig oder holt gezielt und rechtzeitig Unterstützung ein. Er/Sie ist in der Lage, sein Wissen situativ an Kollegen weiterzugeben (kurze Einweisungen, Troubleshooting-Tipps) und trägt damit zur Stabilität des Teams bei. Fachliche Standards werden konsequent eingehalten.",
+     "example": "Produktion: Bedient Anlage fehlerfrei nach Spezifikation. | Buchhaltung: Führt Monatsabschluss selbstständig und termingerecht durch, klärt offene Posten eigeninitiativ. | HR: Bearbeitet Personalfälle von Einstellung bis Austritt rechtssicher und vollständig. | Einkauf: Verhandelt Konditionen im Rahmen der Vorgaben, hält Lieferantenstamm aktuell, eskaliert bei Engpässen rechtzeitig."
+    },
+    {
+     "level": 4,
+     "text": "Der/die Mitarbeitende durchdringt auch komplexe fachliche Zusammenhänge tiefgehend und erkennt Wechselwirkungen, die anderen entgehen (z.B. wie eine Änderung im Auftrag die Produktionsplanung beeinflusst). Er/Sie agiert präventiv: Risiken oder Fehlerquellen werden identifiziert und eliminiert, bevor sie zum Problem werden. Das Fachwissen wird genutzt, um bestehende Abläufe aktiv zu optimieren und effizienter zu gestalten. Kollegen wenden sich bei kniffligen fachlichen Fragen aktiv an diese Person („Go-to-Person“). Der/die Mitarbeitende gibt Wissen proaktiv weiter und sorgt für einen hohen Standard im Team. Er/Sie blickt über den eigenen Schreibtisch hinaus und versteht die Anforderungen der internen Schnittstellenpartner genau.",
+     "example": "Customer Service: Prüft bei spezifischer Frage proaktiv mit Labor die Machbarkeit und schlägt sicherere Alternative vor. | Buchhaltung: Erkennt steuerliche Optimierungspotenziale, schlägt Umstrukturierung der Intercompany-Beziehungen vor. | HR: Entwickelt neue Onboarding-Checkliste, die Einarbeitungszeit um 30% reduziert. | Controlling: Baut Dashboard, das Geschäftsführung frühzeitig auf Margenverfall hinweist."
+    },
+    {
+     "level": 5,
+     "text": "Der/die Mitarbeitende gilt als absolute fachliche Autorität auf seinem Gebiet, deren Expertise auch standortübergreifend (Sulzberg/Bozen/Campogalliano) geschätzt und angefragt wird. Er/Sie nutzt sein exzellentes Wissen, um signifikante Verbesserungen für die Gruppe zu erzielen (z. B. Einführung konzernweiter Standards im Customer Service, massive Effizienzsteigerung durch neue IT-Lösungen). Diese Person fungiert als Multiplikator. Sie bereitet komplexes Fachwissen so auf, dass es für die Organisation nutzbar wird (z.B. Schulungen, Best-Practice-Leitfäden). Er/Sie antizipiert zukünftige Entwicklungen im Fachbereich (z.B. Markttrends, neue Technologien) und bereitet das Unternehmen proaktiv darauf vor. Fachliche Exzellenz wird hier zum direkten Mehrwert für den Unternehmenserfolg.",
+     "example": "Group Function: Entwickelt einheitlichen Service-Standard für alle Standorte (DE/IT), schult Teams. | Buchhaltung: Führt gruppenweites Reporting nach IFRS ein, wird vom Wirtschaftsprüfer als Ansprechpartner geschätzt. | HR: Entwickelt Performance-Management-System für alle Standorte, wird zum internen Experten. | Controlling: Etabliert Rolling Forecast, der von GF als Steuerungsinstrument übernommen wird."
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "category": "core",
+   "title": "Kommunikation & Zusammenarbeit",
+   "definition": "Qualität des Informationsaustauschs und das Miteinander. 'One Niederwieser' bedeutet: Zusammenarbeit endet nicht an der Bürotür oder Ländergrenze.",
+   "levels": [
+    {
+     "level": 1,
+     "text": "Der/die Mitarbeitende behält arbeitskritische Informationen für sich oder gibt sie so unvollständig weiter, dass Kollegen oder Kunden nachfragen müssen und Fehler entstehen. Er/Sie kapselt sich ab und zeigt kein Interesse an gemeinsamer Zielerreichung. Bei Problemen wird Verantwortung abgeschoben („Nicht meine Zuständigkeit\") oder Unterstützung verweigert. Die Kommunikation ist geprägt von Absicherungsmentalität (CC-Schlachten) statt Lösungsorientierung. Konflikte werden ignoriert, hinter dem Rücken ausgetragen oder unsachlich eskaliert. Das Verhalten verletzt Grundwerte des Respekts und der Fairness.",
+     "example": "Produktion: Gibt bei Schichtübergabe trotz kritischer Maschinenstörung nur „Alles ok\" weiter. | Buchhaltung: Informiert Kollegen nicht über geänderte Kontierungsregeln, Fehlbuchungen häufen sich. | HR: Teilt Kündigungen nicht rechtzeitig mit, Vertretungsregelungen scheitern. | Einkauf: Verschweigt Lieferantenprobleme, Produktion steht überraschend still."
+    },
+    {
+     "level": 2,
+     "text": "Der/die Mitarbeitende kommuniziert primär reaktiv: Informationen fließen oft erst auf explizite Nachfrage („Holschuld“ statt „Bringschuld“). Er/Sie fokussiert sich stark auf den eigenen Aufgabenbereich und blendet die Bedürfnisse angrenzender Abteilungen oder Kollegen aus. In Meetings oder Projekten bringt er/sie sich kaum proaktiv ein. Der gewählte Kommunikationskanal ist häufig ineffizient (z. B. langes Hin-und-Her-Schreiben bei komplexen Themen statt eines kurzen, klärenden Anrufs – entgegen dem Prinzip „Phone before Email“). Feedback wird oft persönlich genommen oder defensiv abgewehrt. Die Zusammenarbeit funktioniert im Routinebetrieb, wird aber bei Stress, Unklarheit oder abteilungsübergreifenden Themen schnell holprig.",
+     "example": "Backoffice: Schreibt tagelang E-Mails hin und her statt den Fall telefonisch zu klären. | Buchhaltung: Antwortet auf Rückfragen erst nach Tagen, blockiert Freigabeprozesse. | HR: Informiert über neue Richtlinien nur per Rundmail ohne Erklärung, Nachfragen häufen sich. | Controlling: Liefert Zahlen ohne Kontext, Empfänger verstehen Aussage nicht."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: Der/die Mitarbeitende informiert Kollegen und Schnittstellenpartner proaktiv, vollständig und rechtzeitig über alles Relevante (z.B. Status-Updates, Verzögerungen, Abwesenheiten). Er/Sie wählt situationsbedingt den effizientesten Kanal (greift zum Hörer, wenn Dinge schnell geklärt werden müssen). Der Umgangston ist stets wertschätzend und auf Augenhöhe, unabhängig von Hierarchie oder Standort. Er/Sie bietet Kollegen Unterstützung an, wenn Not am Mann ist, und teilt Wissen bereitwillig. In Meetings ist er/sie präsent, gut vorbereitet und konstruktiv. Konflikte werden sachlich und direkt angesprochen. Er/Sie trägt stabil zu einer positiven, professionellen Arbeitsatmosphäre bei.",
+     "example": "Sales: Informiert bei Lieferverzug sofort Kunden und Außendienst proaktiv mit neuem Termin. | Buchhaltung: Kündigt Monatsabschluss-Termine frühzeitig an, stimmt Schnittstellen ab. | HR: Kommuniziert Änderungen im Arbeitsrecht verständlich an alle Führungskräfte. | Assistenz: Hält alle Beteiligten über Terminverschiebungen auf dem Laufenden."
+    },
+    {
+     "level": 4,
+     "text": "Der/die Mitarbeitende kommuniziert nicht nur Informationen, sondern schafft Verständnis. Er/Sie passt die Kommunikation gezielt an das Gegenüber an (z. B. übersetzt technische Details für Laien, bereitet Daten für Entscheider auf) und stellt sicher, dass die Botschaft korrekt ankommt. Er/Sie agiert aktiv als Bindeglied zwischen Abteilungen und baut Silos ab. Bei Konflikten oder Missverständnissen im Team übernimmt er/sie eine vermittelnde Rolle und sucht nach einer gemeinsamen Lösung („Win-Win“), anstatt Recht haben zu wollen. Er/Sie gibt konstruktives, entwicklungsorientiertes Feedback, das anderen hilft, besser zu werden. Die Zusammenarbeit mit dieser Person macht das gesamte Umfeld messbar effizienter und motivierter.",
+     "example": "Schnittstelle: Moderiert bei Konflikt zwischen Produktion und Service, schafft Regelung für Eilaufträge. | Buchhaltung: Erklärt Finance-Themen so, dass auch Nicht-Kaufleute verstehen und mitentscheiden können. | HR: Vermittelt bei Teamkonflikt, findet Lösung die beide Seiten akzeptieren. | Controlling: Bereitet Zahlen für GF so auf, dass Entscheidungen direkt möglich sind."
+    },
+    {
+     "level": 5,
+     "text": "Der/die Mitarbeitende etabliert neue Standards der Zusammenarbeit, die über das eigene Team hinauswirken (z. B. Initiierung regelmäßiger Austauschformate zwischen den Standorten Sulzberg und Campogalliano oder zwischen Sales und Technik). Er/Sie lebt die Werte Fast, Fair, Personal so vorbildlich, dass er/sie als Rollenmodell wirkt und andere mitreißt. Er/Sie schafft ein Netzwerk des Vertrauens im gesamten Unternehmen und nutzt dieses, um komplexe, abteilungsübergreifende Probleme schnell und unbürokratisch zu lösen. Er/Sie wird bei schwierigen Kommunikationssituationen (z. B. Change-Prozesse, Krisen) als Mentor oder Mediator hinzugezogen. Er/Sie sorgt aktiv dafür, dass wir intern und extern „mit einer Stimme“ sprechen.",
+     "example": "HR: Initiiert standortübergreifendes Sounding Board für kulturelle Unterschiede Bozen/Sulzberg. | Buchhaltung: Etabliert monatlichen Finance-Call mit allen Standorten, schafft Transparenz. | Assistenz: Führt einheitliches Kommunikationsprotokoll für GF-Bereich ein. | Controlling: Schafft Reporting-Standard, der gruppenweite Vergleichbarkeit ermöglicht."
+    }
+   ]
+  },
+  {
+   "id": "c3",
+   "category": "core",
+   "title": "Problemlösekompetenz",
+   "definition": "Umgang mit Hindernissen. Wir unterscheiden Troubleshooting (Symptome) vs. Ursachenforschung (Wurzel).",
+   "levels": [
+    {
+     "level": 1,
+     "text": "Der/die Mitarbeitende erkennt Probleme oft erst, wenn sie bereits eskaliert sind, oder ignoriert offensichtliche Warnsignale (z.B. Fehlermeldungen, Kundenbeschwerden, Qualitätsabweichungen). Er/Sie zeigt keine Eigeninitiative zur Lösung, sondern wartet passiv auf Anweisungen („Dienst nach Vorschrift“). Bei Schwierigkeiten wird schnell aufgegeben oder die Verantwortung auf andere (Kollegen, IT, Lieferanten) geschoben. Fehler werden vertuscht oder kleingeredet, statt sie offen anzusprechen. Es findet kein Lernen aus Fehlern statt: Das exakt gleiche Problem tritt immer wieder auf, ohne dass das Verhalten geändert wird.",
+     "example": "Admin: Klickt Fehlermeldung im ERP einfach weg, am Monatsende stimmen Zahlen nicht. | Buchhaltung: Ignoriert Mahnungen wochenlang, bis Inkasso droht. | HR: Übersieht Befristungsende, Mitarbeiter arbeitet illegal weiter. | Einkauf: Bemerkt Preisabweichung nicht, zahlt monatelang zu viel."
+    },
+    {
+     "level": 2,
+     "text": "Der/die Mitarbeitende erkennt Probleme im eigenen Aufgabenbereich und meldet sie zeitnah. Bei Standardproblemen wendet er/sie dokumentierte Lösungsschritte (Checklisten, Anleitungen) an - bei Abweichungen vom Standard holt er/sie Unterstützung. Die Problemanalyse erfolgt gemeinsam mit erfahrenen Kollegen oder der Führungskraft; er/sie liefert dabei eine präzise Fehlerbeschreibung als wichtige Grundlage. Der Unterschied zu Stufe 3: Er/sie löst Probleme MIT ANLEITUNG, nicht eigenständig.",
+     "example": "IT: Behebt bekannte Fehler nach Dokumentation (z.B. Passwort-Reset, Drucker-Neustart). Bei unbekannten Fehlern: sammelt Infos und eskaliert - löst diese NICHT eigenständig. | Buchhaltung: Klärt Standardfälle nach Prozessvorgabe, holt bei Sonderfällen Rücksprache. | Unterschied zu Stufe 3: Stufe-3-MA würde auch unbekannte Probleme selbst analysieren und mit Lösungsvorschlag kommen."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: Der/die Mitarbeitende erkennt Probleme im eigenen Aufgabenbereich frühzeitig und geht sie eigenständig an. Er/Sie nutzt verfügbare Informationen (Daten, Handbücher, Historie) und Werkzeuge, um pragmatische Lösungen zu finden, die funktionieren. Er/Sie unterscheidet sicher, was er/sie selbst lösen kann und wann eine Eskalation notwendig ist – informiert dann aber präzise und lösungsorientiert (kommt mit einem Vorschlag, nicht nur mit der Beschwerde). Die Lösungen sind solide und nachhaltig für den Arbeitsalltag. Er/Sie bleibt auch in stressigen Situationen handlungsfähig („Kühler Kopf“). Nach einem Fehler wird Verantwortung übernommen („Accountability“) und korrigiert, statt Ausreden zu suchen.",
+     "example": "Customer Service: Lokalisiert fehlende Ware, informiert Kunden ehrlich, löst Konflikt professionell. | Buchhaltung: Klärt offene Posten selbstständig mit Kunden, dokumentiert Lösung. | HR: Findet pragmatische Lösung für Urlaubskonflikt im Team. | Einkauf: Organisiert bei Lieferausfall schnell Alternative, informiert alle Betroffenen."
+    },
+    {
+     "level": 4,
+     "text": "Der/die Mitarbeitende löst nicht nur das akute Problem, sondern betreibt systematische Ursachenforschung (z.B. „5-Why“-Methode, Datenanalyse), um zu verstehen, warum es passiert ist. Er/Sie entwickelt Maßnahmen, die verhindern, dass der Fehler jemals wieder auftritt (Fehlervermeidung). Er/Sie denkt über den eigenen Bereich hinaus: Wenn ein Problem Schnittstellen betrifft (z. B. Übergabe Sales an Produktion), wird das aktiv adressiert und gelöst. Er/Sie unterstützt Kollegen bei schwierigen Herausforderungen und bringt kreative, unkonventionelle Ansätze ein, wenn Standardlösungen nicht greifen. Probleme werden als Chance zur Verbesserung begriffen.",
+     "example": "Logistik: Analysiert Verspätungs-Daten, passt Abholprozess dauerhaft an. | Buchhaltung: Analysiert wiederkehrende Buchungsfehler, schlägt Prozessänderung vor, die Fehlerquelle eliminiert. | HR: Untersucht hohe Fluktuation in Abteilung, identifiziert Führungsproblem, initiiert Maßnahmen. | Controlling: Findet Ursache für Margenverfall, entwickelt Gegensteuerungskonzept."
+    },
+    {
+     "level": 5,
+     "text": "Der/die Mitarbeitende identifiziert komplexe, strukturelle Probleme oder Risiken, die anderen noch gar nicht aufgefallen sind, und entwickelt dafür umfassende Konzepte. Die Lösungen haben oft positiven Einfluss auf mehrere Abteilungen oder Standorte der Gruppe (Sulzberg/Bozen/Campogalliano). Er/Sie etabliert neue Standards oder „Best Practices“ zur Problemlösung, die im Unternehmen übernommen werden. Er/Sie verwandelt Probleme in echte Innovationen oder Wettbewerbsvorteile für Niederwieser. Bei Krisen übernimmt er/sie informell die Führung („Troubleshooter“) und navigiert das Team sicher durch unsicheres Terrain.",
+     "example": "Quality: Initiiert Task-Force für Materialfehler über Standorte hinweg. | Buchhaltung: Deckt systematischen Abrechnungsfehler auf, der Gruppe 50k EUR/Jahr kostete, implementiert Kontrolle. | HR: Erkennt strukturelles Qualifizierungsdefizit, entwickelt Schulungsprogramm für alle Standorte. | Controlling: Identifiziert versteckte Kostentreiber, spart durch Prozessänderung 100k EUR/Jahr."
+    }
+   ]
+  },
+  {
+   "id": "c4",
+   "category": "core",
+   "title": "Anpassungsfähigkeit & Lernbereitschaft",
+   "definition": "Wille, sich auf neue Rahmenbedingungen (IT, Markt, Prozesse) einzustellen. 'Growth Mindset' statt Status Quo.",
+   "levels": [
+    {
+     "level": 1,
+     "text": "Der/die Mitarbeitende reagiert auf Neuerungen (z.B. neue Software, Umstrukturierungen) mit offener Ablehnung, Zynismus oder Blockadehaltung. Er/Sie hält starr an veralteten Methoden fest („Das haben wir schon immer so gemacht“) und weigert sich, neue Fähigkeiten zu erlernen. Veränderungen führen zu einem massiven Leistungseinbruch oder schlechter Laune, die das Team ansteckt. Er/Sie benötigt unverhältnismäßig viel Überzeugungsarbeit und Druck, um selbst kleinste Anpassungen im Arbeitsablauf umzusetzen. Feedback zur persönlichen Weiterentwicklung wird ignoriert oder als Angriff gewertet.",
+     "example": "Lager: Weigert sich, neue Scanner zu nutzen, führt private Handlisten weiter. | Buchhaltung: Blockiert ERP-Umstellung aktiv, beschwert sich lautstark über jeden Change. | HR: Lehnt digitale Personalakte kategorisch ab, besteht auf Papier. | Sekretariat: Weigert sich, neues Buchungssystem zu lernen, sabotiert Einführung."
+    },
+    {
+     "level": 2,
+     "text": "Der/die Mitarbeitende steht Veränderungen offen gegenüber und setzt neue Vorgaben um. Für die Einarbeitung in neue Systeme oder Prozesse benötigt er/sie BEGLEITUNG durch Schulung oder Kollegen - selbstständiges Einarbeiten nur nach Dokumentation ist noch herausfordernd. Bei Unsicherheiten fragt er/sie nach, was gut und richtig ist. In Stresssituationen greift er/sie manchmal auf vertraute Methoden zurück. Der Unterschied zu Stufe 3: Die Einarbeitung erfolgt MIT UNTERSTÜTZUNG, nicht selbstständig.",
+     "example": "Finance: Braucht Einzelschulung oder Kollegenbegleitung für neue Software - lernt nicht allein aus Handbuch. Nach Einarbeitung: zuverlässige Anwendung. | HR: Nutzt neue HR-Software nach Schulung korrekt; bei neuen Funktionen: wartet auf Erklärung statt selbst zu erkunden. | Unterschied zu Stufe 3: Stufe-3-MA arbeitet sich selbstständig ein und probiert neue Funktionen eigeninitiativ aus."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: Der/die Mitarbeitende geht konstruktiv mit Veränderungen um und passt seine Arbeitsweise an neue Gegebenheiten an. Er/Sie setzt neue Vorgaben (z. B. Nutzung eines neuen Tools, geänderter Schichtplan) verlässlich und ohne großes Klagen um. Die Einarbeitung in neue Themen erfolgt in angemessener Zeit. Er/Sie erkennt, wann Wissen fehlt, und nutzt die angebotenen Schulungen oder Hilfsmittel, um die Lücke zu schließen. Er/Sie blockiert Innovationen nicht, sondern trägt sie im Tagesgeschäft mit. Man kann sich darauf verlassen, dass er/sie auch in einem sich wandelnden Umfeld stabil seine Leistung bringt („Fair“ gegenüber dem Team).",
+     "example": "Sales: Nimmt an Schulung für nachhaltige Folien teil und berät Kunden ab Stichtag kompetent. | Buchhaltung: Arbeitet sich in D365 Business Central ein, nutzt Standardfunktionen zuverlässig. | HR: Setzt neue Datenschutz-Anforderungen (DSGVO) termingerecht um. | Assistenz: Übernimmt neue Aufgaben aus Umstrukturierung ohne Murren."
+    },
+    {
+     "level": 4,
+     "text": "Der/die Mitarbeitende sieht Veränderungen als Chance zur Verbesserung. Er/Sie wartet nicht auf Schulungen, sondern eignet sich neues Wissen (z. B. über neue Produkte, Markttrends oder Software-Kniffe) eigenständig an. Er/Sie experimentiert mit neuen Lösungsansätzen und teilt die Erkenntnisse mit dem Team. In Phasen des Umbruchs wirkt er/sie stabilisierend auf andere und hilft Kollegen, die sich mit der Veränderung schwerer tun (z.B. als „Buddy“ bei neuen Systemen). Er/Sie hinterfragt den Status quo konstruktiv und macht Vorschläge, wie man sich besser an neue Anforderungen anpassen kann.",
+     "example": "Service: Klickt sich schon vor Schulung durch neues CRM, hilft danach Kollegen beim Start. | Buchhaltung: Testet neue ERP-Features aktiv, gibt konstruktives Feedback an IT, wird Key-User. | HR: Probiert KI-Tools für Recruiting selbst aus, evaluiert Nutzen für Team. | Controlling: Baut sich selbst Power BI-Kenntnisse auf, erstellt erste Dashboards eigeninitiativ."
+    },
+    {
+     "level": 5,
+     "text": "Der/die Mitarbeitende antizipiert notwendige Veränderungen oft früher als andere und bereitet sich und das Umfeld proaktiv darauf vor (z.B. Erwerb von Zukunftskompetenzen, bevor sie akut gebraucht werden). Er/Sie treibt Innovationen voran, die das Unternehmen zukunftsfähig machen (z. B. Pilotierung komplett neuer Arbeitsweisen). Er/Sie etabliert eine Kultur des Lernens im eigenen Bereich, indem er/sie Fehler als Lernchance vorlebt und andere zum Ausprobieren ermutigt („Empowerment“). Er/Sie agiert als Leuchtturm bei strategischen Großprojekten (z.B. Harmonisierung der Standorte) und schafft Begeisterung für den neuen Weg, selbst bei anfänglichen Widerständen.",
+     "example": "IT: Initiiert eigenständig KI-Pilotprojekt (Copilot), klärt Datenschutz, schult andere Standorte. | Buchhaltung: Treibt E-Invoicing-Einführung für Gruppe voran, wird zum internen Experten. | HR: Führt Performance-Management-System ein, das Kulturwandel unterstützt. | Controlling: Implementiert Predictive Analytics, revolutioniert Forecasting für alle Standorte."
+    }
+   ]
+  },
+  {
+   "id": "c5",
+   "category": "core",
+   "title": "Selbstorganisation & Zuverlässigkeit",
+   "definition": "Strukturierung der Arbeit, Priorisierung und Accountability. Kann man sich auf das Wort verlassen?",
+   "levels": [
+    {
+     "level": 1,
+     "text": "Der/die Mitarbeitende arbeitet unsystematisch und ohne erkennbare Struktur. Aufgaben werden vergessen, Deadlines ohne Vorwarnung gerissen oder Termine versäumt. Er/Sie lässt sich leicht ablenken und verliert den Fokus auf das Wesentliche. Die Führungskraft oder Kollegen müssen ständig nachfassen („Babysitting“), damit Ergebnisse geliefert werden. Es fehlt der Überblick über offene Aufgaben; Zusagen werden leichtfertig gemacht und nicht eingehalten. Der Arbeitsplatz (physisch oder digital) ist unorganisiert, sodass wichtige Unterlagen oder Informationen nicht griffbereit sind. Die Unzuverlässigkeit belastet das Team massiv.",
+     "example": "Sales: Vergisst Besuchsberichte, verlegt Zettel mit Kundenanfragen. | Buchhaltung: Vergisst Zahlungsfristen, Mahnungen häufen sich. Belege verschwinden im Papierchaos. | HR: Verpasst Probezeit-Enden, vergisst Vertragsumstellungen. Personalakten unvollständig. | Sekretariat: Termine werden doppelt vergeben, wichtige E-Mails tagelang unbeantwortet."
+    },
+    {
+     "level": 2,
+     "text": "Der/die Mitarbeitende erledigt Routineaufgaben zuverlässig und termingerecht - auf sein/ihr Wort kann man sich verlassen. Der Arbeitsplatz (physisch und digital) ist grundsätzlich organisiert. Bei mehreren parallelen Aufgaben oder in Hochphasen arbeitet er/sie noch an einer systematischeren Priorisierung nach Dringlichkeit und Wichtigkeit. Die Planung erfolgt aktuell eher kurzfristig; eine vorausschauendere Planung entwickelt sich mit zunehmender Erfahrung. Er/Sie hält Zusagen ein und kommuniziert zunehmend frühzeitig wenn Engpässe absehbar werden. Bei hoher Belastung nimmt er/sie Unterstützung durch die Führungskraft an und setzt Empfehlungen um.",
+     "example": "Werkstatt: Erledigt die täglichen Aufgaben zuverlässig. Lernt bei konkurrierenden Anforderungen die Dringlichkeit zu prüfen - manchmal noch mit Unterstützung des Meisters. | Buchhaltung: Erledigt Standardaufgaben termingerecht. In Hochphasen braucht er/sie manchmal Unterstützung bei der Priorisierung, arbeitet aber daran Engpässe früher zu kommunizieren. | HR: Bearbeitet Bewerbungen strukturiert. Entwickelt zunehmend Gespür dafür welche Positionen besonders zeitkritisch sind. | Einkauf: Führt eine Übersicht über offene Bestellungen. Arbeitet daran diese proaktiver zu pflegen."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: Der/die Mitarbeitende organisiert seinen Arbeitsalltag selbstständig und priorisiert Aufgaben sinnvoll nach Dringlichkeit und Wichtigkeit. Zusagen und Termine werden verlässlich eingehalten. Sollte eine Deadline gefährdet sein, informiert er/sie mindestens 48 Stunden im Voraus proaktiv („Transparency\"). Sein Arbeitsplatz und seine Systeme sind so strukturiert, dass wichtige Informationen jederzeit in unter 2 Minuten auffindbar sind (saubere Ablage, gepflegte To-Do-Listen). Man kann sich auf sein Wort verlassen.",
+     "example": "Admin: Hat digitale Wiedervorlage im Griff (farbcodierte Prioritäten). Meldet am Dienstag, dass Monatsabschluss wegen Krankheitsausfall im Team 2 Tage später kommt – schlägt gleichzeitig Lösung vor (Unterstützung aus anderem Standort)."
+    },
+    {
+     "level": 4,
+     "text": "Der/die Mitarbeitende plant vorausschauend (2-3 Monate im Voraus) und erkennt Engpässe, bevor sie entstehen (Urlaubszeiten, Projekt-Deadlines, Ressourcenknappheit). Er/Sie optimiert aktiv die eigene Arbeitsweise (Nutzung digitaler Tools, Checklisten, Bündelung ähnlicher Aufgaben). Er/Sie bleibt auch bei 120% Auslastung strukturiert und liefert Ergebnisse pünktlich ab. Seine Zuverlässigkeit macht ihn/sie zu einer festen Säule im Team – Kollegen wissen: „Bei X ist es sicher aufgehoben.\"",
+     "example": "Projektmanagement: Erstellt 4 Wochen vor Urlaub detaillierte Übergabemappe mit Status aller Projekte, offenen Punkten und Ansprechpartnern. Bereitet kritische Aufgaben vor (Vorratsbriefings, vorgefertigte Entscheidungsvorlagen). Vertretung kann nahtlos übernehmen."
+    },
+    {
+     "level": 5,
+     "text": "Der/die Mitarbeitende entwickelt Organisationssysteme oder Workflows, die nicht nur ihm/ihr selbst, sondern dem ganzen Team oder der Abteilung helfen, effizienter zu arbeiten (z. B. Einführung eines Kanban-Boards, Standardisierung der Ablage für die Gruppe). Er/Sie managt hochkomplexe Aufgabenpakete mit vielen Abhängigkeiten (z. B. standortübergreifende Projekte) souverän und termingerecht. Er/Sie gilt als „sicherer Hafen“ für kritische Aufgaben: Wenn er/sie es übernimmt, ist der Erfolg garantiert. Er/Sie schafft durch exzellente Organisation Freiräume für strategische Themen und Innovationen.",
+     "example": "Marketing: Etabliert digitales Planungstool für alle Standorte (Sulzberg/Bozen/Campo), eliminiert Doppelarbeit."
+    }
+   ]
+  },
+  {
+   "id": "l1",
+   "category": "leadership",
+   "title": "Mitarbeiterführung & -entwicklung",
+   "definition": "Steuerung, Motivation und Entwicklung des Teams. 'Leadership' statt nur 'Management'.",
+   "levels": [
+    {
+     "level": 1,
+     "text": "Die Führungskraft vernachlässigt ihre Kernaufgaben: Mitarbeitergespräche (Jahresgespräch, Check-ins) finden nicht statt, sind extrem verspätet oder werden als lästige Pflichtübung abgehandelt. Es gibt kein konstruktives Feedback; Kritik erfolgt oft unsachlich oder vor anderen. Entwicklungswünsche der Mitarbeitenden werden ignoriert oder blockiert („Dafür haben wir keine Zeit“). Ziele werden unklar oder gar nicht kommuniziert, was zu Orientierungslosigkeit führt. Das Verhalten widerspricht unseren Werten massiv (z.B. Respektlosigkeit, „Divide and Conquer“). Im Team herrscht eine Atmosphäre der Angst oder Gleichgültigkeit, was zu hoher Fluktuation oder innerer Kündigung führt.",
+     "example": "Prod-Leiter: Sagt Jahresgespräch 3x ab, führt es dann in 15min zwischen Tür und Angel. | Leiter Buchhaltung: Gibt nie Feedback, Team erfährt Kritik nur über Dritte. | HR-Leiter: Blockiert Weiterbildungswünsche grundsätzlich ('kein Budget'), demotiviert Team. | Abteilungsleiter Verwaltung: Micromanagement bei jeder E-Mail, kein Vertrauen ins Team."
+    },
+    {
+     "level": 2,
+     "text": "Die Führungskraft führt die PFLICHTGESPRÄCHE (Jahresgespräch, Zielvereinbarung) pünktlich und dokumentiert die Ergebnisse. Feedback erfolgt primär anlassbezogen - ein systematisches, regelmäßiges Feedback im Alltag (positiv UND korrigierend) ist noch im Aufbau. Entwicklungsziele werden im Jahresgespräch vereinbart; die unterjährige Nachverfolgung könnte aktiver sein. Sie delegiert Aufgaben, behält aber oft die finale Kontrolle. Der Unterschied zu Stufe 3: Führt PFLICHTGESPRÄCHE zuverlässig, aber noch keine proaktiven Entwicklungsgespräche im Alltag.",
+     "example": "Teamleiter: Alle Pflichtgespräche termingerecht durchgeführt und dokumentiert. Feedback hauptsächlich wenn etwas schiefläuft - spontanes Lob kommt seltener. | Abteilungsleiter: Delegiert Aufgaben klar, prüft aber Ergebnisse detailliert nach. | Unterschied zu Stufe 3: Stufe-3-FK gibt auch im Alltag regelmäßig Feedback (positiv + korrigierend) und führt proaktive Entwicklungsgespräche außerhalb des Pflichtzyklus."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: Die Führungskraft führt alle verpflichtenden Gespräche (Review, Zielsetzung) pünktlich, gut vorbereitet und auf Augenhöhe durch. Sie sorgt für klare Ziele und Erwartungen, sodass jeder weiß, was zu tun ist. Feedback erfolgt regelmäßig und fair – sowohl positiv als auch korrigierend. Sie unterstützt die fachliche Weiterentwicklung (z.B. Genehmigung von Schulungen) und ist für die Mitarbeitenden bei Problemen ansprechbar. Sie lebt die Werte „Fast, Fair, Personal“ im Alltag vor und sorgt für ein stabiles, positives Arbeitsklima. Sie behandelt alle Teammitglieder gerecht und diskriminierungsfrei.",
+     "example": "Sales Director: Regelmäßige Check-ins, lobt Erfolge, spricht Defizite offen an. Team kennt Ziele. | Leiter Buchhaltung: Bespricht Jahresabschluss-Learnings im Team, plant gemeinsam Verbesserungen. | HR-Leiter: Führt strukturierte Entwicklungsgespräche, fördert Weiterbildung aktiv. | Abteilungsleiter: Gibt zeitnahes, konkretes Feedback, Team weiß wo es steht."
+    },
+    {
+     "level": 4,
+     "text": "Die Führungskraft nutzt Führung aktiv, um Mitarbeitende besser zu machen. Sie delegiert nicht nur Aufgaben, sondern Verantwortung, um Wachstum zu ermöglichen („Empowerment“). Sie führt regelmäßige, informelle Feedback-Gespräche (über den Standardprozess hinaus) und nutzt Coaching-Methoden, um Mitarbeitende zur eigenen Lösungsfindung anzuregen. Sie erkennt Potenziale proaktiv und schlägt individuelle Entwicklungsmaßnahmen vor (z. B. Projektleitung, Job Rotation). Sie schafft eine Teamkultur, in der Fehler offen besprochen werden, um daraus zu lernen. Die Zusammenarbeit mit dieser Person macht das gesamte Umfeld messbar effizienter und motivierter.",
+     "example": "IT-Leiter: Delegiert Projektleitung an Talent, gibt spezifisches Feedback, stärkt Selbstvertrauen. | Leiter Buchhaltung: Überträgt Bilanzverantwortung an Nachwuchskraft, coacht bei Bedarf. | HR-Leiter: Lässt MA eigenverantwortlich Recruiting-Projekt führen, gibt Coaching statt Anweisungen. | Controlling-Leiter: Entwickelt High-Potential systematisch durch Job-Enrichment und Mentoring."
+    },
+    {
+     "level": 5,
+     "text": "Die Führungskraft baut systematisch Nachfolger auf und entwickelt High-Potentials auch über den eigenen Bedarf hinaus (für die Gruppe). Sie gilt als Mentor im gesamten Unternehmen, dessen Rat auch von Mitarbeitenden anderer Bereiche gesucht wird. Sie schafft ein Umfeld der Exzellenz, in dem sich Talente entfalten können, und bindet Leistungsträger langfristig an Niederwieser. Sie steuert die Personalplanung strategisch vorausschauend (z.B. für die nächsten 2-3 Jahre) und sorgt dafür, dass das Team bereit für zukünftige Herausforderungen der Strategie 2035. Unter ihrer Führung entstehen Innovationen und überdurchschnittliche Ergebnisse durch Synergieeffekte.",
+     "example": "Manager: Empfiehlt Top-Mitarbeiter proaktiv für Stelle an anderem Standort, statt ihn zu 'horten'. | Leiter Buchhaltung: Hat zwei Nachfolger aufgebaut, einer bereits in anderer Abteilung erfolgreich. | HR-Leiter: Entwickelt Talente über eigenen Bedarf hinaus für Gruppe, gilt als Talentschmiede. | CFO: Führungskultur im Bereich ist Vorbild, niedrigste Fluktuation in der Gruppe."
+    }
+   ]
+  },
+  {
+   "id": "l2",
+   "category": "leadership",
+   "title": "Strategisches Denken",
+   "definition": "Das 'große Ganze' sehen. Weg vom Silo-Denken hin zum Gruppen-Denken ('One Niederwieser').",
+   "levels": [
+    {
+     "level": 1,
+     "text": "Die Führungskraft handelt fast ausschließlich reaktiv und verliert sich im Mikromanagement des Tagesgeschäfts („Firefighting“). Sie zeigt kein Interesse an der Unternehmensstrategie oder versteht sie nicht. Entscheidungen werden isoliert für die eigene Abteilung getroffen, oft sogar zum Nachteil anderer Bereiche oder der Gruppe (Suboptimierung). Sie plant Budget und Ressourcen nur für den momentanen Bedarf ohne Weitblick. Strategische Initiativen der Geschäftsleitung werden ignoriert, belächelt oder als „störend“ für den Betrieb empfunden. Das Team hat keine Orientierung, wohin die Reise langfristig geht.",
+     "example": "Prod-Leiter: Produziert auf Halde für 100% Auslastung, obwohl Vertrieb das Produkt nicht verkauft. | Leiter Buchhaltung: Optimiert nur eigene KPIs, ignoriert Auswirkungen auf Cashflow der Gruppe. | HR-Leiter: Rekrutiert ohne Abstimmung mit Strategie, falsche Profile werden eingestellt. | Controlling: Liefert nur historische Zahlen, keine zukunftsgerichtete Analyse."
+    },
+    {
+     "level": 2,
+     "text": "Die Führungskraft kennt die Unternehmensstrategie (Strategie 2035, Werte Fast Fair Personal) und erklärt dem Team das „Warum\" hinter Entscheidungen. Die Planung fokussiert auf das LAUFENDE GESCHÄFTSJAHR - ein Horizont von 12+ Monaten wird nur auf Anforderung der Geschäftsleitung berücksichtigt. Sie SETZT strategische Vorgaben um; eigene strategische Impulse sind noch selten. Externe Trends werden wahrgenommen, aber noch nicht systematisch in die Bereichsplanung integriert. Der Unterschied zu Stufe 3: Setzt Strategie um, ENTWICKELT aber noch keine eigenen strategischen Initiativen.",
+     "example": "Sales: Jahresplanung orientiert sich an Vorgaben der GL; eigene strategische Vorschläge (z.B. neue Marktsegmente) kommen noch selten. | Produktion: Plant Kapazität für laufendes Jahr solide; mittelfristige Investitionen werden erst auf Nachfrage der GL adressiert. | Unterschied zu Stufe 3: Stufe-3-FK bringt eigenständig strategische Vorschläge ein und plant proaktiv über das Geschäftsjahr hinaus."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: Die Führungskraft leitet die Ziele ihres Bereichs logisch aus der Unternehmensstrategie ab. Sie erklärt ihrem Team das „Warum“ hinter Entscheidungen und stellt sicher, dass alle an einem Strang ziehen. Sie berücksichtigt bei ihrer Planung (Budget, Personal, Kapazität) einen Horizont von 12-18 Monaten. Sie erkennt relevante Trends im eigenen Fachbereich (z. B. Digitalisierung in der Admin, neue Technologien in der Produktion) und passt die Ausrichtung ihres Teams rechtzeitig an. Sie denkt über Standortgrenzen hinweg und unterstützt die Harmonisierung der Gruppe („One Niederwieser“), indem sie Standards einhält und Kooperation fördert.",
+     "example": "IT-Leiter: Plant Budget proaktiv für Harmonisierung der ERP-Systeme (Bozen/Sulzberg). | Leiter Buchhaltung: Richtet Reporting an Strategie 2035 aus, macht Fortschritt messbar. | HR-Leiter: Plant Personalentwicklung entlang der strategischen Kompetenzbedarfe. | Controlling: Entwickelt KPIs, die strategische Ziele operationalisieren."
+    },
+    {
+     "level": 4,
+     "text": "Die Führungskraft erkennt Markt- oder interne Veränderungen, bevor sie offensichtlich werden, und bereitet ihren Bereich proaktiv darauf vor. Sie entwickelt eigeninitiativ strategische Vorschläge (z.B. neue Geschäftsfelder, strukturelle Anpassungen), die über das Tagesgeschäft hinausgehen. Sie sucht aktiv nach Synergien mit anderen Standorten (z.B. gemeinsame Nutzung von Ressourcen zwischen Sulzberg und Campogalliano) und bricht Silos auf. Sie denkt in Szenarien („Was wäre, wenn...“) und hat Plan B in der Tasche. Sie wird von Peers als strategischer Sparringspartner geschätzt.",
+     "example": "Marketing: Schichtet Budget auf 'Solution-Kampagnen' um, bevor Markt dreht. | Leiter Buchhaltung: Antizipiert Auswirkungen neuer Steuergesetzgebung, bereitet Gruppe vor. | HR-Leiter: Erkennt Fachkräftemangel früh, startet Employer-Branding-Initiative. | CFO: Identifiziert M&A-Ziel, das Technologielücke schließt, bereitet Due Diligence vor."
+    },
+    {
+     "level": 5,
+     "text": "Die Führungskraft entwickelt Konzepte, die das Geschäftsmodell oder die Arbeitsweise der gesamten Gruppe nachhaltig verändern (z.B. Erschließung eines neuen Marktes, Einführung einer bahnbrechenden Technologie). Ihre Ideen fließen direkt in die Weiterentwicklung der Unternehmensstrategie ein. Sie erkennt disruptive Risiken oder Chancen sehr früh und steuert das Unternehmen durch mutige Entscheidungen in eine erfolgreiche Richtung. Sie gilt intern und extern als Vordenker („Thought Leader“) und inspiriert nicht nur das eigene Team, sondern die ganze Organisation, größer zu denken.",
+     "example": "Standortleiter: Erarbeitet Business Case für Übernahme in Nische, ermöglicht Markteinstieg. | Leiter Buchhaltung: Entwickelt Shared-Service-Konzept für Finance-Funktionen aller Standorte. | HR-Leiter: Entwirft People-Strategie 2035, die GF überzeugt und Vorstandsbeschluss wird. | CFO: Restrukturiert Finanzierung der Gruppe, senkt Kapitalkosten signifikant."
+    }
+   ]
+  },
+  {
+   "id": "l3",
+   "category": "leadership",
+   "title": "Entscheidungsfähigkeit",
+   "definition": "Zeitnah und verbindlich entscheiden, auch unter Unsicherheit. Balance zwischen Analyse und Speed.",
+   "levels": [
+    {
+     "level": 1,
+     "text": "Die Führungskraft trifft Entscheidungen extrem zögerlich oder gar nicht („Aussitzen“). Dringende Themen bleiben liegen, wodurch Fristen verstreichen oder Chancen verloren gehen. Sie fordert für kleinste Entscheidungen immer wieder neue Daten an oder delegiert die Entscheidung an den Vorgesetzten („Rückdelegation“), um bloß keinen Fehler zu machen. Getroffene Entscheidungen werden bei leichtem Gegenwind sofort revidiert („Flip-Flopping“), was das Team verunsichert. Wenn eine Entscheidung falsch war, sucht sie die Schuld bei anderen oder den Umständen, statt Verantwortung zu übernehmen. Es fehlt der Mut zur Klarheit.",
+     "example": "Einkauf: Entscheidet wochenlang nicht über Preiserhöhung, Frist läuft ab, Konditionen verschlechtern sich. | Leiter Buchhaltung: Kann sich nicht für Buchungsmethode entscheiden, Jahresabschluss verzögert sich. | HR-Leiter: Schiebt Kündigungsentscheidung bei Low-Performer monatelang auf. | Abteilungsleiter: Delegiert jede Entscheidung nach oben, Team wartet ständig."
+    },
+    {
+     "level": 2,
+     "text": "Die Führungskraft trifft Entscheidungen im Tagesgeschäft in angemessener Zeit und nutzt dabei verfügbare Informationen und Daten. Bei komplexeren oder weitreichenden Entscheidungen holt sie sich Abstimmung mit Vorgesetzten oder Peers um Sicherheit zu gewinnen - ein verantwortungsvolles Vorgehen das die Qualität der Entscheidung sichert. Sie kommuniziert Entscheidungen zunehmend mit Begründung an das Team. Auch bei schwierigen Themen schiebt sie Entscheidungen nicht endlos auf, sondern findet einen angemessenen Zeitpunkt. Die Entscheidungssicherheit - wann eigenständig entscheiden, wann abstimmen - wächst mit zunehmender Erfahrung. Sie steht zu getroffenen Entscheidungen und korrigiert bei neuen Erkenntnissen transparent.",
+     "example": "Recruiting: Trifft Auswahlentscheidungen nach strukturierter Bewertung. Bei Grenzfällen holt sie eine zweite Meinung ein, was zu fundierten Entscheidungen führt. | Leiter Buchhaltung: Entscheidet Routinethemen eigenständig und zügig. Bei Grenzfällen holt sie Abstimmung mit dem CFO - ein angemessenes Vorgehen. | HR-Leiter: Trifft Entscheidungen und steht zu diesen. Bei berechtigter Kritik passt sie den Kurs transparent an. | Controlling: Gibt klare Empfehlungen auf Basis eigener Analysen. Bei strategisch relevanten Themen stimmt sie sich ab ohne Verantwortung abzugeben."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: Die Führungskraft trifft Entscheidungen im Tagesgeschäft zeitnah und sicher. Sie wägt Chancen und Risiken vernünftig ab und nutzt die vorhandenen Informationen effizient. Sie kommuniziert die Entscheidung und das „Warum“ dahinter klar an ihr Team und betroffene Schnittstellen. Sie steht auch dann zu ihrer Entscheidung, wenn es Kritik gibt, ist aber bereit, den Kurs zu korrigieren, wenn neue Fakten auf den Tisch kommen (keine Sturheit). Sie unterscheidet sicher, was sie selbst entscheiden darf und was eskaliert werden muss – und liefert bei Eskalationen eine klare Empfehlung mit.",
+     "example": "Schichtleiter: Entscheidet nachts selbstständig Umplanung bei Maschinenausfall, informiert Planung. | Leiter Buchhaltung: Entscheidet eigenständig über Zahlungsprioritäten bei Liquiditätsengpass. | HR-Leiter: Genehmigt dringende Einstellung ohne lange Abstimmungsschleifen. | Controlling: Gibt klare Empfehlung bei Investitionsentscheidung, steht dazu."
+    },
+    {
+     "level": 4,
+     "text": "Die Führungskraft bleibt auch in unübersichtlichen Situationen, unter Zeitdruck oder bei unvollständiger Informationslage handlungsfähig. Sie trifft mutige Entscheidungen („Courage“), um Stillstand zu vermeiden, und managt das Risiko aktiv. Sie bezieht relevante Stakeholder (z.B. andere Standorte) rechtzeitig ein, um die Qualität der Entscheidung zu sichern, verliert sich aber nicht in endlosen Abstimmungsschleifen. Sie erklärt auch unpopuläre Entscheidungen so transparent und wertschätzend („Fair“), dass das Team sie mittragen kann.",
+     "example": "Sales Dir: Lehnt unprofitablen Großauftrag mutig ab, erklärt Strategie 'Wert vor Volumen'. | Leiter Buchhaltung: Stoppt fragwürdige Transaktion trotz Druck aus Fachabteilung (Compliance). | HR-Leiter: Trennt sich von toxischem High-Performer, obwohl kurzfristig schmerzhaft. | CFO: Entscheidet unter Unsicherheit für Investition, managed Risiken aktiv."
+    },
+    {
+     "level": 5,
+     "text": "Die Führungskraft trifft wegweisende Entscheidungen, die positive Auswirkungen weit über den eigenen Bereich hinaus haben (z.B. für die gesamte Gruppe). In Krisensituationen übernimmt sie sofort das Steuer, schafft Ruhe und gibt durch klare Entscheidungen Sicherheit und Orientierung. Sie etabliert Prinzipien oder Rahmenbedingungen, die es ihren Mitarbeitenden ermöglichen, selbstständig bessere Entscheidungen zu treffen („Empowerment“). Sie hat den Mut, alte Zöpfe abzuschneiden (z. B. unrentable Projekte oder Produkte zu stoppen), um Ressourcen für Neues freizumachen.",
+     "example": "IT-Group: Kappt bei Cyber-Verdacht sofort alle Verbindungen der Gruppe, nimmt Prod-Ausfall in Kauf. | Leiter Buchhaltung: Stoppt in Krise alle nicht-kritischen Zahlungen, sichert Liquidität der Gruppe. | HR-Leiter: Entscheidet in Krisensituation schnell über Kurzarbeit, gibt Team Sicherheit. | CFO: Bricht gescheiterte Übernahme ab trotz hoher Sunk Costs, schützt Gruppe vor größerem Schaden."
+    }
+   ]
+  },
+  {
+   "id": "l4",
+   "category": "leadership",
+   "title": "Execution & Performance",
+   "definition": "Ziele in Ergebnisse umsetzen. Daten nutzen ('Clarity'), Prozesse beherrschen und konsequent steuern.",
+   "levels": [
+    {
+     "level": 1,
+     "text": "Die Führungskraft arbeitet ohne erkennbaren Plan oder Struktur. Projekte und Aufgaben werden begonnen, aber nicht konsequent zu Ende geführt. Es gibt keine klaren Meilensteine oder Verantwortlichkeiten. Die Leistung des Teams wird nicht gemessen oder gesteuert; Abweichungen (z.B. Budgetüberzug, Terminverzug) fallen erst auf, wenn es zu spät ist. Ziele werden regelmäßig und deutlich verfehlt, ohne dass die Führungskraft gegensteuert oder die Ursachen analysiert. Es herrscht eine Kultur der Ausreden statt der Ergebnisse.",
+     "example": "Projektleiter: Software-Rollout Monate überfällig, kein neuer Plan, keine Info an User. | Leiter Buchhaltung: Jahresabschluss jedes Jahr zu spät, keine Ursachenanalyse. | HR-Leiter: Recruiting-Prozess ohne Struktur, Time-to-Hire unbekannt. | Controlling: Reports kommen unzuverlässig, Qualität schwankt stark."
+    },
+    {
+     "level": 2,
+     "text": "Die Führungskraft plant Projekte und Aufgaben strukturiert, definiert Meilensteine und Verantwortlichkeiten. Sie nutzt regelmäßige Statusmeetings (Jour Fixes, Team-Meetings) zur Steuerung und behält den Überblick über offene Aufgaben und Termine. Bei Abweichungen vom Plan leitet sie Gegenmaßnahmen ein - die noch frühere Erkennung von Engpässen entwickelt sich mit zunehmender Erfahrung. Ziele werden erreicht, wobei in Hochphasen manchmal noch erhöhter Einsatz erforderlich ist. Sie kommuniziert den Status transparent an Vorgesetzte und Schnittstellen. Prozesse werden eingehalten; bei Bedarf werden Abweichungen begründet und dokumentiert.",
+     "example": "Sales: Trackt die Zielerreichung regelmäßig in Teammeetings. Bei Abweichungen leitet sie Maßnahmen ein - manchmal könnte das noch früher im Monat erfolgen. | Leiter Buchhaltung: Steuert den Monatsabschluss nach klarem Kalender. In Hochphasen ist manchmal erhöhter Einsatz nötig - arbeitet daran Spitzen besser zu verteilen. | HR-Leiter: Führt relevante KPIs (Time-to-Hire, Fluktuation) und nutzt sie zunehmend für die Steuerung. | Controlling: Liefert Zahlen pünktlich und mit Kommentierung. Baut die Handlungsempfehlungen sukzessive aus."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: Die Führungskraft plant Aufgaben und Projekte strukturiert mit realistischen Zeitplänen und Ressourcen. Sie definiert klare Erfolgskriterien (KPIs) und überprüft den Fortschritt regelmäßig (z.B. in Jour Fixes). Bei Abweichungen greift sie zeitnah ein und leitet Korrekturmaßnahmen ein, um das Ziel noch zu erreichen. Sie sorgt dafür, dass ihr Team die vereinbarten Ziele (Qualität, Kosten, Zeit) verlässlich erfüllt. Sie kommuniziert den Status transparent an Vorgesetzte und Schnittstellen. Man kann sich auf ihre Zusagen verlassen („Fair“).",
+     "example": "Resp. Prod: Organisiert sofort Samstagsschicht bei Ausfall, informiert Vertrieb proaktiv. | Leiter Buchhaltung: Steuert Team nach klarem Closing-Kalender, Fristen werden eingehalten. | HR-Leiter: Trackt Recruiting-KPIs, greift bei Abweichungen ein. | Controlling: Liefert Reports pünktlich mit Kommentierung und Empfehlungen."
+    },
+    {
+     "level": 4,
+     "text": "Die Führungskraft verwaltet nicht nur, sondern optimiert aktiv. Sie nutzt Daten und Kennzahlen systematisch, um Ineffizienzen oder Bottlenecks aufzudecken, bevor sie zum Problem werden. Sie etabliert Routinen, die eine konstant hohe Performance sicherstellen. Sie liefert Ergebnisse oft schneller („Fast“) oder kostengünstiger als geplant, ohne die Qualität zu gefährden. Sie schafft es, auch bei unvorhergesehenen Hindernissen (z.B. Krankheitswelle, Lieferausfall) den Betrieb stabil zu halten, weil sie Szenarien vorausgeplant hat.",
+     "example": "HR: Analysiert Prozess, führt digitales Tool ein, verkürzt Time-to-Hire drastisch. | Leiter Buchhaltung: Automatisiert Mahnwesen, reduziert DSO (Days Sales Outstanding) um 20%. | HR-Leiter: Optimiert Onboarding-Prozess, neue MA sind 2 Wochen früher produktiv. | Controlling: Etabliert Self-Service-Reporting, entlastet Team für Analysen."
+    },
+    {
+     "level": 5,
+     "text": "Die Führungskraft etabliert Best-Practice-Prozesse, die als Vorbild für die gesamte Gruppe dienen (z.B. ein neues Reporting-System, das später in Sulzberg und Bozen ausgerollt wird). Sie treibt kontinuierliche Verbesserung (KVP) so voran, dass Performance-Sprünge (z. B. signifikante Senkung der Ausschussquote oder Durchlaufzeit) erreicht werden. Sie schafft eine Hochleistungskultur, in der das Team sich selbstständig steuert und permanent übertrifft. Sie realisiert strategische Großprojekte in „Time, Budget & Quality“ und liefert damit einen direkten Beitrag zum Unternehmenserfolg („1 Result“).",
+     "example": "Logistik: Bündelt Transporte Sulzberg/Bozen, senkt Kosten um 15% durch neues Cross-Docking. | Leiter Buchhaltung: Führt Fast-Close ein, Monatsabschluss in 3 statt 10 Tagen, Vorbild für Gruppe. | HR-Leiter: Implementiert People-Analytics, Fluktuation sinkt um 25%. | CFO: Etabliert gruppenweites Performance-Management, alle Bereiche über Plan."
+    }
+   ]
+  },
+  {
+   "id": "l5",
+   "category": "leadership",
+   "title": "Stakeholder & Konfliktlösung",
+   "definition": "Beziehungen pflegen, politische Interessen moderieren. Brückenbauer zwischen Silos.",
+   "levels": [
+    {
+     "level": 1,
+     "text": "Die Führungskraft ignoriert die Interessen anderer Abteilungen oder Standorte komplett. Sie kommuniziert nicht mit wichtigen Stakeholdern, was zu Überraschungen und Widerständen führt. In Konflikten verhält sie sich destruktiv: Sie sucht Schuldige statt Lösungen, redet schlecht über andere Bereiche („Die da oben/unten“) oder trägt Konflikte aggressiv und unsachlich aus. Alternativ werden Konflikte ignoriert oder ausgesessen, bis sie eskalieren. Das Verhalten beschädigt das Vertrauen und die Zusammenarbeit in der Gruppe massiv.",
+     "example": "Prod-Leiter: Schimpft über 'unfähige Verkäufer' statt Machbarkeit direkt zu klären. | Leiter Buchhaltung: Eskaliert jeden Konflikt mit Fachabteilungen an GF statt Lösung zu suchen. | HR-Leiter: Redet schlecht über Betriebsrat, vergiftet Zusammenarbeit. | Controlling: Gibt anderen Abteilungen Schuld an Zahlen, statt gemeinsam Ursachen zu analysieren."
+    },
+    {
+     "level": 2,
+     "text": "Die Führungskraft pflegt die DIREKTEN Schnittstellenbeziehungen (unmittelbare Peers, eigene Führungskraft) und informiert diese bei konkretem Anlass. Das Stakeholder-Netzwerk beschränkt sich auf das operative Minimum; ein breiteres strategisches Netzwerk ist noch im Aufbau. Konflikte werden angesprochen, die Lösung erfolgt aber oft MIT UNTERSTÜTZUNG (HR, eigene FK). Bei Interessenkonflikten tendiert sie manchmal zu Kompromissen, die das eigene Team bevorzugen. Der Unterschied zu Stufe 3: Pflegt DIREKTES Netzwerk, baut aber noch kein strategisches Stakeholder-Netzwerk auf.",
+     "example": "Projektleiter: Informiert Betriebsrat bei Bedarf; Einbindung erfolgt manchmal erst spät im Prozess. Bei Eskalationen: holt HR zur Unterstützung. | Abteilungsleiter: Netzwerk = direkte Peers und eigene FK. Kontakte zu anderen Standorten oder zur GL nur bei konkretem Anlass. | Unterschied zu Stufe 3: Stufe-3-FK pflegt aktiv ein breites Netzwerk (auch standortübergreifend) und löst Konflikte eigenständig."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: Die Führungskraft kennt ihre wichtigsten Stakeholder und hält sie regelmäßig informiert. Sie stimmt sich proaktiv ab, um Missverständnisse zu vermeiden. Sie begegnet Partnern – egal ob intern oder extern – respektvoll und auf Augenhöhe. Konflikte werden zeitnah („Fast“) angesprochen und sachlich diskutiert. Sie vertritt die Interessen ihres Bereichs, ist aber bereit, Argumente der Gegenseite zu hören und faire Lösungen zu finden. Sie sorgt dafür, dass die Zusammenarbeit reibungslos funktioniert.",
+     "example": "Service/Supply: Legt Zahlen offen, einigt sich sachlich auf Mindestbestand (Kompromiss). | Leiter Buchhaltung: Stimmt sich regelmäßig mit Fachabteilungen ab, Prozesse laufen reibungslos. | HR-Leiter: Pflegt konstruktive Beziehung zum Betriebsrat, BV werden einvernehmlich geschlossen. | Controlling: Bespricht kritische Entwicklungen bilateral vor, keine Überraschungen im Meeting."
+    },
+    {
+     "level": 4,
+     "text": "Die Führungskraft baut aktiv ein belastbares Netzwerk über Abteilungsgrenzen hinweg auf. Sie antizipiert potenzielle Konflikte (z.B. Ressourcenengpässe zwischen Projekten) und moderiert diese präventiv, bevor sie eskalieren. Sie versteht die Zwänge und Ziele der anderen Seite und bietet Lösungen an, die beiden helfen („Win-Win“). Sie wird von anderen Abteilungen als verlässlicher Partner geschätzt, der nicht nur fordert, sondern auch unterstützt. Sie kann auch schwierige Botschaften diplomatisch und wertschätzend vermitteln.",
+     "example": "Quality: Reist an Standorte, moderiert Workshop für gemeinsamen Standard. | Leiter Buchhaltung: Moderiert bei Konflikt zwischen Einkauf und Produktion zu Zahlungszielen. | HR-Leiter: Vermittelt bei Konflikt zwischen Abteilungen, findet Win-Win-Lösung. | CFO: Baut Brücken zwischen deutschen und italienischen Teams, schafft Vertrauen."
+    },
+    {
+     "level": 5,
+     "text": "Die Führungskraft löst komplexe, verfahrene Konflikte (z. B. kulturelle Spannungen zwischen Standorten oder historische Grabenkämpfe), an denen andere gescheitert sind. Sie schafft es, unterschiedliche Interessen auf das gemeinsame strategische Ziel („One Niederwieser“) auszurichten. Sie etabliert Gremien oder Formate, die den Austausch und das Stakeholder-Management strukturell verbessern. Sie genießt höchstes Vertrauen bei der Geschäftsführung und den Belegschaftsvertretungen und nutzt dieses Kapital zum Wohle des Unternehmens. Sie macht aus Gegnern Partner.",
+     "example": "Manager: Löst historische Grabenkämpfe zwischen Abteilungen, schafft echte Zusammenarbeit. | Leiter Buchhaltung: Etabliert Finance-Netzwerk aller Standorte, das als Vorbild für andere Funktionen gilt. | HR-Leiter: Wird bei schwierigen Restrukturierungen als Mediator zwischen GF und BR hinzugezogen. | CFO: Genießt höchstes Vertrauen bei allen Stakeholdern, seine Vermittlung wird immer akzeptiert."
+    }
+   ]
+  }
+ ],
+ "production": [
+  {
+   "id": "pc1",
+   "category": "core",
+   "title": "Fachkompetenz & Qualität",
+   "definition": "Sichere Maschinenbedienung, Arbeit nach Vorschrift, Einhaltung von Hygiene- und Sicherheitsstandards, Qualitätsbewusstsein.",
+   "levels": [
+    {
+     "level": 1,
+     "text": "Arbeitet wiederholt fehlerhaft oder unsicher und verursacht vermeidbaren Ausschuss oder Qualitätsprobleme. Hält Sicherheitsvorschriften (PSA, Schutzeinrichtungen) trotz Hinweisen nicht konsequent ein. Erkennt Qualitätsabweichungen nicht oder meldet sie nicht. Bedient die Anlage nicht nach Vorgabe und verursacht Maschinenschäden oder Stillstände durch Fehlbedienung.",
+     "example": "Extrusion: Ignoriert Temperaturwarnungen, Folie reißt mehrfach. | Druck: Startet Produktion trotz sichtbarer Farbabweichung. | Heißsiegelung: Siegelnaht undicht, wird erst bei Endkontrolle entdeckt. | Allgemein: Trägt trotz Aufforderung keinen Gehörschutz."
+    },
+    {
+     "level": 2,
+     "text": "Beherrscht die Standardabläufe an der zugewiesenen Anlage und arbeitet sicherheitsbewusst nach Vorschrift. Führt die vorgeschriebenen Qualitätsprüfungen (Sichtprüfung, Maßkontrolle, Siegelnahtprüfung) gewissenhaft durch und dokumentiert die Ergebnisse. Produziert im Normalbetrieb mit akzeptabler Ausschussquote innerhalb der Vorgaben. Bei Abweichungen vom Standard (Materialwechsel, Produktumstellung, ungewohnte Störungen) holt er/sie Unterstützung vom Schichtleiter oder erfahrenen Kollegen. Der Unterschied zu Stufe 3: Arbeitet sicher im NORMALBETRIEB, braucht bei Abweichungen noch UNTERSTÜTZUNG.",
+     "example": "Extrusion: Führt Schichtdickenmessung korrekt durch, ruft bei Abweichung den Einrichter. | Druck: Prüft Farbmuster gegen Referenz, stoppt bei Abweichung und holt Schichtleiter. | Heißsiegelung: Führt Siegelnahtprüfung nach Vorgabe durch. | Unterschied zu Stufe 3: Stufe-3-MA korrigiert Standardabweichungen eigenständig."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: Bedient die zugewiesene Anlage sicher, selbstständig und effizient. Führt alle vorgeschriebenen Qualitätsprüfungen eigenverantwortlich durch und erkennt Abweichungen zuverlässig. Korrigiert Standardabweichungen (Temperatur, Geschwindigkeit, Spannung) selbstständig nach Parametervorgabe. Die Ausschussquote liegt konstant im oder unter dem Zielwert. Führt Produktwechsel und Rüstvorgänge nach Anleitung selbstständig durch und hält dabei die Rüstzeitvorgaben ein. Dokumentiert alle relevanten Daten (BDE/MDE) vollständig und korrekt. Erkennt, wann technische Unterstützung nötig ist, und informiert dann präzise.",
+     "example": "Extrusion: Korrigiert Schichtdickenabweichung durch Parameteranpassung im erlaubten Bereich. Rüstet Materialwechsel in Zielzeit. | Druck: Führt Farbkorrektur bei leichter Abweichung selbstständig durch. Register stimmen durchgehend. | Heißsiegelung: Erkennt Siegelnahtprobleme sofort, passt Temperatur/Druck an. | Logistik: Kommissioniert fehlerfrei, Buchungen im System aktuell."
+    },
+    {
+     "level": 4,
+     "text": "Arbeitet sehr präzise und vorausschauend an der Anlage. Erkennt beginnende Qualitätsprobleme frühzeitig (bevor Ausschuss entsteht) durch aufmerksame Beobachtung von Prozessparametern, Geräuschen oder Optik. Versteht die Zusammenhänge zwischen Einstellparametern und Produktqualität (das 'Warum' hinter den Vorgaben). Optimiert Rüstzeiten durch gute Vorbereitung und effiziente Abläufe. Kann auch bei schwierigen Materialien oder Produkten zuverlässig Qualität liefern. Erkennt Verschleißerscheinungen und meldet Wartungsbedarf proaktiv, bevor Ausfälle entstehen.",
+     "example": "Extrusion: Hört leichte Veränderung im Extrudergeräusch, meldet Lagerverschleiß bevor Ausfall. | Druck: Erkennt an minimaler Farbdriftung, dass Rakelzustand prüfenswert ist. | Heißsiegelung: Bemerkt, dass Siegelbalken nachgeheizt werden muss, bevor erste Fehlsiegelung auftritt. | Unterschreitet Rüstzeitvorgaben regelmäßig."
+    },
+    {
+     "level": 5,
+     "text": "Ist fachliche Autorität im Bereich und wird von Kollegen und Vorgesetzten bei schwierigen Fragen konsultiert. Beherrscht mehrere Anlagen (Springer-Funktion) und kann flexibel eingesetzt werden. Arbeitet neue Kollegen qualifiziert ein und gibt sein Wissen systematisch weiter. Entwickelt eigenständig Verbesserungsvorschläge, die nachweislich Qualität verbessern oder Ausschuss reduzieren. Trägt aktiv zur Prozessoptimierung bei und arbeitet konstruktiv mit Technik und QS zusammen. Fährt neue Produkte oder Rezepturen eigenständig ein.",
+     "example": "Extrusion: Ist Go-to-Person für schwierige Materialien. Hat Verbesserungsvorschlag eingereicht, der Ausschuss um 15% reduziert hat. | Druck: Beherrscht alle Druckmaschinen, wird bei Anfahrproblemen gerufen. | Heißsiegelung: Kann alle Beuteltypen fahren, optimiert eigenständig neue Produkte. | Wird von anderen Schichten bei Problemen kontaktiert."
+    }
+   ]
+  },
+  {
+   "id": "pc2",
+   "category": "core",
+   "title": "Kommunikation & Zusammenarbeit",
+   "definition": "Qualität der Schichtübergabe, Informationsweitergabe, Hilfsbereitschaft, konstruktiver Umgangston.",
+   "levels": [
+    {
+     "level": 1,
+     "text": "Kommuniziert wichtige Informationen nicht oder unvollständig. Verlässt den Arbeitsplatz bei Schichtende ohne ordentliche Übergabe, sodass der Nachfolger nicht informiert ist über laufende Aufträge, Probleme oder Maschinenstatus. Gibt relevante Beobachtungen (Störungen, Qualitätsprobleme, Sicherheitsrisiken) nicht weiter. Arbeitet isoliert und unterstützt Kollegen auch bei offensichtlichem Bedarf nicht. Reagiert auf Kritik oder Hinweise abweisend.",
+     "example": "Schichtübergabe: Geht pünktlich ohne Info über laufenden Fehler - Nachfolger produziert Ausschuss. | Teamarbeit: Sieht, dass Kollege Material braucht, hilft aber nicht. | Störung: Meldet Maschinenproblem nicht, wartet bis Schichtende. | Sicherheit: Bemerkt Öllache, informiert niemanden."
+    },
+    {
+     "level": 2,
+     "text": "Führt die Schichtübergabe durch und gibt die wesentlichen Informationen weiter (laufender Auftrag, Maschinenstatus, bekannte Probleme). Bei Details muss der Nachfolger manchmal nachfragen. Dokumentiert Produktionsdaten (BDE) vollständig. Ist freundlich und hilfsbereit, wenn Kollegen um Unterstützung bitten. Arbeitet konstruktiv im Team. Meldet Störungen und Qualitätsprobleme dem Schichtleiter. Die proaktive Information ohne explizite Nachfrage entwickelt sich noch. Der Unterschied zu Stufe 3: Gibt Infos weiter WENN GEFRAGT oder bei offensichtlicher Relevanz - noch nicht durchgehend proaktiv und vollständig.",
+     "example": "Schichtübergabe: Kerninfos werden übergeben; bei speziellen Themen muss Nachfolger nachfragen. | Teamarbeit: Hilft gerne, wenn er/sie angesprochen wird. | Dokumentation: BDE-Eingaben vollständig und zeitnah. | Unterschied zu Stufe 3: Stufe-3-MA übergibt so vollständig, dass keine Nachfragen nötig sind."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: Macht pünktliche, vollständige Schichtübergabe: laufende Aufträge, Maschinenstatus, aufgetretene Probleme, offene Punkte - der Nachfolger ist vollständig im Bild und muss nicht nachfragen. Dokumentiert alle relevanten Daten (BDE/MDE, Qualitätsprotokolle) vollständig, korrekt und zeitnah. Ist freundlich und hilfsbereit. Unterstützt Kollegen im eigenen Bereich auch unaufgefordert, wenn er/sie sieht, dass Hilfe benötigt wird. Informiert Schichtleiter und QS proaktiv über relevante Beobachtungen. Kommuniziert respektvoll und konstruktiv, auch bei Meinungsverschiedenheiten.",
+     "example": "Schichtübergabe: Nachfolger kann sofort weiterarbeiten, alle Infos sind da. | Teamarbeit: Sieht, dass Kollege Material braucht, holt es unaufgefordert. | Dokumentation: BDE immer aktuell, QS-Protokolle vollständig. | Kommunikation: Bei Problemen sachlich, ohne Schuldzuweisung."
+    },
+    {
+     "level": 4,
+     "text": "Erkennt Unterstützungsbedarf auch außerhalb des eigenen direkten Bereichs und bietet Hilfe an. Gibt Wissen aktiv und strukturiert an Kollegen weiter (zeigt Handgriffe, erklärt Zusammenhänge). Informiert die Folgeschicht mündlich über wichtige Besonderheiten, die über die Standardübergabe hinausgehen. Kommuniziert proaktiv mit anderen Abteilungen (QS, Technik, Logistik), wenn übergreifende Themen anstehen. Ist Ansprechpartner für neue Kollegen und unterstützt deren Integration.",
+     "example": "Schichtübergabe: Ruft bei kritischen Themen den Nachfolger sogar an, wenn er selbst frei hat. | Wissenstransfer: Erklärt Kollegen, WARUM bestimmte Einstellungen wichtig sind. | Vernetzung: Stimmt sich mit QS ab, bevor Grenzwerte erreicht werden. | Neue Kollegen: Nimmt sie unter die Fittiche."
+    },
+    {
+     "level": 5,
+     "text": "Fördert aktiv den Teamzusammenhalt und sorgt für eine positive Arbeitsatmosphäre. Vermittelt bei Konflikten zwischen Kollegen und findet konstruktive Lösungen. Integriert neue Kollegen schnell ins Team und sorgt dafür, dass sie sich wohlfühlen. Treibt den Informationsaustausch zwischen Schichten und Bereichen aktiv voran. Wird von Kollegen als Vertrauensperson gesehen und bei schwierigen Themen angesprochen. Gibt konstruktives Feedback und nimmt selbst Feedback offen an.",
+     "example": "Teambuilding: Schlichtet Streit zwischen Kollegen sachlich und fair. | Integration: Neue Kollegen fühlen sich nach wenigen Tagen als Teil des Teams. | Schichtübergreifend: Hat Kommunikationsroutine zwischen Schichten verbessert. | Vertrauen: Kollegen kommen mit Problemen zu ihm/ihr."
+    }
+   ]
+  },
+  {
+   "id": "pc3",
+   "category": "core",
+   "title": "Problemlösung",
+   "definition": "Umgang mit Störungen und Fehlern, eigenständige Lösungsfindung, systematische Ursachenanalyse, Beitrag zur kontinuierlichen Verbesserung.",
+   "levels": [
+    {
+     "level": 1,
+     "text": "Ignoriert Probleme oder meldet sie nicht, auch wenn sie offensichtlich sind. Wartet bei Störungen passiv, ohne zu handeln oder Hilfe zu holen. Vertuscht eigene Fehler, statt sie zu melden und daraus zu lernen. Macht bei wiederkehrenden Problemen immer die gleichen Fehler, ohne aus Erfahrung zu lernen. Gibt bei Schwierigkeiten schnell auf oder schiebt Verantwortung auf andere.",
+     "example": "Maschinenstörung: Maschine steht - wartet ohne zu handeln oder zu melden, bis Schichtleiter es bemerkt. | Qualitätsproblem: Produziert trotz erkennbarer Abweichung weiter. | Eigene Fehler: Versteckt Ausschuss statt ihn zu melden. | Wiederholung: Macht denselben Bedienungsfehler immer wieder."
+    },
+    {
+     "level": 2,
+     "text": "Erkennt Probleme und Störungen zuverlässig und meldet sie zeitnah dem Schichtleiter oder der Technik - ein wichtiger erster Beitrag zur Problemlösung. Beschreibt dabei das Problem präzise: Was ist passiert? Wann? Was wurde bereits versucht? Bei bekannten, dokumentierten Störungen (z.B. Materialstau, einfache Fehlermeldungen) versucht er/sie diese nach Checkliste oder Arbeitsanweisung selbst zu beheben. Holt bei Unsicherheit oder komplexeren Problemen Unterstützung. Der Unterschied zu Stufe 3: Löst bekannte Probleme nach ANLEITUNG, bei unbekannten Problemen primär MELDUNG und Unterstützung holen.",
+     "example": "Maschinenstau: Erkennt Stau, versucht Behebung nach Checkliste. Wenn das nicht klappt: ruft Technik mit Info 'Stau an Position X, Schritte Y+Z versucht'. | Qualitätsproblem: Erkennt Abweichung, informiert Schichtleiter präzise. | Unterschied zu Stufe 3: Stufe-3-MA analysiert auch unbekannte Probleme eigenständig."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: Löst alltägliche Produktions- und Maschinenprobleme selbstständig und zügig (Materialstau beheben, Parameteranpassungen, kleinere Störungen). Analysiert bei Problemen systematisch die möglichen Ursachen, bevor er/sie handelt. Unterscheidet sicher, was er/sie selbst lösen kann und wann Technik oder Schichtleiter eingeschaltet werden müssen - informiert dann aber präzise und lösungsorientiert (nicht nur 'Maschine kaputt', sondern 'Symptom X, vermutlich Ursache Y, Vorschlag Z'). Dokumentiert aufgetretene Probleme und Lösungen für die Schichtübergabe.",
+     "example": "Maschinenstörung: Analysiert systematisch (Fehlermeldung lesen, Sichtprüfung, typische Ursachen prüfen), behebt selbstständig oder eskaliert mit klarer Diagnose. | Qualitätsproblem: Findet Ursache (z.B. Temperaturabweichung), korrigiert Parameter. | Dokumentation: Trägt Problem und Lösung ins Schichtbuch ein."
+    },
+    {
+     "level": 4,
+     "text": "Sucht nicht nur nach schnellen Lösungen, sondern nach Ursachen, um Wiederholung zu verhindern. Erkennt Muster bei wiederkehrenden Problemen und dokumentiert Beobachtungen für systematische Analyse. Arbeitet konstruktiv mit Technik und QS zusammen, um nachhaltige Lösungen zu finden. Denkt über die akute Lösung hinaus: Was müssen wir ändern, damit das nicht wieder passiert? Gibt Erkenntnisse aus Problemlösungen an Kollegen weiter.",
+     "example": "Ursachenanalyse: Bemerkt, dass Störung immer bei bestimmtem Material auftritt - dokumentiert und meldet an Technik für grundlegende Lösung. | Prävention: Schlägt Anpassung der Wartungsintervalle vor, nachdem Verschleiß Probleme verursacht hat. | Wissenstransfer: Erklärt Kollegen, wie er/sie das Problem gelöst hat."
+    },
+    {
+     "level": 5,
+     "text": "Analysiert hartnäckige, komplexe Probleme systematisch (z.B. mit 5-Why, Ishikawa) und findet nachhaltige Lösungen. Reicht KVP-Vorschläge ein, die nachweislich Probleme dauerhaft beseitigen oder Prozesse verbessern. Wird bei schwierigen Störungen als Experte hinzugezogen. Arbeitet proaktiv an der Verbesserung von Arbeitsanweisungen und Checklisten mit, basierend auf Praxiserfahrung. Teilt sein Problemlösungswissen systematisch mit Kollegen.",
+     "example": "KVP: Hat Verbesserungsvorschlag eingereicht, der wiederkehrende Störung dauerhaft behoben hat. | Expertise: Wird von Technik bei komplexen Problemen als Praxis-Experte hinzugezogen. | Dokumentation: Hat Fehlerbehebungs-Checkliste auf Basis eigener Erfahrung verbessert."
+    }
+   ]
+  },
+  {
+   "id": "pc4",
+   "category": "core",
+   "title": "Anpassungsfähigkeit & Flexibilität",
+   "definition": "Umgang mit Veränderungen, Bereitschaft zur Übernahme neuer Aufgaben, Lernbereitschaft.",
+   "levels": [
+    {
+     "level": 1,
+     "text": "Lehnt Veränderungen aktiv ab und äußert sich wiederholt negativ über neue Anforderungen, Prozesse oder Systeme. Weigert sich, andere als die gewohnten Aufgaben zu übernehmen oder an anderen Arbeitsplätzen einzuspringen. Zeigt kein Interesse an Weiterbildung oder dem Erlernen neuer Fähigkeiten. Blockiert Verbesserungen durch Widerstand oder passive Verweigerung. Besteht auf 'Das haben wir schon immer so gemacht.'",
+     "example": "Veränderung: Äußert sich wiederholt negativ über neue Software/Prozesse, demotiviert Kollegen. | Flexibilität: Weigert sich, bei Personalengpass an anderer Linie einzuspringen. | Weiterbildung: Lehnt Schulungsangebot ab. | Einstellung: 'Das ist nicht meine Aufgabe.'"
+    },
+    {
+     "level": 2,
+     "text": "Steht Neuerungen grundsätzlich offen gegenüber und setzt neue Anweisungen um. Für die Einarbeitung in neue Abläufe, Maschinen oder Systeme benötigt er/sie EINWEISUNG durch Schichtleiter oder erfahrene Kollegen - selbstständiges Einarbeiten nur nach schriftlicher Anweisung ist noch schwierig. Setzt Änderungen nach erfolgter Einweisung dann aber zuverlässig und korrekt um. Bei kurzfristigen Änderungen (z.B. Schichtplan, Auftragsreihenfolge) zeigt er/sie Verständnis für betriebliche Notwendigkeiten. Der Unterschied zu Stufe 3: Braucht EINWEISUNG für Neues; arbeitet sich noch nicht selbstständig ein.",
+     "example": "Neue Maschine: Braucht Einweisung vom Schichtleiter; nur Dokumentation lesen reicht noch nicht. Danach: zuverlässige Bedienung. | Schichtplan: Springt bei Personalengpass ein, wenn Schichtleiter darum bittet. | Unterschied zu Stufe 3: Stufe-3-MA liest neue Arbeitsanweisung und setzt sie nach kurzer Rückfrage selbstständig um."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: Steht Veränderungen offen und konstruktiv gegenüber. Arbeitet sich in neue Arbeitsanweisungen, Prozesse oder Systeme nach Dokumentation und kurzer Einweisung selbstständig ein. Springt bei Bedarf an anderen Arbeitsplätzen im gleichen Bereich ein und übernimmt Vertretungen. Setzt neue Vorgaben zügig und ohne große Diskussion um. Nimmt Schulungsangebote wahr und wendet das Gelernte an. Passt sich an wechselnde Anforderungen (Auftragsänderungen, Prioritätenwechsel) flexibel an.",
+     "example": "Einarbeitung: Liest neue Arbeitsanweisung, probiert unter Aufsicht, arbeitet dann selbstständig. | Flexibilität: Übernimmt bei Krankheit Vertretung an Nachbarmaschine nach kurzer Einweisung. | Änderungen: Akzeptiert kurzfristige Auftragsänderungen ohne Murren. | Schulung: Wendet neues Wissen aus Schulung im Alltag an."
+    },
+    {
+     "level": 4,
+     "text": "Übernimmt proaktiv neue Aufgaben und Verantwortungen, ohne gefragt zu werden. Fragt aktiv nach Lernmöglichkeiten und Schulungen, um sich weiterzuentwickeln. Passt sich sehr schnell an neue Situationen an und ist auch bei unvorhergesehenen Änderungen sofort produktiv. Ist bereit, in anderen Bereichen zu lernen und sich zu qualifizieren. Unterstützt Kollegen bei der Einarbeitung in Neuerungen und hilft bei der Akzeptanz von Veränderungen.",
+     "example": "Proaktivität: Fragt von sich aus nach Einarbeitung an neuer Anlage. | Schnelle Anpassung: Nach einem Tag Einweisung produktiv einsetzbar. | Bereichsübergreifend: Lässt sich freiwillig für anderen Bereich qualifizieren. | Unterstützung: Hilft skeptischen Kollegen, Vorteile neuer Prozesse zu sehen."
+    },
+    {
+     "level": 5,
+     "text": "Ist als Allrounder an mehreren Anlagen/in mehreren Bereichen qualifiziert und überall produktiv einsetzbar (Springer-Funktion). Wird gezielt bei Anlaufphasen, neuen Produkten oder kritischen Situationen eingesetzt. Treibt Verbesserungen und Veränderungen aktiv voran und ist Multiplikator für neue Methoden und Prozesse. Hilft Kollegen, Veränderungsskepsis zu überwinden, und nimmt sie mit. Ist offen für völlig neue Aufgaben auch außerhalb des bisherigen Tätigkeitsbereichs.",
+     "example": "Springer: Kann an 3+ verschiedenen Anlagen selbstständig arbeiten. | Anlauf: Wird bei neuen Produkten/Rezepturen zum Einfahren eingesetzt. | Multiplikator: Kollegen verlieren durch ihn/sie Skepsis gegenüber Neuem. | Flexibilität: Übernimmt temporär auch Aufgaben in anderen Abteilungen."
+    }
+   ]
+  },
+  {
+   "id": "pc5",
+   "category": "core",
+   "title": "Selbstorganisation",
+   "definition": "Einhaltung von 5S-Standards, Pünktlichkeit, Sauberkeit am Arbeitsplatz, vorausschauende Arbeitsvorbereitung.",
+   "levels": [
+    {
+     "level": 1,
+     "text": "Arbeitsplatz ist regelmäßig unordentlich und entspricht nicht dem 5S-Standard. Werkzeuge und Materialien sind nicht an ihrem Platz, was die Arbeit verzögert und Unfallrisiken birgt. Kommt wiederholt unpünktlich zur Schicht oder ist bei Schichtbeginn nicht einsatzbereit. Überzieht Pausen ohne Absprache, sodass die Maschine stillsteht oder Kollegen einspringen müssen. Bereitet Material nicht vor, sodass Stillstände durch fehlendes Material entstehen.",
+     "example": "Ordnung: Nachfolger muss erst aufräumen, bevor er arbeiten kann. Werkzeuge liegen herum. | Pünktlichkeit: Kommt mehrfach im Monat zu spät ohne Vorwarnung. | Pausen: Überzieht Pause um 15 Minuten, Kollege muss länger an Maschine bleiben. | Vorbereitung: Material alle - Maschine steht."
+    },
+    {
+     "level": 2,
+     "text": "Ist pünktlich und hält den Arbeitsplatz grundsätzlich ordentlich - der 5S-Standard wird ÜBERWIEGEND eingehalten, mit gelegentlichen Erinnerungen durch den Schichtleiter (z.B. bei 5S-Rundgängen). Material und Werkzeuge werden für den Arbeitseinsatz vorbereitet. Hält Pausenzeiten ein. Bei hoher Auslastung oder Stress kann die Vorbereitung manchmal knapper werden oder die Ordnung etwas leiden. Der Unterschied zu Stufe 3: Hält Ordnung mit GELEGENTLICHER ERINNERUNG; bei Stufe 3 EIGENSTÄNDIG und auch unter Stress.",
+     "example": "Ordnung: Arbeitsplatz meist ordentlich; bei 5S-Audit gelegentlich Hinweise nötig. | Vorbereitung: Material vorbereitet; bei Hochbetrieb manchmal knapp. | Pünktlichkeit: Zuverlässig pünktlich und startklar. | Unterschied zu Stufe 3: Stufe-3-MA hält 5S auch ohne Erinnerung und bei Stress."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: Ist pünktlich, vorbereitet und bei Schichtbeginn sofort einsatzbereit. Hält den 5S-Standard eigenständig und konsequent ein - auch ohne Kontrolle und auch unter Zeitdruck. Werkzeuge und Materialien sind immer an ihrem Platz, der Arbeitsbereich ist sicher und aufgeräumt. Bereitet Material vorausschauend vor, sodass keine Stillstände durch fehlendes Material entstehen. Organisiert Pausenvertretung zuverlässig. Dokumentiert vollständig und aktuell. Der Arbeitsplatz ist am Schichtende übergabefertig.",
+     "example": "5S: Arbeitsplatz entspricht bei jeder Kontrolle dem Standard. | Vorbereitung: Material für nächsten Auftrag liegt bereit, Werkzeuge geprüft. | Pausenvertretung: Klärt Vertretung selbst, Maschine steht nie wegen Pause. | Übergabe: Nachfolger findet aufgeräumten, dokumentierten Arbeitsplatz vor."
+    },
+    {
+     "level": 4,
+     "text": "Nutzt Leerlaufzeiten (z.B. während Maschinenlauf) sinnvoll für Vorbereitung, Ordnung oder Dokumentation. Organisiert Materialnachschub so vorausschauend, dass nie ein Engpass entsteht. Arbeitsplatz bleibt auch nach stressigen Phasen aufgeräumt und sicher. Plant eigene Arbeit vorausschauend und berücksichtigt dabei Abhängigkeiten (z.B. Vorarbeiten für Folgeschicht). Optimiert eigene Arbeitsabläufe kontinuierlich für mehr Effizienz.",
+     "example": "Leerlaufnutzung: Bereitet während Maschinenlauf Material für nächsten Auftrag vor. | Vorausschau: Bestellt Material nach, bevor es knapp wird. | Stressresistenz: Arbeitsplatz auch nach 12-Stunden-Schicht aufgeräumt. | Effizienz: Hat eigene Rüstroutine optimiert, spart dadurch Zeit."
+    },
+    {
+     "level": 5,
+     "text": "Hat den eigenen Arbeitsplatz so optimiert, dass er als Musterbeispiel für 5S und effiziente Organisation gilt. Wird bei 5S-Audits als Vorbild genannt. Entwickelt Ideen zur Arbeitsplatzorganisation, die auch anderen Kollegen helfen (z.B. bessere Werkzeuganordnung, Visualisierungen). Teilt seine Organisationsmethoden mit Kollegen. Denkt über den eigenen Arbeitsplatz hinaus und unterstützt die kontinuierliche Verbesserung im gesamten Bereich.",
+     "example": "Vorbild: Arbeitsplatz wird bei 5S-Schulungen als Best Practice gezeigt. | Verbesserung: Hat Werkzeugboard entwickelt, das jetzt alle nutzen. | Wissenstransfer: Zeigt neuen Kollegen effiziente Arbeitsorganisation. | Bereichsoptimierung: Hat Vorschlag für bessere Materialbereitstellung gemacht."
+    }
+   ]
+  }
+ ]
+}

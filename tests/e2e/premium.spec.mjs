@@ -59,6 +59,8 @@ test('Einheitlicher Dialog: Formular verlassen fragt mit klaren Knöpfen, Esc bl
   await loginTeam(page, USERS.managerA);
   await memberRow(page, 'Emil Probe').getByRole('button', { name: 'Starten', exact: true }).click();
   await expect(page.getByRole('button', { name: /Entwurf speichern/ }).first()).toBeVisible();
+  // angepasst (Audit 28.11.2026): Die Rückfrage kommt nur noch, wenn etwas ungespeichert ist; deshalb erst etwas eintippen
+  await page.locator('main textarea').first().fill('ungespeicherte Eingabe');
   manualDialogs(page, true);
   const back = page.getByRole('button', { name: 'Zurück', exact: true }).first();
   await back.click();
@@ -379,6 +381,8 @@ test('Glossar im Bogen: Überschriften behalten ihren Wortlaut, WAS/WIE/GPS/BARS
   expect(box.x + box.width).toBeLessThanOrEqual(1440);
   expect(box.y + box.height).toBeLessThanOrEqual(900);
   // Seitenwechsel räumt ein offenes Kärtchen weg
+  // angepasst (Audit 28.11.2026): Die Rückfrage kommt nur noch, wenn etwas ungespeichert ist; deshalb erst etwas eintippen
+  await page.locator('main textarea').first().fill('ungespeicherte Eingabe');
   manualDialogs(page, true);
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await page.locator('[data-nw-ok]').click();
@@ -511,6 +515,8 @@ test.describe('Handy (390 px): Designsystem 2.0', () => {
     manualDialogs(page, true);
     const emil = page.getByTestId('member-compact-card').filter({ hasText: 'Emil Probe' });
     await emil.getByRole('button', { name: 'Starten', exact: true }).click();
+    // angepasst (Audit 28.11.2026): Die Rückfrage kommt nur noch, wenn etwas ungespeichert ist; deshalb erst etwas eintippen
+    await page.locator('main textarea:visible').first().fill('ungespeicherte Eingabe');
     await page.getByRole('button', { name: 'Zurück', exact: true }).first().click();
     const sheet = page.locator('[data-nw-dialog]').getByRole('alertdialog');
     await expect(sheet).toBeVisible();

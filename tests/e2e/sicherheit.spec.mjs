@@ -87,3 +87,27 @@ test('HR: Export-PDF und Detail-Fenster im Ziel-Dashboard führen Schadtext nich
   const html = (await page.evaluate(() => window.__html.splice(0))).join('\n');
   expect(html).not.toMatch(/<img src="x"|<svg onload/i);
 });
+
+// Audit 28.11.2026: Zahlenfelder (Zielgewicht, Zielerreichung, Work-Life-Balance) wurden im HR-PDF unmaskiert
+// eingesetzt. Der Test oben vergiftet nur Textfelder; deshalb hier dieselbe Prüfung mit Schadtext in diesen Feldern.
+test('HR: Export-PDF führt Schadtext in Zahlenfeldern (Gewicht, Zielerreichung, Feedback 7) nicht aus', async ({ page }) => {
+  const d = (await listDocs('teamAppraisals')).find((x) => x.name.endsWith('/ap-clara-review'));
+  const data = Object.fromEntries(Object.entries(d.fields).map(([k, v]) => [k, conv(v)]));
+  data.goals = [{ id: 1, name: 'Ziel', weight: BAD, achievement: BAD }];
+  data.formData = { ...(data.formData || {}), feedbackQ7: BAD, feedbackQ1: 'Antwort eins' };
+  await setDoc('teamAppraisals/ap-clara-review', data);
+  await login(page, USERS.hr);
+  await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByText('HR Dashboard', { exact: true }).click();
+  await row(page, 'Clara Beispiel').filter({ hasText: 'Review' }).first().getByRole('button', { name: 'Ansehen' }).click();
+  await page.evaluate(() => window.__html.splice(0));
+  const dl = page.waitForEvent('download', { timeout: 60000 }).catch(() => null);
+  await page.getByRole('button', { name: 'PDF', exact: true }).click(); await dl; await page.waitForTimeout(400);
+  expect(await page.evaluate(() => window.__xss || 0), 'eingeschleuster Code wurde ausgeführt').toBe(0);
+  const html = (await page.evaluate(() => window.__html.splice(0))).join('\n');
+  expect(html.length).toBeGreaterThan(800);
+  expect(html).not.toMatch(/<img src="x"|<svg onload/i);
+  // Feedback steht unter der Frage aus dem Bogen, Work-Life-Balance auf der Skala bis 5
+  expect(html).toContain('Fühlst du dich ausreichend unterstützt');
+  expect(html).not.toContain('Gesamtzufriedenheit');
+  expect(html).not.toContain('/10');
+});

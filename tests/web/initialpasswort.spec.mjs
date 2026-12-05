@@ -1,0 +1,87 @@
+// Neue App: Zugang mit Initialpasswort. HR erzeugt das Passwort (neues Konto und vorhandenes Konto); die Person
+// muss bei der ersten Anmeldung ein eigenes festlegen und kommt erst danach in die App.
+import { test, expect, seed, USERS, nav, login, readDoc } from './helpers.mjs';
+
+test.beforeEach(async () => { await seed(); });
+const NEW = 'test.neu.zugang@niederwiesergroup.com';
+const logout = async (page) => { await page.getByRole('button', { name: 'Abmelden' }).click(); await expect(page).toHaveURL(/\/anmelden$/); };
+async function create(page, email, name) {
+  await login(page, USERS.hr);
+  await nav(page).getByRole('link', { name: 'HR', exact: true }).click();
+  await page.getByTestId('hr-tools').getByRole('link', { name: 'Benutzer' }).click();
+  const box = page.getByTestId('initial-access');
+  await expect(box).toBeVisible({ timeout: 15000 });
+  await box.getByLabel('E-Mail-Adresse').fill(email);
+  if (name) await box.getByLabel('Name').fill(name);
+  await box.getByRole('button', { name: 'Initialpasswort erzeugen' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Initialpasswort erzeugen' }).click();
+  const pw = await page.getByTestId('initial-password').innerText();
+  expect(pw).toMatch(/^[A-Za-z2-9]{4}-[A-Za-z2-9]{4}-[A-Za-z2-9]{4}$/);
+  return pw;
+}
+async function signIn(page, email, password) {
+  await page.goto('/anmelden');
+  await page.getByLabel('E-Mail-Adresse').fill(email);
+  await page.getByLabel('Passwort').fill(password);
+  await page.getByRole('button', { name: 'Anmelden' }).click();
+}
+
+test('Neues Konto: HR erzeugt das Initialpasswort, die Person legt beim ersten Anmelden ein eigenes fest', async ({ page }) => {
+  // eine fremde Adresse und die eigene nimmt das Formular nicht an
+  await login(page, USERS.hr);
+  await page.goto('/hr/benutzer');
+  const box = page.getByTestId('initial-access');
+  await expect(box).toBeVisible({ timeout: 15000 });
+  await box.getByLabel('E-Mail-Adresse').fill('jemand@example.com');
+  await expect(box.getByRole('button', { name: 'Initialpasswort erzeugen' })).toBeDisabled();
+  await box.getByLabel('E-Mail-Adresse').fill(USERS.hr.email);
+  await expect(box.getByRole('button', { name: 'Initialpasswort erzeugen' })).toBeDisabled();
+  await logout(page);
+
+  const pw = await create(page, NEW, 'Nora Neuzugang');
+  await expect(page.getByTestId('initial-result')).toContainText('neu angelegt');
+  await page.getByRole('dialog').getByRole('button', { name: 'Schließen' }).last().click();
+  await logout(page);
+
+  await signIn(page, NEW, pw);
+  const gate = page.getByTestId('password-gate');
+  await expect(gate).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('navigation')).toHaveCount(0);
+  await gate.getByLabel('Neues Passwort', { exact: true }).fill('kurz');
+  await gate.getByLabel('Neues Passwort wiederholen').fill('kurz');
+  await gate.getByRole('button', { name: 'Passwort festlegen' }).click();
+  await expect(page.locator('#password-gate-error')).toContainText('mindestens 8 Zeichen');
+  await gate.getByLabel('Neues Passwort', { exact: true }).fill('Eigenes-Passwort-1');
+  await gate.getByLabel('Neues Passwort wiederholen').fill('Eigenes-Passwort-2');
+  await gate.getByRole('button', { name: 'Passwort festlegen' }).click();
+  await expect(page.locator('#password-gate-error')).toContainText('stimmen nicht überein');
+  await gate.getByLabel('Neues Passwort wiederholen').fill('Eigenes-Passwort-1');
+  await gate.getByRole('button', { name: 'Passwort festlegen' }).click();
+  await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toContainText('Hallo', { timeout: 15000 });
+  await logout(page);
+
+  // das Initialpasswort gilt nicht mehr; mit dem eigenen geht es ohne Sperrseite weiter
+  await signIn(page, NEW, pw);
+  await expect(page.locator('#login-error')).toBeVisible({ timeout: 15000 });
+  await signIn(page, NEW, 'Eigenes-Passwort-1');
+  await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toContainText('Hallo', { timeout: 15000 });
+  await expect(page.getByTestId('password-gate')).toHaveCount(0);
+});
+
+test('Vorhandenes Konto: Das bisherige Passwort gilt nicht mehr, andere Felder des Konto-Eintrags bleiben', async ({ page }) => {
+  await login(page, USERS.managerA);
+  const uid = await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('firebaseLocalStorageDb'); r.onsuccess = () => { const q = r.result.transaction('firebaseLocalStorage').objectStore('firebaseLocalStorage').getAll(); q.onsuccess = () => res(q.result.map((x) => x.value?.uid).find(Boolean)) } }));
+  const before = await readDoc('registeredUsers/' + uid);
+  await logout(page);
+  const pw = await create(page, USERS.managerA.email, '');
+  await expect(page.getByTestId('initial-result')).toContainText('gab es schon');
+  await page.getByRole('dialog').getByRole('button', { name: 'Schließen' }).last().click();
+  await logout(page);
+  const after = await readDoc('registeredUsers/' + uid);
+  expect(after.mustChangePassword).toBe(true);
+  if (before) for (const k of Object.keys(before)) expect(after[k]).toEqual(before[k]);
+  await signIn(page, USERS.managerA.email, USERS.managerA.password);
+  await expect(page.locator('#login-error')).toBeVisible({ timeout: 15000 });
+  await signIn(page, USERS.managerA.email, pw);
+  await expect(page.getByTestId('password-gate')).toBeVisible({ timeout: 15000 });
+});

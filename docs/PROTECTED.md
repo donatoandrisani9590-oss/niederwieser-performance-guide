@@ -114,7 +114,39 @@ Collections, Feldnamen und Typen (abgeleitet aus dem Datenbestand, **nur Struktu
   `_autoRepairedAt`, `_autoRepairedBy`, `_autoRepairedUserIdFrom`
 
 ### `registeredUsers/<uid>`
-`email`, `uid`, `createdAt`, `fullName`, `fullNameUpdatedAt` string
+`email`, `uid`, `createdAt`, `fullName`, `fullNameUpdatedAt` string ·
+`verifyRequired` bool (neu, optional, Freigabe 28.11.2026: nur bei Konten, die seit dieser Freigabe registriert wurden)
+
+### Neu seit der Freigabe vom 28.11.2026 (alles zusätzlich, bestehende Felder unverändert)
+- `allowedAccounts/<Schlüssel>`: von HR freigegebene Konten ohne Firmen-Adresse. Schlüssel = E-Mail klein,
+  Sonderzeichen → `_` (wie `salaryReviewAccess`). Feld `email` string.
+- `appConfig/access`: `requireVerifiedEmail` bool (Schalter für die Sperrseite „E-Mail bestätigen“).
+- `trash/<id>` mit `kind: 'appraisal'`: einzeln von HR gelöschte Unterlage (neben `kind: 'teamMember'`); Felder
+  `appraisalId`, `memberId`, `memberName`, `docType`, `docYear`, `appraisalCount`, `deletedAt`, `deletedBy`,
+  `deletedByUid`, `restoredAt`, `status`; Inhalt unter `items/<appraisalId>.data`.
+- `teamAppraisals` (Selbstreflexion): `submittedAt` wird bei jedem Abschicken gesetzt. Gesucht wird nach dem
+  Beurteilungszyklus (Juli–Juni) statt nach `period`; ein gespeichertes `period` bleibt beim erneuten Speichern stehen.
+- Vollständiges Backup: zusätzlich `data.registeredUsers`, `data.salaryReviewHistory`, `data.auditLog`, `data.trash`
+  (mit `items`), dazu `formatVersion: 2`, `incomplete[]`, `notIncluded[]`. Die bisherigen vier Bereiche unverändert.
+- Umrechnung Zielerreichung → Stufe: lückenlos, untere Grenze entscheidet (ganze Zahlen wie bisher).
+- „Mein Bereich“ (Schalter `employeeArea`, standardmäßig aus; Freigabe 29.11.2026): fünf neue Lese-Abfragen
+  (eigene Selbstreflexionen über `createdByUid`, eigener Mitarbeiter-Eintrag über `email`, dessen Unterlagen über
+  `employeeId` mit Typ- und Status-Filter, abgeschlossene Zielvereinbarung, PDF-Link) und ein Schreibzugriff:
+  `teamAppraisals.employeeAcknowledgedAt` / `employeeAcknowledgedBy` (neu, optional, „Gelesen und besprochen“).
+  In Selbstreflexionen können Ziele zusätzlich `fromAgreement: true` und `target` tragen (aus der Zielvereinbarung
+  übernommen; neu, optional). Selbst gestartete Selbstreflexionen hängen wie die über den Link am Mitarbeiter-Eintrag
+  (`type: 'self_assessment'`, `employeeId`, `userId` der Führungskraft).
+- „Zugänge vorbereiten“ (Schalter `userAdmin`, 29.11.2026): `teamMembers.accountExists`, `accountCreatedAt`,
+  `accountCreatedBy`, `accountInvitedAt`, `accountInvitedBy` (neu, optional). Konto anlegen über eine zweite,
+  getrennte Auth-Instanz (`nwCreateAccountFor`); die Anmeldung der HR-Person bleibt unberührt.
+- Begründung bei HR-Änderungen (Schalter `changeReason`, standardmäßig aus; Freigabe 29.11.2026): ändert HR den
+  Inhalt einer abgeschlossenen Beurteilung, trägt der neue Eintrag in `teamAppraisals.versionHistory[]` zusätzlich
+  `changeReason`, `changedBy`, `changedByRole: 'hr'` (neu, optional; der Eintrag hält wie bisher den Stand vor der
+  Änderung fest). Dazu ein Protokoll-Eintrag `auditLog` mit `action: 'review_changed_by_hr'`, `reason`, `gpsBefore`,
+  `gpsAfter`. Beim Teilen mit dem Mitarbeiter geht der Verlauf wie bisher nicht mit.
+- Konten: Registrierung nur mit Firmen-Adresse (`NW_ALLOWED_EMAIL_DOMAINS`), „Passwort vergessen“, Abmelden entfernt
+  `nw_current_employee`, `nw_view_self_assessment`, `nw_team_appraisals_cache`, `nw_return_to_appraisal`,
+  `nw_hr_edit_appraisal_id` aus dem Browser.
 
 ### `salaryReviewData/current`
 `budget` int · `employees` array · `lastModifiedAt`, `lastModifiedBy` string

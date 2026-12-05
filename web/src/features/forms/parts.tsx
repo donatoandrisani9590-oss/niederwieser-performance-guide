@@ -20,6 +20,7 @@ import { Menu, type MenuItem } from '@/ui/components/Menu'
 import { useIsMac } from '@/ui/components/shortcut'
 import { useFormGuard } from './guard'
 import { useUiStore } from '@/state/uiStore'
+import { useTeamHref } from '@/state/teamNav'
 import { KiSmart, KiWrite } from '@/features/ki/Ki'
 
 // Bausteine der Bögen: Abschnitt, Felder, Ziel-Zeilen mit Gewichts-Leiste, Fußleiste, Nachfragen.
@@ -496,11 +497,13 @@ export function FormNotice({ kind }: { kind: 'missing' | 'wrong' | 'denied' | 'e
   const all = useTexts()
   const t = all.form.wrong
   const router = useRouter()
+  // Zurück in die Team-Liste mit dem zuletzt gewählten Jahr und Filter (U02)
+  const teamHref = useTeamHref()
   return (
     <Pane>
       <div role="alert" data-testid="form-notice">
         <EmptyState icon="alert-triangle" title={<span className="font-semibold text-ink">{t.title}</span>} hint={kind === 'denied' ? all.progress.denied : kind === 'wrong' ? t.text : kind === 'missing' ? t.missing : t.error}
-          action={<Button onClick={() => router.push('/team')}>{t.back}</Button>} />
+          action={<Button onClick={() => router.push(teamHref)}>{t.back}</Button>} />
       </div>
     </Pane>
   )

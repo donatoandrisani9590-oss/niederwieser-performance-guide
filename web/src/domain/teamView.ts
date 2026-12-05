@@ -79,3 +79,40 @@ export function inviteCandidates<M extends { name?: unknown; email?: unknown; ac
   return rows.filter(({ m, s }) => !m.shared && nextStep(s) === 'self' && !!m.accessCode && m.accessCode !== 'pending').map(({ m }) => m)
     .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'de'))
 }
+
+/**
+ * Filter der Team-Übersicht in der Reihenfolge der Knöpfe (nur Anzeige): „Bei mir offen“ = der nächste Schritt liegt
+ * bei der Führungskraft, „Wartet auf Mitarbeiter“ = die Selbstreflexion fehlt noch, „Fertig“ = alles erledigt.
+ */
+export const TEAM_FILTERS = ['all', 'mine', 'waiting', 'done'] as const
+export type TeamFilter = (typeof TEAM_FILTERS)[number]
+/** Jahr und Filter der Team-Übersicht, wie sie in der Adresse stehen (U02) */
+export type TeamView = { jahr: string; filter: TeamFilter }
+
+const isTeamFilter = (v: unknown): v is TeamFilter => (TEAM_FILTERS as readonly unknown[]).includes(v)
+
+/**
+ * Jahr und Filter aus der Adresse von /team (U02, optionale Parameter `jahr` und `filter`). Ein unbekannter Filter gilt
+ * als „Alle“. Das Jahr wird geprüft wie vorher die Auswahl: nur ein Jahr mit Unterlagen, sonst das laufende Jahr.
+ */
+export function readTeamView(params: { get(name: string): string | null }, years: string[], current: string): TeamView {
+  const jahr = params.get('jahr')
+  const filter = params.get('filter')
+  return { jahr: jahr && years.includes(jahr) ? jahr : current, filter: isTeamFilter(filter) ? filter : 'all' }
+}
+
+/**
+ * Query für /team (ohne „?“): Standardwerte (laufendes Jahr, „Alle“) und ungültige Werte entfallen, die Reihenfolge ist
+ * fest (erst `jahr`, dann `filter`). Leer heißt: /team wie bisher. Die Suche kommt bewusst nie in die Adresse.
+ */
+export function teamViewQuery(view: { jahr?: string | null; filter?: string | null }, current: string): string {
+  const parts: string[] = []
+  if (view.jahr && /^\d{4}$/.test(view.jahr) && view.jahr !== current) parts.push(`jahr=${view.jahr}`)
+  if (isTeamFilter(view.filter) && view.filter !== 'all') parts.push(`filter=${view.filter}`)
+  return parts.join('&')
+}
+
+/** Rückweg in die Team-Liste (U02): mit der gemerkten Query nur für dasselbe Konto, sonst /team wie bisher. */
+export function teamHrefFor(saved: { uid: string; query: string }, uid: string | null | undefined): string {
+  return uid && saved.uid === uid && saved.query ? `/team?${saved.query}` : '/team'
+}

@@ -10,12 +10,15 @@ import { memberStatus, type AppraisalDoc, type MemberDoc } from '@/domain/placem
 import { useTexts } from '@/i18n'
 import { EmptyState, Pane, Skeleton } from '@/ui/components/Layout'
 import { Button } from '@/ui/components/Button'
+import { useTeamHref } from '@/state/teamNav'
 import { DocReader } from './DocReader'
 
 // Die Führungskraft liest die Selbstreflexion eines Mitarbeiters (dieselbe Unterlage, die die Team-Übersicht zeigt).
 export function TeamSelfReader() {
   const t = useTexts()
   const router = useRouter()
+  // Zurück in die Team-Liste mit dem zuletzt gewählten Jahr und Filter (U02)
+  const teamHref = useTeamHref()
   const params = useSearchParams()
   const m = params.get('m') || '', year = params.get('jahr') || ''
   const { user, roles } = useAuth()
@@ -38,11 +41,11 @@ export function TeamSelfReader() {
   if (state.key !== key) return <div aria-busy="true" className="space-y-3"><Skeleton className="h-10 w-1/2" /><Skeleton className="h-56 w-full" /></div>
   // Entwurf: Die Führungskraft sieht nur, dass es ihn gibt. Den Inhalt liest sie nach dem Abschicken (HR sieht alles).
   if (state.doc && !isHr && !isSelfSubmitted(state.doc)) {
-    return <Pane><div data-testid="form-notice"><EmptyState icon="lock" title={<span className="font-semibold text-ink">{t.team.selfDraftHidden}</span>} action={<Button onClick={() => router.push('/team')}>{t.form.wrong.back}</Button>} /></div></Pane>
+    return <Pane><div data-testid="form-notice"><EmptyState icon="lock" title={<span className="font-semibold text-ink">{t.team.selfDraftHidden}</span>} action={<Button onClick={() => router.push(teamHref)}>{t.form.wrong.back}</Button>} /></div></Pane>
   }
   if (!state.doc) {
-    return <Pane><div data-testid="form-notice"><EmptyState icon="info" title={<span className="font-semibold text-ink">{state.denied ? t.progress.denied : state.error ? t.form.wrong.error : t.reader.noSelf}</span>} action={<Button onClick={() => router.push('/team')}>{t.form.wrong.back}</Button>} /></div></Pane>
+    return <Pane><div data-testid="form-notice"><EmptyState icon="info" title={<span className="font-semibold text-ink">{state.denied ? t.progress.denied : state.error ? t.form.wrong.error : t.reader.noSelf}</span>} action={<Button onClick={() => router.push(teamHref)}>{t.form.wrong.back}</Button>} /></div></Pane>
   }
-  return <DocReader doc={state.doc} kind="self" year={year} title={t.reader.selfOf(String(state.member?.name || ''), year)} onBack={() => router.push('/team')}
+  return <DocReader doc={state.doc} kind="self" year={year} title={t.reader.selfOf(String(state.member?.name || ''), year)} onBack={() => router.push(teamHref)}
     extra={state.doc.status === 'draft' ? <p className="mb-4 text-sm text-ink-60">{t.reader.draftNote}</p> : undefined} />
 }

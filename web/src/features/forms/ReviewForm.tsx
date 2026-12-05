@@ -33,6 +33,7 @@ import { Toggle } from '@/ui/components/Field'
 import { Icon } from '@/ui/components/Icon'
 import { PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
 import { useUiStore } from '@/state/uiStore'
+import { useTeamHref } from '@/state/teamNav'
 import { DocReader } from '@/features/reader/DocReader'
 import { PdfButton, AuthorNote, Confirm, Field, FormBar, FormNotice, GoalsEditor, WlbScale, ResultHint, FlowOutline, Section, StatusChip, gapTexts, useDirtyGuard, StepFlow, ReadOnlyContext } from './parts'
 import { useFormContext } from './useFormContext'
@@ -52,6 +53,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const f = t.form, r = t.form.review
   const labels = formTexts(useLang())
   const router = useRouter()
+  // Zurück in die Team-Liste mit dem zuletzt gewählten Jahr und Filter (U02)
+  const teamHref = useTeamHref()
   const { user, roles } = useAuth()
   const [ctx, setCtx] = useState(initial)
   const [s, setS] = useState<ReviewState>(() => reviewStateFrom(initial))
@@ -188,7 +191,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
         setDraftInfo(true)
       } else {
         useUiStore.getState().showToast(f.completed(f.reviewName, who), 'success')
-        router.push('/team')
+        router.push(teamHref)
       }
     } catch (err) {
       if (err instanceof ChangedMeanwhile) { setConflict({ status, why, by: err.by, at: new Date(err.at).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) }); return }
@@ -514,12 +517,12 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       </div>
       </ReadOnlyContext.Provider>
 
-      <FormBar readOnly={readOnly ? { note: locked ? f.read.locked : f.read.note, onEdit: locked ? undefined : () => setUnlocked(true) } : undefined} dirty={dirty} saving={saving} savedText={savedAt ? t.selfForm.savedDraft(savedAt) : undefined} onDraft={() => (ctx.existing?.status === 'completed' ? setAsk('reopen') : save('draft'))} onComplete={() => setAsk(check.blockedTotal !== null ? 'blocked' : 'complete')} onClose={() => (dirty ? setAsk('leave') : router.push('/team'))} />
+      <FormBar readOnly={readOnly ? { note: locked ? f.read.locked : f.read.note, onEdit: locked ? undefined : () => setUnlocked(true) } : undefined} dirty={dirty} saving={saving} savedText={savedAt ? t.selfForm.savedDraft(savedAt) : undefined} onDraft={() => (ctx.existing?.status === 'completed' ? setAsk('reopen') : save('draft'))} onComplete={() => setAsk(check.blockedTotal !== null ? 'blocked' : 'complete')} onClose={() => (dirty ? setAsk('leave') : router.push(teamHref))} />
 
       {ask === 'blocked' && <Confirm title={f.check.blockedTitle} text={f.check.blockedText(check.blockedTotal ?? 0)} note={f.check.blockedNote} okLabel={f.check.understood} cancelLabel={f.check.keep} onOk={() => setAsk(null)} onCancel={() => setAsk(null)} />}
       {ask === 'complete' && (() => { const gaps = gapTexts(check, f.check); return <Confirm title={f.check.title(f.reviewName)} text={gaps.length ? f.check.open : undefined} items={gaps} okLabel={gaps.length ? f.check.anyway : f.complete} cancelLabel={f.check.keep} onOk={() => save('completed')} onCancel={() => setAsk(null)} /> })()}
       {ask === 'reopen' && <Confirm danger title={f.reopen.title} text={f.reopen.text} okLabel={f.reopen.ok} onOk={() => save('draft')} onCancel={() => setAsk(null)} />}
-      {ask === 'leave' && <Confirm danger title={f.leave.title} text={f.leave.text} okLabel={f.leave.ok} cancelLabel={f.leave.keep} onOk={() => { setDirty(false); router.push('/team') }} onCancel={() => setAsk(null)} />}
+      {ask === 'leave' && <Confirm danger title={f.leave.title} text={f.leave.text} okLabel={f.leave.ok} cancelLabel={f.leave.keep} onOk={() => { setDirty(false); router.push(teamHref) }} onCancel={() => setAsk(null)} />}
       {reasonFor && (
         <Modal title={f.reason.title} onClose={() => setReasonFor(null)}>
           <p className="text-sm text-ink-60">{f.reason.text}</p>

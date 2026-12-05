@@ -786,3 +786,32 @@ erst nach dem Rollen.
   Antwort von /api/ki, bis die Leiste gerollt hat, Schublade bei 390 × 480 und Verbreitern vom Handy auf Rechnerbreite,
   jeweils erst geprüft, wenn der KI-Knopf steht).
 - Keine neuen Texte, Felder, Sammlungen, Schreibwege, Routen oder Speicher-Schlüssel.
+
+## Team-Liste behält Jahr und Filter auf dem Rückweg (05.12.2026, UX-Punkt U02, nur Anzeige)
+
+Entscheidung des Auftraggebers vom 04.12.2026: Jahr und Filter der Team-Übersicht kommen als optionale Parameter in die
+Adresse, die Suche nicht. Wer 2025 mit „Bei mir offen“ abarbeitet, landet nach dem Bogen wieder genau dort.
+
+- Neue optionale Query-Parameter an `/team` der neuen App: `jahr` (vierstellig) und `filter` (`mine`, `waiting`,
+  `done`), immer in dieser Reihenfolge, zum Beispiel `/team?jahr=2025&filter=mine`. Standardwerte (laufendes
+  Geschäftsjahr, „Alle“) stehen nie in der Adresse: `/team` ohne Parameter verhält sich wie bisher, bestehende Links und
+  Lesezeichen funktionieren weiter. Ein Jahr ohne Unterlagen oder ein unbekannter Filter zeigt die Standardansicht
+  (geprüft wie vorher die Auswahl); die Adresse wird dabei nicht umgeschrieben. Die Suche bleibt nur im Arbeitsspeicher,
+  damit keine Namen von Beschäftigten in Verlauf, geteilte Links oder Server-Logs geraten.
+- Geschrieben wird die Adresse nur beim Wählen (Jahresleiste, Filter, „Alle anzeigen“), mit `history.replaceState`:
+  kein neuer Schritt für Browser-Zurück, kein Neuaufbau der Liste, der Fokus bleibt. Neuladen behält die Auswahl.
+- Rückweg: Die Team-Liste merkt sich ihre bereinigte Query je Konto im Arbeitsspeicher (zusammengeführt mit der
+  zuletzt geöffneten Person aus U14 in `web/src/state/teamNav.ts`, `useTeamHref`). Damit führen zurück: „Schließen“,
+  „Schließen ohne Speichern“ und „Abschließen“ in Beurteilung und Zielvereinbarung, „Zurück“ im Leser der Selbstreflexion, „Zurück
+  zum Team“ bei einem nicht zu öffnenden Bogen, der Wegweiser „Mein Team“ auf allen Team-Unterseiten und die Links
+  „Zum Team“ bzw. „Zurück zum Team“ in den Leer- und Fehlerzuständen von Akte, Zwischenstand und Kalibrierung. Nach
+  einem Kontowechsel im selben Fenster passt das Konto nicht mehr, der Rückweg ist dann wieder `/team`.
+- Bewusst unverändert als frischer Einstieg auf `/team`: Menüpunkt und untere Leiste „Mein Team“, Start-Kachel und
+  „Jetzt dran“. Die Scrollposition wird nicht wiederhergestellt (die zuletzt geöffnete Person holt weiter U14 ins Bild).
+- Code: reine Helfer `TEAM_FILTERS`, `readTeamView`, `teamViewQuery` und `teamHrefFor` in
+  `web/src/domain/teamView.ts` (Test `teamView.test.ts`), `TeamScreen.tsx` liest Jahr und Filter mit
+  `useSearchParams`, `app/(app)/team/page.tsx` hat dafür eine Suspense-Hülle mit dem vorhandenen Platzhalter. Test:
+  `tests/web/team.spec.mjs` (Vorjahr und „Bei mir offen“ wählen, Bogen schließen, Browser-Zurück, Akte und Wegweiser,
+  Neuladen, Leser, Menüpunkt, „Alle anzeigen“, ungültige Werte, axe).
+- Keine Datenmodell-Änderung: keine neuen Texte, Felder, Sammlungen, Schreibwege oder Speicher-Schlüssel; die Route
+  `/team` bleibt. Die geschützten Adress-Parameter der bisherigen App (PROTECTED.md §6) sind nicht betroffen.

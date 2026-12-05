@@ -1,12 +1,13 @@
 'use client'
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { isSelfSubmitted } from '@/domain/selfDoc'
 import { Icon } from '@/ui/components/Icon'
 import { useAuth } from '@/features/auth/auth'
 import { useTeam, type TeamMember } from '@/data/team'
 import { currentCycleYear, memberStatus, reviewYears, type AppraisalDoc, type MemberStatus } from '@/domain/placement'
-import { cellState, inviteCandidates, nextStep, sortTeamRows, storedGps, teamStats, type TeamSort } from '@/domain/teamView'
+import { cellState, inviteCandidates, nextStep, readTeamView, sortTeamRows, storedGps, teamStats, teamViewQuery, TEAM_FILTERS, type TeamFilter, type TeamSort, type TeamView } from '@/domain/teamView'
 import { gpsText } from '@/domain/gpsText'
 import { locale, useTexts } from '@/i18n'
 import type { Texts } from '@/i18n/de'
@@ -22,12 +23,11 @@ import { SearchField } from '@/ui/components/Field'
 import { SortHeader } from '@/ui/components/SortHeader'
 import { Segmented } from '@/ui/components/Tabs'
 import { motionAllowed } from '@/ui/motion/motion'
-import { rememberMember, takeRememberedMember } from '@/state/teamNav'
+import { rememberMember, rememberTeamView, takeRememberedMember } from '@/state/teamNav'
 
 // Filter der Übersicht: nur Anzeige. „Bei mir offen“ = der nächste Schritt liegt bei der Führungskraft,
 // „Wartet auf Mitarbeiter“ = die Selbstreflexion fehlt noch, „Fertig“ = alle Schritte des Jahres erledigt.
-type TeamFilter = 'all' | 'mine' | 'waiting' | 'done'
-const FILTERS: TeamFilter[] = ['all', 'mine', 'waiting', 'done']
+// Die Liste der Filter steht seit U02 in domain/teamView (TEAM_FILTERS), weil sie auch die Adresse prüft.
 const filterOf = (s: MemberStatus): Exclude<TeamFilter, 'all'> => { const n = nextStep(s); return n === 'done' ? 'done' : n === 'self' ? 'waiting' : 'mine' }
 /** Ab dieser Teamgröße erscheint das Suchfeld (darunter findet man jeden mit einem Blick) */
 const SEARCH_FROM = 8
@@ -155,8 +155,9 @@ export function TeamScreen() {
   const t = all.team
   const { user } = useAuth()
   const { members, appraisals, loading, error } = useTeam(user?.uid, user?.email)
-  const [picked, setPicked] = useState<string | null>(null)
-  const [filter, setFilter] = useState<TeamFilter>('all')
+  // Jahr und Filter stehen in der Adresse (U02: optionale Parameter jahr und filter, Standardwerte stehen nicht drin).
+  // Die Suche bleibt bewusst nur im Arbeitsspeicher: keine Namen in Verlauf, geteilten Links oder Server-Logs.
+  const params = useSearchParams()
   const [query, setQuery] = useState('')
   // Sortierung (U09), nur im Arbeitsspeicher: Start ist die bisherige Reihenfolge (Name aufsteigend, wie useTeam liefert)
   const [sort, setSort] = useState<TeamSort>({ by: 'name', dir: 'asc' })
@@ -168,7 +169,9 @@ export function TeamScreen() {
   // Hervorhebung der zuletzt geöffneten Person: erst hinterlegt (on), dann läuft die Farbe aus, danach nichts mehr
   const [flash, setFlash] = useState<{ id: string; on: boolean } | null>(null)
   const years = reviewYears(appraisals)
-  const year = picked && years.includes(picked) ? picked : currentCycleYear()
+  const current = currentCycleYear()
+  // Geprüft wie vorher die Auswahl: ein Jahr ohne Unterlagen oder ein unbekannter Filter zeigt die Standardansicht
+  const { jahr: year, filter } = readTeamView(params, years, current)
   const nextYear = String(Number(year) + 1)
   const rows = members.map((m) => ({ m, s: memberStatus(m, year, appraisals) }))
   const stats = teamStats(rows.map((r) => r.s))
@@ -206,6 +209,19 @@ export function TeamScreen() {
     return () => window.clearTimeout(timer)
   }, [flash])
 
+  // Rückweg (U02): die Query so, wie sie in der Adresse steht (nur bereinigt, nicht gegen die geladenen Jahre geprüft),
+  // je Konto merken. Bögen und Wegweiser führen damit hierher zurück. Die Adresse selbst wird hier nie geschrieben:
+  // Während des Ladens kennt die Liste nur das laufende Jahr, ein ?jahr=2025 ginge sonst verloren.
+  const uid = user?.uid || ''
+  const rawView = teamViewQuery({ jahr: params.get('jahr'), filter: params.get('filter') }, current)
+  useEffect(() => { rememberTeamView(uid, rawView) }, [uid, rawView])
+  // Jahr oder Filter wählen: nur aus der Bedienung heraus, ersetzt den Eintrag im Verlauf (kein neuer Schritt für
+  // Browser-Zurück). Next gleicht useSearchParams damit ohne Navigation ab: nichts wird neu geladen, der Fokus bleibt.
+  const showView = (next: Partial<TeamView>) => {
+    const q = teamViewQuery({ jahr: year, filter, ...next }, current)
+    window.history.replaceState(null, '', q ? `/team?${q}` : '/team')
+  }
+
   const meta = loading ? undefined : (
     <>
       <span>{t.count(members.length)}</span>
@@ -239,7 +255,7 @@ export function TeamScreen() {
     const toggleSort = (by: TeamSort['by']) => setSort({ by, dir: sort.by === by && sort.dir === 'asc' ? 'desc' : 'asc' })
     // Leere Auswahl zurücksetzen. Der Knopf verschwindet danach (U05): Fokus ins Suchfeld, ohne Suchfeld (kleines Team) auf „Alle“
     const resetFilter = () => {
-      setFilter('all'); setQuery('')
+      showView({ filter: 'all' }); setQuery('')
       ;(document.getElementById('team-search') ?? filterRef.current?.querySelector<HTMLElement>('button'))?.focus()
     }
     body = (
@@ -271,7 +287,7 @@ export function TeamScreen() {
         </div>
 
         <div ref={filterRef} className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="team-filter">
-          <div className="max-w-full overflow-x-auto"><Segmented className="[&>button]:whitespace-nowrap" ariaLabel={t.filter.label} value={filter} onChange={setFilter} options={FILTERS.map((k) => ({ value: k, label: t.filter[k](count(k)) }))} /></div>
+          <div className="max-w-full overflow-x-auto"><Segmented className="[&>button]:whitespace-nowrap" ariaLabel={t.filter.label} value={filter} onChange={(f) => showView({ filter: f })} options={TEAM_FILTERS.map((k) => ({ value: k, label: t.filter[k](count(k)) }))} /></div>
           {rows.length >= SEARCH_FROM && <SearchField id="team-search" className="min-w-[200px] flex-1 sm:max-w-xs" value={query} onChange={setQuery} placeholder={t.filter.search} ariaLabel={t.filter.search} />}
           {/* Trefferzahl (U05) nur bei aktiver Suche; das Segment nennt seine Zahl selbst. Die Live-Region steht mit dem Suchfeld da (U24) */}
           {rows.length >= SEARCH_FROM && <ShownCount on={!!q} n={shown.length} all={rows.length} />}
@@ -339,7 +355,7 @@ export function TeamScreen() {
     <>
       <PageHeader title={t.title} meta={meta} />
       {/* Geschäftsjahr: groß und oben, damit immer klar ist, welches Jahr die Übersicht zeigt */}
-      {!loading && !error && members.length > 0 && <YearBar years={years} value={year} current={currentCycleYear()} onChange={setPicked} hint={all.yearBar.team(year, String(Number(year) + 1))} />}
+      {!loading && !error && members.length > 0 && <YearBar years={years} value={year} current={current} onChange={(y) => showView({ jahr: years.includes(y) ? y : current })} hint={all.yearBar.team(year, String(Number(year) + 1))} />}
       {!loading && !error && members.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center justify-end gap-2" data-testid="team-tools">
           <Link href="/team/kalibrierung" className={linkButton()}>{all.cal.open}</Link>

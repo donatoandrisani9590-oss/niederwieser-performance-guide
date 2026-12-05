@@ -11,6 +11,7 @@ import { locale, useTexts } from '@/i18n'
 import { Chip, Tag, type Tone } from '@/ui/components/Badge'
 import { EmptyState, PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
 import { useMemberFile } from './useMemberFile'
+import { useTeamHref } from '@/state/teamNav'
 
 // Akte je Person: alles zu einem Mitarbeiter auf einer Seite, Jahr für Jahr. Nur lesen; jede Zeile führt in den Bogen.
 const TONE: Record<CellState, Tone> = { open: 'neutral', draft: 'warn', done: 'ok', pdf: 'ok' }
@@ -22,8 +23,10 @@ export function PersonFileScreen() {
   const t = all.file
   const m = useSearchParams().get('m') || ''
   const load = useMemberFile(m)
+  // Zurück in die Team-Liste mit dem zuletzt gewählten Jahr und Filter (U02)
+  const teamHref = useTeamHref()
   if (load.status === 'loading') return <div aria-busy="true"><Skeleton className="h-64 w-full" /></div>
-  if (load.status !== 'ready') return <Pane><div role="alert" data-testid="file-blocked"><EmptyState icon={load.status === 'denied' ? 'lock' : 'alert-triangle'} title={<span className="font-semibold text-ink">{load.status === 'denied' ? all.progress.denied : load.status === 'missing' ? all.progress.missing : all.progress.error}</span>} action={<Link href="/team" className={`text-sm ${linkCls}`}>{all.progress.toTeam}</Link>} /></div></Pane>
+  if (load.status !== 'ready') return <Pane><div role="alert" data-testid="file-blocked"><EmptyState icon={load.status === 'denied' ? 'lock' : 'alert-triangle'} title={<span className="font-semibold text-ink">{load.status === 'denied' ? all.progress.denied : load.status === 'missing' ? all.progress.missing : all.progress.error}</span>} action={<Link href={teamHref} className={`text-sm ${linkCls}`}>{all.progress.toTeam}</Link>} /></div></Pane>
 
   const { member, docs } = load
   const id = encodeURIComponent(member.id)

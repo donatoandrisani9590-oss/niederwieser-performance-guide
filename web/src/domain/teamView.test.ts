@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { memberStatus, type AppraisalDoc } from './placement.ts'
-import { cellState, inviteCandidates, nextStep, openSteps, sortTeamRows, storedGps, teamStats } from './teamView.ts'
+import { cellState, inviteCandidates, nextStep, openSteps, readTeamView, sortTeamRows, storedGps, teamHrefFor, teamStats, teamViewQuery, TEAM_FILTERS } from './teamView.ts'
 
 const d = (id: string, type: string, status: string, period: string, extra: Record<string, unknown> = {}): AppraisalDoc =>
   ({ id, employeeId: 'm', type, status, period, createdAt: '2026-11-10T09:00:00.000Z', ...extra })
@@ -87,4 +87,45 @@ test('Sortierung der Team-Tabelle (U09): Standard wie bisher, nächster Schritt 
   assert.deepEqual(ids(sortTeamRows(rows, { by: 'next', dir: 'desc' })), ['b', 'a', 'c', 'x', 'ae', 'z'])
   assert.deepEqual(ids(rows), before)
   assert.deepEqual(sortTeamRows([], { by: 'next', dir: 'asc' }), [])
+})
+
+test('Adresse der Team-Übersicht (U02): Jahr und Filter lesen, ungültige Werte fallen auf die Standardansicht zurück', () => {
+  const q = (s: string) => new URLSearchParams(s)
+  const years = ['2024', '2025', '2026']
+  assert.deepEqual([...TEAM_FILTERS], ['all', 'mine', 'waiting', 'done'])
+  // ohne Parameter: wie bisher laufendes Jahr und „Alle“
+  assert.deepEqual(readTeamView(q(''), years, '2026'), { jahr: '2026', filter: 'all' })
+  assert.deepEqual(readTeamView(q('jahr=2025&filter=mine'), years, '2026'), { jahr: '2025', filter: 'mine' })
+  assert.deepEqual(readTeamView(q('filter=done&jahr=2024'), years, '2026'), { jahr: '2024', filter: 'done' })
+  // Jahr ohne Unterlagen, unbekannter Filter, leere oder doppelte Werte: Standard (beim Doppelten zählt der erste)
+  assert.deepEqual(readTeamView(q('filter=xyz&jahr=1800'), years, '2026'), { jahr: '2026', filter: 'all' })
+  assert.deepEqual(readTeamView(q('jahr=&filter='), years, '2026'), { jahr: '2026', filter: 'all' })
+  assert.deepEqual(readTeamView(q('filter=Mine&jahr=25'), years, '2026'), { jahr: '2026', filter: 'all' })
+  assert.deepEqual(readTeamView(q('filter=waiting&filter=done'), years, '2026'), { jahr: '2026', filter: 'waiting' })
+  // Während des Ladens kennt die Liste nur das laufende Jahr: Dann gilt es, die Adresse selbst bleibt unberührt
+  assert.deepEqual(readTeamView(q('jahr=2025'), ['2026'], '2026'), { jahr: '2026', filter: 'all' })
+  // Jeder Wert, der kein Jahr oder Filter ist, wird nie übernommen
+  assert.deepEqual(readTeamView(q('filter=constructor&jahr=toString'), years, '2026'), { jahr: '2026', filter: 'all' })
+})
+
+test('Adresse der Team-Übersicht (U02): Standardwerte entfallen, feste Reihenfolge, Rückweg nur für dasselbe Konto', () => {
+  assert.equal(teamViewQuery({ jahr: '2026', filter: 'all' }, '2026'), '')
+  assert.equal(teamViewQuery({}, '2026'), '')
+  assert.equal(teamViewQuery({ jahr: '2025', filter: 'all' }, '2026'), 'jahr=2025')
+  assert.equal(teamViewQuery({ jahr: '2026', filter: 'mine' }, '2026'), 'filter=mine')
+  // immer erst jahr, dann filter, egal in welcher Reihenfolge die Werte kommen
+  assert.equal(teamViewQuery({ filter: 'waiting', jahr: '2025' }, '2026'), 'jahr=2025&filter=waiting')
+  // aus der rohen Adresse: ungültige Werte fallen weg, ein Jahr ohne Unterlagen bleibt als Zahl stehen
+  const raw = (s: string) => { const p = new URLSearchParams(s); return teamViewQuery({ jahr: p.get('jahr'), filter: p.get('filter') }, '2026') }
+  assert.equal(raw('filter=xyz&jahr=1800'), 'jahr=1800')
+  assert.equal(raw('jahr=abcd&filter=done'), 'filter=done')
+  assert.equal(raw('jahr=2026&filter=all'), '')
+  assert.equal(raw('q=Clara&filter=mine'), 'filter=mine') // eine Suche kommt nie mit
+  assert.equal(raw('jahr=2025%26q%3Dx'), '')
+  // Rückweg
+  assert.equal(teamHrefFor({ uid: 'u1', query: 'jahr=2025&filter=mine' }, 'u1'), '/team?jahr=2025&filter=mine')
+  assert.equal(teamHrefFor({ uid: 'u1', query: 'jahr=2025&filter=mine' }, 'u2'), '/team') // anderes Konto im selben Fenster
+  assert.equal(teamHrefFor({ uid: 'u1', query: '' }, 'u1'), '/team')
+  assert.equal(teamHrefFor({ uid: '', query: '' }, undefined), '/team')
+  assert.equal(teamHrefFor({ uid: '', query: 'filter=mine' }, ''), '/team')
 })

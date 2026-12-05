@@ -21,6 +21,7 @@ import { VerifyGate } from '@/features/auth/VerifyGate'
 import { PasswordGate } from '@/features/auth/PasswordGate'
 import { activeEntry, crumbs, entriesFor, entryCurrent, hrPages, isCurrent, pageTitles, revealDelta, showHrAreas, type SubPageGroup } from './nav'
 import { TourLayer, TourReplay } from '@/features/tour/Tour'
+import { useTeamHref } from '@/state/teamNav'
 import { KiNavEntry, KiPanel } from '@/features/ki/Ki'
 
 // Hülle der App: Seitenleiste (Marke · Navigation · Konto), Wegweiser, Inhalt.
@@ -124,6 +125,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const leaveTo = useFormGuard((g) => g.leaveTo)
   const setLeaveTo = useFormGuard((g) => g.askLeave)
   const guard = (href: string) => (ev: { preventDefault: () => void }) => { setOpen(false); if (dirty && href !== pathname) { ev.preventDefault(); setLeaveTo(href) } }
+  // Wegweiser „Mein Team“ auf den Team-Unterseiten: derselbe Rückweg wie die Knöpfe der Bögen, mit dem zuletzt gewählten
+  // Jahr und Filter (U02). Menüpunkt und untere Leiste bleiben ein frischer Einstieg auf /team.
+  const teamHref = useTeamHref()
 
   useEffect(() => { if (user === null) router.replace('/anmelden') }, [user, router])
   // Ohne Netz: sagen, was zu tun ist (Eingaben bleiben stehen, erst wieder speichern, wenn der Hinweis weg ist)
@@ -280,14 +284,17 @@ export function AppShell({ children }: { children: ReactNode }) {
           {trail.length > 1 && (
             <nav aria-label={t.nav.here} data-testid="crumbs" className="no-print mb-3">
               <ol className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-sm text-ink-60">
-                {trail.map((c, i) => (
-                  <li key={i} className="flex min-w-0 items-center gap-1">
-                    {i > 0 && <Icon name="chevron-right" size={14} className="shrink-0" />}
-                    {c.href && i < trail.length - 1
-                      ? <Link href={c.href} onClick={guard(c.href)} className="truncate rounded-sm underline-offset-2 transition-colors duration-150 hover:text-nw-blue hover:underline">{c.label}</Link>
-                      : <span aria-current="page" className="truncate font-semibold text-ink">{c.label}</span>}
-                  </li>
-                ))}
+                {trail.map((c, i) => {
+                  const href = c.href === '/team' ? teamHref : c.href
+                  return (
+                    <li key={i} className="flex min-w-0 items-center gap-1">
+                      {i > 0 && <Icon name="chevron-right" size={14} className="shrink-0" />}
+                      {href && i < trail.length - 1
+                        ? <Link href={href} onClick={guard(href)} className="truncate rounded-sm underline-offset-2 transition-colors duration-150 hover:text-nw-blue hover:underline">{c.label}</Link>
+                        : <span aria-current="page" className="truncate font-semibold text-ink">{c.label}</span>}
+                    </li>
+                  )
+                })}
               </ol>
             </nav>
           )}

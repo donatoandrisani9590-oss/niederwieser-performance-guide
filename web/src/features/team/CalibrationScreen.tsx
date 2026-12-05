@@ -13,6 +13,7 @@ import { Icon } from '@/ui/components/Icon'
 import { EmptyState, PageHeader, Pane, PaneHeader, Skeleton, StatCard } from '@/ui/components/Layout'
 import { SortHeader } from '@/ui/components/SortHeader'
 import { YearBar } from '@/features/common/YearBar'
+import { useTeamHref } from '@/state/teamNav'
 
 // Kalibrierung des eigenen Teams: Kennzahlen, Verteilung, Stufen je Kompetenz und Hinweise (nur lesen).
 // Farbe trägt hier Bedeutung nur zusätzlich: Jede Zelle zeigt die Stufe als Zahl.
@@ -23,6 +24,8 @@ export function CalibrationScreen() {
   const c = t.cal
   const { user } = useAuth()
   const { appraisals, loading, error } = useTeam(user?.uid, user?.email)
+  // Zurück in die Team-Liste mit dem zuletzt gewählten Jahr und Filter (U02)
+  const teamHref = useTeamHref()
   const [picked, setPicked] = useState<string | null>(null)
   const years = reviewYears(appraisals)
   const year = picked && years.includes(picked) ? picked : currentCycleYear()
@@ -46,7 +49,7 @@ export function CalibrationScreen() {
       {!loading && <YearBar years={years} value={year} current={currentCycleYear()} onChange={setPicked} hint={t.yearBar.reviews(year)} />}
       {error ? <Pane><EmptyState icon="alert-triangle" title={<span className="font-semibold text-ink">{t.team.errorTitle}</span>} hint={t.team.errorHint} /></Pane>
         : loading ? <div aria-busy="true" className="space-y-3"><Skeleton className="h-20 w-full" /><Skeleton className="h-56 w-full" /></div>
-        : cal.rows.length === 0 ? <Pane><EmptyState icon="sliders" title={<span className="font-semibold text-ink">{c.emptyTitle}</span>} hint={c.emptyHint} action={<Link href="/team" className="text-sm font-medium text-nw-blue underline-offset-2 hover:underline">{c.toTeam}</Link>} /></Pane>
+        : cal.rows.length === 0 ? <Pane><EmptyState icon="sliders" title={<span className="font-semibold text-ink">{c.emptyTitle}</span>} hint={c.emptyHint} action={<Link href={teamHref} className="text-sm font-medium text-nw-blue underline-offset-2 hover:underline">{c.toTeam}</Link>} /></Pane>
         : (
           <>
             <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="cal-stats">

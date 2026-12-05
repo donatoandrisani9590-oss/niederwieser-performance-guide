@@ -15,6 +15,7 @@ import { docYear, cycleYear, type AppraisalDoc, type MemberDoc } from '@/domain/
 import { LIGHTS, MEASURE_STATES, goalRows, measureRows, parseNumber, progressPct, type GoalRow, type Light, type MeasureRow, type MeasureState } from '@/domain/progress'
 import { locale, useTexts } from '@/i18n'
 import { useUiStore } from '@/state/uiStore'
+import { useTeamHref } from '@/state/teamNav'
 import { Chip } from '@/ui/components/Badge'
 import { Button } from '@/ui/components/Button'
 import { EmptyState, PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
@@ -36,6 +37,8 @@ export function ProgressScreen() {
   const p = t.progress
   const { user, roles } = useAuth()
   const m = useSearchParams().get('m') || ''
+  // Zurück in die Team-Liste mit dem zuletzt gewählten Jahr und Filter (U02)
+  const teamHref = useTeamHref()
   const isHr = roles.includes('hr')
   const key = `${m}|${user?.uid || ''}`
   const [state, setState] = useState<{ key: string; load: Load }>({ key: '', load: { status: 'loading' } })
@@ -62,7 +65,7 @@ export function ProgressScreen() {
 
   const load = state.key === key ? state.load : { status: 'loading' as const }
   if (load.status === 'loading') return <div aria-busy="true"><Skeleton className="h-64 w-full" /></div>
-  if (load.status !== 'ready') return <Pane><div role="alert" data-testid="progress-blocked"><EmptyState icon={load.status === 'denied' ? 'lock' : 'alert-triangle'} title={<span className="font-semibold text-ink">{load.status === 'denied' ? p.denied : load.status === 'missing' ? p.missing : p.error}</span>} action={<Link href="/team" className="text-sm font-medium text-nw-blue underline-offset-2 hover:underline">{p.toTeam}</Link>} /></div></Pane>
+  if (load.status !== 'ready') return <Pane><div role="alert" data-testid="progress-blocked"><EmptyState icon={load.status === 'denied' ? 'lock' : 'alert-triangle'} title={<span className="font-semibold text-ink">{load.status === 'denied' ? p.denied : load.status === 'missing' ? p.missing : p.error}</span>} action={<Link href={teamHref} className="text-sm font-medium text-nw-blue underline-offset-2 hover:underline">{p.toTeam}</Link>} /></div></Pane>
 
   const { member, docs } = load
   const name = String(member.name || '')

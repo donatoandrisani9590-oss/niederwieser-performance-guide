@@ -206,6 +206,10 @@ test('Fristen: Datum zum nächsten Schritt, überfällig mit Warnsymbol, kurz da
   await page.getByRole('group', { name: 'Jahr' }).getByRole('button', { name: PREV_YEAR }).click();
   await expect(page.getByTestId('team-table').locator('thead th').nth(4)).toHaveText(`Ziele für ${YEAR} (Folgejahr)`);
   await expect(teamNotes).toHaveCount(0);
+  // Angepasst für U02: Das gewählte Jahr steht jetzt in der Adresse und bleibt beim Neuladen; deshalb vorher zurück ins
+  // laufende Jahr (früher setzte erst das Neuladen das Jahr zurück)
+  await page.getByRole('group', { name: 'Jahr' }).getByRole('button', { name: YEAR, exact: true }).click();
+  await expect(page).toHaveURL(/\/team$/);
 
   // Kurz vor der Frist der Beurteilung: Tage bis dahin; am Handy (320 px) auch in der Karte, in drei Sprachen ohne Überlauf
   await page.clock.setFixedTime(new Date(`${NEXT_YEAR}-01-26T10:00:00`));
@@ -265,6 +269,9 @@ test('Fristen ab 01.02.: offene Selbstreflexion ohne greifende Termin-Frist zeig
   await page.getByRole('group', { name: 'Jahr' }).getByRole('button', { name: PREV_YEAR }).click();
   await expect(page.getByTestId('team-table').locator('thead th').nth(4)).toHaveText(`Ziele für ${YEAR} (Folgejahr)`);
   await expect(teamNotes).toHaveCount(0);
+  // Angepasst für U02: Das gewählte Jahr bleibt beim Neuladen (Adresse); deshalb vorher zurück ins laufende Jahr
+  await page.getByRole('group', { name: 'Jahr' }).getByRole('button', { name: YEAR, exact: true }).click();
+  await expect(page).toHaveURL(/\/team$/);
   // Handy (320 px): der Bezug passt auch in die Karte, in drei Sprachen ohne Überlauf
   await page.setViewportSize({ width: 320, height: 720 });
   const card = (id) => page.getByTestId('team-cards').locator(`li[data-member="${id}"]`).getByTestId('due-note');
@@ -402,6 +409,112 @@ test.describe('Rückkehr in die Liste', () => {
     await expect(page).toHaveURL(/\/team$/);
     await expect(row(page, 'tm-emil').getByTestId('person-link')).toBeFocused({ timeout: 15000 });
     await expect(row(page, 'tm-emil')).toBeInViewport();
+    expect(guard.errors).toEqual([]);
+  });
+
+  // U02 (Entscheidung des Auftraggebers vom 04.12.2026): Jahr und Filter stehen als optionale Parameter in der Adresse
+  // (/team?jahr=…&filter=…, Standardwerte entfallen, die Suche nie). Zurück aus Bogen, Leser und Akte (Knopf, Wegweiser,
+  // Browser-Zurück) und nach dem Neuladen steht dieselbe Auswahl da; der Menüpunkt bleibt ein frischer Einstieg auf /team.
+  // Next hält zuvor besuchte Seiten versteckt im DOM: geprüft wird nur das Sichtbare.
+  test('Rechner: Jahr und Filter stehen in der Adresse und bleiben auf jedem Rückweg; ungültige Werte zeigen die Standardansicht', async ({ page, guard }) => {
+    const before = await snapshot();
+    await openTeam(page, USERS.managerA);
+    const shown = (testid) => page.getByTestId(testid).filter({ visible: true });
+    const filter = shown('team-filter');
+    const yearBar = shown('year-bar').getByRole('group', { name: 'Jahr' });
+    const table = shown('team-table');
+    const rowOf = (id) => table.locator(`tr[data-member="${id}"]`);
+    const ids = () => table.locator('tbody tr').evaluateAll((trs) => trs.map((tr) => tr.getAttribute('data-member')));
+    const all = filter.getByRole('button', { name: /^Alle \(/ });
+    const mine = filter.getByRole('button', { name: /^Bei mir offen \(/ });
+    const prevYear = yearBar.getByRole('button', { name: PREV_YEAR, exact: true });
+    const thisYear = yearBar.getByRole('button', { name: YEAR, exact: true });
+    const inContext = async () => {
+      await expect(page).toHaveURL(new RegExp(`/team\\?jahr=${PREV_YEAR}&filter=mine$`));
+      await expect(mine).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 });
+      await expect(prevYear).toHaveAttribute('aria-pressed', 'true');
+      await expect(all).toHaveAttribute('aria-pressed', 'false');
+      await expect.poll(ids).toEqual(['tm-clara', 'tm-david']);
+    };
+
+    // Vorjahr und „Bei mir offen“ wählen: Die Adresse trägt beides in fester Reihenfolge. Die Liste wird dabei nicht neu
+    // aufgebaut (die Markierung am Element bleibt, kein Platzhalter), der Fokus bleibt auf dem gewählten Knopf.
+    await table.evaluate((el) => { el.dataset.probe = 'u02'; });
+    await prevYear.click();
+    await expect(page).toHaveURL(new RegExp(`/team\\?jahr=${PREV_YEAR}$`));
+    await expect(prevYear).toBeFocused();
+    await mine.click();
+    await inContext();
+    await expect(mine).toBeFocused();
+    await expect(table).toHaveAttribute('data-probe', 'u02');
+    await expect(page.locator('[aria-busy="true"]').filter({ visible: true })).toHaveCount(0);
+    expect(await axe(page)).toEqual([]);
+
+    // Bogen öffnen und mit „Schließen“ zurück
+    await rowOf('tm-clara').locator('[data-col="review"]').getByRole('link').click();
+    await expect(page).toHaveURL(new RegExp(`/team/beurteilung\\?m=tm-clara&jahr=${PREV_YEAR}&id=`));
+    await expect(shown('form-readonly')).toBeVisible({ timeout: 15000 });
+    await shown('form-bar').getByRole('button', { name: 'Schließen', exact: true }).click();
+    await inContext();
+
+    // Browser-Zurück aus dem Bogen
+    await rowOf('tm-david').locator('[data-col="review"]').getByRole('link').click();
+    await expect(page).toHaveURL(new RegExp(`/team/beurteilung\\?m=tm-david&jahr=${PREV_YEAR}&id=`));
+    await expect(shown('form-readonly')).toBeVisible({ timeout: 15000 });
+    await page.goBack();
+    await inContext();
+
+    // Akte über das Zeilenmenü, zurück über den Wegweiser „Mein Team“: Er trägt dieselbe Adresse
+    await rowOf('tm-david').getByRole('button', { name: 'Aktionen für David Muster' }).click();
+    await page.getByRole('menuitem', { name: 'Akte', exact: true }).filter({ visible: true }).click();
+    await expect(page).toHaveURL(/\/team\/akte\?m=tm-david$/);
+    const crumb = crumbs(page).getByRole('link', { name: 'Mein Team', exact: true });
+    await expect(crumb).toHaveAttribute('href', `/team?jahr=${PREV_YEAR}&filter=mine`);
+    await crumb.click();
+    await inContext();
+
+    // Neuladen behält die Auswahl
+    await page.reload();
+    await inContext();
+
+    // Laufendes Jahr: jahr fällt aus der Adresse, der Filter bleibt; „Zurück“ aus dem Leser führt genau hierher
+    await thisYear.click();
+    await expect(page).toHaveURL(/\/team\?filter=mine$/);
+    await expect(mine).toHaveAttribute('aria-pressed', 'true');
+    await expect(thisYear).toHaveAttribute('aria-pressed', 'true');
+    await rowOf('tm-clara').locator('[data-col="self"]').getByRole('link').click();
+    await expect(page).toHaveURL(new RegExp(`/team/selbst\\?m=tm-clara&jahr=${YEAR}$`));
+    await shown('doc-reader').getByRole('button', { name: 'Zurück' }).click();
+    await expect(page).toHaveURL(/\/team\?filter=mine$/);
+    await expect(mine).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 });
+    await expect(thisYear).toHaveAttribute('aria-pressed', 'true');
+
+    // Der Menüpunkt ist ein frischer Einstieg: Standardansicht, danach führt auch der Wegweiser dorthin zurück
+    await nav(page).getByRole('link', { name: 'Mein Team' }).click();
+    await expect(page).toHaveURL(/\/team$/);
+    await expect(all).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 });
+    await expect(thisYear).toHaveAttribute('aria-pressed', 'true');
+    await expect(table.locator('tbody tr')).toHaveCount(4);
+    await rowOf('tm-emil').getByRole('button', { name: 'Aktionen für Emil Probe' }).click();
+    await page.getByRole('menuitem', { name: 'Akte', exact: true }).filter({ visible: true }).click();
+    await expect(crumb).toHaveAttribute('href', '/team');
+
+    // „Alle anzeigen“ nimmt den Filter aus der Adresse
+    await crumb.click();
+    await expect(page).toHaveURL(/\/team$/);
+    await filter.getByRole('button', { name: 'Fertig (0)' }).click();
+    await expect(page).toHaveURL(/\/team\?filter=done$/);
+    await shown('team-none').getByRole('button', { name: 'Alle anzeigen' }).click();
+    await expect(page).toHaveURL(/\/team$/);
+    await expect(all).toBeFocused();
+
+    // Ungültige Werte zeigen die Standardansicht; die Adresse selbst wird dabei nicht umgeschrieben
+    await page.goto('/team?filter=xyz&jahr=1800');
+    await expect(all).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 });
+    await expect(thisYear).toHaveAttribute('aria-pressed', 'true');
+    await expect(table.locator('tbody tr')).toHaveCount(4);
+    await expect(page).toHaveURL(/\/team\?filter=xyz&jahr=1800$/);
+    expect(await snapshot()).toBe(before);
     expect(guard.errors).toEqual([]);
   });
 });

@@ -14,6 +14,7 @@ import { locale, useTexts } from '@/i18n'
 import { Button } from '@/ui/components/Button'
 import { PageHeader, Skeleton } from '@/ui/components/Layout'
 import { useUiStore } from '@/state/uiStore'
+import { useTeamHref } from '@/state/teamNav'
 import { DocReader } from '@/features/reader/DocReader'
 import { PdfButton, Confirm, Field, FormBar, FormNotice, GoalsEditor, Section, StatusChip, gapTexts, useDirtyGuard, StepFlow } from './parts'
 import { useFormContext } from './useFormContext'
@@ -27,6 +28,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const t = useTexts()
   const f = t.form
   const router = useRouter()
+  // Zurück in die Team-Liste mit dem zuletzt gewählten Jahr und Filter (U02)
+  const teamHref = useTeamHref()
   const { user, roles } = useAuth()
   const [ctx, setCtx] = useState(initial)
   const [s, setS] = useState<GoalsState>(() => goalsStateFrom(initial))
@@ -70,7 +73,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
         useUiStore.getState().showToast(f.savedDraft(f.goalsName, who, at), 'success')
       } else {
         useUiStore.getState().showToast(f.completed(f.goalsName, who), 'success')
-        router.push('/team')
+        router.push(teamHref)
       }
     } catch (err) {
       if (err instanceof ChangedMeanwhile) { setConflict({ status, by: err.by, at: new Date(err.at).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) }); return }
@@ -82,7 +85,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   useKiForm(() => [`${t.ki.coach.parts.goals}:`, ...s.goals.filter((g) => String(g.name || '').trim()).map((g, i) => `${i + 1}. ${String(g.name)} | ${t.ki.copilot.target}: ${String(g.target || '-')} | ${t.ki.copilot.weight}: ${String(g.weight ?? '-')} %`)].join('\n'), false, memberId)
   const onDraft = () => (ctx.existing?.status === 'completed' ? setAsk('reopen') : save('draft'))
   const onComplete = () => setAsk(check.blockedTotal !== null ? 'blocked' : 'complete')
-  const onClose = () => (dirty ? setAsk('leave') : router.push('/team'))
+  const onClose = () => (dirty ? setAsk('leave') : router.push(teamHref))
 
   if (paper && ctx.existing) return <DocReader doc={ctx.existing} kind="goals" year={year} title={`${f.goalsTitle(year)} · ${who}`} onBack={() => setPaper(false)} />
 
@@ -145,7 +148,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       {ask === 'complete' && (() => { const gaps = gapTexts(check, f.check); return <Confirm title={f.check.title(f.goalsName)} text={gaps.length ? f.check.open : undefined} items={gaps} okLabel={gaps.length ? f.check.anyway : f.complete} cancelLabel={f.check.keep} onOk={() => save('completed')} onCancel={() => setAsk(null)} /> })()}
       {conflict && <Confirm danger title={f.conflict.title} text={f.conflict.text(conflict.by, conflict.at)} okLabel={f.conflict.ok} cancelLabel={f.conflict.cancel} onOk={() => save(conflict.status, true)} onCancel={() => setConflict(null)} />}
       {ask === 'reopen' && <Confirm danger title={f.reopen.title} text={f.reopen.text} okLabel={f.reopen.ok} onOk={() => save('draft')} onCancel={() => setAsk(null)} />}
-      {ask === 'leave' && <Confirm danger title={f.leave.title} text={f.leave.text} okLabel={f.leave.ok} cancelLabel={f.leave.keep} onOk={() => { setDirty(false); router.push('/team') }} onCancel={() => setAsk(null)} />}
+      {ask === 'leave' && <Confirm danger title={f.leave.title} text={f.leave.text} okLabel={f.leave.ok} cancelLabel={f.leave.keep} onOk={() => { setDirty(false); router.push(teamHref) }} onCancel={() => setAsk(null)} />}
     </>
   )
 }

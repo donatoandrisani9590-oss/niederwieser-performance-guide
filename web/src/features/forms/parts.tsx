@@ -39,11 +39,17 @@ const readMode = (): FlowMode => {
     return window.matchMedia('(max-width: 639px)').matches ? 'steps' : 'all'
   } catch { return 'all' }
 }
-const useFlowMode = create<{ mode: FlowMode; step: number; count: number; titles: string[]; setMode: (mode: FlowMode) => void; setStep: (step: number) => void; setCount: (count: number) => void; setTitles: (titles: string[]) => void }>((set) => ({
-  mode: readMode(), step: 1, count: 0, titles: [],
+// open: welche Abschnitte laut den vorhandenen Prüfungen des Bogens noch offen sind (U16). Flüchtige Anzeige wie die
+// Titel; nichts davon wird gespeichert.
+const useFlowMode = create<{ mode: FlowMode; step: number; count: number; titles: string[]; open: boolean[]; setMode: (mode: FlowMode) => void; setStep: (step: number) => void; setCount: (count: number) => void; setTitles: (titles: string[]) => void; setOpen: (open: boolean[]) => void }>((set) => ({
+  mode: readMode(), step: 1, count: 0, titles: [], open: [],
   setMode: (mode) => { try { window.localStorage.setItem(MODE_KEY, mode) } catch { /* ohne Speicher gilt die Wahl bis zum Neuladen */ } set({ mode }) },
-  setStep: (step) => set({ step }), setCount: (count) => set({ count }), setTitles: (titles) => set({ titles }),
+  setStep: (step) => set({ step }), setCount: (count) => set({ count }), setTitles: (titles) => set({ titles }), setOpen: (open) => set({ open }),
 }))
+/** Markierung „noch offen“ hinter einem Abschnittstitel: Punkt fürs Auge, Text für Vorleser (bewusst kein Live-Bereich). */
+function OpenMark({ label, onDark }: { label: string; onDark?: boolean }) {
+  return <><span aria-hidden data-testid="open-mark" className={`h-2 w-2 shrink-0 rounded-full ${onDark ? 'bg-warn-bg' : 'bg-warn'}`} /><span className="sr-only"> ({label})</span></>
+}
 const FlowContext = createContext<{ mode: FlowMode; current: number } | null>(null)
 /** Lesemodus eines Bogens (abgeschlossene Beurteilung vor „Bearbeiten“): Felder zeigen, aber nichts ändern. */
 export const ReadOnlyContext = createContext(false)
@@ -61,15 +67,24 @@ export function useFlow() {
   return { mode, current, count, stepping: mode === 'steps' && count > 0, last: current >= count, go }
 }
 
-export function StepFlow({ steps, children }: { steps: string[]; children: ReactNode }) {
+export function StepFlow({ steps, open, children }: {
+  steps: string[]
+  /** Je Schritt: noch offen laut den vorhandenen Prüfungen des Bogens (U16). Ohne Angabe keine Markierung. */
+  open?: boolean[]
+  children: ReactNode
+}) {
   const t = useTexts().form.flow
-  const { mode, setMode, setStep, setCount, setTitles } = useFlowMode()
+  const { mode, setMode, setStep, setCount, setTitles, setOpen } = useFlowMode()
   const phone = usePhone()
   const [sheet, setSheet] = useState(false)
   // Jeder Bogen beginnt bei Schritt 1; beim Verlassen ist kein Ablauf mehr aktiv
   useEffect(() => { setStep(1); setCount(steps.length); return () => setCount(0) }, [steps.length, setStep, setCount])
   const joined = steps.join('\n')
   useEffect(() => { setTitles(joined.split('\n')); return () => setTitles([]) }, [joined, setTitles])
+  // Wie die Titel in den Store, damit die Gliederung (FlowOutline) sie ohne eigene Prop liest; beim Verlassen leer
+  const openKey = steps.map((_, i) => (open?.[i] ? '1' : '0')).join('')
+  useEffect(() => { setOpen(openKey.split('').map((c) => c === '1')); return () => setOpen([]) }, [openKey, setOpen])
+  const isOpen = (i: number) => openKey[i] === '1'
   const { current, go } = useFlow()
   const view = <Segmented size="sm" ariaLabel={t.label} value={mode} onChange={setMode} options={[{ value: 'all', label: t.all }, { value: 'steps', label: t.steps }]} />
   return (
@@ -101,6 +116,7 @@ export function StepFlow({ steps, children }: { steps: string[]; children: React
                     <button type="button" aria-current={on ? 'step' : undefined} onClick={() => go(n)}
                       className={`flex h-9 items-center gap-2 rounded-lg border px-2.5 text-sm font-medium transition-colors duration-150 ${on ? 'border-nw-blue bg-nw-blue text-white' : 'border-line bg-white text-ink hover:border-nw-blue-25 hover:text-nw-blue'}`}>
                       <span aria-hidden className={`grid h-5 w-5 place-items-center rounded-full text-xs font-semibold tnum ${on ? 'bg-white text-nw-blue' : 'bg-nw-blue-06 text-nw-blue'}`}>{n}</span>{title}
+                      {isOpen(i) && <OpenMark label={t.openMark} onDark={on} />}
                     </button>
                   </li>
                 )
@@ -119,6 +135,7 @@ export function StepFlow({ steps, children }: { steps: string[]; children: React
                   <button type="button" aria-current={on ? 'step' : undefined} onClick={() => { setSheet(false); go(n) }} className="flex min-h-12 w-full items-center gap-3 px-3 text-left text-base text-ink">
                     <span aria-hidden className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-semibold tnum ${on ? 'bg-nw-blue text-white' : 'bg-nw-blue-06 text-nw-blue'}`}>{n}</span>
                     <span className={`min-w-0 flex-1 ${on ? 'font-semibold text-nw-blue' : ''}`}>{title}</span>
+                    {isOpen(i) && <OpenMark label={t.openMark} />}
                     {on && <Icon name="check" size={16} className="shrink-0 text-nw-blue" />}
                   </button>
                 </li>
@@ -142,9 +159,10 @@ export function StepFlow({ steps, children }: { steps: string[]; children: React
 /** Rechner: Inhalt des Bogens neben dem Formular. Zeigt, wo man ist, und springt zu jedem Abschnitt. */
 export function FlowOutline() {
   const t = useTexts().form.flow
-  const { mode, titles } = useFlowMode()
+  const { mode, titles, open } = useFlowMode()
   const { current, go } = useFlow()
   const [seen, setSeen] = useState(1)
+  const openCount = titles.filter((_, i) => open[i]).length
   useEffect(() => {
     if (mode !== 'all' || !titles.length || typeof IntersectionObserver === 'undefined') return
     const nodes = Array.from(document.querySelectorAll<HTMLElement>('[data-flow-sec]'))
@@ -175,11 +193,14 @@ export function FlowOutline() {
                 className={`flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2 text-left text-sm transition-colors duration-150 ${on ? 'bg-nw-blue-06 font-semibold text-nw-blue' : 'text-ink hover:bg-nw-blue-06 hover:text-nw-blue'}`}>
                 <span aria-hidden className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs font-semibold tnum ${on ? 'bg-nw-blue text-white' : 'bg-nw-blue-06 text-nw-blue'}`}>{n}</span>
                 <span className="min-w-0 truncate">{title}</span>
+                {open[i] && <span className="ml-auto flex shrink-0 items-center"><OpenMark label={t.openMark} /></span>}
               </button>
             </li>
           )
         })}
       </ol>
+      {/* Schlichter Text, kein Knopf und kein Live-Bereich: sonst würde beim Tippen ständig vorgelesen */}
+      {openCount > 0 && <p className="px-2 pb-1.5 pt-2 text-xs text-ink-60" data-testid="outline-open">{t.openCount(openCount)}</p>}
     </nav>
   )
 }

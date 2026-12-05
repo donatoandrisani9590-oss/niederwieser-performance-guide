@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { goalRows, measureRows } from '@/domain/progress'
+import { reviewOpenSteps } from '@/domain/flowOpen'
 import { canWriteYear } from '@/domain/notes'
 import { useClosedYears } from '@/data/notes'
 import { InternalNote } from './InternalNote'
@@ -342,7 +343,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       <ReadOnlyContext.Provider value={readOnly}>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
         <div className="min-w-0">
-          <StepFlow steps={[f.sections.talk, f.sections.goals, r.sections.comps, r.sections.strengths, r.sections.career, r.sections.feedback]}>
+          <StepFlow steps={[f.sections.talk, f.sections.goals, r.sections.comps, r.sections.strengths, r.sections.career, r.sections.feedback]} open={readOnly ? undefined : reviewOpenSteps(check)}>
           <Section n={1} title={f.sections.talk} testid="sec-talk">
             <div className="grid gap-3 md:grid-cols-2">
               <Field label={f.fields.employee} value={s.formData.employee} onChange={(v) => fd({ employee: v })} />

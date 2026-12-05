@@ -2,7 +2,7 @@
 // Rechner: Inhaltsverzeichnis neben dem Bogen. Handy: ein Schritt je Bildschirm mit einer Hauptaktion.
 // Das Ergebnis zeigt erst eine Zahl, wenn etwas eingeschätzt ist.
 import { test, expect, seed, USERS, login, readDoc, axe } from './helpers.mjs';
-import { YEAR } from '../e2e/seed.mjs';
+import { YEAR, listDocs } from '../e2e/seed.mjs';
 
 test.beforeEach(async () => { await seed(); });
 const open = (page) => page.goto(`/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`);
@@ -124,6 +124,84 @@ test.describe('Kürzel-Hinweis auf Touch-Geräten', () => {
     await expect(bar.locator('kbd')).toHaveCount(1);
     await expect(bar.locator('kbd')).toBeHidden();
     await expect(button).toHaveAttribute('aria-keyshortcuts', 'Control+S Meta+S');
+    expect(guard.errors).toEqual([]);
+  });
+});
+
+// U16: Schrittleiste, Liste „Alle Schritte“ und Gliederung zeigen „noch offen“. Die Markierung kommt nur aus den
+// vorhandenen Prüfungen (Abschluss-Dialog), nicht aus einer eigenen Regel. Kein Live-Bereich, „Schritt N von 6“ bleibt.
+const selfIds = async () => (await listDocs('teamAppraisals')).filter((d) => /^self/.test(d.fields.type?.stringValue || '')).map((d) => d.name.split('/').pop()).sort();
+
+test('Selbstreflexion: offene Abschnitte sind markiert, nach der Eingabe ist die Markierung weg, gespeichert wird nichts', async ({ page, guard }) => {
+  const before = await selfIds();
+  await login(page, USERS.managerB); // ohne Mitarbeiter-Eintrag: frischer Bogen, die Adresse der Führungskraft fehlt
+  await page.goto('/ich/selbstreflexion');
+  const outline = page.getByTestId('flow-outline');
+  await expect(outline.getByRole('button')).toHaveCount(6, { timeout: 20000 });
+  const strengths = outline.getByRole('button', { name: 'Stärken und Entwicklungsfelder' });
+  await expect(strengths).toContainText('noch offen');
+  await expect(strengths).toHaveAccessibleName(/^Stärken und Entwicklungsfelder\s*\(noch offen\)$/);
+  await expect(outline.getByTestId('open-mark')).toHaveCount(6);
+  await expect(outline.getByTestId('outline-open')).toHaveText('Noch offen: 6 Abschnitte');
+  await expect(outline.getByTestId('outline-open')).not.toHaveAttribute('role'); // schlichter Text, kein Live-Bereich
+
+  // Ein Abschnitt ist erst erledigt, wenn alles erfüllt ist, was der Abschluss-Dialog dort prüft
+  const sec = page.getByTestId('sec-strengths');
+  await sec.getByRole('textbox', { name: 'Entwicklungsfeld 1' }).fill('Präsentieren');
+  await sec.getByRole('textbox', { name: 'Maßnahme', exact: true }).fill('Rhetorik-Kurs');
+  await expect(strengths).toContainText('noch offen'); // die Stärken fehlen noch
+  await sec.getByRole('textbox', { name: /Fachliche Stärken/ }).fill('Planung');
+  await expect(strengths).not.toContainText('noch offen');
+  await expect(strengths.getByTestId('open-mark')).toHaveCount(0);
+  await expect(strengths).toHaveAccessibleName('Stärken und Entwicklungsfelder');
+  await expect(outline.getByTestId('outline-open')).toHaveText('Noch offen: 5 Abschnitte');
+  expect(await selfIds()).toEqual(before); // reine Anzeige: nichts gespeichert
+
+  // Schritt für Schritt: dieselbe Markierung in der Schrittleiste; die Zählung nennt weiter nur die Position
+  await page.getByTestId('step-flow').getByRole('button', { name: 'Schritt für Schritt' }).click();
+  await expect(page.getByTestId('step-count')).toHaveText('Schritt 1 von 6');
+  const bar = page.getByTestId('step-flow').getByRole('list', { name: 'Ansicht des Bogens' });
+  await expect(bar.getByRole('button', { name: /Feedback/ })).toContainText('noch offen');
+  await expect(bar.getByRole('button', { name: /Stärken/ })).not.toContainText('noch offen');
+  expect(await axe(page)).toEqual([]);
+
+  // Handy: auch die Liste „Alle Schritte“ zeigt, was noch offen ist
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByTestId('step-open').click();
+  const list = page.getByTestId('step-list');
+  await expect(list.getByRole('button')).toHaveCount(6);
+  await expect(list.getByRole('button', { name: /Karriere und Wünsche/ })).toContainText('noch offen');
+  await expect(list.getByRole('button', { name: /Stärken/ })).not.toContainText('noch offen');
+  expect(await axe(page)).toEqual([]);
+  expect(guard.errors).toEqual([]);
+});
+
+test.describe('Markierung im Lesemodus', () => {
+  test.use({ readMode: 'keep' }); // „Bearbeiten“ klickt hier der Test selbst
+  test('Beurteilung: „noch offen“ nur an Abschnitten mit Abschluss-Prüfung, im Lesemodus keine Markierung', async ({ page, guard }) => {
+    await login(page, USERS.managerA);
+    await open(page); // Entwurf: Ziel ohne Erreichung, keine Maßnahme
+    const outline = page.getByTestId('flow-outline');
+    await expect(outline.getByRole('button')).toHaveCount(6, { timeout: 20000 });
+    await expect(outline.getByRole('button', { name: 'Ziele' })).toContainText('noch offen');
+    await expect(outline.getByRole('button', { name: 'Stärken und Entwicklung' })).toContainText('noch offen');
+    await expect(outline.getByRole('button', { name: 'Kompetenzen' })).not.toContainText('noch offen'); // ohne Prüfung neutral
+    await expect(outline.getByTestId('open-mark')).toHaveCount(2);
+    expect((await readDoc('teamAppraisals/ap-david-draft')).status).toBe('draft'); // nichts gespeichert
+
+    // Abgeschlossen: Lesemodus ohne Markierung; nach „Bearbeiten“ folgt sie wieder der Abschluss-Prüfung (nichts gespeichert)
+    await page.goto(`/team/beurteilung?m=tm-clara&jahr=${YEAR}&id=ap-clara-review`);
+    await expect(page.getByTestId('form-readonly')).toBeVisible({ timeout: 20000 });
+    await expect(outline.getByRole('button')).toHaveCount(6);
+    await expect(outline.getByTestId('open-mark')).toHaveCount(0);
+    await expect(outline.getByTestId('outline-open')).toHaveCount(0);
+    await page.getByTestId('form-edit').click();
+    await expect(page.getByTestId('form-readonly')).toHaveCount(0);
+    await expect(outline.getByTestId('open-mark')).toHaveCount(0); // vollständig: nichts offen
+    await page.getByTestId('sec-strengths').getByRole('textbox', { name: 'Maßnahme', exact: true }).fill('');
+    await expect(outline.getByRole('button', { name: 'Stärken und Entwicklung' })).toContainText('noch offen'); // keine Maßnahme mehr
+    await expect(outline.getByTestId('open-mark')).toHaveCount(1);
+    expect((await readDoc('teamAppraisals/ap-clara-review')).status).toBe('completed');
     expect(guard.errors).toEqual([]);
   });
 });

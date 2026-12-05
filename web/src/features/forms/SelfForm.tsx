@@ -16,6 +16,7 @@ import type { DevMeasure } from '@/domain/documents'
 import { isCompanyEmail } from '@/domain/roles'
 import { currentCycleYear } from '@/domain/placement'
 import { gpsText } from '@/domain/gpsText'
+import { selfOpenSteps } from '@/domain/flowOpen'
 import {
   buildSelfDoc, foreignGoals, isSelfSubmitted, nextSelfHistory, otherSelfVersions, selfOpenPoints, selfScores, selfStateFrom, selfStateFromVersion, takeAgreedGoals, type SelfVersion,
   type CompetencyNames, type SelfRated, type SelfState,
@@ -185,6 +186,9 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
   const phone = usePhone()
   // Am Handy im geführten Ablauf steht das Ergebnis erst am Ende, nicht unter jedem Schritt
   const resultAway = phone && flow.stepping && !flow.last
+  // U16: Markierung „noch offen“ je Abschnitt, nur aus den Prüfungen oben und den Pflichtangaben wie in trySubmit
+  const aboutMissing = !String(s.formData.employee || '').trim() || (ctx.mode === 'standalone' && !isCompanyEmail(String(s.formData.managerEmail || '').trim()))
+  const openSteps = selfOpenSteps(open, { aboutMissing, goalsUnrated })
   const openList = [(open.goals || goalsUnrated) && sf.check.goals, open.noComment > 0 && sf.check.noComment(open.noComment, s.core.length), open.strengths && sf.check.strengths, open.development && sf.check.development,
     open.measures && sf.check.measures, open.wishes && sf.check.wishes, open.feedback && sf.check.feedback].filter((x): x is string => !!x)
 
@@ -261,7 +265,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
         <div className="min-w-0">
-          <StepFlow steps={[sf.sections.about, sf.sections.goals, sf.sections.comps, sf.sections.strengths, sf.sections.career, sf.sections.feedback]}>
+          <StepFlow steps={[sf.sections.about, sf.sections.goals, sf.sections.comps, sf.sections.strengths, sf.sections.career, sf.sections.feedback]} open={openSteps}>
           <Section n={1} title={sf.sections.about} testid="sec-about">
             <div className="grid gap-3 md:grid-cols-2">
               <Field label={f.fields.employee} value={s.formData.employee} onChange={(v) => fd({ employee: v })} />

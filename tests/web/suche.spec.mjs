@@ -122,6 +122,27 @@ test('HR findet alle Mitarbeiter und die HR-Seiten; am Handy über das Symbol in
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
+// U26: Auch in der Suche heißt eine angefangene, nicht abgeschickte Selbstreflexion „Begonnen“; die Beurteilung im Entwurf
+// bleibt „Entwurf“ (das Wort für die eigenen Bögen der Führungskraft).
+test('Unterlagen in der Suche: angefangene Selbstreflexion „Begonnen“, Beurteilung im Entwurf „Entwurf“', async ({ page, guard }) => {
+  await login(page, USERS.managerA);
+  await openByKey(page);
+  const input = page.getByRole('dialog', { name: 'Suchen' }).getByRole('combobox');
+  await input.fill(`david selbstreflexion ${YEAR}`);
+  const self = results(page).filter({ hasText: `David Muster · Selbstreflexion ${YEAR}` });
+  await expect(self).toContainText('Begonnen');
+  await expect(self).not.toContainText('Entwurf');
+  await input.fill(`david beurteilung ${YEAR}`);
+  const review = results(page).filter({ hasText: `David Muster · Beurteilung ${YEAR}` });
+  await expect(review).toContainText('Entwurf');
+  await expect(review).not.toContainText('Begonnen');
+  // Claras abgeschickte Selbstreflexion bleibt „Eingereicht“
+  await input.fill(`clara selbstreflexion ${YEAR}`);
+  await expect(results(page).filter({ hasText: `Clara Beispiel · Selbstreflexion ${YEAR}` })).toContainText('Eingereicht');
+  expect(await axe(page)).toEqual([]);
+  expect(guard.errors).toEqual([]);
+});
+
 test('Gruppen, Eingrenzen nach Art, Füllwörter, Mehrzahl, Anfangsbuchstaben; Pfeiltasten laufen im Kreis', async ({ page, guard }) => {
   await login(page, USERS.managerA);
   await openByKey(page);

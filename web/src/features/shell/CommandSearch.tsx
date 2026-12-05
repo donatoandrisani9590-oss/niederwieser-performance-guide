@@ -101,7 +101,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
     if (!hasTeam) return []
     const texts: ActionTexts = {
       review: (y) => `${t.reader.kinds.review} ${y}`, self: (y) => `${t.reader.kinds.self} ${y}`, goals: (y) => `${t.reader.kinds.goals} ${y}`, progress: t.progress.open,
-      state: (c, kind) => (c === 'done' ? (kind === 'review' ? t.team.state.reviewDone : kind === 'self' ? t.team.state.selfDone : t.team.state.goalsDone) : c === 'pdf' ? t.team.state.pdf : c === 'draft' ? t.team.state.draft : t.team.state.open),
+      state: (c, kind) => (c === 'done' ? (kind === 'review' ? t.team.state.reviewDone : kind === 'self' ? t.team.state.selfDone : t.team.state.goalsDone) : c === 'pdf' ? t.team.state.pdf : c === 'draft' ? (kind === 'self' ? t.team.state.selfDraft : t.team.state.draft) : t.team.state.open),
       gps: (n) => `GPS ${gpsText(n, locale())}`,
     }
     return people.filter((m) => m.name).flatMap((m) => personActions(m, personFile(m, docs), texts, year))

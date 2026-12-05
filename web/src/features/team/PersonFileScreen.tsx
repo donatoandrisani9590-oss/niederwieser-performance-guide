@@ -50,7 +50,8 @@ export function PersonFileScreen() {
     .map((d) => String(((d.formData || {}) as Record<string, unknown>).manager || d.managerName || '').trim()).find(Boolean) || ''
   const sharedWith = (Array.isArray(member.sharedWith) ? (member.sharedWith as unknown[]) : []).map(String).filter(Boolean)
   const day = (raw: unknown) => { const d = new Date(String(raw || '')); return isNaN(d.getTime()) ? '' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
-  const state = (s: CellState, done: string) => <Chip tone={TONE[s]} icon={s === 'done' || s === 'pdf' ? 'check' : undefined}>{s === 'done' ? done : s === 'pdf' ? all.team.state.pdf : s === 'draft' ? all.team.state.draft : all.team.state.open}</Chip>
+  // Selbstreflexion (U26): ein Entwurf des Mitarbeiters heißt „Begonnen“ wie in der Team-Liste, Vorleser hören „noch nicht abgeschickt“
+  const state = (s: CellState, done: string, isSelf = false) => <Chip tone={TONE[s]} icon={s === 'done' || s === 'pdf' ? 'check' : undefined}>{s === 'done' ? done : s === 'pdf' ? all.team.state.pdf : s === 'draft' ? (isSelf ? all.team.state.selfDraft : all.team.state.draft) : all.team.state.open}{isSelf && s === 'draft' && <span className="sr-only">, {all.team.state.selfDraftSr}</span>}</Chip>
   const form = (kind: 'ziele' | 'beurteilung', year: string, docId?: string) => formHref(kind, member.id, year, docId)
   // Kopf (U06, nur lesend): Stand des laufenden Jahres mit dem nächsten Schritt, dieselbe Regel und dieselben Ziele wie in
   // der Team-Liste (nextTarget). Der Knopf erscheint nur, wenn das Konto die Person selbst führt (eigenes Team oder mit
@@ -100,7 +101,7 @@ export function PersonFileScreen() {
               )}
               {s.goalsForReview && <p className="mt-1.5"><Link href={`/team/zwischenstand?m=${id}`} className={linkCls}>{all.progress.open}</Link></p>}
             </Row>
-            <Row label={all.team.cols.self} chip={state(y.self, all.team.state.selfDone)} testid="file-self">
+            <Row label={all.team.cols.self} chip={state(y.self, all.team.state.selfDone, true)} testid="file-self">
               {s.selfDigital && <Link href={`/team/selbst?m=${id}&jahr=${y.year}`} className={linkCls}>{t.open}</Link>}
               {s.self && <span className="ml-2">{day(s.self.submittedAt || s.self.updatedAt || s.self.createdAt)}</span>}
             </Row>

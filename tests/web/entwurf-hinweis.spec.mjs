@@ -11,10 +11,11 @@ test('Führungskraft: Entwurf der Selbstreflexion ist sichtbar als Stand, aber n
   await login(page, USERS.managerA);
   await page.goto('/team');
   const self = row(page, 'tm-david').locator('[data-col="self"]');
-  await expect(self).toHaveText('Entwurf', { timeout: 15000 });
+  // U26: angefangen, aber nicht abgeschickt heißt „Begonnen“ (der Vorlesetext „noch nicht abgeschickt“ zählt zum Text)
+  await expect(self).toHaveText('Begonnen, noch nicht abgeschickt', { timeout: 15000 });
   await expect(self.getByRole('link')).toHaveCount(0);
   await page.goto(`/team/selbst?m=tm-david&jahr=${YEAR}`);
-  await expect(page.getByTestId('form-notice')).toContainText('Die Selbstreflexion ist noch ein Entwurf. Du siehst den Inhalt, sobald sie abgeschickt wurde.', { timeout: 15000 });
+  await expect(page.getByTestId('form-notice')).toContainText('Die Selbstreflexion wurde begonnen, aber noch nicht abgeschickt. Den Inhalt siehst du, sobald sie abgeschickt wurde.', { timeout: 15000 });
   await expect(page.locator('main')).not.toContainText('Entwurf-Kommentar');
   // im Beurteilungsbogen: Hinweis auf den Entwurf, aber keine Inhalte daneben
   await page.goto(`/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`);

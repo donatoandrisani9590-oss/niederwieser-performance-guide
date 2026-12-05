@@ -6,10 +6,11 @@ test.beforeEach(async () => { await seed(); });
 
 const row = (page, id) => page.getByTestId('team-table').locator(`tr[data-member="${id}"]`);
 // Text je Zelle ohne die Fristzeile (U07): Sie hängt vom heutigen Datum ab und wird im Test „Fristen“ eigens geprüft;
-// hier zählt der Stand je Spalte.
+// hier zählt der Stand je Spalte. Ohne Vorlesetext (sr-only, U26): Gezählt wird, was zu sehen ist; der Vorlesetext
+// der angefangenen Selbstreflexion wird im Test „Begonnen“ eigens geprüft.
 const cells = async (page, id) => (await row(page, id).locator('td:not([data-col="actions"])').evaluateAll((tds) => tds.map((td) => {
   let text = td.innerText;
-  for (const note of td.querySelectorAll('[data-testid="due-note"]')) text = text.replace(note.innerText, '');
+  for (const note of td.querySelectorAll('[data-testid="due-note"], .sr-only')) text = text.replace(note.innerText, '');
   return text;
 }))).map((s) => s.replace(/\s+/g, ' ').trim());
 const snapshot = async () => JSON.stringify([await listDocs('teamMembers'), await listDocs('teamAppraisals')]);
@@ -31,7 +32,8 @@ test('Führungskraft: Stand je Mitarbeiter im laufenden Jahr, Vorjahr am richtig
   await expect(row(page, 'tm-clara').locator('[data-col="review"]')).toContainText('3,90');
   expect(await cells(page, 'tm-clara')).toEqual(['Eingereicht Lesen', 'Abgeschlossen Öffnen GPS 3,90', 'Geführt', 'Offen', `Ziele für ${NEXT_YEAR} vereinbaren`]);
   // Je Person ein Hauptschritt: Die Spalte, die zum selben Bogen führt wie „Nächster Schritt“, zeigt nur noch den Stand.
-  expect(await cells(page, 'tm-david')).toEqual(['Entwurf', 'Entwurf', 'Offen', 'Offen Beginnen', 'Beurteilung abschließen']);
+  // Davids Selbstreflexion ist angefangen, aber nicht abgeschickt: „Begonnen“ (U26); seine Beurteilung bleibt der Entwurf der Führungskraft
+  expect(await cells(page, 'tm-david')).toEqual(['Begonnen', 'Entwurf', 'Offen', 'Offen Beginnen', 'Beurteilung abschließen']);
   expect(await cells(page, 'tm-emil')).toEqual(['Offen', 'Offen Beginnen', 'Offen', 'Vereinbart Öffnen', 'Selbstreflexion anfordern Beurteilung schon beginnen']);
   // geteilte Mitarbeiterin: sichtbar und gekennzeichnet, mit der Beurteilung der anderen Führungskraft
   await expect(row(page, 'tm-frieda').locator('th')).toContainText('Geteilt');
@@ -130,8 +132,56 @@ test('Die Führungskraft liest die Selbstreflexion eines Mitarbeiters; es wird n
   // David: Der Entwurf ist als Stand sichtbar, aber nicht lesbar (Entscheidung vom 02.12.2026: Entwurf bleibt verborgen)
   await expect(row(page, 'tm-david').locator('[data-col="self"]').getByRole('link')).toHaveCount(0);
   await page.goto(`/team/selbst?m=tm-david&jahr=${YEAR}`);
-  await expect(page.getByTestId('form-notice')).toContainText('Die Selbstreflexion ist noch ein Entwurf.');
+  await expect(page.getByTestId('form-notice')).toContainText('Die Selbstreflexion wurde begonnen, aber noch nicht abgeschickt.');
   expect(await snapshot()).toBe(before);
+});
+
+// U26 (Wunsch Auftraggeber 05.12.2026): Hat der Mitarbeiter die Selbstreflexion angefangen, aber nicht abgeschickt, steht
+// dort „Begonnen“ statt „Entwurf“ (das Wort für die eigenen Bögen der Führungskraft). Ton und Symbol bleiben, Vorleser
+// hören „noch nicht abgeschickt“, der Tooltip sagt dasselbe. Nur Wortlaut: Filter, Zähler und Daten bleiben, wie sie sind.
+test('Angefangene Selbstreflexion heißt „Begonnen“ in Tabelle und Karte; die Beurteilung im Entwurf bleibt „Entwurf“', async ({ page, guard }) => {
+  const before = await snapshot();
+  // sichtbarer Text ohne Vorlesetext
+  const shown = (loc) => loc.evaluate((el) => {
+    let text = el.innerText;
+    for (const sr of el.querySelectorAll('.sr-only')) text = text.replace(sr.innerText, '');
+    return text.replace(/\s+/g, ' ').trim();
+  });
+  await openTeam(page, USERS.managerA);
+  const self = row(page, 'tm-david').locator('[data-col="self"]');
+  await expect(self).toContainText('Begonnen');
+  expect(await shown(self)).toBe('Begonnen');
+  await expect(self).not.toContainText('Entwurf');
+  // Ton und Symbol wie bisher (Stift)
+  await expect(self.locator('svg')).toHaveCount(1);
+  // Vorleser: „Begonnen, noch nicht abgeschickt“; der Zusatz ist unsichtbar, die Information steckt nicht nur im Tooltip
+  expect(await self.ariaSnapshot()).toMatch(/Begonnen\s*, noch nicht abgeschickt/); // Leerzeichen vor dem Komma: Chromium trennt den absolut positionierten sr-only-Text ab, Vorleser sprechen es gleich
+  const sr = self.locator('.sr-only');
+  await expect(sr).toHaveText(', noch nicht abgeschickt');
+  expect((await sr.boundingBox()).width).toBeLessThanOrEqual(1);
+  await expect(self.locator('span[title]')).toHaveAttribute('title', 'Die Selbstreflexion wurde begonnen, aber noch nicht abgeschickt. Den Inhalt siehst du, sobald sie abgeschickt wurde.');
+  await expect(self.getByRole('link')).toHaveCount(0);
+  // Davids Beurteilung ist ein Entwurf der Führungskraft und heißt weiter so; Claras abgeschickte Selbstreflexion bleibt „Eingereicht“
+  const review = row(page, 'tm-david').locator('[data-col="review"]');
+  await expect(review).toContainText('Entwurf');
+  await expect(review).not.toContainText('Begonnen');
+  await expect(row(page, 'tm-clara').locator('[data-col="self"]')).toContainText('Eingereicht');
+  // Zähler unverändert: Die angefangene Selbstreflexion zählt nicht als „da“
+  await expect(page.getByTestId('team-stats')).toContainText(/Selbstreflexionen da\s*1\s*von 4/i);
+  expect(await axe(page)).toEqual([]);
+
+  // Handy: dieselbe Plakette in der Karte (beide aus derselben Zelle)
+  await page.setViewportSize({ width: 390, height: 844 });
+  const card = page.getByTestId('team-cards').locator('li[data-member="tm-david"]');
+  const cardSelf = card.locator('dd').first();
+  await expect(cardSelf).toBeVisible();
+  expect(await shown(cardSelf)).toBe('Begonnen');
+  expect(await cardSelf.ariaSnapshot()).toMatch(/Begonnen\s*, noch nicht abgeschickt/);
+  await expect(card.locator('dd').nth(1)).toContainText('Entwurf');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  expect(await axe(page)).toEqual([]);
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
 });
 
 // 03.12.2026: Filter der Übersicht (nur Anzeige). Die Zahlen stehen im Filter, die Auswahl ändert nichts an den Daten.

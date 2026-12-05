@@ -49,16 +49,18 @@ const rememberOnLink = (id: string) => (e: MouseEvent<HTMLElement>) => {
 const fmtGps = (n: number) => gpsText(n, locale())
 const day = (iso: string) => { const d = new Date(iso); return isNaN(d.getTime()) ? '' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
 
-function DocChip({ doc, done, t }: { doc: AppraisalDoc | undefined; done: string; t: Texts['team'] }) {
+// Selbstreflexion (U26): Ein Entwurf des Mitarbeiters heißt für die Führungskraft „Begonnen“, nicht „Entwurf“ wie ihre
+// eigenen Bögen. Ton und Symbol bleiben; Vorleser hören dazu „noch nicht abgeschickt“ (steht sonst nur im title).
+function DocChip({ doc, done, t, isSelf }: { doc: AppraisalDoc | undefined; done: string; t: Texts['team']; isSelf?: boolean }) {
   const state = cellState(doc)
   const look: Record<typeof state, { tone: Tone; icon?: IconName; label: string }> = {
     open: { tone: 'neutral', label: t.state.open },
-    draft: { tone: 'warn', icon: 'pencil', label: t.state.draft },
+    draft: { tone: 'warn', icon: 'pencil', label: isSelf ? t.state.selfDraft : t.state.draft },
     done: { tone: 'ok', icon: 'check', label: done },
     pdf: { tone: 'ok', icon: 'file-text', label: t.state.pdf },
   }
   const l = look[state]
-  return <Chip tone={l.tone} icon={l.icon}>{l.label}</Chip>
+  return <Chip tone={l.tone} icon={l.icon}>{l.label}{isSelf && state === 'draft' && <span className="sr-only">, {t.state.selfDraftSr}</span>}</Chip>
 }
 
 function MeetingChip({ s, t }: { s: MemberStatus; t: Texts['team'] }) {
@@ -169,7 +171,7 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
         : (
           <span className="grid justify-items-start gap-0.5">
             <span className={step === 'done' ? 'text-ok' : 'text-ink'}>{next}</span>
-            {/* Beurteilung liegt vor, die Selbstreflexion blieb aber ein Entwurf: dazusagen, damit „erledigt“ und „Entwurf“ zusammenpassen */}
+            {/* Beurteilung liegt vor, die Selbstreflexion wurde aber nur begonnen: dazusagen, damit „erledigt“ und „Begonnen“ zusammenpassen */}
             {step === 'done' && s.selfDigital && !isSelfSubmitted(s.selfDigital) && <span className="text-xs text-ink-60" data-testid="next-self-draft">{t.next.doneSelfDraft}</span>}
             {due}
           </span>
@@ -177,8 +179,8 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
   // Selbstreflexion: die digitale Fassung lässt sich lesen
   // (ein Entwurf bleibt verborgen, bis der Mitarbeiter abschickt)
   const selfCell: ReactNode = s.selfDigital && isSelfSubmitted(s.selfDigital)
-    ? <Link href={`/team/selbst?m=${encodeURIComponent(m.id)}&jahr=${year}`} aria-label={`${t.cols.self}: ${m.name || ''} – ${t.act.read}`} className={linkCls}><DocChip doc={s.selfDigital} done={t.state.selfDone} t={t} /><Act label={t.act.read} /></Link>
-    : <span title={s.selfDigital ? t.selfDraftHidden : undefined}><DocChip doc={s.self} done={t.state.selfDone} t={t} /></span>
+    ? <Link href={`/team/selbst?m=${encodeURIComponent(m.id)}&jahr=${year}`} aria-label={`${t.cols.self}: ${m.name || ''} – ${t.act.read}`} className={linkCls}><DocChip doc={s.selfDigital} done={t.state.selfDone} t={t} isSelf /><Act label={t.act.read} /></Link>
+    : <span title={s.selfDigital ? t.selfDraftHidden : undefined}><DocChip doc={s.self} done={t.state.selfDone} t={t} isSelf /></span>
   return { name, self: selfCell, review, meeting: meetingCell, goals: goalsCell, next: nextEl, actions: <RowActions m={m} s={s} year={year} docs={docs} /> }
 }
 

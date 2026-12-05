@@ -44,6 +44,42 @@ test('Akte: Jahre mit Stand, GPS, Zielen und Zwischenstand; jede Zeile führt in
   expect(guard.errors).toEqual([]);
 });
 
+// U26: Die Akte nennt eine angefangene, nicht abgeschickte Selbstreflexion „Begonnen“ wie die Team-Liste; Beurteilung und
+// Ziele im Entwurf heißen weiter „Entwurf“. Ist sonst alles erledigt, sagen Kopf der Akte und Team-Liste das dazu.
+test('Akte: angefangene Selbstreflexion heißt „Begonnen“, die Beurteilung bleibt „Entwurf“; Zusatz bei „Alles erledigt“', async ({ page, guard }) => {
+  const before = await snapshot();
+  await login(page, USERS.managerA);
+  await page.goto('/team/akte?m=tm-david');
+  const cur = page.getByTestId('file-year-' + YEAR);
+  const self = cur.getByTestId('file-self');
+  await expect(self).toContainText('Begonnen', { timeout: 15000 });
+  await expect(self).not.toContainText('Entwurf');
+  // Vorleser hören „noch nicht abgeschickt“ dazu; zu sehen ist es nicht
+  expect(await self.ariaSnapshot()).toMatch(/Begonnen\s*, noch nicht abgeschickt/); // Leerzeichen vor dem Komma: Chromium trennt den absolut positionierten sr-only-Text ab, Vorleser sprechen es gleich
+  expect((await self.locator('.sr-only').boundingBox()).width).toBeLessThanOrEqual(1);
+  await expect(cur.getByTestId('file-review')).toContainText('Entwurf');
+  await expect(cur.getByTestId('file-review')).not.toContainText('Begonnen');
+  // Beurteilung noch offen: kein Zusatz im Kopf
+  await expect(page.getByTestId('file-next')).toHaveText(`Stand ${YEAR}: Beurteilung abschließen`);
+  await expect(page.getByTestId('file-next-self-draft')).toHaveCount(0);
+  expect(await axe(page)).toEqual([]);
+  expect(await snapshot()).toBe(before);
+
+  // Alles erledigt (Beurteilung abgeschlossen, Gespräch geführt, Ziele für das Folgejahr vereinbart), die Selbstreflexion
+  // aber nur begonnen (synthetische Testdaten): Kopf der Akte und Team-Liste sagen das dazu
+  await patchDoc('teamAppraisals/ap-david-draft', { status: 'completed' });
+  await patchDoc('teamMembers/tm-david', { meetingsByYear: { [YEAR]: { reviewDone: true, reviewDoneAt: `${YEAR}-11-26T08:00:00.000Z` } } });
+  const goals = await readDoc('teamAppraisals/ap-emil-goals-next');
+  await setDoc('teamAppraisals/ap-david-goals-next', { ...goals, id: 'ap-david-goals-next', employeeId: 'tm-david', employeeName: 'David Muster', employeePosition: 'Teamleiter Produktion', position: 'Teamleiter Produktion' });
+  await page.reload();
+  await expect(page.getByTestId('file-next')).toHaveText(`Stand ${YEAR}: Alles erledigt`, { timeout: 15000 });
+  await expect(page.getByTestId('file-next-self-draft')).toHaveText('Selbstreflexion begonnen, aber nicht abgeschickt');
+  await expect(cur.getByTestId('file-self')).toContainText('Begonnen');
+  await page.goto('/team');
+  await expect(page.getByTestId('team-table').locator('tr[data-member="tm-david"]').getByTestId('next-self-draft')).toHaveText('Selbstreflexion begonnen, aber nicht abgeschickt', { timeout: 15000 });
+  expect(guard.errors).toEqual([]);
+});
+
 test('Akte: fremdes Team gesperrt; HR sieht jede Person; am Handy ohne Querlauf', async ({ page }) => {
   await login(page, USERS.managerB);
   await page.goto('/team/akte?m=tm-clara');

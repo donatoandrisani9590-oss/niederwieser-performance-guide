@@ -33,6 +33,9 @@ test('Entwurf weiterführen: Ziele aus der Vereinbarung, speichern ohne Doppel, 
   const fach = page.getByTestId('self-core').locator('[data-comp="fach"]');
   await expect(fach.getByRole('button', { name: /: 4$/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(fach.getByLabel('Kommentar')).toHaveValue('Entwurf-Kommentar');
+  // U25: Unter dem GPS steht dezent die Einordnung; noch ohne Ziele zählt nur das WIE (4, 3, 4, 3, 5 → 3,80)
+  await expect(page.getByTestId('self-gps')).toHaveText('3,80');
+  await expect(page.getByTestId('self-gps-band')).toHaveText('Stufe 4 · Übertrifft die Erwartungen');
   expect(await axe(page)).toEqual([]);
 
   // vereinbarte Ziele übernehmen und selbst einschätzen
@@ -41,9 +44,13 @@ test('Entwurf weiterführen: Ziele aus der Vereinbarung, speichern ohne Doppel, 
   const goals = page.getByTestId('goal-rows').getByRole('listitem');
   await expect(goals).toHaveCount(2);
   await expect(goals.nth(0).getByLabel('Ziel', { exact: true })).toHaveValue('OEE auf 85 %');
+  // übernommen, noch nicht eingeschätzt: beide Ziele Stufe 1 → WAS 1 und WIE 3,8 → 2,40; die Einordnung wechselt mit
+  await expect(page.getByTestId('self-gps')).toHaveText('2,40');
+  await expect(page.getByTestId('self-gps-band')).toHaveText('Stufe 2 · Verbesserungsbedarf');
   await goals.nth(0).getByLabel('Erreichung in %').fill('115');
   await goals.nth(1).getByLabel('Erreichung in %').fill('95');
   await expect(page.getByTestId('self-gps')).toHaveText('3,65'); // WAS 3,5 und WIE 3,8
+  await expect(page.getByTestId('self-gps-band')).toHaveText('Stufe 4 · Übertrifft die Erwartungen');
 
   await page.getByRole('button', { name: 'Entwurf speichern' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Entwurf gespeichert' })).toBeVisible();

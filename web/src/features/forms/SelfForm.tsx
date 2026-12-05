@@ -16,6 +16,7 @@ import type { DevMeasure } from '@/domain/documents'
 import { isCompanyEmail } from '@/domain/roles'
 import { currentCycleYear } from '@/domain/placement'
 import { gpsText } from '@/domain/gpsText'
+import { resultBand } from '@/domain/resultBand'
 import { selfOpenSteps } from '@/domain/flowOpen'
 import {
   buildSelfDoc, foreignGoals, isSelfSubmitted, nextSelfHistory, otherSelfVersions, selfMissingRequired, selfOpenPoints, selfScores, selfStateFrom, selfStateFromVersion, takeAgreedGoals, type SelfVersion,
@@ -201,6 +202,8 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
   const goalsUnrated = !s.noGoals && named.length > 0 && named.every((g) => !(Number(g.achievement) > 0))
   // Ergebnis: erst zeigen, wenn ein Ziel oder eine Kompetenz eingeschätzt ist (vorher wäre es der Rechenwert leerer Felder)
   const rated = named.some((g) => Number(g.achievement) > 0) || [...s.core, ...(s.isLeader ? s.lead : [])].some((c) => Number(c.rating) !== 3 || String(c.comment || '').trim() !== '')
+  // Einordnung der angezeigten Zahl in die fünf Ergebnis-Bänder (wie in Wissen › Die fünf Stufen); nur Anzeige
+  const band = rated ? resultBand(scores.gps) : null
   const phone = usePhone()
   // Am Handy im geführten Ablauf steht das Ergebnis erst am Ende, nicht unter jedem Schritt
   const resultAway = phone && flow.stepping && !flow.last
@@ -401,6 +404,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
               <div className="text-center">
                 <div className="eyebrow">GPS</div>
                 <div className="mt-1 text-[44px] font-semibold leading-none tracking-[-.02em] tnum text-nw-blue">{rated ? <FlowNumber value={scores.gps} testid="self-gps" /> : <span data-testid="self-gps-empty" aria-label={f.flow.resultEmpty}>–</span>}</div>
+                {band && <p className="mt-2 text-sm text-ink-60 print:hidden" data-testid="self-gps-band">{t.levels.band(band.level, t.levels.resultNames[band.level - 1])}</p>}
               </div>
               {rated && (
                 <dl className="mt-4 space-y-2 border-t border-line pt-3 text-sm">

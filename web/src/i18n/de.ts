@@ -121,6 +121,7 @@ export const de = {
     goalLink: 'Selbst ausprobieren',
     resultTitle: 'Beim Ergebnis (GPS)', resultText: 'Der GPS ist ein Mittelwert und hat deshalb Nachkommastellen. So wird er eingeordnet:',
     resultNames: ['Erfüllt die Erwartungen nicht', 'Verbesserungsbedarf', 'Erfüllt die Erwartungen', 'Übertrifft die Erwartungen', 'Herausragend'],
+    band: (n: number, name: string) => `Stufe ${n} · ${name}`,
     range: (a: string, b: string) => `${a} bis ${b}`, colLevel: 'Stufe', colMeaning: 'Bedeutung', colRange: 'Zielerreichung', colGps: 'GPS',
   },
   comp: {

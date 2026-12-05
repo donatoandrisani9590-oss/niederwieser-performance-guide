@@ -120,6 +120,7 @@ export const it: Texts = {
     goalLink: 'Provalo tu',
     resultTitle: 'Per il risultato (GPS)', resultText: 'Il GPS è una media e ha quindi cifre decimali. Si legge così:',
     resultNames: ['Non soddisfa le aspettative', 'Da migliorare', 'Soddisfa le aspettative', 'Supera le aspettative', 'Eccellente'],
+    band: (n: number, name: string) => `Livello ${n} · ${name}`,
     range: (a: string, b: string) => `da ${a} a ${b}`, colLevel: 'Livello', colMeaning: 'Significato', colRange: 'Raggiungimento', colGps: 'GPS',
   },
   comp: {

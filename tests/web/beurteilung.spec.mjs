@@ -31,17 +31,28 @@ test('Neue Beurteilung: Ziele aus der Vereinbarung, Ergebnis rechnet mit, abschl
   expect(await axe(page)).toEqual([]);
 
   // Erreichung → Stufe → WAS → GPS, sofort
+  // U25: Unter dem GPS steht dezent die Einordnung (Stufe und Bedeutung wie in Wissen › Die fünf Stufen); ohne Bewertung keine
+  const band = page.getByTestId('review-gps-band').filter({ visible: true });
+  await expect(page.getByTestId('review-gps-empty').filter({ visible: true })).toBeVisible();
+  await expect(page.getByTestId('review-gps-band')).toHaveCount(0);
+  // 50 % → Stufe 1, das zweite Ziel ist noch leer (Stufe 1): WAS 1, WIE 3 → GPS 2,00
+  await goals.nth(0).getByLabel('Erreichung in %').fill('50');
+  await expect(page.getByTestId('review-gps').filter({ visible: true })).toHaveText('2,00');
+  await expect(band).toHaveText('Stufe 2 · Verbesserungsbedarf');
   await goals.nth(0).getByLabel('Erreichung in %').fill('115');
   await goals.nth(1).getByLabel('Erreichung in %').fill('115');
   await expect(page.getByTestId('goal-level-0')).toHaveText('4');
   await expect(page.getByTestId('review-was').filter({ visible: true })).toHaveText('4,00');
   await expect(page.getByTestId('review-gps').filter({ visible: true })).toHaveText('3,50');
+  await expect(band).toHaveText('Stufe 3 · Erfüllt die Erwartungen'); // 3,50 ist die obere Grenze von Stufe 3
+  expect(await axe(page)).toEqual([]);
   const fach = page.getByTestId('comp-core').locator('[data-comp="fach"]');
   await expect(fach.getByTestId('anchor')).toContainText('Baseline');
   await fach.getByRole('button', { name: 'Stufe für Fachkompetenz & Anwendung: 5' }).click();
   await expect(fach.getByTestId('anchor')).toContainText('Herausragend');
   await fach.getByLabel('Begründung').fill('Fachliche Instanz im Werk');
   await expect(page.getByTestId('review-gps').filter({ visible: true })).toHaveText('3,70');
+  await expect(band).toHaveText('Stufe 4 · Übertrifft die Erwartungen'); // über 3,50: die Einordnung wechselt mit
   await page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ }).fill('Kennt jede Anlage');
   await page.getByTestId('sec-career').getByLabel('Strebe Fachkarriere an').check();
 
@@ -145,6 +156,9 @@ test.describe('Lesemodus', () => {
     const strength = page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ });
     await expect(strength).toHaveJSProperty('readOnly', true);
     await expect(page.getByTestId('goal-rows').getByRole('button', { name: /entfernen/i })).toHaveCount(0);
+    // U25: Auch im Lesemodus steht unter dem GPS die Einordnung (Ziele 110 % und 90 % → WAS 3, WIE 3,8 → GPS 3,40)
+    await expect(page.getByTestId('review-gps').filter({ visible: true })).toHaveText('3,40');
+    await expect(page.getByTestId('review-gps-band').filter({ visible: true })).toHaveText('Stufe 3 · Erfüllt die Erwartungen');
     // Stufe anklicken ändert nichts
     const komm = page.locator('[data-comp="komm"]');
     const pressed = await komm.getByRole('button', { pressed: true }).first().textContent();

@@ -177,6 +177,14 @@ test('Ansehen: Zielvereinbarung lesen; freigegebene Beurteilung lesen und „Gel
   await pick(page, PREV_YEAR);
   await year(page, PREV_YEAR).getByTestId('row-review').getByRole('button', { name: 'Beurteilung: Ansehen' }).click();
   await expect(reader.getByTestId('reader-gps')).toHaveText('3,40');
+  // U25: Einordnung unter dem GPS, nur am Bildschirm; die Druckfassung bleibt, wie sie war
+  await expect(reader.getByTestId('reader-gps-band')).toHaveText('Stufe 3 · Erfüllt die Erwartungen');
+  expect(await axe(page)).toEqual([]);
+  await page.emulateMedia({ media: 'print' });
+  await expect(reader.getByTestId('reader-gps')).toBeVisible();
+  await expect(reader.getByTestId('reader-gps-band')).toBeHidden();
+  await page.emulateMedia({ media: 'screen' });
+  await expect(reader.getByTestId('reader-gps-band')).toBeVisible();
   await expect(reader).toContainText('GETEILTE FASSUNG');
   await expect(reader).not.toContainText('SPÄTERER ARBEITSSTAND');
   await expect(reader.getByTestId('reader-shared')).toContainText(`Freigegeben am 03.02.${YEAR}`);

@@ -18,7 +18,7 @@ import { setSchedule } from '@/data/members'
 import { currentCycleYear, memberStatus, type MemberDoc } from '@/domain/placement'
 import { statusText, type OwnSelf } from '@/domain/kiStatus'
 import { isSubmitted, myAreaYears } from '@/domain/myArea'
-import { openSteps } from '@/domain/teamView'
+import { openSteps, teamHrefForSteps } from '@/domain/teamView'
 import { useMyArea } from '@/data/myArea'
 import { useTeam } from '@/data/team'
 import { greetingLine, kiDocYear, mentionedMembers, recordNames, recordsText, rosterText, type KiTextLabels } from '@/domain/kiText'
@@ -320,7 +320,8 @@ function useKiStatus() {
   const names = (who: string[]) => who.slice(0, 3).join(', ') + (who.length > 3 ? ' ' + t.start.more(who.length - 3) : '')
   const todo: { key: string; href: string; label: string; sub: string }[] = []
   if (ownSelf && ownSelf !== 'done') todo.push({ key: 'self', href: '/ich/selbstreflexion', label: t.start.mySelf.title(year), sub: ownSelf === 'draft' ? t.start.mySelf.draft : t.start.mySelf.notStarted })
-  for (const g of openSteps(rows)) todo.push({ key: g.step, href: '/team', label: t.start.tasks[g.step](g.who.length, nextYear), sub: names(g.who) })
+  // Dasselbe Ziel wie „Jetzt dran“ auf der Startseite (U10): die passend gefilterte Team-Liste
+  for (const g of openSteps(rows)) todo.push({ key: g.step, href: teamHrefForSteps([g.step]), label: t.start.tasks[g.step](g.who.length, nextYear), sub: names(g.who) })
   return { text: statusText({ year, ownSelf, rows, day }, t.ki.status), names: rows.map((r) => r.name), todo: todo.slice(0, 4), lead: rows.length > 0 }
 }
 

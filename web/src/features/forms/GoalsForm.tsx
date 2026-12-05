@@ -109,7 +109,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       <PageHeader title={f.goalsTitle(year)} meta={<><span className="font-medium text-ink">{who}</span>{ctx.employee.position && <><span aria-hidden>·</span><span>{ctx.employee.position}</span></>}</>} actions={<><PdfButton saved={!!ctx.existing} dirty={dirty} onOpen={() => setPaper(true)} /><KiOpen /><StatusChip status={ctx.existing?.status as string | undefined} /></>} />
       {locked && <div role="status" data-testid="year-locked" className="mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-white px-3 py-2.5 text-sm text-ink"><Icon name="lock" size={16} className="mt-0.5 shrink-0" /><span><span className="font-semibold">{f.locked.title(year)}.</span> {f.locked.text}</span></div>}
 
-      <StepFlow steps={[f.sections.talk, f.sections.goals, f.sections.devGoals]} open={goalsOpenSteps(check)}>
+      {/* „noch offen“ nur, solange sich der Bogen bearbeiten lässt (N2b): nicht im gesperrten Jahr, nicht in der Leseprobe */}
+      <StepFlow steps={[f.sections.talk, f.sections.goals, f.sections.devGoals]} open={locked || isReadOnly() ? undefined : goalsOpenSteps(check)}>
       <Section n={1} title={f.sections.talk} testid="sec-talk">
         <div className="grid gap-3 md:grid-cols-2">
           <Field label={f.fields.employee} value={s.formData.employee} onChange={(v) => fd({ employee: v })} />

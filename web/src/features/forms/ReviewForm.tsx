@@ -359,7 +359,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       <ReadOnlyContext.Provider value={readOnly}>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
         <div className="min-w-0">
-          <StepFlow steps={[f.sections.talk, f.sections.goals, r.sections.comps, r.sections.strengths, r.sections.career, r.sections.feedback]} open={readOnly ? undefined : reviewOpenSteps(check)}>
+          {/* „noch offen“ nur, solange sich der Bogen bearbeiten lässt: nicht im Lesemodus, (N2b) nicht im gesperrten Jahr und nicht in der Leseprobe */}
+          <StepFlow steps={[f.sections.talk, f.sections.goals, r.sections.comps, r.sections.strengths, r.sections.career, r.sections.feedback]} open={readOnly || locked || isReadOnly() ? undefined : reviewOpenSteps(check)}>
           <Section n={1} title={f.sections.talk} testid="sec-talk">
             <div className="grid gap-3 md:grid-cols-2">
               <Field label={f.fields.employee} value={s.formData.employee} onChange={(v) => fd({ employee: v })} />

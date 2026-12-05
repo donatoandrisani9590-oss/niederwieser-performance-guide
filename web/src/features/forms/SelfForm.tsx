@@ -18,7 +18,7 @@ import { currentCycleYear } from '@/domain/placement'
 import { gpsText } from '@/domain/gpsText'
 import { selfOpenSteps } from '@/domain/flowOpen'
 import {
-  buildSelfDoc, foreignGoals, isSelfSubmitted, nextSelfHistory, otherSelfVersions, selfOpenPoints, selfScores, selfStateFrom, selfStateFromVersion, takeAgreedGoals, type SelfVersion,
+  buildSelfDoc, foreignGoals, isSelfSubmitted, nextSelfHistory, otherSelfVersions, selfMissingRequired, selfOpenPoints, selfScores, selfStateFrom, selfStateFromVersion, takeAgreedGoals, type SelfVersion,
   type CompetencyNames, type SelfRated, type SelfState,
 } from '@/domain/selfDoc'
 import { locale, useLang, useTexts } from '@/i18n'
@@ -162,11 +162,13 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
   useLeaveSave(selfLeaveSave({ guest: !!guest, submitted, locked, readOnly: isReadOnly() }),
     () => latest.current.saving || leave.current.saving, () => leave.current.saveDraft({ leaving: true }))
   const flow = useFlow()
+  // Pflichtangaben (Name; ohne Mitarbeiter-Eintrag die Adresse der Führungskraft): eine Prüfung für das Abschicken und
+  // die Markierung „noch offen“ am Abschnitt Angaben (N2b)
+  const required = selfMissingRequired(s.formData, ctx.mode === 'standalone')
   const trySubmit = () => {
     // Fehlt eine Pflichtangabe, springt der geführte Ablauf zum ersten Schritt: dort steht das Feld
     const back = () => { if (flow.stepping && flow.current !== 1) flow.go(1) }
-    if (!String(s.formData.employee || '').trim()) { back(); return toast(sf.nameMissing, 'error') }
-    if (ctx.mode === 'standalone' && !isCompanyEmail(String(s.formData.managerEmail || '').trim())) { back(); return toast(sf.managerMissing, 'error') }
+    if (required) { back(); return toast(required === 'name' ? sf.nameMissing : sf.managerMissing, 'error') }
     setAsk('submit')
   }
   const submit = async () => {
@@ -203,8 +205,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
   // Am Handy im geführten Ablauf steht das Ergebnis erst am Ende, nicht unter jedem Schritt
   const resultAway = phone && flow.stepping && !flow.last
   // U16: Markierung „noch offen“ je Abschnitt, nur aus den Prüfungen oben und den Pflichtangaben wie in trySubmit
-  const aboutMissing = !String(s.formData.employee || '').trim() || (ctx.mode === 'standalone' && !isCompanyEmail(String(s.formData.managerEmail || '').trim()))
-  const openSteps = selfOpenSteps(open, { aboutMissing, goalsUnrated })
+  const openSteps = selfOpenSteps(open, { aboutMissing: required !== null, goalsUnrated })
   const openList = [(open.goals || goalsUnrated) && sf.check.goals, open.noComment > 0 && sf.check.noComment(open.noComment, s.core.length), open.strengths && sf.check.strengths, open.development && sf.check.development,
     open.measures && sf.check.measures, open.wishes && sf.check.wishes, open.feedback && sf.check.feedback].filter((x): x is string => !!x)
 
@@ -281,7 +282,9 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
         <div className="min-w-0">
-          <StepFlow steps={[sf.sections.about, sf.sections.goals, sf.sections.comps, sf.sections.strengths, sf.sections.career, sf.sections.feedback]} open={openSteps}>
+          {/* „noch offen“ nur, solange sich der Bogen bearbeiten lässt (N2b): nicht im gesperrten Jahr, nicht in der Leseprobe.
+              Eine abgeschickte Selbstreflexion lässt sich ändern und erneut abschicken, dort bleibt die Markierung. */}
+          <StepFlow steps={[sf.sections.about, sf.sections.goals, sf.sections.comps, sf.sections.strengths, sf.sections.career, sf.sections.feedback]} open={locked || isReadOnly() ? undefined : openSteps}>
           <Section n={1} title={sf.sections.about} testid="sec-about">
             <div className="grid gap-3 md:grid-cols-2">
               <Field label={f.fields.employee} value={s.formData.employee} onChange={(v) => fd({ employee: v })} />

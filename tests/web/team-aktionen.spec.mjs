@@ -149,6 +149,50 @@ test('Gespräch direkt in der Zeile: Plakette und „Gespräch führen“ öffne
   expect(guard.errors).toEqual([]);
 });
 
+// N2b: Am Handy sind die Gesprächs-Plakette und der Knopf im „Nächster Schritt“ Tippflächen von mindestens 44 px Höhe wie
+// die übrigen Knöpfe; die Plakette steht darin mittig, die Zeilen der Karte bleiben bündig. Am Rechner unverändert.
+test('Handy: Gesprächs-Plakette und nächster Schritt sind 44 px hohe Tippflächen, am Rechner bleibt alles, wie es war', async ({ page, guard }) => {
+  await openTeam(page, USERS.managerA);
+  const height = async (loc) => { await expect(loc).toBeVisible(); return Math.round((await loc.boundingBox()).height); };
+  const mid = (b) => b.y + b.height / 2;
+  // Rechner: Tabelle wie bisher (Plakette so hoch wie ihr Inhalt, Knöpfe mindestens 32 px, Zeilenmenü 28 px). Gemessen wird
+  // die Mindesthöhe: In der schmalen Spalte bricht „Beurteilung abschließen“ um, der Knopf wird dann von selbst höher.
+  const minHeight = (loc) => loc.evaluate((el) => getComputedStyle(el).minHeight);
+  const meeting = (id) => row(page, id).locator('[data-col="meeting"]').getByRole('button');
+  expect(await height(meeting('tm-david'))).toBeLessThan(32);
+  expect(await minHeight(meeting('tm-david'))).not.toBe('44px');
+  expect(await height(row(page, 'tm-david').getByTestId('next-step'))).toBeGreaterThanOrEqual(32);
+  expect(await minHeight(row(page, 'tm-david').getByTestId('next-step'))).toBe('32px');
+  expect(await minHeight(row(page, 'tm-frieda').getByTestId('next-meeting'))).toBe('32px');
+  expect(await height(row(page, 'tm-david').getByRole('button', { name: 'Aktionen für David Muster' }))).toBe(28);
+
+  // Handy: dieselben Ziele in der Karte, jeweils mindestens 44 px hoch
+  await page.setViewportSize({ width: 390, height: 844 });
+  const card = (id) => page.getByTestId('team-cards').locator(`li[data-member="${id}"]`);
+  const david = card('tm-david').getByRole('button', { name: 'Gespräch: David Muster – Offen' });
+  const frieda = card('tm-frieda').getByRole('button', { name: 'Gespräch: Frieda Geteilt – Offen' }); // ohne Chevron
+  for (const target of [david, frieda, card('tm-david').getByTestId('next-step'), card('tm-frieda').getByTestId('next-meeting')]) expect(await height(target)).toBeGreaterThanOrEqual(44);
+  // Maß statt Bild: Plakette mittig im Knopf, Beschriftung „Gespräch“ auf derselben Höhe, keine Zeile überlappt die nächste
+  const box = await david.boundingBox();
+  expect(Math.abs(mid((await david.locator(':scope > *').first().boundingBox())) - mid(box))).toBeLessThanOrEqual(1);
+  const rows = card('tm-david').locator('dl > div');
+  const label = rows.filter({ has: page.getByText('Gespräch', { exact: true }) }).locator('dt');
+  expect(Math.abs(mid(await label.boundingBox()) - mid(box))).toBeLessThanOrEqual(1);
+  const boxes = await rows.evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; }));
+  expect(boxes).toHaveLength(5);
+  for (let i = 1; i < boxes.length; i++) expect(boxes[i].top).toBeGreaterThanOrEqual(boxes[i - 1].bottom);
+  const cardBox = await card('tm-david').boundingBox();
+  expect(box.x).toBeGreaterThanOrEqual(cardBox.x);
+  expect(box.x + box.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  expect(await axe(page)).toEqual([]);
+  // Die Tippfläche öffnet weiter das Gesprächs-Menü
+  await david.click();
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Termin planen', 'Gespräch geführt', 'Zielgespräch geführt']);
+  await page.keyboard.press('Escape');
+  expect(guard.errors).toEqual([]);
+});
+
 test('E-Mail ergänzen und Beurteilung freigeben: die Person sieht genau die freigegebene Fassung; zurücknehmen blendet sie aus', async ({ page }) => {
   await patchDoc('teamMembers/tm-clara', { email: '' });
   await openTeam(page, USERS.managerA);
@@ -253,6 +297,7 @@ test('Tablet: Name bleibt beim seitlichen Rollen stehen und trägt den Ton seine
   const david = row(page, 'tm-david');
   const name = david.locator('th');
   await expect(name).toContainText('David Muster');
+  await expect(david).toHaveAttribute('data-row-hover'); // N2b: der Ton beim Überfahren hängt an diesem Merkmal, nicht am Klassennamen
   const x0 = (await hull.boundingBox()).x;
   expect(Math.round((await name.boundingBox()).x)).toBe(Math.round(x0));
   await expect.poll(() => bgOf(name)).toBe(WHITE);

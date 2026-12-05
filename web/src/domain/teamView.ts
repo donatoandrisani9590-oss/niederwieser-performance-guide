@@ -146,8 +146,8 @@ export function teamViewQuery(view: { jahr?: string | null; filter?: string | nu
 }
 
 /**
- * „Jetzt dran“ auf der Startseite (U10): Ziel in der Team-Liste für einen offenen Schritt oder, beim Knopf im Kopf der
- * Startseite, für alle offenen Schritte zusammen. Die Selbstreflexion führt auf „Wartet auf Mitarbeiter“: genau dieselben
+ * „Jetzt dran“ auf der Startseite (U10) und „Das steht bei dir an“ im KI-Assistenten (N2b): Ziel in der Team-Liste für
+ * einen offenen Schritt oder, beim Knopf im Kopf der Startseite, für alle offenen Schritte zusammen. Die Selbstreflexion führt auf „Wartet auf Mitarbeiter“: genau dieselben
  * Personen, weil beide nach nextStep === 'self' gehen. Jeder andere Schritt führt auf „Bei mir offen“, eine Obermenge,
  * die jede gemeinte Person enthält. Liegt mindestens ein Schritt bei der Führungskraft, gilt „Bei mir offen“, sonst
  * „Wartet auf Mitarbeiter“; so landet niemand in einer leeren Auswahl. Ohne offenen Schritt /team wie bisher. Ein Jahr

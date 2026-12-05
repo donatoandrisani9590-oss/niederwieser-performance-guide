@@ -4,6 +4,7 @@
 import { achievementToLevel, CORE_IDS, LEAD_IDS } from './gps.ts'
 import { currentCycleYear, docYear, selfCycleYear, type AppraisalDoc, type MemberDoc } from './placement.ts'
 import type { DevMeasure, Goal } from './documents.ts'
+import { isCompanyEmail } from './roles.ts'
 
 export interface SelfRated { id: string; name: string; nameIt: string; nameEn: string; weight: number; rating: number; comment: string; [key: string]: unknown }
 export interface SelfFormData {
@@ -182,6 +183,17 @@ export function takeAgreedGoals(own: Goal[], agreed: { name: string; weight: num
     return { id: now + i, name: a.name, weight: a.weight, achievement: old ? Number(old.achievement) || 0 : 0, target: a.target, fromAgreement: true }
   })
   return keepOwn ? [...rowsNew, ...foreignGoals(named, agreed)] : rowsNew
+}
+
+/**
+ * Pflichtangaben beim Abschicken der Selbstreflexion, in der Reihenfolge der Prüfung (N2b: eine Quelle für das Abschicken
+ * und die Markierung „noch offen“ am Abschnitt Angaben). 'name': der Name fehlt. 'manager': ohne Mitarbeiter-Eintrag
+ * (standalone) steht keine Firmen-Adresse der Führungskraft darin. null: beides vorhanden.
+ */
+export function selfMissingRequired(formData: { employee?: unknown; managerEmail?: unknown }, standalone: boolean): 'name' | 'manager' | null {
+  if (!String(formData.employee || '').trim()) return 'name'
+  if (standalone && !isCompanyEmail(String(formData.managerEmail || '').trim())) return 'manager'
+  return null
 }
 
 /** Was vor dem Abschicken noch leer ist (alles freiwillig). */

@@ -7,7 +7,7 @@ import type { AppraisalDoc } from './placement.ts'
 import { de } from '../i18n/de.ts'
 import { it } from '../i18n/it.ts'
 import { en } from '../i18n/en.ts'
-import { nextSelfHistory, otherSelfVersions, selfStateFromVersion, buildSelfDoc, currentSelfDoc, selfOpenPoints, selfScores, selfStateFrom, takeAgreedGoals, foreignGoals, type CompetencyNames } from './selfDoc.ts'
+import { nextSelfHistory, otherSelfVersions, selfStateFromVersion, buildSelfDoc, currentSelfDoc, selfMissingRequired, selfOpenPoints, selfScores, selfStateFrom, takeAgreedGoals, foreignGoals, type CompetencyNames } from './selfDoc.ts'
 import { currentCycleYear } from './placement.ts'
 
 const NOW = new Date('2026-11-29T10:00:00.000Z')
@@ -76,6 +76,19 @@ test('Ziele übernehmen und offene Punkte', () => {
   assert.deepEqual(takeAgreedGoals(own, agreed, true, 100).map((g) => g.name), ['OEE auf 85 %', 'Schulungen', 'Eigenes'])
   const o = selfOpenPoints(selfStateFrom(null, member, names(de), NOW))
   assert.deepEqual(o, { goals: true, noComment: 5, strengths: true, development: true, measures: true, wishes: true, feedback: true })
+})
+
+// N2b: eine Prüfung der Pflichtangaben für das Abschicken und die Markierung am Abschnitt Angaben, dieselben Bedingungen wie vorher
+test('Pflichtangaben der Selbstreflexion: erst der Name, ohne Mitarbeiter-Eintrag dann die Firmen-Adresse der Führungskraft', () => {
+  assert.equal(selfMissingRequired({ employee: '', managerEmail: '' }, true), 'name') // Name zuerst, wie beim Abschicken
+  assert.equal(selfMissingRequired({ employee: '   ' }, false), 'name')
+  assert.equal(selfMissingRequired({}, false), 'name')
+  assert.equal(selfMissingRequired({ employee: 'David Muster' }, false), null) // am Mitarbeiter-Eintrag zählt die Adresse nicht
+  assert.equal(selfMissingRequired({ employee: 'David Muster', managerEmail: '' }, true), 'manager')
+  assert.equal(selfMissingRequired({ employee: 'David Muster', managerEmail: 'fk@example.com' }, true), 'manager') // keine Firmen-Adresse
+  assert.equal(selfMissingRequired({ employee: 'David Muster', managerEmail: '  Test.FK@NiederwieserGroup.com ' }, true), null)
+  // frischer Bogen am Mitarbeiter-Eintrag: der Name ist vorbelegt
+  assert.equal(selfMissingRequired(selfStateFrom(null, member, names(de), NOW).formData, false), null)
 })
 
 const backup = process.env.NW_SICHERUNG

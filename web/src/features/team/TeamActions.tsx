@@ -223,7 +223,8 @@ export function RowActions({ m, s, year, docs, inFile = false, onChanged }: { m:
 
   return (
     <>
-      <Menu items={items} trigger={<Button size="sm" iconRight="chevron-down" aria-label={a.menu(name)} title={a.menu(name)}>{t.team.cols.actions}</Button>} />
+      {/* Team-Liste: klein (sm). Im Kopf der Akte (N2b) so hoch wie der Hauptknopf daneben (md) */}
+      <Menu items={items} trigger={<Button size={inFile ? 'md' : 'sm'} iconRight="chevron-down" aria-label={a.menu(name)} title={a.menu(name)}>{t.team.cols.actions}</Button>} />
       {/* Geschlossen wird nur das Termin-Fenster selbst (wie run): Ist inzwischen ein anderes offen, bleibt es offen */}
       {dialog === 'schedule' && <ScheduleDialog m={m} s={s} onClose={() => setDialog((d) => (d === 'schedule' ? null : d))} onChanged={onChanged} />}
       {dialog === 'email' && (

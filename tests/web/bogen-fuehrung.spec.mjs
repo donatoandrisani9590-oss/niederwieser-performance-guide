@@ -2,7 +2,7 @@
 // Rechner: Inhaltsverzeichnis neben dem Bogen. Handy: ein Schritt je Bildschirm mit einer Hauptaktion.
 // Das Ergebnis zeigt erst eine Zahl, wenn etwas eingeschätzt ist.
 import { test, expect, seed, USERS, login, readDoc, axe } from './helpers.mjs';
-import { YEAR, listDocs } from '../e2e/seed.mjs';
+import { YEAR, NEXT_YEAR, listDocs, setDoc } from '../e2e/seed.mjs';
 
 test.beforeEach(async () => { await seed(); });
 const open = (page) => page.goto(`/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`);
@@ -204,4 +204,82 @@ test.describe('Markierung im Lesemodus', () => {
     expect((await readDoc('teamAppraisals/ap-clara-review')).status).toBe('completed');
     expect(guard.errors).toEqual([]);
   });
+});
+
+// N2b: „noch offen“ steht nur in Bögen, die sich bearbeiten lassen (wie bisher im Lesemodus der Beurteilung): nicht im
+// gesperrten Jahr und nicht in der Leseprobe. Eine Sperre wirkt sofort, ohne Neuladen. Reine Anzeige, gespeichert wird nichts.
+const lockYear = (year) => setDoc('cycleLocks/' + year, { year, closed: true, closedAt: `${YEAR}-11-30T08:00:00.000Z`, closedBy: USERS.hr.email });
+const appraisals = async () => JSON.stringify(await listDocs('teamAppraisals'));
+
+test('Gesperrtes Jahr: Zielvereinbarung und Beurteilung zeigen keine Markierung „noch offen“', async ({ page, guard }) => {
+  const before = await appraisals();
+  await login(page, USERS.managerA);
+  // Zielvereinbarung (neu, für das Folgejahr): Ziele und Entwicklungsziele fehlen noch
+  await page.goto(`/team/ziele?m=tm-david&jahr=${NEXT_YEAR}`);
+  const flow = page.getByTestId('step-flow');
+  await flow.getByRole('button', { name: 'Schritt für Schritt' }).click({ timeout: 20000 });
+  const bar = flow.getByRole('list', { name: 'Ansicht des Bogens' });
+  await expect(bar.getByRole('button')).toHaveCount(3);
+  await expect(bar.getByTestId('open-mark')).toHaveCount(2);
+  await lockYear(NEXT_YEAR);
+  await expect(page.getByTestId('year-locked')).toContainText(`Das Jahr ${NEXT_YEAR} ist abgeschlossen`, { timeout: 15000 });
+  await expect(bar.getByRole('button')).toHaveCount(3); // die Schritte bleiben, nur die Markierung entfällt
+  await expect(bar.getByTestId('open-mark')).toHaveCount(0);
+  await expect(bar).not.toContainText('noch offen');
+  expect(await axe(page)).toEqual([]);
+
+  // Beurteilung (Entwurf): vor der Sperre markiert, im gesperrten Jahr nicht mehr, auch nicht in der Gliederung
+  await page.goto(`/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`);
+  const outline = page.getByTestId('flow-outline');
+  await expect(outline.getByRole('button')).toHaveCount(6, { timeout: 20000 });
+  await expect(outline.getByTestId('open-mark')).toHaveCount(2);
+  await lockYear(YEAR);
+  await expect(page.getByTestId('year-locked')).toContainText(`Das Jahr ${YEAR} ist abgeschlossen`, { timeout: 15000 });
+  await expect(outline.getByTestId('open-mark')).toHaveCount(0);
+  await expect(outline.getByTestId('outline-open')).toHaveCount(0);
+  await expect(flow.getByTestId('open-mark')).toHaveCount(0);
+  expect(await appraisals()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});
+
+test('Selbstreflexion: in der Leseprobe und im gesperrten Jahr keine Markierung „noch offen“', async ({ page, guard }) => {
+  const before = await selfIds();
+  await login(page, USERS.managerB); // frischer Bogen, sechs Abschnitte offen
+  await page.goto('/ich/selbstreflexion');
+  const outline = page.getByTestId('flow-outline');
+  await expect(outline.getByRole('button')).toHaveCount(6, { timeout: 20000 });
+  await expect(outline.getByTestId('open-mark')).toHaveCount(6);
+  // Leseprobe: nichts lässt sich speichern, also auch nichts als offen markieren
+  await page.evaluate(() => window.sessionStorage.setItem('nw_web_readonly', '1'));
+  await page.reload();
+  await expect(outline.getByRole('button')).toHaveCount(6, { timeout: 20000 });
+  await expect(outline.getByTestId('open-mark')).toHaveCount(0);
+  await expect(outline.getByTestId('outline-open')).toHaveCount(0);
+  await page.evaluate(() => window.sessionStorage.removeItem('nw_web_readonly'));
+  await page.reload();
+  await expect(outline.getByTestId('open-mark')).toHaveCount(6, { timeout: 20000 });
+  // Gesperrtes Jahr: die Markierung entfällt, sobald die Sperre da ist
+  await lockYear(YEAR);
+  await expect(page.getByTestId('year-locked')).toContainText(`Das Jahr ${YEAR} ist abgeschlossen`, { timeout: 15000 });
+  await expect(outline.getByTestId('open-mark')).toHaveCount(0);
+  await expect(outline.getByRole('button', { name: 'Stärken und Entwicklungsfelder' })).toHaveAccessibleName('Stärken und Entwicklungsfelder');
+  expect(await axe(page)).toEqual([]);
+  expect(await selfIds()).toEqual(before);
+  expect(guard.errors).toEqual([]);
+});
+
+test('Leseprobe: Zielvereinbarung und Beurteilung zeigen keine Markierung „noch offen“', async ({ page, guard }) => {
+  await page.addInitScript(() => window.sessionStorage.setItem('nw_web_readonly', '1'));
+  await login(page, USERS.managerA);
+  await page.goto(`/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`);
+  const outline = page.getByTestId('flow-outline');
+  await expect(outline.getByRole('button')).toHaveCount(6, { timeout: 20000 });
+  await expect(page.getByTestId('sec-strengths')).toBeVisible();
+  await expect(outline.getByTestId('open-mark')).toHaveCount(0);
+  await page.goto(`/team/ziele?m=tm-david&jahr=${NEXT_YEAR}`);
+  const flow = page.getByTestId('step-flow');
+  await flow.getByRole('button', { name: 'Schritt für Schritt' }).click({ timeout: 20000 });
+  await expect(flow.getByRole('list', { name: 'Ansicht des Bogens' }).getByRole('button')).toHaveCount(3);
+  await expect(flow.getByTestId('open-mark')).toHaveCount(0);
+  expect(guard.errors).toEqual([]);
 });

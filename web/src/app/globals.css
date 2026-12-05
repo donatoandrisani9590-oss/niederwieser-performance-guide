@@ -43,7 +43,8 @@ html { color-scheme: light only; }
 /* Angeheftete erste Spalte breiter Tabellen (U18c, TableScroll mit pinFirst setzt data-pin an der Hülle).
    Die Zelle bleibt links stehen und braucht deshalb einen deckenden Hintergrund, sonst schiene der Rest der Zeile durch.
    Sie übernimmt den Ton ihrer Zeile: Markierung nach der Rückkehr in die Liste (bg-nw-blue-06), Hover der Zeilen mit
-   hover:bg-nw-blue-06/60 (dieselbe Mischung, deckend: 60 % NW-Blau 6 % auf Weiß) und offenes Zeilenmenü (wie
+   data-row-hover (N2b: ein eigenes Merkmal statt des Klassennamens; solche Zeilen tragen hover:bg-nw-blue-06/60, die Zelle
+   zeigt dieselbe Mischung deckend: 60 % NW-Blau 6 % auf Weiß) und offenes Zeilenmenü (wie
    has-[[aria-expanded=true]]:bg-nw-blue-06 an der Zeile, gewinnt wie dort vor dem Hover). Alle Regeln haben dieselbe
    Gewichtung (:where), es entscheidet die Reihenfolge. Den Farbübergang erbt die Zelle von ihrer Zeile.
    Kante und Innenabstand zeichnen zwei leere Hilfsflächen der Zelle (::after, ::before), kein Rand und kein Schatten:
@@ -57,7 +58,7 @@ html { color-scheme: light only; }
 [data-pin] :where(tr) > :first-child { position: sticky; left: 0; z-index: 1; background-color: var(--color-white); transition: inherit; }
 [data-pin] :where(tr.bg-nw-blue-06) > :first-child { background-color: var(--color-nw-blue-06); }
 @media (hover: hover) {
-  [data-pin] :where(tr.hover\:bg-nw-blue-06\/60:hover) > :first-child { background-color: color-mix(in srgb, var(--color-nw-blue-06) 60%, var(--color-white)); }
+  [data-pin] :where(tr[data-row-hover]:hover) > :first-child { background-color: color-mix(in srgb, var(--color-nw-blue-06) 60%, var(--color-white)); }
 }
 [data-pin] :where(tr:has([aria-expanded='true'])) > :first-child { background-color: var(--color-nw-blue-06); }
 [data-pin] :where(tr) > :first-child::before { content: ''; position: absolute; top: 0; bottom: 0; right: 100%; width: var(--pin-pad, 0px); background-color: inherit; }

@@ -122,7 +122,8 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
   const goalsCell: ReactNode = s.goalsPdf && !s.goalsDigital ? <DocChip doc={s.goals} done={t.state.goalsDone} t={t} />
     : <Link href={goalsHref} aria-label={goalsLabel} className={linkCls}><DocChip doc={s.goalsDigital} done={t.state.goalsDone} t={t} />{!goalsIsNext && <Act label={actFor(s.goalsDigital, t)} />}</Link>
   const nextHref = target.href
-  const stepBtn = 'inline-flex min-h-8 items-center gap-1 rounded-lg border border-nw-blue bg-white px-3 py-1 text-sm font-medium text-nw-blue transition-colors duration-150 hover:bg-nw-blue-06'
+  // Am Handy (N2b) wie die Knöpfe mindestens 44 px hoch, am Rechner unverändert
+  const stepBtn = 'inline-flex min-h-8 items-center gap-1 rounded-lg border border-nw-blue bg-white px-3 py-1 text-sm font-medium text-nw-blue transition-colors duration-150 hover:bg-nw-blue-06 max-sm:min-h-11'
   // Fehlt noch die Selbstreflexion, kann die Führungskraft trotzdem schon mit der Beurteilung anfangen: Das steht dabei
   const early = target.early
   // Frist des nächsten Schritts (U07): immer außerhalb der Links, nur im laufenden Geschäftsjahr, bei „erledigt“ nichts.
@@ -132,11 +133,12 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
   // Gespräch (U11): Die Plakette öffnet die drei Gesprächseinträge aus „Aktionen“ (Termin, Gespräch geführt, Zielgespräch).
   // Ist das Gespräch der nächste Schritt, steht der Auslöser als Knopf in „Nächster Schritt“ (eigene testid next-meeting,
   // next-step bleibt ein Link in einen Bogen); dann entfällt das Chevron an der Plakette, sie bleibt anklickbar.
-  // Kein zusätzlicher Text in den Zellen: Der Name des Plakettenknopfs kommt aus aria-label.
+  // Kein zusätzlicher Text in den Zellen: Der Name des Plakettenknopfs kommt aus aria-label. Am Handy (N2b) ist er eine
+  // Tippfläche von 44 px Höhe, die Plakette steht darin mittig; am Rechner bleibt er so hoch wie die Plakette.
   const meetingIsNext = step === 'meeting'
   const meetingCell = (
     <MeetingMenu m={m} s={s} year={year} trigger={
-      <button type="button" data-testid={MEETING_TRIGGER} aria-label={`${t.cols.meeting}: ${m.name || ''} – ${meetingText(s, t)}`} className={`${linkCls} cursor-pointer`}>
+      <button type="button" data-testid={MEETING_TRIGGER} aria-label={`${t.cols.meeting}: ${m.name || ''} – ${meetingText(s, t)}`} className={`${linkCls} cursor-pointer max-sm:min-h-11`}>
         <MeetingChip s={s} t={t} />
         {!meetingIsNext && <Icon name="chevron-down" size={14} className="text-ink-60 group-hover:text-nw-blue" />}
       </button>
@@ -346,7 +348,7 @@ export function TeamScreen() {
               </thead>
               <tbody>
                 {cells.map((c) => (
-                  <tr key={c.id} data-member={c.id} onClickCapture={rememberOnLink(c.id)}
+                  <tr key={c.id} data-member={c.id} data-row-hover onClickCapture={rememberOnLink(c.id)}
                     className={`border-b border-line transition-colors last:border-0 hover:bg-nw-blue-06/60 has-[[aria-expanded=true]]:bg-nw-blue-06 ${flash?.id === c.id ? `duration-300 motion-reduce:transition-none${flash.on ? ' bg-nw-blue-06' : ''}` : 'duration-150'}`}>
                     <th scope="row" className="px-4 py-3 text-left align-top font-normal">{c.name}</th>
                     <td className="px-3 py-3 align-top" data-col="self">{c.self}</td>

@@ -225,6 +225,10 @@ test('Akte-Aktionen: Termin und „Gespräch geführt“ aus dem Kopf, sofort si
   const trigger = head.getByRole('button', { name: 'Aktionen für David Muster' });
   // sekundärer Knopf neben dem Hauptschritt; das Menü geht auch per Tastatur auf
   await expect(head.getByTestId('file-next-step')).toBeVisible();
+  // N2b: beide in einer Reihe und gleich hoch (32 px wie der Hauptknopf); die Team-Liste behält das kleine Zeilenmenü
+  const stepBox = await head.getByTestId('file-next-step').boundingBox(), menuBox = await trigger.boundingBox();
+  expect([Math.round(stepBox.height), Math.round(menuBox.height)]).toEqual([32, 32]);
+  expect(Math.round(menuBox.y)).toBe(Math.round(stepBox.y));
   await trigger.focus();
   await page.keyboard.press('Enter');
   const menu = page.getByRole('menu');
@@ -332,6 +336,9 @@ test('Akte-Aktionen: Entfernen führt zur Team-Liste; am Handy ohne Querlauf und
   const trigger = head.getByRole('button', { name: 'Aktionen für David Muster' });
   await expect(trigger).toBeVisible({ timeout: 15000 });
   await expect(head.getByTestId('file-next-step')).toBeVisible();
+  // N2b: am Handy beide 44 px hoch
+  expect(Math.round((await trigger.boundingBox()).height)).toBe(Math.round((await head.getByTestId('file-next-step').boundingBox()).height));
+  expect(Math.round((await trigger.boundingBox()).height)).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(await axe(page)).toEqual([]);
   await trigger.click();

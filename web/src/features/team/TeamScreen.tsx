@@ -330,7 +330,7 @@ export function TeamScreen() {
 
         {/* Ab Tablet: Tabelle */}
         <Pane className={cells.length === 0 ? 'hidden' : 'hidden md:block'}>
-          <TableScroll>
+          <TableScroll pinFirst>
             <table ref={tableRef} className="w-full text-sm" data-testid="team-table">
               <caption className="sr-only">{t.caption(year)}</caption>
               <thead>

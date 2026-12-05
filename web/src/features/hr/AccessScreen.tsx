@@ -86,7 +86,7 @@ export function AccessScreen() {
               <Button variant="primary" disabled={invitable.length === 0} onClick={() => setRun({ kind: 'invite', rows: invitable })}>{h.inviteAll(invitable.length)}</Button>
             </div>
             {state === 'nomatch' ? <NoMatch title={h.empty} onReset={() => { setFilter('all'); setSearch('') }} focusId="access-search" /> : shown.length === 0 ? <EmptyState icon="search" title={h.empty} /> : (
-              <TableScroll>
+              <TableScroll pinFirst>
                 <table className="w-full text-sm" data-testid="access-table">
                   <thead><tr className="border-b border-line text-left text-xs text-ink-60"><th scope="col" className="px-4 py-2.5 font-medium">{h.cols.employee}</th><th scope="col" className="px-3 py-2.5 font-medium">{h.cols.email}</th><th scope="col" className="px-3 py-2.5 font-medium">{h.cols.state}</th><th scope="col" className="px-4 py-2.5"><span className="sr-only">{t.team.cols.actions}</span></th></tr></thead>
                   <tbody>

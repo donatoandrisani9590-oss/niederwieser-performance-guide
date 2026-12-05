@@ -119,7 +119,7 @@ export function UsersScreen() {
               <div className="max-w-full overflow-x-auto"><Segmented ariaLabel={h.filter} value={filter} onChange={setFilter} options={(['all', 'team', 'noteam', 'disabled'] as const).map((k) => ({ value: k, label: h.filters[k](counts[k]) }))} /></div>
             </div>
             {state === 'nomatch' ? <NoMatch title={h.empty} onReset={() => { setFilter('all'); setSearch('') }} focusId="users-search" /> : rows.length === 0 ? <EmptyState icon="search" title={h.empty} /> : (
-              <TableScroll>
+              <TableScroll pinFirst>
                 <table className="w-full text-sm" data-testid="users-table">
                   <thead>
                     <tr className="border-b border-line text-left text-xs text-ink-60">

@@ -2,6 +2,7 @@
 import { YearCycle } from '@/features/common/YearCycle'
 import { useTexts } from '@/i18n'
 import { PageHeader, Pane, PaneHeader } from '@/ui/components/Layout'
+import { TableScroll } from '@/ui/components/TableScroll'
 
 // „Der Ablauf im Jahr“: der Kreis als Leiste, darunter je Schritt, was der Mitarbeiter und was die Führungskraft tut.
 export function CycleScreen() {
@@ -12,7 +13,7 @@ export function CycleScreen() {
       <div className="mb-5"><YearCycle /></div>
       <Pane className="mb-5">
         <PaneHeader title={t.tableTitle} />
-        <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
+        <TableScroll>
           <table className="w-full text-sm" data-testid="cycle-table">
             <thead>
               <tr className="border-b border-line text-left text-xs text-ink-60">
@@ -33,7 +34,7 @@ export function CycleScreen() {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       </Pane>
       <Pane>
         <PaneHeader title={t.yearTitle} />

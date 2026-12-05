@@ -40,6 +40,34 @@ html { color-scheme: light only; }
    Ohne eigenen Bezugsrahmen ragen sie hinaus und machen am Handy die ganze Seite seitlich rollbar. */
 .overflow-x-auto { position: relative; }
 
+/* Angeheftete erste Spalte breiter Tabellen (U18c, TableScroll mit pinFirst setzt data-pin an der Hülle).
+   Die Zelle bleibt links stehen und braucht deshalb einen deckenden Hintergrund, sonst schiene der Rest der Zeile durch.
+   Sie übernimmt den Ton ihrer Zeile: Markierung nach der Rückkehr in die Liste (bg-nw-blue-06), Hover der Zeilen mit
+   hover:bg-nw-blue-06/60 (dieselbe Mischung, deckend: 60 % NW-Blau 6 % auf Weiß) und offenes Zeilenmenü (wie
+   has-[[aria-expanded=true]]:bg-nw-blue-06 an der Zeile, gewinnt wie dort vor dem Hover). Alle Regeln haben dieselbe
+   Gewichtung (:where), es entscheidet die Reihenfolge. Den Farbübergang erbt die Zelle von ihrer Zeile.
+   Kante und Innenabstand zeichnen zwei leere Hilfsflächen der Zelle (::after, ::before), kein Rand und kein Schatten:
+   Bei border-collapse (Tailwind-Preflight) wandert ein Rand nicht mit, und Chrome malt dort keinen box-shadow an
+   Tabellenzellen (Sichtprüfung).
+   - Kante: Erst wenn links etwas weggerollt ist (data-edge-start), trennt eine 1-px-Linie in Linienfarbe die Spalte
+     vom Rest.
+   - Innenabstand der Hülle (--pin-pad, z. B. p-4 bei hr-process): Die Spalte haftet an dessen Kante. Eine Fläche in der
+     Farbe der Zelle deckt den Streifen davor ab, damit dort keine weggerollten Zellen durchscheinen oder angeklickt
+     werden. */
+[data-pin] :where(tr) > :first-child { position: sticky; left: 0; z-index: 1; background-color: var(--color-white); transition: inherit; }
+[data-pin] :where(tr.bg-nw-blue-06) > :first-child { background-color: var(--color-nw-blue-06); }
+@media (hover: hover) {
+  [data-pin] :where(tr.hover\:bg-nw-blue-06\/60:hover) > :first-child { background-color: color-mix(in srgb, var(--color-nw-blue-06) 60%, var(--color-white)); }
+}
+[data-pin] :where(tr:has([aria-expanded='true'])) > :first-child { background-color: var(--color-nw-blue-06); }
+[data-pin] :where(tr) > :first-child::before { content: ''; position: absolute; top: 0; bottom: 0; right: 100%; width: var(--pin-pad, 0px); background-color: inherit; }
+[data-pin][data-edge-start] :where(tr) > :first-child::after { content: ''; position: absolute; top: 0; bottom: 0; right: -1px; width: 1px; background-color: var(--color-line); }
+/* Auf Papier rollt nichts: Spalte wieder normal, ohne Kante und ohne Hilfsflächen */
+@media print {
+  [data-pin] :where(tr) > :first-child { position: static; }
+  [data-pin] :where(tr) > :first-child::before, [data-pin][data-edge-start] :where(tr) > :first-child::after { content: none; }
+}
+
 /* Selbstreflexion neben dem Bogen: Am großen Bildschirm macht der Inhalt Platz für die Leiste */
 @media (min-width: 1280px) { body.nw-peek main { padding-right: 416px; } }
 

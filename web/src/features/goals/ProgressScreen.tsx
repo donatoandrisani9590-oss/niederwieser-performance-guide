@@ -21,6 +21,7 @@ import { Button } from '@/ui/components/Button'
 import { EmptyState, PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { Segmented } from '@/ui/components/Tabs'
+import { TableScroll } from '@/ui/components/TableScroll'
 import { YearBar } from '@/features/common/YearBar'
 import { currentCycleYear } from '@/domain/placement'
 
@@ -139,7 +140,7 @@ export function ProgressScreen() {
       <Pane>
         <PaneHeader title={review ? p.measuresTitle(cycleYear(review)) : p.measuresTitleNone} />
         {measures.length === 0 ? <EmptyState icon="file-text" title={p.noMeasures} /> : (
-          <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
+          <TableScroll>
             <table className="w-full text-sm" data-testid="progress-measures">
               <thead><tr className="border-b border-line text-left text-xs text-ink-60"><th scope="col" className="px-4 py-2.5 font-medium">{p.cols.measure}</th><th scope="col" className="px-3 py-2.5 font-medium">{p.cols.responsible}</th><th scope="col" className="px-3 py-2.5 font-medium">{p.cols.deadline}</th><th scope="col" className="px-3 py-2.5 font-medium">{p.cols.state}</th><th scope="col" className="px-3 py-2.5 font-medium">{p.cols.followUp}</th><th scope="col" className="px-4 py-2.5"><span className="sr-only">{t.team.cols.actions}</span></th></tr></thead>
               <tbody>
@@ -155,7 +156,7 @@ export function ProgressScreen() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
         )}
       </Pane>
 

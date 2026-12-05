@@ -117,3 +117,65 @@ test('Tablet: Hinweis am rechten Rand, solange rechts Spalten verborgen sind', a
   await expect(hint).toBeHidden();
   expect(guard.errors).toEqual([]);
 });
+
+// U18c (Entscheidung des Auftraggebers vom 04.12.2026): In breiten Tabellen, deren erste Spalte die Person nennt, bleibt
+// diese Spalte beim seitlichen Rollen stehen. Erst wenn links etwas weggerollt ist, trennt eine feine Linie sie vom Rest.
+// Per Tab fokussierte Zellen rollen nicht unter die Spalte (WCAG 2.2, 2.4.11). Keine zusätzliche Zelle, Testanker gleich.
+test('Tablet: Namensspalte bleibt beim seitlichen Rollen stehen, Fokus rollt nicht darunter', async ({ page, guard }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await login(page, USERS.managerA);
+  await page.goto('/team/kalibrierung');
+  await expect(page.getByTestId('cal-heat')).toBeVisible({ timeout: 15000 });
+  await page.getByRole('group', { name: 'Jahr' }).getByRole('button', { name: PREV_YEAR }).click();
+  const heat = page.getByTestId('cal-heat');
+  await expect(heat.locator('thead th')).toHaveCount(12); // keine zusätzliche Zelle
+  const hull = heat.locator('xpath=..');
+  const row = heat.locator('tr[data-review="ap-david-review-legacy"]');
+  const name = row.locator('th');
+  const gps = row.locator('td').first();
+  await expect(name).toHaveText('David Muster');
+  await expect(gps).toHaveText('3,40');
+  await expect(hull).toHaveAttribute('data-pin', '');
+  const pseudo = (loc, which) => loc.evaluate((el, w) => { const s = getComputedStyle(el, w); return { content: s.content, width: s.width, bg: s.backgroundColor }; }, which);
+  // Ganz links: Spalte am linken Rand der Hülle, noch ohne Trennlinie; scroll-padding links so breit wie die Spalte
+  const x0 = (await hull.boundingBox()).x;
+  expect(Math.round((await name.boundingBox()).x)).toBe(Math.round(x0));
+  expect((await pseudo(name, '::after')).content).toBe('none');
+  const width = await name.evaluate((el) => el.offsetWidth);
+  expect(await hull.evaluate((el) => getComputedStyle(el).scrollPaddingLeft)).toBe(`${width}px`);
+
+  // Seitlich gerollt: Der Name bleibt stehen, deckend weiß, darüber liegt nichts; die GPS-Zelle ist darunter weggerollt
+  await hull.evaluate((el) => el.scrollTo({ left: 150, behavior: 'instant' }));
+  await expect(hull).toHaveAttribute('data-edge-start', '');
+  expect(Math.round((await name.boundingBox()).x)).toBe(Math.round(x0));
+  expect(Math.round((await gps.boundingBox()).x)).toBeLessThan(Math.round(x0 + width));
+  expect(await name.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)');
+  expect(await name.evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + r.width - 4, r.y + r.height / 2)); })).toBe(true);
+  expect(await pseudo(name, '::after')).toEqual({ content: '""', width: '1px', bg: 'rgb(228, 224, 218)' }); // Linienfarbe
+  await expect(heat.locator('thead th').first()).toHaveText('Mitarbeiter'); // Kopf der Spalte bleibt mit stehen
+  expect(Math.round((await heat.locator('thead th').first().boundingBox()).x)).toBe(Math.round(x0));
+  expect(await axe(page)).toEqual([]);
+
+  // Per Tab: Der Sortierknopf der GPS-Spalte rollt rechts neben die angeheftete Spalte, nicht darunter
+  await hull.evaluate((el) => el.scrollTo({ left: el.scrollWidth, behavior: 'instant' }));
+  await page.getByRole('button', { name: 'Mitarbeiter', exact: true }).focus();
+  await page.keyboard.press('Tab');
+  const sortGps = heat.getByRole('button', { name: 'GPS', exact: true });
+  await expect(sortGps).toBeFocused();
+  const still = () => hull.evaluate((el) => new Promise((done) => { const at = el.scrollLeft; setTimeout(() => done(el.scrollLeft === at), 100); }));
+  await expect.poll(still).toBe(true);
+  expect((await sortGps.boundingBox()).x).toBeGreaterThanOrEqual(x0 + width);
+  expect(await sortGps.evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + 2, r.y + r.height / 2)); })).toBe(true);
+
+  // Zurück ganz links: keine Trennlinie mehr
+  await hull.evaluate((el) => el.scrollTo({ left: 0, behavior: 'instant' }));
+  await expect(hull).not.toHaveAttribute('data-edge-start');
+  expect((await pseudo(name, '::after')).content).toBe('none');
+
+  // Druck: Spalte steht wieder normal in der Tabelle
+  await page.emulateMedia({ media: 'print' });
+  expect(await name.evaluate((el) => getComputedStyle(el).position)).toBe('static');
+  await page.emulateMedia({ media: 'screen' });
+  expect(await name.evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
+  expect(guard.errors).toEqual([]);
+});

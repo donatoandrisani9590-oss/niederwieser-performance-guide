@@ -12,6 +12,7 @@ import { Button } from '@/ui/components/Button'
 import { SearchField } from '@/ui/components/Field'
 import { EmptyState, PageHeader, Pane, PaneHeader, Skeleton, StatCard } from '@/ui/components/Layout'
 import { Segmented } from '@/ui/components/Tabs'
+import { TableScroll } from '@/ui/components/TableScroll'
 import { YearBar } from '@/features/common/YearBar'
 import { currentCycleYear } from '@/domain/placement'
 
@@ -146,7 +147,7 @@ function Bias({ docs, year }: { docs: AppraisalDoc[]; year: string }) {
       </div>
       <Pane>
         <PaneHeader title={b.listTitle} />
-        <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
+        <TableScroll>
           <table className="w-full text-sm" data-testid="bias-table">
             <thead><tr className="border-b border-line text-left text-xs text-ink-60"><th scope="col" className="px-4 py-2.5 font-medium">{b.manager}</th><th scope="col" className="px-3 py-2.5 text-right font-medium">Ø GPS</th><th scope="col" className="px-3 py-2.5 text-right font-medium">{b.delta}</th><th scope="col" className="px-3 py-2.5 text-right font-medium">{b.sigma}</th><th scope="col" className="px-4 py-2.5 font-medium">{t.hr.docs.cols.status}</th></tr></thead>
             <tbody>
@@ -161,17 +162,17 @@ function Bias({ docs, year }: { docs: AppraisalDoc[]; year: string }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       </Pane>
       {emps !== null && emps.length > 0 && (
         <Pane>
           <PaneHeader title={b.details} />
-          <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
+          <TableScroll>
             <table className="w-full text-sm" data-testid="bias-details">
               <thead><tr className="border-b border-line text-left text-xs text-ink-60"><th scope="col" className="px-4 py-2.5 font-medium">{t.hr.docs.cols.employee}</th><th scope="col" className="px-3 py-2.5 font-medium">{b.manager}</th><th scope="col" className="px-3 py-2.5 text-right font-medium">GPS</th><th scope="col" className="px-4 py-2.5 text-right font-medium">{b.delta}</th></tr></thead>
               <tbody>{r.details.map((x) => <tr key={x.id} className="border-b border-line last:border-0"><th scope="row" className="px-4 py-2 text-left font-medium text-ink">{x.employee}</th><td className="px-3 py-2 text-ink-60">{x.manager || '–'}</td><td className="px-3 py-2 text-right tnum text-ink">{num(x.gps, 2)}</td><td className={`px-4 py-2 text-right tnum ${x.tendency === 'avg' ? 'text-ink-60' : 'font-semibold text-ink'}`}>{signed(x.diff)}</td></tr>)}</tbody>
             </table>
-          </div>
+          </TableScroll>
         </Pane>
       )}
       <p className="text-sm text-ink-60">{b.legend}. {b.note}</p>
@@ -258,12 +259,12 @@ function Radar({ docs, year }: { docs: AppraisalDoc[]; year: string }) {
           </Pane>
           <Pane>
             <PaneHeader title={x.table} />
-            <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0} role="region" aria-label={x.table}>
+            <TableScroll role="region" ariaLabel={x.table}>
               <table className="w-full text-sm" data-testid="radar-table">
                 <thead><tr className="border-b border-line text-left text-xs text-ink-60"><th scope="col" className="px-4 py-2.5 font-medium">{x.person}</th>{r.axes.map((id) => <th key={id} scope="col" className="px-2 py-2.5 text-right font-medium">{names(id)}</th>)}<th scope="col" className="px-2 py-2.5 text-right font-medium">{x.avg}</th><th scope="col" className="px-4 py-2.5 text-right font-medium">{t.hr.stats.bias.sigma}</th></tr></thead>
                 <tbody>{r.selected.map((p) => <tr key={p.id} className="border-b border-line last:border-0"><th scope="row" className="px-4 py-2.5 text-left font-medium text-ink">{who(p)}</th>{p.values.map((v, i) => <td key={i} className="px-2 py-2.5 text-right tnum text-ink">{v > 0 ? v : '–'}</td>)}<td className="px-2 py-2.5 text-right font-semibold tnum text-nw-blue">{num(p.axisAvg, 2)}</td><td className="px-4 py-2.5 text-right tnum text-ink-60">{num(p.axisStdDev, 2)}</td></tr>)}</tbody>
               </table>
-            </div>
+            </TableScroll>
           </Pane>
         </>
       )}

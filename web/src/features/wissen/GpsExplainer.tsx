@@ -4,6 +4,7 @@ import { achievementToLevel, gpsScore } from '@/domain/gps'
 import { locale, useTexts } from '@/i18n'
 import { PageHeader, Pane, PaneHeader } from '@/ui/components/Layout'
 import { Toggle } from '@/ui/components/Field'
+import { TableScroll } from '@/ui/components/TableScroll'
 
 // „So entsteht dein GPS“: Die Formel zum Anfassen. Jede Zahl auf der Seite rechnet mit demselben Rechenkern
 // wie später die Bögen (src/domain/gps.ts).
@@ -45,7 +46,7 @@ export function GpsExplainer() {
             <PaneHeader title={t.step1} />
             <div className="space-y-3 p-4">
               <p className="text-sm text-ink-60">{t.step1Text}</p>
-              <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
+              <TableScroll>
                 <table className="w-full text-sm" data-testid="gps-goals">
                   <thead>
                     <tr className="border-b border-line text-left text-xs text-ink-60">
@@ -77,7 +78,7 @@ export function GpsExplainer() {
                     })}
                   </tbody>
                 </table>
-              </div>
+              </TableScroll>
               {sum !== 100 && <p role="status" className="rounded-lg border border-[#EBD9B4] bg-warn-bg px-3 py-2 text-sm text-warn">{t.sumHint(sum)}</p>}
             </div>
           </Pane>

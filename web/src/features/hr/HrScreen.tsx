@@ -198,7 +198,7 @@ export function HrScreen() {
                 {yearClosed && <Chip tone="neutral" icon="lock">{h.yearLock.closed(year)}</Chip>}
                 <Button size="sm" variant={yearClosed ? 'secondary' : 'danger'} className={yearClosed ? '' : 'border-danger/40'} icon={yearClosed ? 'undo' : 'lock'} disabled={!locks.ready} onClick={() => setLockAsk(true)}>{yearClosed ? h.yearLock.reopen(year) : h.yearLock.close(year)}</Button>
               </div>
-              <TableScroll className="p-4 pt-2">
+              <TableScroll pinFirst className="p-4 pt-2">
                 <table className="w-full text-sm" data-testid="hr-process">
                   <thead>
                     <tr className="border-b border-line text-left text-xs text-ink-60">
@@ -252,7 +252,7 @@ export function HrScreen() {
                 <div className="no-print flex gap-2"><Button icon="download" disabled={docs.length === 0} onClick={exportCsv}>{h.more.csv}</Button><Button onClick={() => window.print()}>{h.more.print}</Button></div>
               </div>
               {docsState === 'nomatch' ? <NoMatch title={h.docs.empty} onReset={() => { setSearch(''); setKind('all'); setStatus('all') }} focusId="hr-search" /> : docs.length === 0 ? <EmptyState icon="search" title={h.docs.empty} /> : (
-                <TableScroll>
+                <TableScroll pinFirst>
                   <table className="w-full text-sm" data-testid="hr-docs">
                     <thead>
                       <tr className="border-b border-line text-left text-xs text-ink-60">

@@ -116,7 +116,7 @@ export function ReportingScreen() {
           <Pane>
             <div className="flex flex-wrap items-end gap-3 border-b border-line p-4"><div className="min-w-[200px] max-w-sm flex-1"><label htmlFor="lines-search" className="dlg-label">{h.search}</label><input id="lines-search" type="search" className="dlg-input w-full" value={search} onChange={(e) => setSearch(e.target.value)} /></div><ShownCount on={!!q} n={rows.length} all={members.length} className="pb-2" /></div>
             {state === 'nomatch' ? <NoMatch title={h.empty} onReset={() => setSearch('')} focusId="lines-search" /> : rows.length === 0 ? <EmptyState icon="search" title={h.empty} /> : (
-              <TableScroll>
+              <TableScroll pinFirst>
                 <table className="w-full text-sm" data-testid="lines-table">
                   <thead>
                     <tr className="border-b border-line text-left text-xs text-ink-60">

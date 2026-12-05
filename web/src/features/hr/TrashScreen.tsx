@@ -52,7 +52,7 @@ export function TrashScreen() {
         : entries.length === 0 ? <Pane><div data-testid="trash-empty"><EmptyState icon="trash" title={h.empty} /></div></Pane>
         : (
           <Pane>
-            <TableScroll>
+            <TableScroll pinFirst>
               <table className="w-full text-sm" data-testid="trash-table">
                 <thead>
                   <tr className="border-b border-line text-left text-xs text-ink-60">

@@ -8,6 +8,7 @@ import { wlbAnswer, wlbQuestion } from '@/domain/wlb'
 import { Chip } from '@/ui/components/Badge'
 import { Button } from '@/ui/components/Button'
 import { PageHeader, Pane, PaneHeader } from '@/ui/components/Layout'
+import { TableScroll } from '@/ui/components/TableScroll'
 import { useUiStore } from '@/state/uiStore'
 
 // Lese-Ansicht einer Unterlage: Zielvereinbarung, Beurteilung oder Selbstreflexion. Zeigt nur, was gespeichert ist,
@@ -126,7 +127,7 @@ export function DocReader({ doc, kind, year, title, onBack, extra }: { doc: Appr
 
       {goals.length > 0 && (
         <Block title={f.sections.goals}>
-          <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
+          <TableScroll>
             <table className="w-full" data-testid="reader-goals">
               <thead>
                 <tr className="border-b border-line text-left text-xs text-ink-60">
@@ -151,7 +152,7 @@ export function DocReader({ doc, kind, year, title, onBack, extra }: { doc: Appr
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
           {bonus > 0 && <p className="mt-3 text-sm text-ink-60">{r.bonus}: <span className="font-semibold tnum text-ink">{Math.round(bonus).toLocaleString(locale())} €</span></p>}
         </Block>
       )}

@@ -94,7 +94,7 @@ export function CalibrationScreen() {
             )}
             <Pane>
               <PaneHeader title={c.heat} hint={t.team.yearOf(year)} />
-              <TableScroll>
+              <TableScroll pinFirst>
                 <table className="w-full text-sm" data-testid="cal-heat">
                   <thead>
                     <tr className="border-b border-line text-left text-xs text-ink-60">

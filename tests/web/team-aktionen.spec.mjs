@@ -234,6 +234,53 @@ test('Offenes Zeilenmenü: Zeile und Karte bleiben markiert, bis das Menü schli
   expect(guard.errors).toEqual([]);
 });
 
+// U18c (Entscheidung des Auftraggebers vom 04.12.2026): Am Tablet rollt die Team-Tabelle seitlich. Der Name bleibt links
+// stehen und trägt dabei den Ton seiner Zeile: beim Überfahren dieselbe Mischung wie die Zeile (60 % NW-Blau 6 % auf
+// Weiß, nur deckend), bei offenem Zeilenmenü NW-Blau 6 % wie die Zeile (U18a), sonst Weiß.
+const rgbOf = (loc) => loc.evaluate((el) => {
+  const c = getComputedStyle(el).backgroundColor;
+  const n = (c.match(/[\d.]+/g) || []).map(Number);
+  return c.startsWith('color(srgb') ? n.slice(0, 3).map((v) => v * 255) : n.slice(0, 3);
+});
+test('Tablet: Name bleibt beim seitlichen Rollen stehen und trägt den Ton seiner Zeile (Überfahren, offenes Menü)', async ({ page, guard }) => {
+  await openTeam(page, USERS.managerA);
+  await page.setViewportSize({ width: 768, height: 1024 });
+  const hull = page.getByTestId('team-table').locator('xpath=..');
+  await expect(hull).toHaveAttribute('data-pin', '');
+  await expect(hull).toHaveAttribute('data-edge-end', ''); // am Tablet breiter als die Hülle
+  await hull.evaluate((el) => el.scrollTo({ left: el.scrollWidth, behavior: 'instant' }));
+  await expect(hull).toHaveAttribute('data-edge-start', '');
+  const david = row(page, 'tm-david');
+  const name = david.locator('th');
+  await expect(name).toContainText('David Muster');
+  const x0 = (await hull.boundingBox()).x;
+  expect(Math.round((await name.boundingBox()).x)).toBe(Math.round(x0));
+  await expect.poll(() => bgOf(name)).toBe(WHITE);
+  expect(await axe(page)).toEqual([]);
+
+  // Überfahren: Zeile durchscheinend, angeheftete Zelle deckend im selben Ton
+  await david.locator('td[data-col="next"]').hover();
+  await expect.poll(() => bgOf(david)).not.toBe(CLEAR);
+  const mixed = [242, 243, 248].map((c) => 0.6 * c + 0.4 * 255);
+  await expect.poll(async () => (await rgbOf(name)).every((v, i) => Math.abs(v - mixed[i]) < 0.6)).toBe(true);
+  await expect.poll(() => bgOf(row(page, 'tm-emil').locator('th'))).toBe(WHITE);
+  await page.mouse.move(0, 0);
+  await expect.poll(() => bgOf(name)).toBe(WHITE);
+
+  // Offenes Zeilenmenü: Zeile und angeheftete Zelle in NW-Blau 6 %, die Nachbarzeile bleibt weiß
+  const trigger = david.getByRole('button', { name: 'Aktionen für David Muster' });
+  await trigger.click();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  await page.mouse.move(0, 0);
+  await expect.poll(() => bgOf(david)).toBe(BLUE_06);
+  await expect.poll(() => bgOf(name)).toBe(BLUE_06);
+  await expect.poll(() => bgOf(row(page, 'tm-emil').locator('th'))).toBe(WHITE);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect.poll(() => bgOf(name)).toBe(WHITE);
+  expect(guard.errors).toEqual([]);
+});
+
 test('Mit einer zweiten Führungskraft teilen und das Teilen beenden; die geteilte Führungskraft kann sich nur selbst austragen', async ({ page }) => {
   await openTeam(page, USERS.managerA);
   await menu(page, 'tm-emil', 'Emil Probe', 'Mit Führungskraft teilen');

@@ -578,3 +578,48 @@ test('Navigation: nur die aktuelle Seite ist als Seite markiert, der Bereich als
   expect(await snapshot()).toBe(before);
   expect(guard.errors).toEqual([]);
 });
+
+// U18c (Entscheidung des Auftraggebers vom 04.12.2026): Am Handy rollen die HR-Tabellen seitlich, die Spalte mit der
+// Führungskraft bzw. dem Mitarbeiter bleibt stehen. Der Stand je Führungskraft hat einen Innenabstand (p-4): Die
+// Spalte haftet an dessen Kante, der Streifen davor ist abgedeckt, dort scheint nichts Weggerolltes durch.
+test('Handy: Namensspalte in Stand und Unterlagen bleibt beim seitlichen Rollen stehen; nichts wird geschrieben', async ({ page, guard }) => {
+  const before = await snapshot();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, USERS.hr);
+  await page.goto('/hr');
+  const process = page.getByTestId('hr-process');
+  await expect(process.locator('tbody tr')).toHaveCount(2, { timeout: 15000 });
+  const hull = process.locator('xpath=..');
+  await expect(hull).toHaveAttribute('data-pin', '');
+  await expect(hull).toHaveAttribute('tabindex', '0');
+  const anna = process.locator('tbody tr').filter({ hasText: 'Anna Testleiterin' }).locator('th');
+  const box0 = await hull.boundingBox();
+  const pad = await hull.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
+  expect(pad).toBe(16);
+  expect(Math.round((await anna.boundingBox()).x)).toBe(Math.round(box0.x + pad));
+  const width = await anna.evaluate((el) => el.offsetWidth);
+  // scroll-padding links: Innenabstand plus Spalte, damit per Tab fokussierte Zellen rechts daneben stehen
+  expect(await hull.evaluate((el) => getComputedStyle(el).scrollPaddingLeft)).toBe(`${pad + width}px`);
+  await hull.evaluate((el) => el.scrollTo({ left: el.scrollWidth, behavior: 'instant' }));
+  await expect(hull).toHaveAttribute('data-edge-start', '');
+  expect(Math.round((await anna.boundingBox()).x)).toBe(Math.round(box0.x + pad));
+  // Streifen vor der Spalte: gehört zur angehefteten Zelle (deckt ab, fängt Klicks ab), nicht zu einer weggerollten Zelle
+  const y = await anna.evaluate((el) => { el.scrollIntoView({ block: 'center', inline: 'nearest' }); const r = el.getBoundingClientRect(); return r.y + r.height / 2; });
+  expect(await anna.evaluate((el, at) => el.contains(document.elementFromPoint(at.x, at.y)), { x: box0.x + pad / 2, y })).toBe(true);
+  expect(await anna.evaluate((el) => { const s = getComputedStyle(el, '::before'); return [s.width, s.backgroundColor]; })).toEqual(['16px', 'rgb(255, 255, 255)']);
+  expect(await axe(page)).toEqual([]);
+
+  // Unterlagen: die Spalte Mitarbeiter bleibt ebenso stehen
+  const docs = page.getByTestId('hr-docs');
+  const docsHull = docs.locator('xpath=..');
+  await expect(docsHull).toHaveAttribute('data-pin', '');
+  const first = docs.locator('tbody tr th').first();
+  const x1 = (await docsHull.boundingBox()).x;
+  await docsHull.evaluate((el) => el.scrollTo({ left: el.scrollWidth, behavior: 'instant' }));
+  await expect(docsHull).toHaveAttribute('data-edge-start', '');
+  expect(Math.round((await first.boundingBox()).x)).toBe(Math.round(x1));
+  expect(await first.evaluate((el) => { el.scrollIntoView({ block: 'center', inline: 'nearest' }); const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + r.width - 4, r.y + r.height / 2)); })).toBe(true);
+  expect(Math.round((await first.boundingBox()).x)).toBe(Math.round(x1));
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});

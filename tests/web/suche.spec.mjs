@@ -71,6 +71,10 @@ test('Führungskraft: Strg K findet Seiten, eigene Mitarbeiter und Begriffe; Tas
   await input.press('Enter');
   await expect(page).toHaveURL(/\/team\/beurteilung\?m=tm-clara&jahr=\d{4}&id=ap-clara-review$/);
   await expect(page.getByRole('heading', { level: 1 }).filter({ visible: true })).toHaveText(`Beurteilung ${YEAR}`);
+  // Die abgeschlossene Beurteilung öffnet im Lesemodus, „Bearbeiten“ klickt der Test-Helfer. Strg K erst, wenn der Bogen
+  // bearbeitbar dasteht (N2c): Erschien er genau zwischen der Vorabprüfung des Helfers und der Prüfung der Überschrift,
+  // klickte der Helfer erst hinter dem offenen Such-Fenster, und dessen Schleier fing den Klick ab.
+  await expect(page.getByTestId('form-bar').getByRole('button', { name: 'Abschließen' })).toBeVisible();
   // ohne Eingabe steht zuerst, was zuletzt geöffnet wurde
   await page.keyboard.press('Control+k');
   await expect(dialog.getByText('Zuletzt geöffnet')).toBeVisible();

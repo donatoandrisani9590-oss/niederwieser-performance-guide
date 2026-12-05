@@ -15,6 +15,8 @@ export const test = base.extend({
   draftInfo: ['dismiss', { option: true }],
   // Lesemodus: Eine abgeschlossene Beurteilung öffnet zuerst nur zum Lesen (seit 03.12.2026). Die meisten Tests wollen
   // sie ändern; für sie wird „Bearbeiten“ von selbst geklickt. Tests des Lesemodus setzen test.use({ readMode: 'keep' }).
+  // Der Helfer greift nur vor Aktionen und Prüfungen an Elementen, nicht vor page.keyboard.press: Wer gleich nach dem
+  // Öffnen ein Kürzel drückt, das ein Fenster öffnet (Strg K), wartet vorher auf den bearbeitbaren Bogen (N2c).
   readMode: ['unlock', { option: true }],
   guard: [async ({ page, draftInfo, readMode }, use) => {
     if (readMode === 'unlock') await page.addLocatorHandler(page.getByTestId('form-edit'), async (btn) => { await btn.click(); });

@@ -403,6 +403,7 @@ export const it: Texts = {
     title: 'Fascicolo', open: 'Apri', start: 'Inizia', year: (y: string) => `Anno di valutazione ${y}`, rows: { goals: (y: string) => `Accordo sugli obiettivi ${y}` },
     meeting: (d: string) => (d ? `Colloquio svolto il ${d}` : 'Colloquio svolto'), goalMeeting: (d: string) => (d ? `Colloquio sugli obiettivi svolto il ${d}` : 'Colloquio sugli obiettivi svolto'), shared: 'Condiviso con il collaboratore', acknowledged: (d: string) => `letto e discusso il ${d}`,
     lineTitle: 'Linea di riporto', manager: 'Responsabile', sharedWith: 'Condiviso con', history: 'Cronologia', change: (from: string, to: string) => `da ${from} a ${to}`,
+    nextLabel: (y: string) => `Stato ${y}`,
   },
   tour: {
     offer: 'Prima volta su questa pagina? Un breve tour ti mostra l’essenziale.', offerStart: 'Avvia il tour', offerClose: 'Chiudi il suggerimento',

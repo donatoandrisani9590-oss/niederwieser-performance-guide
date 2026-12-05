@@ -58,6 +58,64 @@ test('Akte: fremdes Team gesperrt; HR sieht jede Person; am Handy ohne Querlauf'
   expect(await axe(page)).toEqual([]);
 });
 
+// U06: Der Kopf der Akte nennt den Stand des laufenden Jahres mit dem nächsten Schritt (dieselbe Regel und dieselben
+// Ziele wie in der Team-Liste). Den Knopf gibt es nur für die Person, die den Mitarbeiter selbst führt; HR sieht in
+// fremden Teams nur den Stand. Initialen stehen außerhalb des h1 und sind nur Schmuck. Nur lesend.
+test('Akte-Kopf: Initialen, Stand des laufenden Jahres und nächster Schritt; Knopf nur für die führende Person; nichts wird geschrieben', async ({ page, guard }) => {
+  const before = await snapshot();
+  await login(page, USERS.managerA);
+  await page.goto('/team/akte?m=tm-clara');
+  const head = page.locator('header', { has: page.getByRole('heading', { level: 1 }) }).filter({ visible: true });
+  await expect(page.getByTestId('file-next')).toHaveText(`Stand ${YEAR}: Ziele für ${NEXT_YEAR} vereinbaren`, { timeout: 15000 });
+  await expect(head.getByRole('heading', { level: 1 })).toHaveText('Clara Beispiel');
+  await expect(head.locator('span[aria-hidden="true"]', { hasText: /^CB$/ })).toBeVisible();
+  const step = page.getByTestId('file-next-step');
+  await expect(step).toHaveText(`Ziele für ${NEXT_YEAR} vereinbaren`);
+  // Zielvereinbarung immer für das Folgejahr (jahr wird bei einem neuen Bogen zur period)
+  await expect(step).toHaveAttribute('href', `/team/ziele?m=tm-clara&jahr=${NEXT_YEAR}`);
+  await expect(page.getByTestId('file-next-early')).toHaveCount(0);
+  // Frist wie in der Team-Liste; die Zielvereinbarung hat im laufenden Jahr immer ein Datum
+  await expect(head.getByTestId('due-note')).toContainText(/Frist \d{2}\.\d{2}\.\d{4}/);
+  // Das Pane des laufenden Jahres bleibt, wie es war
+  await expect(page.getByTestId('file-year-' + YEAR).getByTestId('file-goals-next').getByRole('link', { name: 'Beginnen' })).toHaveAttribute('href', `/team/ziele?m=tm-clara&jahr=${NEXT_YEAR}`);
+  expect(await axe(page)).toEqual([]);
+  await step.click();
+  await expect(page).toHaveURL(new RegExp(`/team/ziele\\?m=tm-clara&jahr=${NEXT_YEAR}$`));
+
+  // Emil: Selbstreflexion fehlt. Kein Hauptknopf, aber die Beurteilung lässt sich schon beginnen (wie in der Team-Liste)
+  await page.goto('/team/akte?m=tm-emil');
+  await expect(page.getByTestId('file-next')).toHaveText(`Stand ${YEAR}: Selbstreflexion anfordern`, { timeout: 15000 });
+  await expect(page.getByTestId('file-next-step')).toHaveCount(0);
+  const early = page.getByTestId('file-next-early');
+  await expect(early).toHaveText('Beurteilung schon beginnen');
+  await expect(early).toHaveAttribute('href', `/team/beurteilung?m=tm-emil&jahr=${YEAR}`);
+  await expect(early).toHaveAttribute('title', 'Du musst nicht auf die Selbstreflexion warten.');
+  expect(await axe(page)).toEqual([]);
+
+  // Handy: Knopf über die volle Breite, kein Querlauf
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/team/akte?m=tm-clara');
+  await expect(page.getByTestId('file-next-step')).toBeVisible({ timeout: 15000 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await axe(page)).toEqual([]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  // HR in einem fremden Team: derselbe Stand, aber kein Knopf
+  await page.getByRole('button', { name: 'Abmelden' }).click();
+  await expect(page).toHaveURL(/\/anmelden$/);
+  await login(page, USERS.hr);
+  await page.goto('/team/akte?m=tm-clara');
+  await expect(page.getByTestId('file-next')).toHaveText(`Stand ${YEAR}: Ziele für ${NEXT_YEAR} vereinbaren`, { timeout: 15000 });
+  await expect(page.getByTestId('file-next-step')).toHaveCount(0);
+  await expect(page.getByTestId('file-next-early')).toHaveCount(0);
+  await page.goto('/team/akte?m=tm-emil');
+  await expect(page.getByTestId('file-next')).toHaveText(`Stand ${YEAR}: Selbstreflexion anfordern`, { timeout: 15000 });
+  await expect(page.getByTestId('file-next-early')).toHaveCount(0);
+  expect(await axe(page)).toEqual([]);
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});
+
 // U01: Der Name in den Personenlisten ist ein echter Link in die Akte (auch Strg-Klick, neuer Tab). Der Menü-Weg bleibt.
 test('Name öffnet die Akte: Team-Tabelle und am Handy die Karten; Kennzeichen bleiben außerhalb des Links; nichts wird geschrieben', async ({ page, guard }) => {
   const before = await snapshot();

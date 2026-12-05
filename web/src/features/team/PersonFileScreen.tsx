@@ -4,12 +4,20 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { managerHistory } from '@/domain/memberActions'
 import { personFile, type FileYear } from '@/domain/personFile'
-import { currentCycleYear } from '@/domain/placement'
-import type { CellState } from '@/domain/teamView'
+import { currentCycleYear, memberStatus } from '@/domain/placement'
+import { formHref, nextTarget, type CellState } from '@/domain/teamView'
+import { shownDue } from '@/domain/hrView'
+import { managesMember } from '@/domain/roles'
+import { isSelfSubmitted } from '@/domain/selfDoc'
 import { gpsText } from '@/domain/gpsText'
 import { locale, useTexts } from '@/i18n'
+import { useAuth } from '@/features/auth/auth'
+import { DueNote } from '@/features/common/DueNote'
+import { Initials } from '@/ui/components/Avatar'
 import { Chip, Tag, type Tone } from '@/ui/components/Badge'
-import { EmptyState, PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
+import { linkButton } from '@/ui/components/Button'
+import { Icon } from '@/ui/components/Icon'
+import { EmptyState, PageHeader, Pane, PaneHeader, Sep, Skeleton } from '@/ui/components/Layout'
 import { useMemberFile } from './useMemberFile'
 import { useTeamHref } from '@/state/teamNav'
 
@@ -23,6 +31,7 @@ export function PersonFileScreen() {
   const t = all.file
   const m = useSearchParams().get('m') || ''
   const load = useMemberFile(m)
+  const { user } = useAuth()
   // Zurück in die Team-Liste mit dem zuletzt gewählten Jahr und Filter (U02)
   const teamHref = useTeamHref()
   if (load.status === 'loading') return <div aria-busy="true"><Skeleton className="h-64 w-full" /></div>
@@ -39,7 +48,22 @@ export function PersonFileScreen() {
   const sharedWith = (Array.isArray(member.sharedWith) ? (member.sharedWith as unknown[]) : []).map(String).filter(Boolean)
   const day = (raw: unknown) => { const d = new Date(String(raw || '')); return isNaN(d.getTime()) ? '' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
   const state = (s: CellState, done: string) => <Chip tone={TONE[s]} icon={s === 'done' || s === 'pdf' ? 'check' : undefined}>{s === 'done' ? done : s === 'pdf' ? all.team.state.pdf : s === 'draft' ? all.team.state.draft : all.team.state.open}</Chip>
-  const form = (kind: 'ziele' | 'beurteilung', year: string, docId?: string) => `/team/${kind}?m=${id}&jahr=${year}${docId ? `&id=${encodeURIComponent(docId)}` : ''}`
+  const form = (kind: 'ziele' | 'beurteilung', year: string, docId?: string) => formHref(kind, member.id, year, docId)
+  // Kopf (U06, nur lesend): Stand des laufenden Jahres mit dem nächsten Schritt, dieselbe Regel und dieselben Ziele wie in
+  // der Team-Liste (nextTarget). Der Knopf erscheint nur, wenn das Konto die Person selbst führt (eigenes Team oder mit
+  // mir geteilt); HR sieht in fremden Teams nur den Stand. Die Links in den Jahres-Zeilen bleiben, wie sie sind.
+  const curStatus = years.find((y) => y.year === cur)?.status ?? memberStatus(member, cur, docs)
+  const target = nextTarget(member.id, cur, curStatus)
+  const step = target.step
+  const stepText = step === 'goalsStart' ? all.team.next.goalsStart(String(Number(cur) + 1)) : all.team.next[step]
+  const leads = !!user && managesMember(member, user, false)
+  const selfDraft = step === 'done' && !!curStatus.selfDigital && !isSelfSubmitted(curStatus.selfDigital)
+  // Frist wie in der Team-Liste (DueNote); der Trennpunkt davor nur, wenn es eine Fristzeile gibt
+  const hasDue = !!shownDue(step, cur, new Date(), curStatus.scheduledAt)
+  const headAction = !leads ? null
+    : target.href ? <Link href={target.href} data-testid="file-next-step" className={`${linkButton('primary')} max-sm:w-full`}>{stepText}<Icon name="arrow-right" size={16} /></Link>
+    : target.early ? <Link href={target.early.href} data-testid="file-next-early" title={all.team.early.hint} className={`${linkButton('secondary')} max-sm:w-full`}>{target.early.resume ? all.team.early.resume : all.team.early.start}<Icon name="arrow-right" size={16} /></Link>
+    : null
   const Row = ({ label, chip, children, testid }: { label: string; chip: ReactNode; children?: ReactNode; testid: string }) => (
     <div role="listitem" data-testid={testid} className="grid gap-x-4 gap-y-1 border-b border-line px-4 py-3 last:border-0 sm:grid-cols-[220px_140px_minmax(0,1fr)] sm:items-baseline">
       <span className="text-sm font-medium text-ink">{label}</span><span>{chip}</span><div className="min-w-0 text-sm text-ink-60">{children}</div>
@@ -89,7 +113,14 @@ export function PersonFileScreen() {
 
   return (
     <>
-      <PageHeader title={String(member.name || t.title)} meta={<>{member.position ? <span>{String(member.position)}</span> : null}{member.email ? <><span aria-hidden>·</span><span>{String(member.email)}</span></> : null}</>} />
+      <PageHeader title={String(member.name || t.title)} leading={member.name ? <Initials name={String(member.name)} /> : undefined} actions={headAction}
+        meta={<>
+          {member.position ? <span>{String(member.position)}</span> : null}{member.email ? <><span aria-hidden>·</span><span>{String(member.email)}</span></> : null}
+          {member.position || member.email ? <Sep /> : null}
+          <span data-testid="file-next">{t.nextLabel(cur)}: <span className={step === 'done' ? 'text-ok' : 'text-ink'}>{stepText}</span></span>
+          {selfDraft && <><Sep /><span data-testid="file-next-self-draft">{all.team.next.doneSelfDraft}</span></>}
+          {hasDue && <><Sep /><DueNote step={step} year={cur} scheduledAt={curStatus.scheduledAt} /></>}
+        </>} />
       <Pane className="mb-5">
         <PaneHeader title={t.lineTitle} />
         <dl className="grid gap-x-6 gap-y-2 p-4 text-sm sm:grid-cols-[160px_minmax(0,1fr)]" data-testid="file-line">

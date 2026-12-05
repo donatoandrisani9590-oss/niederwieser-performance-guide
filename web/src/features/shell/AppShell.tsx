@@ -17,6 +17,7 @@ import { IS_LIVE } from '@/data/firebase'
 import { Icon } from '@/ui/components/Icon'
 import { Tag } from '@/ui/components/Badge'
 import { Skeleton } from '@/ui/components/Layout'
+import { Initials } from '@/ui/components/Avatar'
 import { VerifyGate } from '@/features/auth/VerifyGate'
 import { PasswordGate } from '@/features/auth/PasswordGate'
 import { activeEntry, crumbs, entriesFor, entryCurrent, hrPages, isCurrent, pageTitles, revealDelta, showHrAreas, type SubPageGroup } from './nav'
@@ -177,7 +178,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const tabs = entries.slice(0, 4)
   // Anzeige des eigenen Namens: überall dieselbe Regel (domain/memberActions.shownName)
   const shown = shownName(user?.displayName, user?.email) || displayName
-  const initials = shown.split(/[\s.]+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '?'
 
   if (user && gate === 'verify') return <VerifyGate />
   if (user && gate === 'password') return <PasswordGate />
@@ -228,7 +228,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const account = (
     <div className="mt-auto border-t border-line pt-3" data-testid="user-card">
       <div className="flex items-center gap-2.5 px-1">
-        <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-nw-blue text-xs font-semibold tracking-[.04em] text-white">{initials}</span>
+        {/* Initialen-Kreis: Regel und Kreis seit U06 als Baustein (domain/memberActions.initials, ui/components/Avatar) */}
+        <Initials name={shown} />
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold text-ink">{shown}</div>
           <div className="truncate text-xs text-ink-60">{role}</div>

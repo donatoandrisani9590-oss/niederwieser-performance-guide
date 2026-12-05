@@ -25,6 +25,39 @@ export function nextStep(s: MemberStatus): NextStep {
   return 'done'
 }
 
+/**
+ * Adresse eines Bogens (U06): Beurteilung oder Zielvereinbarung einer Person für ein Jahr, mit der Kennung, wenn es die
+ * Unterlage schon gibt. Eine Quelle für Team-Liste und Akte. `jahr` wird bei einem neuen Bogen zur period
+ * (useFormContext): Die Beurteilung des Beurteilungsjahres Y trägt Y, die Zielvereinbarung dazu Y+1, siehe nextTarget.
+ */
+export function formHref(kind: 'ziele' | 'beurteilung', memberId: string, year: string, docId?: string): string {
+  return `/team/${kind}?m=${encodeURIComponent(memberId)}&jahr=${year}${docId ? `&id=${encodeURIComponent(docId)}` : ''}`
+}
+
+/** Ziel des nächsten Schritts (U06): wohin der Knopf führt und ob die Beurteilung schon vorab begonnen werden kann. */
+export interface NextTarget {
+  step: NextStep
+  /** Nur bei Beurteilung beginnen/abschließen und Zielvereinbarung beginnen/abschließen, sonst null */
+  href: string | null
+  /** Nur bei fehlender Selbstreflexion: Die Beurteilung lässt sich schon beginnen (resume: es gibt schon einen Entwurf) */
+  early: { href: string; resume: boolean } | null
+}
+
+/**
+ * Nächster Schritt im Beurteilungsjahr `year` mit seinem Ziel (U06), genau wie bisher in der Team-Liste: Die Beurteilung
+ * führt auf jahr=year (digitale Fassung, ein PDF wird nicht im Bogen geöffnet), die Zielvereinbarung auf jahr=year+1.
+ * „Vorab beginnen“ gibt es nur, solange die Selbstreflexion fehlt, kein reines PDF der Beurteilung vorliegt und die
+ * digitale Beurteilung nicht abgeschlossen ist. Nur Anzeige; rechnet den Schritt mit nextStep wie bisher.
+ */
+export function nextTarget(memberId: string, year: string, s: MemberStatus): NextTarget {
+  const step = nextStep(s)
+  const reviewHref = formHref('beurteilung', memberId, year, s.reviewDigital?.id)
+  const goalsHref = formHref('ziele', memberId, String(Number(year) + 1), s.goalsDigital?.id)
+  const href = step === 'goalsStart' || step === 'goalsFinish' ? goalsHref : step === 'reviewStart' || step === 'reviewFinish' ? reviewHref : null
+  const canStartEarly = step === 'self' && !(s.reviewPdf && !s.reviewDigital) && s.reviewDigital?.status !== 'completed'
+  return { step, href, early: canStartEarly ? { href: reviewHref, resume: !!s.reviewDigital } : null }
+}
+
 /** Gespeicherter GPS einer abgeschlossenen Beurteilung, sonst null. */
 export function storedGps(doc: AppraisalDoc | undefined): number | null {
   if (!doc || doc.status !== 'completed') return null

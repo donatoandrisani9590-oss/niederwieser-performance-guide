@@ -7,7 +7,7 @@ import { Icon } from '@/ui/components/Icon'
 import { useAuth } from '@/features/auth/auth'
 import { useTeam, type TeamMember } from '@/data/team'
 import { currentCycleYear, memberStatus, reviewYears, type AppraisalDoc, type MemberStatus } from '@/domain/placement'
-import { cellState, inviteCandidates, nextStep, readTeamView, sortTeamRows, storedGps, teamStats, teamViewQuery, TEAM_FILTERS, type TeamFilter, type TeamSort, type TeamView } from '@/domain/teamView'
+import { cellState, formHref, inviteCandidates, nextStep, nextTarget, readTeamView, sortTeamRows, storedGps, teamStats, teamViewQuery, TEAM_FILTERS, type TeamFilter, type TeamSort, type TeamView } from '@/domain/teamView'
 import { gpsText } from '@/domain/gpsText'
 import { locale, useTexts } from '@/i18n'
 import type { Texts } from '@/i18n/de'
@@ -74,11 +74,13 @@ const linkCls = 'group inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounde
 // entfällt ihr Wort ganz; die Plakette bleibt anklickbar.
 const Act = ({ label }: { label: string }) => <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-sm text-ink-60 underline-offset-2 group-hover:text-nw-blue group-hover:underline">{label}<Icon name="chevron-right" size={14} /></span>
 const actFor = (doc: AppraisalDoc | undefined, t: Texts['team']) => (!doc ? t.act.start : doc.status === 'completed' ? t.act.open : t.act.resume)
-const formHref = (kind: 'ziele' | 'beurteilung', m: TeamMember, year: string, doc: AppraisalDoc | undefined) => `/team/${kind}?m=${encodeURIComponent(m.id)}&jahr=${year}${doc ? `&id=${encodeURIComponent(doc.id)}` : ''}`
+// Adressen der Bögen und Ziel des nächsten Schritts stehen seit U06 in domain/teamView (formHref, nextTarget), damit die
+// Akte dieselben Ziele nutzt.
 
 function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: MemberStatus; year: string; t: Texts['team']; shareLabel: string; docs: AppraisalDoc[] }) {
   const gps = storedGps(s.review)
-  const step = nextStep(s)
+  const target = nextTarget(m.id, year, s)
+  const step = target.step
   const next = step === 'goalsStart' ? t.next.goalsStart(String(Number(year) + 1)) : t.next[step]
   const sharedList = (Array.isArray(m.sharedWith) ? (m.sharedWith as unknown[]) : []).map(String).filter(Boolean)
   const name = (
@@ -93,7 +95,7 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
     </>
   )
   // Beurteilung: öffnet die digitale Fassung oder beginnt eine neue (ein PDF wird nicht im Bogen geöffnet)
-  const reviewHref = formHref('beurteilung', m, year, s.reviewDigital)
+  const reviewHref = formHref('beurteilung', m.id, year, s.reviewDigital?.id)
   const reviewIsNext = step === 'reviewStart' || step === 'reviewFinish'
   const goalsIsNext = step === 'goalsStart' || step === 'goalsFinish'
   const reviewChip = s.reviewPdf && !s.reviewDigital ? <DocChip doc={s.review} done={t.state.reviewDone} t={t} />
@@ -107,14 +109,14 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
   )
   const nextYear = String(Number(year) + 1)
   // Zielvereinbarung: öffnet die digitale Fassung oder beginnt eine neue (ein PDF wird nicht im Bogen geöffnet)
-  const goalsHref = formHref('ziele', m, nextYear, s.goalsDigital)
+  const goalsHref = formHref('ziele', m.id, nextYear, s.goalsDigital?.id)
   const goalsLabel = `${t.cols.goals(nextYear)}: ${m.name || ''} – ${actFor(s.goalsDigital, t)}`
   const goalsCell: ReactNode = s.goalsPdf && !s.goalsDigital ? <DocChip doc={s.goals} done={t.state.goalsDone} t={t} />
     : <Link href={goalsHref} aria-label={goalsLabel} className={linkCls}><DocChip doc={s.goalsDigital} done={t.state.goalsDone} t={t} />{!goalsIsNext && <Act label={actFor(s.goalsDigital, t)} />}</Link>
-  const nextHref = goalsIsNext ? goalsHref : reviewIsNext ? reviewHref : null
+  const nextHref = target.href
   const stepBtn = 'inline-flex min-h-8 items-center gap-1 rounded-lg border border-nw-blue bg-white px-3 py-1 text-sm font-medium text-nw-blue transition-colors duration-150 hover:bg-nw-blue-06'
   // Fehlt noch die Selbstreflexion, kann die Führungskraft trotzdem schon mit der Beurteilung anfangen: Das steht dabei
-  const early = step === 'self' && !(s.reviewPdf && !s.reviewDigital) && s.reviewDigital?.status !== 'completed'
+  const early = target.early
   // Frist des nächsten Schritts (U07): immer außerhalb der Links, nur im laufenden Geschäftsjahr, bei „erledigt“ nichts.
   // Selbstreflexion (U07b): aus dem eingetragenen Gesprächstermin, erst ab 2 Tage davor; greift die nicht, ab 01.02. die
   // abgelaufene Beurteilungsfrist mit Bezug (U07c)
@@ -130,7 +132,7 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
       ? (
         <span className="grid justify-items-start gap-0.5">
           <span className="text-ink">{next}</span>
-          <Link href={reviewHref} data-testid="next-early" title={t.early.hint} className="inline-flex items-center gap-1 text-xs font-medium text-nw-blue underline-offset-2 hover:underline">{s.reviewDigital ? t.early.resume : t.early.start}<Icon name="arrow-right" size={12} /></Link>
+          <Link href={early.href} data-testid="next-early" title={t.early.hint} className="inline-flex items-center gap-1 text-xs font-medium text-nw-blue underline-offset-2 hover:underline">{early.resume ? t.early.resume : t.early.start}<Icon name="arrow-right" size={12} /></Link>
           {due}
         </span>
       )

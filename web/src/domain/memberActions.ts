@@ -129,6 +129,11 @@ export const mailName = (mail: string): string => {
  *  Gespeichert wird weiterhin, was im Konto steht. */
 export const shownName = (name: string | null | undefined, mail: string | null | undefined): string => String(name || '').trim() || mailName(String(mail || ''))
 
+/** Initialen für den Kreis neben einem Namen (Kontokarte, Kopf der Akte, U06): die ersten Buchstaben der ersten beiden
+ *  Namensteile (getrennt an Leerzeichen und Punkt), groß; ohne verwertbaren Namen „?“. Dieselbe Regel wie bisher in der
+ *  Kontokarte. Nur Anzeige. */
+export const initials = (name: string): string => name.split(/[\s.]+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '?'
+
 /** Eine Korrektur der Stammdaten (teamMembers.masterChanges, neu und optional): was vorher stand und was jetzt steht. */
 export interface MasterChange { at: string; by: string; changes: Record<string, { from: string; to: string }> }
 export type MasterInput = { name: string; position: string; email: string }

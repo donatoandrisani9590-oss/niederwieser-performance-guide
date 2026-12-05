@@ -1,7 +1,7 @@
 process.env.TZ = 'Europe/Rome'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { docNameUpdate, mailName, masterUpdate, mergeDocUpdate, mergePlan, hrShareUpdate, parseEmails, nameConfirmed, shareWithManagerUpdate, trashHead, unshareManagerUpdate, emailUpdate, isEmail, meetingUpdate, newAccessCode, newMemberDoc, scheduleClear, scheduleUpdate, shareUpdate, managerHistory, reassignUpdate } from './memberActions.ts'
+import { docNameUpdate, initials, mailName, masterUpdate, mergeDocUpdate, mergePlan, hrShareUpdate, parseEmails, nameConfirmed, shareWithManagerUpdate, trashHead, unshareManagerUpdate, emailUpdate, isEmail, meetingUpdate, newAccessCode, newMemberDoc, scheduleClear, scheduleUpdate, shareUpdate, managerHistory, reassignUpdate } from './memberActions.ts'
 
 const NOW = new Date('2026-11-29T10:00:00.000Z')
 
@@ -130,4 +130,14 @@ test('Name aus einer Adresse für die Anzeige', () => {
   assert.equal(mailName('s.niederwieser@niederwiesergroup.com'), 'S. Niederwieser')
   assert.equal(mailName('anna-maria.muster@firma.com'), 'Anna Maria Muster')
   assert.equal(mailName(''), '')
+})
+
+test('Initialen für den Kreis (U06): dieselbe Regel wie bisher in der Kontokarte', () => {
+  assert.equal(initials('Clara Beispiel'), 'CB')
+  assert.equal(initials('anna maria muster'), 'AM') // nur die ersten beiden Namensteile
+  assert.equal(initials('S. Niederwieser'), 'SN') // getrennt auch am Punkt
+  assert.equal(initials('Emil'), 'E')
+  assert.equal(initials('  Emil   Probe '), 'EP')
+  assert.equal(initials(''), '?')
+  assert.equal(initials(' . '), '?')
 })

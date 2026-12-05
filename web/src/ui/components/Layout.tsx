@@ -12,6 +12,7 @@ export function PageHeader({
   eyebrow,
   title,
   meta,
+  leading,
   back,
   actions,
   children,
@@ -19,6 +20,9 @@ export function PageHeader({
 }: {
   eyebrow?: string
   title: ReactNode
+  // Optional links neben Titel und Meta, außerhalb des h1 (z. B. Initialen-Kreis in der Akte, U06). Ohne bleibt der Kopf
+  // wie bisher.
+  leading?: ReactNode
   // Meta-Zeile unter dem Titel: Zahlen, Codes, Sprache — keine Erklärsätze
   meta?: ReactNode
   back?: { label: string; onClick: () => void }
@@ -27,6 +31,12 @@ export function PageHeader({
   children?: ReactNode
   className?: string
 }) {
+  const heading = (
+    <>
+      <h1 className="text-xl font-semibold tracking-[-.014em] text-nw-blue">{title}</h1>
+      {meta && <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-ink-60">{meta}</div>}
+    </>
+  )
   return (
     <header className={`mb-4 ${className ?? ''}`}>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-4">
@@ -37,8 +47,12 @@ export function PageHeader({
             </Button>
           )}
           {eyebrow && <div className="eyebrow mb-1">{eyebrow}</div>}
-          <h1 className="text-xl font-semibold tracking-[-.014em] text-nw-blue">{title}</h1>
-          {meta && <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-ink-60">{meta}</div>}
+          {leading ? (
+            <div className="flex items-start gap-3">
+              {leading}
+              <div className="min-w-0 flex-1">{heading}</div>
+            </div>
+          ) : heading}
         </div>
         {/* Die rechte Ecke gehört den Aktionen des Bildschirms. Die App-Sprache
             saß hier kurzzeitig mit drin; sie wohnt seit dem 03.09.2026 in der

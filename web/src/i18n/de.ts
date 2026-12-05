@@ -404,6 +404,7 @@ export const de = {
     title: 'Akte', open: 'Öffnen', start: 'Beginnen', year: (y: string) => `Beurteilungsjahr ${y}`, rows: { goals: (y: string) => `Zielvereinbarung ${y}` },
     meeting: (d: string) => (d ? `Gespräch geführt am ${d}` : 'Gespräch geführt'), goalMeeting: (d: string) => (d ? `Zielgespräch geführt am ${d}` : 'Zielgespräch geführt'), shared: 'Mit dem Mitarbeiter geteilt', acknowledged: (d: string) => `gelesen und besprochen am ${d}`,
     lineTitle: 'Berichtslinie', manager: 'Führungskraft', sharedWith: 'Geteilt mit', history: 'Verlauf', change: (from: string, to: string) => `von ${from} zu ${to}`,
+    nextLabel: (y: string) => `Stand ${y}`,
   },
   tour: {
     offer: 'Neu auf dieser Seite? Ein kurzer Rundgang zeigt dir das Wichtigste.', offerStart: 'Rundgang starten', offerClose: 'Hinweis schließen',

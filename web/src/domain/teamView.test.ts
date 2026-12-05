@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { memberStatus, type AppraisalDoc } from './placement.ts'
-import { cellState, inviteCandidates, nextStep, openSteps, readTeamView, sortTeamRows, storedGps, teamHrefFor, teamHrefForSteps, teamStats, teamViewQuery, TEAM_FILTERS } from './teamView.ts'
+import { cellState, formHref, inviteCandidates, nextStep, nextTarget, openSteps, readTeamView, sortTeamRows, storedGps, teamHrefFor, teamHrefForSteps, teamStats, teamViewQuery, TEAM_FILTERS } from './teamView.ts'
 
 const d = (id: string, type: string, status: string, period: string, extra: Record<string, unknown> = {}): AppraisalDoc =>
   ({ id, employeeId: 'm', type, status, period, createdAt: '2026-11-10T09:00:00.000Z', ...extra })
@@ -148,4 +148,38 @@ test('Jetzt dran (U10): jeder Schritt führt in die passend gefilterte Team-List
   assert.deepEqual(groups.map((g) => [g.step, teamHrefForSteps([g.step])]), [['self', '/team?filter=waiting'], ['reviewFinish', '/team?filter=mine']])
   // Erzeugt dieselbe Query wie die Liste selbst beim Wählen des Filters
   assert.equal(teamHrefForSteps(['self']), `/team?${teamViewQuery({ filter: 'waiting' }, '2026')}`)
+})
+
+test('Adresse eines Bogens (U06): Person kodiert, Kennung nur bei vorhandener Unterlage', () => {
+  assert.equal(formHref('beurteilung', 'tm-clara', '2026'), '/team/beurteilung?m=tm-clara&jahr=2026')
+  assert.equal(formHref('ziele', 'tm-clara', '2027', 'ap-1'), '/team/ziele?m=tm-clara&jahr=2027&id=ap-1')
+  assert.equal(formHref('beurteilung', 'a b/c', '2026', 'x&y'), '/team/beurteilung?m=a%20b%2Fc&jahr=2026&id=x%26y')
+  assert.equal(formHref('ziele', 'm', '2027', ''), '/team/ziele?m=m&jahr=2027')
+})
+
+test('Ziel des nächsten Schritts (U06): Beurteilung auf jahr=Y, Ziele auf jahr=Y+1, Knopf nur bei Bögen, vorab nur bei fehlender Selbstreflexion', () => {
+  const m = { id: 'm' }
+  const met = { id: 'm', meetingsByYear: { '2026': { reviewDone: true } } }
+  const at = (docs: AppraisalDoc[], member: { id: string } = m) => nextTarget('m', '2026', memberStatus(member, '2026', docs))
+  const self = d('s', 'self_assessment', 'completed', '2026')
+  const reviewDraft = d('r', 'review', 'draft', '2026')
+  const review = d('r', 'review', 'completed', '2026', { gpsScore: 3.9 })
+  // Selbstreflexion fehlt: kein Knopf, die Beurteilung lässt sich schon beginnen (ohne Entwurf: beginnen)
+  assert.deepEqual(at([]), { step: 'self', href: null, early: { href: '/team/beurteilung?m=m&jahr=2026', resume: false } })
+  // … mit Entwurf der Beurteilung: weiter bearbeiten, mit Kennung
+  assert.deepEqual(at([reviewDraft]), { step: 'self', href: null, early: { href: '/team/beurteilung?m=m&jahr=2026&id=r', resume: true } })
+  // … reines PDF der Beurteilung (hier als nicht abgeschlossener Upload ohne Kennzeichen): nichts vorab im Bogen
+  assert.deepEqual(at([d('p', 'review_pdf', 'draft', '2026')]), { step: 'self', href: null, early: null })
+  // Beurteilung beginnen und abschließen: Knopf auf das Beurteilungsjahr selbst
+  assert.deepEqual(at([self]), { step: 'reviewStart', href: '/team/beurteilung?m=m&jahr=2026', early: null })
+  assert.deepEqual(at([self, reviewDraft]), { step: 'reviewFinish', href: '/team/beurteilung?m=m&jahr=2026&id=r', early: null })
+  // Gespräch: kein Bogen, kein Knopf
+  assert.deepEqual(at([self, review]), { step: 'meeting', href: null, early: null })
+  // Zielvereinbarung: Knopf auf das Folgejahr (sonst landete eine neue Vereinbarung im falschen Jahr)
+  assert.deepEqual(at([self, review], met), { step: 'goalsStart', href: '/team/ziele?m=m&jahr=2027', early: null })
+  assert.deepEqual(at([self, review, d('g', 'goals', 'draft', '2027')], met), { step: 'goalsFinish', href: '/team/ziele?m=m&jahr=2027&id=g', early: null })
+  // Alles erledigt (Zielvereinbarung als PDF): kein Knopf
+  assert.deepEqual(at([self, review, d('g', 'goals_pdf', 'pdf_uploaded', '2027', { isPdfUpload: true })], met), { step: 'done', href: null, early: null })
+  // Der Schritt ist immer nextStep, das Ziel ändert ihn nicht
+  for (const docs of [[], [self], [self, reviewDraft], [self, review]]) assert.equal(at(docs).step, nextStep(memberStatus(m, '2026', docs)))
 })

@@ -13,6 +13,7 @@ import { locale, useTexts } from '@/i18n'
 import { Button } from '@/ui/components/Button'
 import { Menu } from '@/ui/components/Menu'
 import { EmptyState, NoMatch, PageHeader, Pane, ShownCount, Skeleton } from '@/ui/components/Layout'
+import { TableScroll } from '@/ui/components/TableScroll'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { useUiStore } from '@/state/uiStore'
 
@@ -115,7 +116,7 @@ export function ReportingScreen() {
           <Pane>
             <div className="flex flex-wrap items-end gap-3 border-b border-line p-4"><div className="min-w-[200px] max-w-sm flex-1"><label htmlFor="lines-search" className="dlg-label">{h.search}</label><input id="lines-search" type="search" className="dlg-input w-full" value={search} onChange={(e) => setSearch(e.target.value)} /></div><ShownCount on={!!q} n={rows.length} all={members.length} className="pb-2" /></div>
             {state === 'nomatch' ? <NoMatch title={h.empty} onReset={() => setSearch('')} focusId="lines-search" /> : rows.length === 0 ? <EmptyState icon="search" title={h.empty} /> : (
-              <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
+              <TableScroll>
                 <table className="w-full text-sm" data-testid="lines-table">
                   <thead>
                     <tr className="border-b border-line text-left text-xs text-ink-60">
@@ -162,7 +163,7 @@ export function ReportingScreen() {
                     })}
                   </tbody>
                 </table>
-              </div>
+              </TableScroll>
             )}
           </Pane>
         )}

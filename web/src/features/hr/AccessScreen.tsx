@@ -12,6 +12,7 @@ import { locale, useTexts } from '@/i18n'
 import { Chip } from '@/ui/components/Badge'
 import { Button } from '@/ui/components/Button'
 import { EmptyState, NoMatch, PageHeader, Pane, ShownCount, Skeleton } from '@/ui/components/Layout'
+import { TableScroll } from '@/ui/components/TableScroll'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { Segmented } from '@/ui/components/Tabs'
 import { useUiStore } from '@/state/uiStore'
@@ -85,7 +86,7 @@ export function AccessScreen() {
               <Button variant="primary" disabled={invitable.length === 0} onClick={() => setRun({ kind: 'invite', rows: invitable })}>{h.inviteAll(invitable.length)}</Button>
             </div>
             {state === 'nomatch' ? <NoMatch title={h.empty} onReset={() => { setFilter('all'); setSearch('') }} focusId="access-search" /> : shown.length === 0 ? <EmptyState icon="search" title={h.empty} /> : (
-              <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
+              <TableScroll>
                 <table className="w-full text-sm" data-testid="access-table">
                   <thead><tr className="border-b border-line text-left text-xs text-ink-60"><th scope="col" className="px-4 py-2.5 font-medium">{h.cols.employee}</th><th scope="col" className="px-3 py-2.5 font-medium">{h.cols.email}</th><th scope="col" className="px-3 py-2.5 font-medium">{h.cols.state}</th><th scope="col" className="px-4 py-2.5"><span className="sr-only">{t.team.cols.actions}</span></th></tr></thead>
                   <tbody>
@@ -106,7 +107,7 @@ export function AccessScreen() {
                     })}
                   </tbody>
                 </table>
-              </div>
+              </TableScroll>
             )}
           </Pane>
         )}

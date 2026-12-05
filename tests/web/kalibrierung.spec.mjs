@@ -53,3 +53,67 @@ test('Kalibrierung: Tabelle lässt sich sortieren', async ({ page }) => {
   expect(await names()).toEqual([...desc].reverse());
   expect(byGps.length).toBe(desc.length);
 });
+
+// U18b (Entscheidung des Auftraggebers vom 04.12.2026): Breite Tabellen zeigen am rechten Rand einen Verlauf, solange
+// rechts noch Spalten verborgen sind. Die Hülle bleibt per Tab erreichbar und rollbar; der Verlauf liegt im Rahmen
+// der Hülle, fängt keine Klicks ab, ist für Screenreader verborgen und erscheint nicht im Druck.
+test('Tablet: Hinweis am rechten Rand, solange rechts Spalten verborgen sind', async ({ page, guard }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await login(page, USERS.managerA);
+  await page.goto('/team/kalibrierung');
+  await expect(page.getByTestId('cal-heat')).toBeVisible({ timeout: 15000 });
+  await page.getByRole('group', { name: 'Jahr' }).getByRole('button', { name: PREV_YEAR }).click();
+  await expect(page.getByTestId('cal-heat').locator('thead th')).toHaveCount(12); // breiter als das Tablet
+  const hull = page.getByTestId('cal-heat').locator('xpath=..');
+  const hint = hull.locator('xpath=following-sibling::*[@data-testid="edge-end"]');
+  await expect(hull).toHaveAttribute('tabindex', '0');
+  await expect(hull).toHaveAttribute('data-edge-end', '');
+  await expect(hull).not.toHaveAttribute('data-edge-start');
+  await expect(hint).toBeVisible();
+  await expect(hint).toHaveAttribute('aria-hidden', 'true');
+  // genau am rechten Rand der Hülle, von oben bis zur waagrechten Bildlaufleiste (im Test ohne Leiste, also über die
+  // volle Höhe), nicht klickbar; fokussierte Zellen rollen nicht darunter
+  const [h, b] = [await hull.boundingBox(), await hint.boundingBox()];
+  expect(Math.round(b.x + b.width)).toBe(Math.round(h.x + h.width));
+  expect(Math.round(b.width)).toBe(24);
+  expect(Math.round(b.y)).toBe(Math.round(h.y));
+  expect(Math.round(b.height)).toBe(await hull.evaluate((el) => el.clientHeight));
+  expect(await hint.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none');
+  expect(await hull.evaluate((el) => getComputedStyle(el).scrollPaddingRight)).toBe('24px');
+  expect(await axe(page)).toEqual([]);
+
+  // Per Tastatur nach rechts rollen: links ist jetzt etwas verborgen, rechts noch
+  await hull.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(hull).toHaveAttribute('data-edge-start', '');
+  await expect(hull).toHaveAttribute('data-edge-end', '');
+  // Die Pfeiltaste rollt animiert. Erst wenn die Bewegung steht (zwei Messungen im Abstand von 100 ms gleich), zu den
+  // Rändern springen, sonst rollt sie danach weiter
+  const still = () => hull.evaluate((el) => new Promise((done) => {
+    const at = el.scrollLeft;
+    setTimeout(() => done(el.scrollLeft === at), 100);
+  }));
+  await expect.poll(still).toBe(true);
+  // ganz rechts: kein Hinweis mehr; zurück am Anfang wieder (Sprünge ohne Animation)
+  await hull.evaluate((el) => el.scrollTo({ left: el.scrollWidth, behavior: 'instant' }));
+  await expect(hull).not.toHaveAttribute('data-edge-end');
+  await expect(hint).toBeHidden();
+  await hull.evaluate((el) => el.scrollTo({ left: 0, behavior: 'instant' }));
+  await expect(hull).toHaveAttribute('data-edge-end', '');
+  await expect(hull).not.toHaveAttribute('data-edge-start');
+  await expect(hint).toBeVisible();
+
+  // Druck: kein Verlauf auf dem Papier
+  await page.emulateMedia({ media: 'print' });
+  await expect(hint).toBeHidden();
+  await page.emulateMedia({ media: 'screen' });
+  await expect(hint).toBeVisible();
+
+  // Laufendes Jahr am großen Bildschirm: Die Tabelle passt, der Hinweis verschwindet ohne Neuladen
+  await page.getByRole('group', { name: 'Jahr' }).getByRole('button', { name: YEAR }).click();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(hull).not.toHaveAttribute('data-edge-end');
+  await expect(hull).not.toHaveAttribute('data-edge-start');
+  await expect(hint).toBeHidden();
+  expect(guard.errors).toEqual([]);
+});

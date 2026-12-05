@@ -12,6 +12,7 @@ import { locale, useTexts } from '@/i18n'
 import { Chip } from '@/ui/components/Badge'
 import { Button } from '@/ui/components/Button'
 import { EmptyState, NoMatch, PageHeader, Pane, PaneHeader, ShownCount, Skeleton, StatCard } from '@/ui/components/Layout'
+import { TableScroll } from '@/ui/components/TableScroll'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { useUiStore } from '@/state/uiStore'
 
@@ -98,7 +99,7 @@ export function BackupScreen() {
                     <Button variant="danger" disabled={list.length === 0} onClick={() => { setWithNewer(false); setAll(true) }}>{h.all(list.length)}</Button>
                   </div>
                   {state === 'nomatch' ? <NoMatch title={h.none} onReset={() => setSearch('')} focusId="backup-search" /> : shown.length === 0 ? <EmptyState icon="file-text" title={h.noDocs} /> : (
-                    <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
+                    <TableScroll>
                       <table className="w-full text-sm" data-testid="backup-table">
                         <tbody>
                           {shown.slice(0, 50).map((a) => {
@@ -114,7 +115,7 @@ export function BackupScreen() {
                         </tbody>
                       </table>
                       {shown.length > 50 && <p className="px-4 py-3 text-sm text-ink-60">{h.more(shown.length - 50)}</p>}
-                    </div>
+                    </TableScroll>
                   )}
                 </Pane>
               </>

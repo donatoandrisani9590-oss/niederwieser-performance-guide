@@ -14,6 +14,7 @@ import { locale, useTexts } from '@/i18n'
 import { Chip } from '@/ui/components/Badge'
 import { Button } from '@/ui/components/Button'
 import { EmptyState, NoMatch, PageHeader, Pane, ShownCount, Skeleton } from '@/ui/components/Layout'
+import { TableScroll } from '@/ui/components/TableScroll'
 import { Menu, type MenuItem } from '@/ui/components/Menu'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { SortHeader } from '@/ui/components/SortHeader'
@@ -118,7 +119,7 @@ export function UsersScreen() {
               <div className="max-w-full overflow-x-auto"><Segmented ariaLabel={h.filter} value={filter} onChange={setFilter} options={(['all', 'team', 'noteam', 'disabled'] as const).map((k) => ({ value: k, label: h.filters[k](counts[k]) }))} /></div>
             </div>
             {state === 'nomatch' ? <NoMatch title={h.empty} onReset={() => { setFilter('all'); setSearch('') }} focusId="users-search" /> : rows.length === 0 ? <EmptyState icon="search" title={h.empty} /> : (
-              <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
+              <TableScroll>
                 <table className="w-full text-sm" data-testid="users-table">
                   <thead>
                     <tr className="border-b border-line text-left text-xs text-ink-60">
@@ -141,7 +142,7 @@ export function UsersScreen() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </TableScroll>
             )}
           </Pane>
         )}

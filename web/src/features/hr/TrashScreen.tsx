@@ -8,6 +8,7 @@ import { locale, useTexts } from '@/i18n'
 import { Chip } from '@/ui/components/Badge'
 import { Button } from '@/ui/components/Button'
 import { EmptyState, PageHeader, Pane, Skeleton } from '@/ui/components/Layout'
+import { TableScroll } from '@/ui/components/TableScroll'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { useUiStore } from '@/state/uiStore'
 
@@ -51,7 +52,7 @@ export function TrashScreen() {
         : entries.length === 0 ? <Pane><div data-testid="trash-empty"><EmptyState icon="trash" title={h.empty} /></div></Pane>
         : (
           <Pane>
-            <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
+            <TableScroll>
               <table className="w-full text-sm" data-testid="trash-table">
                 <thead>
                   <tr className="border-b border-line text-left text-xs text-ink-60">
@@ -79,7 +80,7 @@ export function TrashScreen() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableScroll>
           </Pane>
         )}
       {ask?.kind === 'restore' && (

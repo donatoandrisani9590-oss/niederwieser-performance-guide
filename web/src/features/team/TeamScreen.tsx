@@ -14,6 +14,7 @@ import type { Texts } from '@/i18n/de'
 import { Chip, Tag, type Tone } from '@/ui/components/Badge'
 import type { IconName } from '@/ui/components/Icon'
 import { EmptyState, PageHeader, Pane, ShownCount, Skeleton, StatCard } from '@/ui/components/Layout'
+import { TableScroll } from '@/ui/components/TableScroll'
 import { AddMember, BulkInvite, MEETING_TRIGGER, MeetingMenu, RowActions, SharedWith } from './TeamActions'
 import { YearBar } from '@/features/common/YearBar'
 import { PersonLink } from '@/features/common/PersonLink'
@@ -329,7 +330,7 @@ export function TeamScreen() {
 
         {/* Ab Tablet: Tabelle */}
         <Pane className={cells.length === 0 ? 'hidden' : 'hidden md:block'}>
-          <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
+          <TableScroll>
             <table ref={tableRef} className="w-full text-sm" data-testid="team-table">
               <caption className="sr-only">{t.caption(year)}</caption>
               <thead>
@@ -358,7 +359,7 @@ export function TeamScreen() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
         </Pane>
 
         {/* Handy: eine Karte je Mitarbeiter */}

@@ -11,6 +11,7 @@ import { locale, useTexts } from '@/i18n'
 import { Tag } from '@/ui/components/Badge'
 import { Icon } from '@/ui/components/Icon'
 import { EmptyState, PageHeader, Pane, PaneHeader, Skeleton, StatCard } from '@/ui/components/Layout'
+import { TableScroll } from '@/ui/components/TableScroll'
 import { SortHeader } from '@/ui/components/SortHeader'
 import { YearBar } from '@/features/common/YearBar'
 import { useTeamHref } from '@/state/teamNav'
@@ -93,7 +94,7 @@ export function CalibrationScreen() {
             )}
             <Pane>
               <PaneHeader title={c.heat} hint={t.team.yearOf(year)} />
-              <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
+              <TableScroll>
                 <table className="w-full text-sm" data-testid="cal-heat">
                   <thead>
                     <tr className="border-b border-line text-left text-xs text-ink-60">
@@ -112,7 +113,7 @@ export function CalibrationScreen() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </TableScroll>
             </Pane>
           </>
         )}

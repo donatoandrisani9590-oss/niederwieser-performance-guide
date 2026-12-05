@@ -8,6 +8,7 @@ import { auditRows, filterAudit, type AuditAction, type AuditGroup, type AuditRo
 import { listState } from '@/domain/listView'
 import { locale, useTexts } from '@/i18n'
 import { EmptyState, NoMatch, PageHeader, Pane, ShownCount, Skeleton } from '@/ui/components/Layout'
+import { TableScroll } from '@/ui/components/TableScroll'
 import { Segmented } from '@/ui/components/Tabs'
 
 // Zentrales Protokoll (nur HR): wer hat wann was geändert. Nur lesen; gezeigt werden die letzten 500 Einträge.
@@ -53,7 +54,7 @@ export function AuditScreen() {
             </div>
             {all.length >= MAX && <p className="px-4 pt-3 text-xs text-ink-60">{h.capped(MAX)}</p>}
             {listed === 'nomatch' ? <NoMatch title={h.empty} onReset={() => { setGroup('all'); setSearch('') }} focusId="audit-search" /> : rows.length === 0 ? <EmptyState icon="search" title={all.length === 0 ? h.none : h.empty} /> : (
-              <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
+              <TableScroll>
                 <table className="w-full text-sm" data-testid="audit-table">
                   <thead><tr className="border-b border-line text-left text-xs text-ink-60"><th scope="col" className="px-4 py-2.5 font-medium">{h.cols.at}</th><th scope="col" className="px-3 py-2.5 font-medium">{h.cols.by}</th><th scope="col" className="px-3 py-2.5 font-medium">{h.cols.action}</th><th scope="col" className="px-3 py-2.5 font-medium">{h.cols.target}</th><th scope="col" className="px-4 py-2.5 font-medium">{h.cols.detail}</th></tr></thead>
                   <tbody>
@@ -68,7 +69,7 @@ export function AuditScreen() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </TableScroll>
             )}
           </Pane>
         )}

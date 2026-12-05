@@ -55,6 +55,7 @@ export const en: Texts = {
     },
     cycleTitle: 'The yearly cycle', cycleNow: 'We are here', cycleAll: 'Show all five steps', cycleLess: 'Show less',
     areasTitle: 'Areas',
+    hrOverdue: { title: 'Overdue in the yearly cycle', hint: (y: string) => `Status by manager · Financial year ${y}`, open: 'Go to status', more: (n: number) => (n === 1 ? '1 more manager' : `${n} more managers`) },
   },
   due: { since: (d: string) => `Due ${d}`, sinceFor: (d: string, who: string) => `Due ${d} (${who})`, sinceReview: (d: string) => `Review: due ${d}`, left: (n: number) => (n === 1 ? '1 day left' : `${n} days left`), today: 'due today', overdue: (n: number) => (n === 1 ? '1 day overdue' : `${n} days overdue`) },
   cycle: {

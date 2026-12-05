@@ -2,7 +2,7 @@
 import { KiFeedbackCard } from '@/features/ki/Ki'
 import { Icon } from '@/ui/components/Icon'
 import { hrPages } from '@/features/shell/nav'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@/features/auth/auth'
 import { buildBackup, downloadJson } from '@/data/backup'
@@ -66,6 +66,14 @@ export function HrScreen() {
   const [locking, setLocking] = useState(false)
   const lang = useLang()
   const [sharing, setSharing] = useState(false)
+  // Sprungmarke aus der Adresse (U12, z. B. /hr#hr-stand von der Startseite): Die Abschnitte stehen erst nach dem Laden
+  // da, deshalb einmal anspringen, sobald sie es tun (scroll-mt-20 hält Abstand zum Kopf). Ohne passendes Element nichts
+  const ready = isHr && !loading && !error
+  useEffect(() => {
+    if (!ready) return
+    const id = window.location.hash.slice(1)
+    if (id) document.getElementById(id)?.scrollIntoView({ block: 'start' })
+  }, [ready])
   if (!isHr) return <Pane><div role="alert" data-testid="hr-denied"><EmptyState icon="lock" title={<span className="font-semibold text-ink">{h.onlyHr}</span>} action={<Link href="/" className="text-sm font-medium text-nw-blue underline-offset-2 hover:underline">{h.toStart}</Link>} /></div></Pane>
 
   const years = reviewYears(appraisals)

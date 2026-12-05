@@ -860,3 +860,34 @@ Reihenfolge, Gruppen, Meldungen, Schreibwege).
 - Keine Datenmodell-Änderung: dieselben Schreibwege (`setMeeting`, `setSchedule`, `clearSchedule`) und Felder, keine
   neuen Texte, Sammlungen, Rechte, Routen oder Speicher-Schlüssel. Der optionale „Rückgängig“-Knopf im Toast ist nicht
   umgesetzt (eigener Schritt, bräuchte einen neuen Text).
+
+## Startseite für HR: Überfälliges der Jahresrunde je Führungskraft (05.12.2026, UX-Punkt U12, nur Anzeige)
+
+Entscheidung des Auftraggebers vom 04.12.2026: umsetzen als eigener Abschnitt unter „Jetzt dran“, nicht in dessen Liste;
+nur lesend, `managerRows`, `dueDates` und `reminderText` bleiben unverändert.
+
+- Nur für die Rolle HR steht auf der Startseite direkt unter „Jetzt dran“ der Abschnitt „Überfällig in der Jahresrunde“
+  (`data-testid="start-hr-overdue"`, Zeilen `start-hr-overdue-row`, kein `data-tour`). Je Führungskraft mit
+  Überfälligem eine Zeile im Aussehen von „Jetzt dran“: Name (bei zwei Konten mit gleichem Namen die Adresse darunter, wie
+  auf /hr), darunter die Schritte mit den vorhandenen Texten („Selbstreflexion: 2 · Beurteilung: 1“), rechts „Zum
+  Stand“. Höchstens fünf Zeilen, danach „N weitere Führungskräfte“. Jeder Link führt auf `/hr#hr-stand`; „Erinnern“ und
+  der Dialog bleiben nur auf /hr. Zahlen und Jahr wie „Stand je Führungskraft“ auf /hr in der Voreinstellung (laufendes
+  Geschäftsjahr). Solange die Daten laden, bei einem Fehler oder ohne Überfälliges steht nichts da (kein Platzhalter);
+  von Juli bis November ist das der Regelfall. „Jetzt dran“, der Zähler im Kopf und der Ladezustand der Startseite
+  bleiben unverändert und warten nicht auf die HR-Daten; andere Rollen laden nichts zusätzlich.
+- `/hr` springt eine Sprungmarke aus der Adresse (`#hr-stand`, `#hr-werkzeuge`, `#hr-freigabe`, `#hr-unterlagen`)
+  einmal an, sobald die Abschnitte nach dem Laden dastehen (`scrollIntoView` ohne Animation). Vorher landete
+  `/hr#hr-stand` oben auf der Seite, weil der Anker erst nach dem Laden existiert.
+- Nebenwirkung, benannt: Der Abschnitt nutzt `useHrData` wie alle HR-Seiten. Dieser Hook legt über `ensureAccessLinks`
+  fehlende Dokumente in der schon freigegebenen Sammlung `accessLinks` an (Ergänzung vom 02.12.2026: je Zugangscode
+  einmal pro Sitzung, idempotent, in der Leseprobe gar nicht). Für HR geschieht das bisher beim Öffnen einer HR-Seite,
+  jetzt zusätzlich schon auf der Startseite. Vorhandene und historische Daten bleiben unberührt; wer schreibt: das
+  HR-Konto, wie bisher.
+- Code: reiner Helfer `overdueLeaders` in `web/src/domain/hrView.ts` (filtert `overdue.length > 0`, ordnet nach der Summe
+  der überfälligen Namen, dann nach Name; Test `hrView.test.ts`), Komponente `web/src/features/start/HrOverdue.tsx`,
+  eingebunden in `StartScreen.tsx`; Sprung in `HrScreen.tsx`. Neue Texte `start.hrOverdue` in de, it, en. Test:
+  `tests/web/hr.spec.mjs` (mit der echten Uhr: von Dezember bis Juni Abschnitt mit Anna oben, fünf Zeilen und „1 weitere
+  Führungskraft“, Adresse bei gleichem Namen, Klick springt zum Stand, Handy-Breite, axe; sonst kein Abschnitt; Teams und
+  Unterlagen unverändert).
+- Keine Datenmodell-Änderung: keine neuen Felder, Sammlungen, Rechte, Routen oder Speicher-Schlüssel; die Route `/hr` und
+  ihr Anker `hr-stand` bestehen schon.

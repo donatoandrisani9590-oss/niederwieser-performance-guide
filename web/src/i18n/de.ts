@@ -54,6 +54,8 @@ export const de = {
     },
     cycleTitle: 'Der Ablauf im Jahr', cycleNow: 'Wir sind hier', cycleAll: 'Alle fünf Schritte zeigen', cycleLess: 'Weniger zeigen',
     areasTitle: 'Bereiche',
+    // nur für HR, unter „Jetzt dran“: was in der laufenden Jahresrunde je Führungskraft überfällig ist (U12)
+    hrOverdue: { title: 'Überfällig in der Jahresrunde', hint: (y: string) => `Stand je Führungskraft · Geschäftsjahr ${y}`, open: 'Zum Stand', more: (n: number) => (n === 1 ? '1 weitere Führungskraft' : `${n} weitere Führungskräfte`) },
   },
   // Frist zum nächsten Schritt in „Jetzt dran“ und unter Mein Team (nur im laufenden Geschäftsjahr)
   due: { since: (d: string) => `Frist ${d}`, sinceFor: (d: string, who: string) => `Frist ${d} (${who})`, sinceReview: (d: string) => `Beurteilung: Frist ${d}`, left: (n: number) => (n === 1 ? 'noch 1 Tag' : `noch ${n} Tage`), today: 'heute fällig', overdue: (n: number) => (n === 1 ? 'seit 1 Tag überfällig' : `seit ${n} Tagen überfällig`) },

@@ -55,6 +55,7 @@ export const it: Texts = {
     },
     cycleTitle: 'Il ciclo dell’anno', cycleNow: 'Siamo qui', cycleAll: 'Mostra tutti i cinque passi', cycleLess: 'Mostra meno',
     areasTitle: 'Aree',
+    hrOverdue: { title: 'In ritardo nel ciclo dell’anno', hint: (y: string) => `Stato per responsabile · Anno d’esercizio ${y}`, open: 'Vai allo stato', more: (n: number) => (n === 1 ? 'Un altro responsabile' : `Altri ${n} responsabili`) },
   },
   due: { since: (d: string) => `Scadenza ${d}`, sinceFor: (d: string, who: string) => `Scadenza ${d} (${who})`, sinceReview: (d: string) => `Valutazione: scadenza ${d}`, left: (n: number) => (n === 1 ? 'ancora 1 giorno' : `ancora ${n} giorni`), today: 'scade oggi', overdue: (n: number) => (n === 1 ? 'in ritardo da 1 giorno' : `in ritardo da ${n} giorni`) },
   cycle: {

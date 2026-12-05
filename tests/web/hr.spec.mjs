@@ -1,6 +1,6 @@
 // Neue App, Etappe 3: HR-Übersicht (nur lesen). Stand je Führungskraft und alle Unterlagen eines Jahres.
 import { test, expect, seed, USERS, nav, crumbs, login, axe, readDoc, patchDoc } from './helpers.mjs';
-import { YEAR, PREV_YEAR, NEXT_YEAR, listDocs } from '../e2e/seed.mjs';
+import { YEAR, PREV_YEAR, NEXT_YEAR, listDocs, setDoc } from '../e2e/seed.mjs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 
@@ -282,6 +282,70 @@ test('HR: überfällige Schritte je Führungskraft und Erinnerung als fertiger T
   await dialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
   await expect(dialog).toHaveCount(0);
   expect(await snapshot()).toBe(before);
+});
+
+// U12 (Entscheidung des Auftraggebers vom 04.12.2026): Für HR steht auf der Startseite unter „Jetzt dran“ ein eigener
+// Abschnitt mit den Führungskräften, bei denen in der Jahresrunde etwas überfällig ist (dieselbe Rechnung wie „Stand je
+// Führungskraft“ auf /hr). Er steht nicht in „Jetzt dran“ und nicht im Rundgang; ein Klick springt auf /hr zum Stand.
+// Die Tests laufen mit der echten Uhr (eine verstellte Uhr ließe Anmelde-Tokens ablaufen): Überfälliges gibt es erst nach
+// der Frist der Selbstreflexion (30.11. des laufenden Geschäftsjahres), also von Dezember bis Juni; sonst fehlt der Abschnitt.
+test('Startseite für HR: überfällige Schritte je Führungskraft, die meisten zuerst, ein Klick springt zum Stand auf /hr; nichts wird geschrieben', async ({ page, guard }) => {
+  const d = new Date();
+  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  // vier weitere Führungskräfte mit je einer Person ohne Selbstreflexion (synthetisch, nur in diesem Test): Mit Anna und
+  // Bernd sind es sechs, gezeigt werden fünf. Die erste heißt wie Bernd (anderes Konto) und bekommt deshalb ihre Adresse
+  for (const i of [1, 2, 3, 4]) {
+    await setDoc(`teamMembers/tm-u12-${i}`, { name: `Person U12-${i}`, position: 'Test', email: `tm-u12-${i}@test.local`, userId: `fk-u12-${i}`, ownerEmail: `fk${i}.u12@test.local`, createdAt: '2025-02-01T00:00:00.000Z' });
+  }
+  await setDoc('registeredUsers/fk-u12-1', { email: 'fk1.u12@test.local', uid: 'fk-u12-1', fullName: USERS.managerB.name, createdAt: '2025-01-10T00:00:00.000Z' });
+  const before = await snapshot();
+  await login(page, USERS.hr);
+  const box = page.getByTestId('start-hr-overdue');
+  const rows = box.getByTestId('start-hr-overdue-row');
+  // „Jetzt dran“ bleibt, wie es war: nur das Eigene, keine Zeile der Jahresrunde darin
+  await expect(page.getByTestId('now-list').getByRole('listitem')).toHaveCount(1, { timeout: 15000 });
+  await expect(page.getByTestId('now-list').getByTestId('start-hr-overdue-row')).toHaveCount(0);
+  if (today <= `${YEAR}-11-30`) {
+    // Juli bis November: nichts überfällig, kein Abschnitt und kein Platzhalter
+    await expect(box).toHaveCount(0);
+    expect(await snapshot()).toBe(before);
+    expect(guard.errors).toEqual([]);
+    return;
+  }
+  await expect(box).toBeVisible({ timeout: 15000 });
+  await expect(box.getByRole('heading', { level: 2 })).toHaveText('Überfällig in der Jahresrunde');
+  await expect(box).toContainText(`Stand je Führungskraft · Geschäftsjahr ${YEAR}`);
+  await expect(box.locator('[data-tour]')).toHaveCount(0);
+  // Anna hat am meisten Überfälliges (David und Emil ohne abgeschickte Selbstreflexion), höchstens fünf Zeilen
+  await expect(rows).toHaveCount(5);
+  await expect(rows.first()).toContainText(USERS.managerA.name);
+  await expect(rows.first()).toContainText('Selbstreflexion: 2');
+  await expect(rows.first()).toContainText('Zum Stand');
+  // gleicher Name, zwei Konten: wie auf /hr steht die Adresse darunter
+  await expect(rows.filter({ hasText: 'fk1.u12@test.local' })).toContainText(USERS.managerB.name);
+  for (const link of await rows.getByRole('link').all()) await expect(link).toHaveAttribute('href', '/hr#hr-stand');
+  const more = box.getByRole('link', { name: '1 weitere Führungskraft', exact: true });
+  await expect(more).toHaveAttribute('href', '/hr#hr-stand');
+  // „Erinnern“ gibt es nur auf /hr
+  await expect(box.getByRole('button')).toHaveCount(0);
+  expect(await axe(page)).toEqual([]);
+
+  // Ein Klick führt auf /hr, und der Stand je Führungskraft steht im Bild (der Abschnitt entsteht erst nach dem Laden)
+  await rows.first().getByRole('link').click();
+  await expect(page).toHaveURL(/\/hr#hr-stand$/);
+  const process = page.getByTestId('hr-process').filter({ visible: true });
+  await expect(process.locator('tbody tr').filter({ hasText: USERS.managerA.name })).toBeVisible({ timeout: 15000 });
+  await expect(process).toBeInViewport();
+  await expect(page.getByTestId('hr-jump').filter({ visible: true })).not.toBeInViewport();
+
+  // Handy: der Abschnitt passt in die Breite und ist barrierearm
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(box).toBeVisible({ timeout: 15000 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  expect(await axe(page)).toEqual([]);
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
 });
 
 // U08 (04.12.2026): Auf jeder HR-Unterseite stehen alle neun Unterseiten als gegliederte Unter-Navigation in der

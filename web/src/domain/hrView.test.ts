@@ -2,7 +2,7 @@ process.env.TZ = 'Europe/Rome'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { AppraisalDoc } from './placement.ts'
-import { docRows, dueDates, dueInfo, managerRows, mostUrgentSelfDue, reminderText, shownDue, versionOverview, versionsOf, shareCandidates } from './hrView.ts'
+import { docRows, dueDates, dueInfo, managerRows, mostUrgentSelfDue, overdueLeaders, reminderText, shownDue, versionOverview, versionsOf, shareCandidates } from './hrView.ts'
 
 const d = (id: string, employeeId: string, userId: string, type: string, status: string, period: string, extra: Record<string, unknown> = {}): AppraisalDoc =>
   ({ id, employeeId, userId, type, status, period, createdAt: '2026-11-10T09:00:00.000Z', ...extra })
@@ -61,6 +61,34 @@ test('Fristen und Überfälliges: erst nach der Frist, nur was nicht abgeschloss
     { step: 'self', due: '2026-11-30', names: ['David'] }, { step: 'review', due: '2027-01-31', names: ['Clara', 'David'] }, { step: 'goals', due: '2027-02-28', names: ['David'] },
   ])
   assert.equal(at('2027-03-01').email, 'anna@x')
+})
+test('Startseite für HR (U12): nur Führungskräfte mit Überfälligem, die meisten überfälligen Namen zuerst, dann nach Name', () => {
+  const m = (id: string, name: string, userId: string) => ({ id, name, userId })
+  const members = [
+    m('a1', 'Clara', 'A'), m('a2', 'David', 'A'), m('b1', 'Frieda', 'B'), m('b2', 'Gustav', 'B'), m('b3', 'Hans', 'B'),
+    m('c1', 'Ida', 'C'), m('d1', 'Jan', 'D'), m('e1', 'Kai', 'E'), m('e2', 'Lea', 'E'), m('e3', 'Max', 'E'),
+  ]
+  const docs = [
+    d('s-a1', 'a1', 'A', 'self_assessment', 'completed', '2026'), d('s-c1', 'c1', 'C', 'self_assessment', 'completed', '2026'), d('r-c1', 'c1', 'C', 'review', 'completed', '2026'),
+    ...['e1', 'e2', 'e3'].map((e) => d('s-' + e, e, 'E', 'self_assessment', 'completed', '2026')),
+  ]
+  const users = [{ uid: 'A', fullName: 'Anna' }, { uid: 'B', fullName: 'Bernd' }, { uid: 'C', fullName: 'Carla' }, { uid: 'D', fullName: 'Dora' }, { uid: 'E', fullName: 'Erik' }]
+  const at = (day: string) => managerRows(members, docs, users, '2026', '–', new Date(day + 'T12:00:00'))
+  const view = (rows: ReturnType<typeof at>) => overdueLeaders(rows).map((r) => [r.name, r.overdue.reduce((n, o) => n + o.names.length, 0)])
+  // am letzten Tag der Frist ist nichts überfällig: Die Startseite zeigt dann gar nichts
+  assert.deepEqual(overdueLeaders(at('2026-11-30')), [])
+  // ab 01.12. die fehlenden Selbstreflexionen: Bernd (3) vor Anna und Dora (je 1, nach Name); Carla und Erik sind fertig
+  assert.deepEqual(view(at('2026-12-01')), [['Bernd', 3], ['Anna', 1], ['Dora', 1]])
+  // ab 01.02. zählen die Beurteilungen mit: gezählt werden Namen über alle Schritte, nicht die Zahl der Schritte
+  const feb = at('2027-02-01')
+  const order = feb.map((r) => r.name)
+  assert.deepEqual(order, ['Anna', 'Bernd', 'Dora', 'Erik', 'Carla']) // managerRows ordnet nach Beurteilungsquote
+  assert.deepEqual(view(feb), [['Bernd', 6], ['Anna', 3], ['Erik', 3], ['Dora', 2]])
+  // dieselben Zeilen wie in managerRows (Überfälliges je Schritt unverändert), die Eingabe bleibt in ihrer Reihenfolge
+  assert.deepEqual(overdueLeaders(feb)[1].overdue, [{ step: 'self', due: '2026-11-30', names: ['David'] }, { step: 'review', due: '2027-01-31', names: ['Clara', 'David'] }])
+  assert.equal(overdueLeaders(feb)[0], feb.find((r) => r.name === 'Bernd'))
+  assert.deepEqual(feb.map((r) => r.name), order)
+  assert.deepEqual(overdueLeaders([]), [])
 })
 test('Frist zum nächsten Schritt (U07): Abbildung aller Schritte, Tage bis und seit der Frist, Schaltjahr', () => {
   const at = (day: string) => new Date(day + 'T12:00:00')

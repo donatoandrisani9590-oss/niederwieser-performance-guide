@@ -113,6 +113,15 @@ export function managerRows(members: MemberDoc[], appraisals: AppraisalDoc[], us
   }).sort((a, b) => a.review / a.n - b.review / b.n || a.name.localeCompare(b.name, 'de'))
 }
 
+/**
+ * Startseite für HR (U12): nur die Führungskräfte mit Überfälligem aus managerRows, die mit den meisten überfälligen
+ * Namen zuerst (Summe über alle Schritte), bei Gleichstand nach Name. Reine Anzeige; managerRows bleibt unverändert.
+ */
+export function overdueLeaders(rows: ManagerRow[]): ManagerRow[] {
+  const sum = (r: ManagerRow) => r.overdue.reduce((n, o) => n + o.names.length, 0)
+  return rows.filter((r) => r.overdue.length > 0).sort((a, b) => sum(b) - sum(a) || a.name.localeCompare(b.name, 'de'))
+}
+
 export interface ReminderTexts { hello: (first: string) => string; intro: string; line: (step: string, due: string, names: string) => string; steps: Record<DueStep, string>; bye: string }
 /** Fertiger Text für eine Erinnerung an die Führungskraft (die App verschickt nichts selbst). */
 export function reminderText(name: string, overdue: Overdue[], t: ReminderTexts, day: (iso: string) => string): string {

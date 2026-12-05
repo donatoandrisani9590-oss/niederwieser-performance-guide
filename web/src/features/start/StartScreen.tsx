@@ -15,6 +15,7 @@ import { KiStartCard } from '@/features/ki/Ki'
 import { dueFollowUps } from '@/domain/progress'
 import { YearCycle } from '@/features/common/YearCycle'
 import { DueNote } from '@/features/common/DueNote'
+import { StartHrOverdue } from '@/features/start/HrOverdue'
 import { entriesFor } from '@/features/shell/nav'
 import { locale, useTexts } from '@/i18n'
 import { shownName } from '@/domain/memberActions'
@@ -152,6 +153,10 @@ export function StartScreen() {
           </ul>
         )}
       </Pane>
+
+      {/* Nur HR (U12): überfällige Schritte der Jahresrunde je Führungskraft, eigener Abschnitt außerhalb von „Jetzt dran“.
+          Lädt seine Daten selbst; „Jetzt dran“, Zähler im Kopf und Ladezustand warten nicht darauf. */}
+      {roles.includes('hr') && user && <StartHrOverdue uid={user.uid} />}
 
       {!loading && stats.total > 0 && (
         <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="start-stats">

@@ -1063,7 +1063,9 @@ einen neuen Auszahlungswert. GPS, WAS, WIE und die Zielerreichung bleiben unver�
   Begründung, und die KI-Hilfe lässt sie weg (Schlüssel mit „bonus“ im Namen gehen nie an die KI).
 - Alte Unterlagen: Der Bogen übernimmt die Schlüssel nur, wenn sie gespeichert sind. Eine Unterlage ohne Aufstockung
   bekommt beim erneuten Speichern keine neuen Schlüssel (Unit-Test). Eine frühere Fassung ohne Aufstockung
-  zurückzuholen, lässt die aktuelle Aufstockung stehen; sie hängt nicht an den Zielen.
+  zurückzuholen, lässt die aktuelle Aufstockung stehen; sie hängt nicht an den Zielen. Trägt die Fassung eine
+  Aufstockung, kommen Betrag und Begründung als Paar zurück (fehlt in der Fassung die Begründung, wird sie geleert,
+  statt die neuere zu behalten).
 
 **Bedienung (Abschnitt „Ziele“, unter der Bonus-Berechnung):**
 
@@ -1077,9 +1079,13 @@ einen neuen Auszahlungswert. GPS, WAS, WIE und die Zielerreichung bleiben unver�
   ist „Abschließen“ gesperrt; „Verstanden“ führt direkt zum Feld, auch im geführten Ablauf am Handy. Als Entwurf
   speichern geht immer.
 - Liegt die Aufstockung über dem geplanten Bonus, erscheint ein Hinweis zum Prüfen, aber keine Sperre.
-- Eingabe nur, wo es eine Bonus-Berechnung gibt (geplanter Bonus und Ziele) oder schon ein Betrag steht.
+- Eingabe nur, wo es eine Bonus-Berechnung gibt (geplanter Bonus und Ziele) oder die Unterlage die Aufstockung schon
+  kennt (dann bleibt der Kasten auch beim Neutippen des Betrags stehen, und eine Begründung bleibt löschbar).
+- Solange die Begründung fehlt, ist der Schritt „Ziele“ in der Gliederung und im Handy-Ablauf als offen markiert.
 - Abgeschlossen, Jahr gesperrt, Leseprobe: wie beim übrigen Bogen (nur lesen, Speichern gesperrt).
-- PDF der Führungskraft (Lese-Ansicht aus dem Bogen): Betrag und Begründung im Block „Ziele“.
+- PDF der Führungskraft (Lese-Ansicht aus dem Bogen): Betrag und Begründung im Block „Ziele“, ohne benannte Ziele in
+  einem eigenen Block.
+- Protokoll: Verglichen wird mit dem Stand direkt vor dem Speichern, also auch richtig nach „Trotzdem speichern“.
 - Keine KI-Formulierungshilfe an der Begründung, kein Kommentar-Anker.
 
 **Schalter:** `NEXT_PUBLIC_NW_SONDERBONUS=on` gibt die Eingabe frei, standardmäßig aus. Im Teststand zusätzlich der
@@ -1105,6 +1111,15 @@ Betrag unbemerkt in der Unterlage steht.
   Aufstockung und kann sie nicht bearbeiten; sie lässt sie beim Speichern aber stehen.
 - „Backup laden und wiederherstellen“ der bisherigen App und der Papierkorb ersetzen die ganze Unterlage. Eine
   Aufstockung, die in der Sicherung fehlt, ist danach weg (wie bei den anderen neuen Feldern).
+- Die bisherige App kennt die Pflicht-Begründung nicht: Ein Entwurf mit Betrag ohne Begründung lässt sich dort
+  abschließen. Eine Prüfung dort wäre eine Änderung der bisherigen App (nur nach Rückfrage). Ohne Schalter sperrt
+  auch die neue App nicht, weil man die Begründung dann nicht eintragen könnte.
+- „Wiederherstellen“ einer Fassung in der bisherigen App holt auch die Aufstockung dieser Fassung zurück (wie alle
+  anderen Felder der Fassung), ohne sie anzuzeigen und ohne Protokolleintrag. Daten gehen nicht verloren; die neue
+  App zeigt danach den zurückgeholten Betrag.
+- Eingabe: Wie beim geplanten Bonus der bisherigen App gilt der Punkt als Tausenderzeichen („1.500“ ergibt 1500);
+  „1500.50“ ergibt deshalb 150050. Das Feld zeigt den Wert sofort, darunter die Summe und den Hinweis „höher als der
+  geplante Bonus“. Dass nur ganze Euro gelten, steht im Hinweis unter dem Feld.
 - Eine reine Änderung der Aufstockung erzeugt keinen Eintrag im Versionsverlauf (dessen Regeln bleiben wie in der
   bisherigen App: GPS, Ziele oder Kompetenzen). Nachvollziehbar wird sie über den Protokolleintrag.
 - Würde in der bisherigen App der Schalter „Begründung für HR-Änderungen“ (`changeReason`, derzeit aus) eingeschaltet,

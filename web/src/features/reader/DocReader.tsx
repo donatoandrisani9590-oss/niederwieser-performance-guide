@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react'
 import { formTexts } from '@/content/formTexts'
 import { achievementToLevel, CORE_IDS, LEAD_IDS } from '@/domain/gps'
+import { topUpOf, topUpReasonOf } from '@/domain/bonusTopUp'
 import type { AppraisalDoc } from '@/domain/placement'
 import { locale, useLang, useTexts } from '@/i18n'
 import { wlbAnswer, wlbQuestion } from '@/domain/wlb'
@@ -37,7 +38,10 @@ function Text({ label, value }: { label: string; value: unknown }) {
   return <div className="mb-3 last:mb-0"><div className="text-xs font-medium text-ink-60">{label}</div><p className="mt-0.5 whitespace-pre-wrap break-words">{str(value)}</p></div>
 }
 
-export function DocReader({ doc, kind, year, title, onBack, extra, draftLabel }: { doc: AppraisalDoc; kind: ReaderKind; year: string; title?: string; onBack: () => void; extra?: ReactNode; draftLabel?: string }) {
+// showTopUp: Sonderaufstockung zum Bonus mit Begründung zeigen. Nur aus dem Bogen der Führungskraft bzw. HR gesetzt;
+// die beurteilte Person sieht heute keine Auszahlung, nur den geplanten Bonus (ob sie die Aufstockung sehen soll,
+// entscheidet der Auftraggeber). Technisch steht sie in der Unterlage; vertraulich ist sie dadurch nicht.
+export function DocReader({ doc, kind, year, title, onBack, extra, draftLabel, showTopUp = false }: { doc: AppraisalDoc; kind: ReaderKind; year: string; title?: string; onBack: () => void; extra?: ReactNode; draftLabel?: string; showTopUp?: boolean }) {
   const t = useTexts()
   const r = t.reader, f = t.form
   const labels = formTexts(useLang())
@@ -47,6 +51,7 @@ export function DocReader({ doc, kind, year, title, onBack, extra, draftLabel }:
   const goals = list<Record<string, unknown>>(doc.goals).filter((g) => g && str(g.name))
   const rated = kind !== 'goals'
   const bonus = parseFloat(str(fd.plannedBonus)) || 0
+  const topUp = showTopUp && kind === 'review' ? topUpOf(fd) : 0
 
   // Kompetenzen: Beurteilung aus coreScores, Selbstreflexion aus selfCoreScores (ältere Fassungen) oder der Liste
   const scores = (ids: readonly string[], sc: unknown, co: unknown, listKey: 'coreList' | 'leadList', names: string[]) => {
@@ -163,6 +168,12 @@ export function DocReader({ doc, kind, year, title, onBack, extra, draftLabel }:
             </table>
           </TableScroll>
           {bonus > 0 && <p className="mt-3 text-sm text-ink-60">{r.bonus}: <span className="font-semibold tnum text-ink">{Math.round(bonus).toLocaleString(locale())} €</span></p>}
+          {topUp > 0 && (
+            <div className="mt-3 border-t border-line pt-3" data-testid="reader-topup">
+              <p className="text-sm text-ink-60">{r.topUp}: <span className="font-semibold tnum text-ink">{topUp.toLocaleString(locale())} €</span></p>
+              <Text label={r.topUpReason} value={topUpReasonOf(fd)} />
+            </div>
+          )}
         </Block>
       )}
 

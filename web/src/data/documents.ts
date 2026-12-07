@@ -68,6 +68,15 @@ export async function acknowledgeReview(id: string, email: string): Promise<stri
   return at
 }
 
+/**
+ * Protokoll: Sonderaufstockung eingetragen, geändert oder entfernt (neue Aktion bonus_topup_changed, 07.12.2026).
+ * Eine reine Änderung der Aufstockung erzeugt keinen Eintrag im Versionsverlauf (dessen Regeln bleiben wie in der
+ * bisherigen App); nachvollziehbar wird sie über diesen Eintrag. Lesen dürfen nur HR. Fehler stören das Speichern nicht.
+ */
+export async function logTopUpChange(user: { uid: string; email?: string | null }, saved: AppraisalDoc, change: { from: number; to: number; reason: string }) {
+  await audit(user, { action: 'bonus_topup_changed', target: saved.id, employeeId: saved.employeeId || '', employeeName: String(saved.employeeName || (saved.formData as Record<string, unknown> | undefined)?.employee || ''), docType: 'review', year: String(saved.period || ''), from: `${change.from} €`, to: `${change.to} €`, reason: change.reason })
+}
+
 /** Protokoll: HR hat eine abgeschlossene Beurteilung mit Begründung geändert (wie in der bisherigen App). Fehler stören nicht. */
 export async function logHrChange(user: { uid: string; email?: string | null }, saved: AppraisalDoc, reason: string, before: AppraisalDoc | null) {
   try { await addDoc(collection(firebase().db, 'auditLog'), { at: new Date().toISOString(), by: user.email || '', byUid: user.uid, action: 'review_changed_by_hr', target: saved.id, employeeId: saved.employeeId || '', reason, gpsBefore: before?.gpsScore ?? null, gpsAfter: saved.gpsScore ?? null }) } catch (err) { console.warn('Protokoll nicht gespeichert:', err) }

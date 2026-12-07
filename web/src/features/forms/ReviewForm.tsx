@@ -1,6 +1,9 @@
 'use client'
 import { cleanReason, reviewContentChanged, reviewStateFromVersion } from '@/domain/documents'
-import { logHrChange } from '@/data/documents'
+import { logHrChange, logTopUpChange } from '@/data/documents'
+import { topUpChange, topUpMissingReason, topUpOf } from '@/domain/bonusTopUp'
+import { topUpInputOn } from '@/data/bonusTopUp'
+import { BonusTopUp } from './BonusTopUp'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { bonusPayout } from '@/domain/gps'
 import { useEffect, useRef, useState } from 'react'
@@ -38,7 +41,7 @@ import { TableScroll } from '@/ui/components/TableScroll'
 import { useUiStore } from '@/state/uiStore'
 import { useTeamHref } from '@/state/teamNav'
 import { DocReader } from '@/features/reader/DocReader'
-import { PdfButton, AuthorNote, Confirm, Field, FormBar, FormNotice, GoalsEditor, WlbScale, ResultHint, FlowOutline, Section, StatusChip, gapTexts, leaveForm, useDirtyGuard, useLeaveSave, StepFlow, ReadOnlyContext } from './parts'
+import { PdfButton, AuthorNote, Confirm, Field, FormBar, FormNotice, GoalsEditor, WlbScale, ResultHint, FlowOutline, Section, StatusChip, gapTexts, leaveForm, useDirtyGuard, useLeaveSave, StepFlow, ReadOnlyContext, revealField } from './parts'
 import { useFormContext } from './useFormContext'
 import { KiOpen, KiProvider, useKiForm } from '@/features/ki/Ki'
 import { isSelfSubmitted, selfReadable } from '@/domain/selfDoc'
@@ -69,7 +72,9 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
   const [savedAt, setSavedAt] = useState('')
-  const [ask, setAsk] = useState<null | 'blocked' | 'complete' | 'reopen' | 'replace'>(null)
+  const [ask, setAsk] = useState<null | 'blocked' | 'topup' | 'complete' | 'reopen' | 'replace'>(null)
+  // Sonderaufstockung: nach dem Versuch abzuschließen die fehlende Begründung deutlich zeigen
+  const [topUpAsked, setTopUpAsked] = useState(false)
   const [paper, setPaper] = useState(false)
   // self: nur die abgeschickte Selbstreflexion (ein Entwurf bleibt verborgen); selfDraft: nur für den Hinweis, dass es einen Entwurf gibt
   const [linked, setLinked] = useState<{ agreement?: AppraisalDoc; self?: AppraisalDoc; selfDraft?: AppraisalDoc; prev?: AppraisalDoc } | null>(null)
@@ -186,6 +191,9 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     try {
       const saved = await saveDocument(buildReviewDoc(ctx, s, status, new Date(), why ? { reason: why, by: user.email || '' } : undefined, restored || undefined), user, { opened: ctx.existing, force, hrReason: !!why })
       if (why) void logHrChange(user, saved, why, ctx.existing)
+      // Sonderaufstockung geändert: eigener Protokolleintrag (ohne GPS-Änderung entsteht kein Versionseintrag)
+      const tc = topUpChange(ctx.existing?.formData as Record<string, unknown> | undefined, saved.formData as Record<string, unknown> | undefined)
+      if (tc) void logTopUpChange(user, saved, tc)
       const keys = changedKeys(opened.current, s)
       if (keys.length > 0) {
         const next = nextAuthors(authors, keys, { email: user.email, name: displayNameOf(user) })
@@ -241,6 +249,11 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
 
   const bonus = bonusPayout(s.goals, s.formData.plannedBonus)
   const eur = (v: number) => `${Math.round(v).toLocaleString(locale())} €`
+  // Sonderaufstockung: Eingabe nur mit Schalter und nur, wo es eine Bonus-Berechnung gibt (oder schon ein Betrag steht);
+  // ohne Schalter zeigt der Bogen einen gespeicherten Betrag nur lesend. Abschließen sperrt nur, wenn man ergänzen kann.
+  const topUpOn = topUpInputOn()
+  const topUpEditable = topUpOn && ((bonus.planned > 0 && s.goals.length > 0) || topUpOf(s.formData) > 0)
+  const topUpBlocked = topUpEditable && topUpMissingReason(s.formData)
   const selfWish = String(((linked?.self?.formData || {}) as Record<string, unknown>).wishesNextYear || '').trim()
   // Vorjahr: die Beurteilung des Jahres davor, nur zum Nachlesen neben den Feldern
   const prevYear = String(Number(year) - 1)
@@ -369,7 +382,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     </Pane>
   )
 
-  if (paper && ctx.existing) return <DocReader doc={ctx.existing} kind="review" year={year} title={`${f.reviewTitle(year)} · ${who}`} onBack={() => setPaper(false)} />
+  if (paper && ctx.existing) return <DocReader doc={ctx.existing} kind="review" year={year} title={`${f.reviewTitle(year)} · ${who}`} onBack={() => setPaper(false)} showTopUp />
 
   return (
     <>
@@ -454,6 +467,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
                 <p className="mt-1 text-xs text-ink-60">{f.bonusCalc.note}</p>
               </div>
             )}
+            <BonusTopUp fd={s.formData as unknown as Record<string, unknown>} onChange={(patch) => fd(patch)} planned={bonus.planned} goalTotal={bonus.total}
+              editable={topUpEditable} showMissing={topUpAsked} note={by('fd:bonusTopUp', 'fd:bonusTopUpReason')} />
           </Section>
 
           <Section n={3} title={r.sections.comps} hint={r.hints.comps} testid="sec-comps" tools={tools(3, r.sections.comps)}>
@@ -573,9 +588,10 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       </div>
       </ReadOnlyContext.Provider>
 
-      <FormBar readOnly={readOnly ? { note: locked ? f.read.locked : f.read.note, onEdit: locked ? undefined : () => setUnlocked(true) } : undefined} dirty={dirty} saving={saving} savedText={savedAt ? t.selfForm.savedDraft(savedAt) : undefined} onDraft={() => (ctx.existing?.status === 'completed' ? setAsk('reopen') : save('draft'))} onComplete={() => setAsk(check.blockedTotal !== null ? 'blocked' : 'complete')} onClose={() => leaveForm(dirty, teamHref, (h) => router.push(h))} />
+      <FormBar readOnly={readOnly ? { note: locked ? f.read.locked : f.read.note, onEdit: locked ? undefined : () => setUnlocked(true) } : undefined} dirty={dirty} saving={saving} savedText={savedAt ? t.selfForm.savedDraft(savedAt) : undefined} onDraft={() => (ctx.existing?.status === 'completed' ? setAsk('reopen') : save('draft'))} onComplete={() => setAsk(check.blockedTotal !== null ? 'blocked' : topUpBlocked ? 'topup' : 'complete')} onClose={() => leaveForm(dirty, teamHref, (h) => router.push(h))} />
 
       {ask === 'blocked' && <Confirm title={f.check.blockedTitle} text={f.check.blockedText(check.blockedTotal ?? 0)} note={f.check.blockedNote} okLabel={f.check.understood} cancelLabel={f.check.keep} onOk={() => setAsk(null)} onCancel={() => setAsk(null)} />}
+      {ask === 'topup' && <Confirm title={f.bonusCalc.blockTitle} text={f.bonusCalc.blockText(eur(topUpOf(s.formData)))} note={f.bonusCalc.blockNote} okLabel={f.check.understood} cancelLabel={f.check.keep} onOk={() => { setAsk(null); setTopUpAsked(true); revealField(2, '[data-testid="bonus-topup-reason"]') }} onCancel={() => setAsk(null)} />}
       {ask === 'complete' && (() => { const gaps = gapTexts(check, f.check); return <Confirm title={f.check.title(f.reviewName)} text={gaps.length ? f.check.open : undefined} items={gaps} okLabel={gaps.length ? f.check.anyway : f.complete} cancelLabel={f.check.keep} onOk={() => save('completed')} onCancel={() => setAsk(null)} /> })()}
       {ask === 'reopen' && <Confirm danger title={f.reopen.title} text={f.reopen.text} okLabel={f.reopen.ok} onOk={() => save('draft')} onCancel={() => setAsk(null)} />}
       {reasonFor && (

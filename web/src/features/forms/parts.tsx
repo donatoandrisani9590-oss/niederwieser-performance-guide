@@ -157,6 +157,21 @@ export function StepFlow({ steps, open, children }: {
   )
 }
 
+/**
+ * Zu einem Abschnitt springen und ein Feld darin fokussieren. Im geführten Ablauf am Handy wird der Abschnitt dafür zum
+ * aktuellen Schritt (sonst wäre er ausgeblendet). Reine Bedienhilfe, ändert nichts am Bogen.
+ */
+export function revealField(n: number, selector: string) {
+  useFlowMode.getState().setStep(n)
+  requestAnimationFrame(() => {
+    const el = document.querySelector<HTMLElement>(selector)
+    if (!el) return
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' })
+    el.focus({ preventScroll: true })
+  })
+}
+
 /** Rechner: Inhalt des Bogens neben dem Formular. Zeigt, wo man ist, und springt zu jedem Abschnitt. */
 export function FlowOutline() {
   const t = useTexts().form.flow

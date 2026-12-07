@@ -100,8 +100,9 @@ export const sendOwnReset = () => sendPasswordResetEmail(firebase().auth, me().e
 // Zugang mit Initialpasswort (03.12.2026): HR lässt den Server ein Konto anlegen oder das Passwort neu setzen.
 /** Antwort des Servers: das Initialpasswort (nur hier, wird nirgends gespeichert) und ob das Konto neu ist. */
 export type InitialAccess = { password: string; created: boolean; hadLogin: boolean }
-export async function setInitialAccess(email: string, name: string): Promise<InitialAccess> {
-  const r = await serverPost('/api/konten/zugang', { email, name }) as unknown as InitialAccess
+/** Startpasswort setzen: ohne password erzeugt der Server eins, mit password gilt das von HR festgelegte. */
+export async function setInitialAccess(email: string, name: string, password?: string): Promise<InitialAccess> {
+  const r = await serverPost('/api/konten/zugang', password ? { email, name, password } : { email, name }) as unknown as InitialAccess
   return { password: String(r.password || ''), created: r.created === true, hadLogin: r.hadLogin === true }
 }
 /** Meldet, ob das Konto erst ein eigenes Passwort festlegen muss (Feld mustChangePassword im eigenen Konto-Eintrag). */

@@ -6,7 +6,7 @@ import { downloadJson } from '@/data/backup'
 import { useHrData } from '@/data/hr'
 import { canDeleteAccounts, confirmEmails, deleteUserAccount, loadAccounts, type AccountState, logExport, renameUser, sendReset, setUserLocked } from '@/data/users'
 import { isReadOnly } from '@/data/write'
-import { isCompanyEmail } from '@/domain/roles'
+import { isCompanyEmail, isHrAdmin } from '@/domain/roles'
 import { canLock, cleanFullName, filterUsers, userCounts, userExport, userRows, userUid, type UserFilter, type UserRow } from '@/domain/users'
 import { listState } from '@/domain/listView'
 import { USER_SORT, USER_SORT_START, nextSort, sortUserRows, type ListSort, type UserSortKey } from '@/domain/listSort'
@@ -21,8 +21,9 @@ import { SortHeader } from '@/ui/components/SortHeader'
 import { Segmented } from '@/ui/components/Tabs'
 import { useUiStore } from '@/state/uiStore'
 import { InitialAccess } from './InitialAccess'
+import { NewPasswordDialog } from './NewPassword'
 
-// Benutzer (nur HR): Konten ansehen, Namen ändern, sperren und entsperren, Passwort-Reset, Export.
+// Benutzer (nur HR): Konten ansehen, Namen ändern, neues Passwort vergeben, sperren und entsperren, Passwort-Reset, Export.
 // Konto löschen läuft über den Server (nur wenn er bereit ist) und nur für Konten ohne eigenes Team.
 // Rollen werden nur angezeigt; vergeben werden sie nicht über ein Datenbankfeld.
 const toast = (msg: string, kind: 'success' | 'error' | 'info' = 'success') => useUiStore.getState().showToast(msg, kind)
@@ -45,6 +46,8 @@ export function UsersScreen() {
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
   const [server, setServer] = useState(false)
+  // Neues Passwort direkt aus der Liste (Auftrag vom 07.12.2026); dieselbe Prüfung wie der Server (nicht das eigene, kein HR-Konto)
+  const [pwRow, setPwRow] = useState<UserRow | null>(null)
   useEffect(() => {
     if (!isHr || !user || isReadOnly()) return
     let on = true
@@ -90,10 +93,13 @@ export function UsersScreen() {
     void logExport(r, user, data.teamMembers.length, data.teamAppraisals.length)
     toast(h.exported(data.teamMembers.length, data.teamAppraisals.length))
   }
+  const canSetPw = (r: UserRow) => { const mail = String(r.u.email || '').toLowerCase(); return server && isCompanyEmail(mail) && mail !== String(user?.email || '').toLowerCase() && !isHrAdmin(mail) }
+  const pwItem = (r: UserRow): MenuItem[] => (canSetPw(r) ? [{ label: h.newPw.menu, icon: 'key', onSelect: () => setPwRow(r) }] : [])
   const items = (r: UserRow): MenuItem[] => {
-    if (r.u.noEntry === true) return [{ label: h.reset, icon: 'send', disabled: !r.u.email, onSelect: () => setAsk({ kind: 'reset', row: r }) }, ...(open(r) ? [{ label: h.verify.one, icon: 'shield-check', onSelect: () => setConfirm([r]) } as MenuItem] : [])]
+    if (r.u.noEntry === true) return [...pwItem(r), { label: h.reset, icon: 'send', disabled: !r.u.email, onSelect: () => setAsk({ kind: 'reset', row: r }) }, ...(open(r) ? [{ label: h.verify.one, icon: 'shield-check', onSelect: () => setConfirm([r]) } as MenuItem] : [])]
     const list: MenuItem[] = [
       { label: h.rename, icon: 'pencil', onSelect: () => { setValue(String(r.u.fullName || r.u.name || '')); setAsk({ kind: 'rename', row: r }) } },
+      ...pwItem(r),
       { label: h.reset, icon: 'send', disabled: !r.u.email, onSelect: () => setAsk({ kind: 'reset', row: r }) },
       { label: h.export, icon: 'download', onSelect: () => exportUser(r) },
     ]
@@ -146,6 +152,7 @@ export function UsersScreen() {
             )}
           </Pane>
         )}
+      {pwRow && <NewPasswordDialog email={String(pwRow.u.email || '').toLowerCase()} name={pwRow.u.noEntry === true ? '' : pwRow.name} onClose={() => setPwRow(null)} />}
       {confirm && (
         <Modal title={h.verify.title(confirm.length)} onClose={() => setConfirm(null)} busy={busy}>
           <div data-testid="verify-dialog">

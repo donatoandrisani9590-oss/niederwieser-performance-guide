@@ -85,3 +85,44 @@ test('Vorhandenes Konto: Das bisherige Passwort gilt nicht mehr, andere Felder d
   await signIn(page, USERS.managerA.email, pw);
   await expect(page.getByTestId('password-gate')).toBeVisible({ timeout: 15000 });
 });
+
+test('Benutzerliste: HR vergibt einem Konto direkt ein neues Passwort, selbst festgelegt, mit Mail-Text auf Italienisch', async ({ page }) => {
+  const row = (u) => page.getByTestId('users-table').locator(`tr[data-user="${u.email}"]`);
+  await login(page, USERS.hr);
+  await page.goto('/hr/benutzer');
+  await expect(row(USERS.managerA).locator('[data-col="status"]')).toContainText('Adresse bestätigt', { timeout: 15000 });
+  // das eigene Konto bekommt den Menüpunkt nicht
+  await row(USERS.hr).getByRole('button', { name: /^Aktionen für/ }).click();
+  await expect(page.getByRole('menuitem', { name: 'Neues Passwort vergeben' }).filter({ visible: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  await row(USERS.managerA).getByRole('button', { name: /^Aktionen für/ }).click();
+  await page.getByRole('menuitem', { name: 'Neues Passwort vergeben' }).filter({ visible: true }).click();
+  const box = page.getByRole('dialog', { name: /^Neues Passwort für/ });
+  await expect(box).toContainText('gilt danach nicht mehr');
+  await box.getByLabel('Selbst festlegen').check();
+  const input = box.getByLabel('Neues Passwort', { exact: true });
+  await input.fill('kurz1');
+  await expect(box.locator('#new-pw-hint')).toHaveText('Mindestens 8 Zeichen.');
+  await expect(box.getByRole('button', { name: 'Passwort setzen' })).toBeDisabled();
+  await input.fill('nurbuchstaben');
+  await expect(box.locator('#new-pw-hint')).toHaveText('Bitte Buchstaben und Ziffern verwenden.');
+  await input.fill('Sommer-2026x');
+  await expect(input).toHaveAttribute('type', 'password');
+  await box.getByLabel('Passwort anzeigen').check();
+  await expect(input).toHaveAttribute('type', 'text');
+  await box.getByRole('button', { name: 'Passwort setzen' }).click();
+
+  await expect(page.getByTestId('initial-password')).toHaveText('Sommer-2026x', { timeout: 15000 });
+  await expect(page.getByTestId('initial-result')).toContainText('gilt ab sofort');
+  await expect(page.getByTestId('access-mail')).toHaveValue(/Startpasswort: Sommer-2026x/);
+  await page.getByRole('dialog').getByRole('button', { name: 'Italienisch' }).click();
+  await expect(page.getByTestId('access-mail')).toHaveValue(/Password iniziale: Sommer-2026x/);
+  await page.getByRole('dialog').getByRole('button', { name: 'Schließen' }).last().click();
+  await logout(page);
+
+  await signIn(page, USERS.managerA.email, USERS.managerA.password);
+  await expect(page.locator('#login-error')).toBeVisible({ timeout: 15000 });
+  await signIn(page, USERS.managerA.email, 'Sommer-2026x');
+  await expect(page.getByTestId('password-gate')).toBeVisible({ timeout: 15000 });
+});

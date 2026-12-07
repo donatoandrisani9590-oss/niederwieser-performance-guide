@@ -891,3 +891,31 @@ nur lesend, `managerRows`, `dueDates` und `reminderText` bleiben unverändert.
   Unterlagen unverändert).
 - Keine Datenmodell-Änderung: keine neuen Felder, Sammlungen, Rechte, Routen oder Speicher-Schlüssel; die Route `/hr` und
   ihr Anker `hr-stand` bestehen schon.
+
+## Neues Passwort direkt aus der Benutzerliste (07.12.2026, Auftrag des Auftraggebers)
+
+Wunsch: HR soll einer Person schnell ein neues Passwort geben können, ohne Umweg über ein eigenes Formular. Unter
+HR → Benutzer hat jede Zeile im Menü „Aktionen“ jetzt den Punkt **„Neues Passwort vergeben“** (Schlüssel-Symbol), auch
+bei Konten aus der bisherigen App ohne Listeneintrag. Nicht angeboten für das eigene Konto, HR-Konten und fremde
+Adressen (dieselbe Prüfung wie auf dem Server) und nur, wenn der Server-Teil bereit ist.
+
+- **Dialog:** HR wählt „Automatisch erzeugen (empfohlen)“ (wie bisher 12 Zeichen) oder „Selbst festlegen“ (mindestens
+  8 Zeichen, Buchstaben und Ziffern, kein Leerzeichen am Rand, nicht die Adresse; Hinweis beim Tippen, verbindlich auf
+  dem Server). Danach steht das Passwort einmalig da, mit „Kopieren“ und einem fertigen Mail-Text in Deutsch,
+  Italienisch oder Englisch („Mail-Text kopieren“). Derselbe Ergebnis-Dialog gilt jetzt auch für „Zugang mit
+  Initialpasswort“ oben auf der Seite.
+- **Was kommt dazu (Daten):** kein neues Feld im Konto-Eintrag. Die Route `POST /api/konten/zugang` nimmt zusätzlich ein
+  optionales Feld `password` an; fehlt es, verhält sie sich genau wie vorher. Ein zu schwaches Passwort lehnt sie mit
+  400 `nw/weak-password` ab, bevor etwas geändert wird. Im Protokoll-Eintrag (`auditLog`, `initial_password_set` bzw.
+  `account_created_by_hr`) steht bei einem selbst festgelegten Passwort zusätzlich das optionale Feld `chosenByHr: true`.
+- **Wo und wer schreibt:** wie beim Initialpasswort der Server im Auftrag von HR: neues Passwort im Anmelde-Konto,
+  `mustChangePassword`, `initialPasswordAt`, `initialPasswordBy` im Konto-Eintrag. Die Person muss bei der nächsten
+  Anmeldung ein eigenes Passwort festlegen. Das Passwort und der Mail-Text werden nirgends gespeichert.
+- Vorhandene Felder und Unterlagen bleiben unverändert. Kein Schalter: Die Funktion erweitert das vorhandene
+  Initialpasswort um einen kürzeren Weg und war dringend gewünscht.
+- Code: `web/src/domain/passwords.ts` (Regel, Test `passwords.test.ts`), `web/src/domain/accessMail.ts` (Mail-Text, Test
+  `accessMail.test.ts`), `web/src/features/hr/NewPassword.tsx`, `web/src/features/hr/AccessResult.tsx`, Menüpunkt in
+  `UsersScreen.tsx`, Route `web/src/app/api/konten/zugang/route.ts`. Neue Texte `hr.users.newPw` und
+  `hr.users.initialPw.mail*` in de, it, en. Test: `tests/web/initialpasswort.spec.mjs` (Menüpunkt fehlt am eigenen Konto,
+  Regeln im Dialog, selbst festgelegtes Passwort, Mail-Text auf Italienisch, altes Passwort gilt nicht mehr, Sperrseite).
+  `tests/web/adresse-bestaetigen.spec.mjs` erwartet den neuen Menüpunkt bei Konten ohne Listeneintrag.

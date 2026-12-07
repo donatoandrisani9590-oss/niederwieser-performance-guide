@@ -71,9 +71,9 @@ test('Konto aus der bisherigen App ohne Eintrag in der Liste: steht trotzdem in 
   await expect(row(page, ALT).locator('[data-col="status"]')).toContainText('Aus der bisherigen App', { timeout: 15000 });
   await expect(row(page, ALT).locator('[data-col="status"]')).toContainText('Adresse nicht bestätigt');
   await expect(page.getByTestId('verify-all')).toHaveText('Alle 2 Firmen-Adressen bestätigen');
-  // für so ein Konto gibt es nur, was ohne Eintrag geht
+  // für so ein Konto gibt es nur, was ohne Eintrag geht (seit 07.12.2026 auch „Neues Passwort vergeben“: läuft über den Server, braucht keinen Eintrag)
   await row(page, ALT).getByRole('button', { name: /^Aktionen für/ }).click();
-  await expect(page.getByRole('menuitem').filter({ visible: true })).toHaveText(['Passwort-Reset senden', 'Adresse bestätigen']);
+  await expect(page.getByRole('menuitem').filter({ visible: true })).toHaveText(['Neues Passwort vergeben', 'Passwort-Reset senden', 'Adresse bestätigen']);
   await page.keyboard.press('Escape');
   const entriesBefore = (await listDocs('registeredUsers')).length;
   await page.getByTestId('verify-all').click();

@@ -5,6 +5,7 @@ import { isCompanyEmail, isHrAdmin } from '@/domain/roles'
 import { useTexts } from '@/i18n'
 import { Button } from '@/ui/components/Button'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
+import { AccessResult } from './AccessResult'
 
 // HR: Zugang mit Initialpasswort. Der Server legt das Konto an oder setzt das Passwort neu; die Person muss es bei
 // der ersten Anmeldung ändern. Das Passwort wird nur einmal angezeigt.
@@ -15,13 +16,12 @@ export function InitialAccess({ ownEmail }: { ownEmail: string }) {
   const [ask, setAsk] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const [result, setResult] = useState<(Result & { email: string }) | null>(null)
-  const [copied, setCopied] = useState(false)
+  const [result, setResult] = useState<(Result & { email: string; name: string }) | null>(null)
   const mail = email.trim().toLowerCase()
   const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail) && isCompanyEmail(mail) && mail !== ownEmail.toLowerCase() && !isHrAdmin(mail)
   const run = async () => {
     setBusy(true); setErr('')
-    try { const r = await setInitialAccess(mail, name.trim()); setResult({ ...r, email: mail }); setCopied(false); setEmail(''); setName('') }
+    try { const r = await setInitialAccess(mail, name.trim()); setResult({ ...r, email: mail, name: name.trim() }); setEmail(''); setName('') }
     catch { setErr(h.failed) }
     setBusy(false); setAsk(false)
   }
@@ -43,15 +43,8 @@ export function InitialAccess({ ownEmail }: { ownEmail: string }) {
         </Modal>
       )}
       {result && (
-        <Modal title={h.done(result.email)} onClose={() => setResult(null)}>
-          <div data-testid="initial-result">
-            <p className="text-sm text-ink">{result.created ? h.created : h.reset}</p>
-            <div className="mt-3 flex items-center gap-2">
-              <code className="tnum rounded-lg border border-line bg-nw-blue-06 px-3 py-2 text-base font-semibold text-ink" data-testid="initial-password">{result.password}</code>
-              <Button size="sm" icon="copy" onClick={() => { void navigator.clipboard?.writeText(result.password).then(() => setCopied(true)).catch(() => {}) }}>{copied ? h.copied : h.copy}</Button>
-            </div>
-            <p className="mt-3 text-sm text-ink-60">{h.once}</p>
-          </div>
+        <Modal title={h.done(result.email)} onClose={() => setResult(null)} size="lg">
+          <AccessResult email={result.email} name={result.name} password={result.password} created={result.created} note={result.created ? h.created : h.reset} />
           <div className="mt-5 flex justify-end"><Button variant="primary" onClick={() => setResult(null)}>{h.close}</Button></div>
         </Modal>
       )}

@@ -919,6 +919,12 @@ Adressen (dieselbe Prüfung wie auf dem Server) und nur, wenn der Server-Teil be
   (`fullName` oder `name`), nie den Teil der Adresse vor dem @; ohne Namen grüßt die Mail mit „Hallo,“. Dasselbe
   Sperren gilt für „Zugang mit Initialpasswort“. Baustein: `DialogButtons` hat dafür `cancelDisabled`, ein arbeitender
   Dialog trägt `data-busy`.
+- Nach der dritten Prüfung (07.12.2026): Solange ein Dialog arbeitet, fragt der Browser vor Neuladen oder Schließen
+  des Tabs nach (`Modal` mit `busy`). Der OK-Knopf zeigt dann den Ladezustand (`DialogButtons okLoading`) und behält den
+  Fokus. Die Seite hinter jedem offenen Dialog ist inert: Kopfzeile, Seitenleiste, Inhalt, Tab-Leiste und Sprunglink
+  tragen `data-modal-inert` (vorher fehlte das Merkmal, mit Tab kam man aus jedem Dialog). Nach dem Setzen liest der
+  Screenreader mit „Kopieren“ auch Bestätigung und Passwort vor. Die Schublade schließt erst ab 64rem (wie die
+  Seitenleiste), nicht schon ab 1024px.
 - Code: `web/src/domain/passwords.ts` (Regel, Test `passwords.test.ts`), `web/src/domain/accessMail.ts` (Mail-Text, Test
   `accessMail.test.ts`), `web/src/features/hr/NewPassword.tsx`, `web/src/features/hr/AccessResult.tsx`, Menüpunkt in
   `UsersScreen.tsx`, Route `web/src/app/api/konten/zugang/route.ts`. Neue Texte `hr.users.newPw` und
@@ -943,6 +949,8 @@ in der App nicht mehr; E-Mails werden weiterhin nicht verschickt.
     (`ui/components/Menu.tsx`): Am Handy rückt die Liste der Glocke so weit, dass links und rechts 8 px bleiben.
     In der Schublade (Handy, Tablet) steht keine zweite Glocke: Dort ist sie schon in der Kopfzeile, und ihre Liste
     ginge in der schmalen Schublade nicht auf (Prüfung 07.12.2026).
+    Es hängt immer nur eine Glocke im Baum (ab 64rem in der Seitenleiste, darunter in der Kopfzeile): eine Anfrage
+    je Laden, und „gelesen“ gilt sofort für die sichtbare Glocke.
   - Führungskräfte: abgegebene Selbstreflexionen eigener und geteilter Mitarbeiter (abgeleitet aus `teamAppraisals`,
     Zeitpunkt `submittedAt`, sonst `createdAt`; Link in den Leser mit Jahr).
   - Mitarbeitende mit bestätigter Adresse: die eigene Beurteilung wurde freigegeben (`sharedWithEmployee`,

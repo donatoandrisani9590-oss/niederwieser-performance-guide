@@ -1,6 +1,6 @@
 // Neue App: Entwurf heißt „noch nicht gesendet“. Die Führungskraft liest eine Selbstreflexion erst nach dem
 // Abschicken; nach „Entwurf speichern“ erklärt ein Fenster in beiden Bögen, wer den Entwurf (nicht) sieht.
-import { test, expect, seed, USERS, login, readDoc, patchDoc } from './helpers.mjs';
+import { test, expect, seed, USERS, login, axe, readDoc, patchDoc } from './helpers.mjs';
 import { YEAR, createUser } from '../e2e/seed.mjs';
 
 test.use({ draftInfo: 'keep' });
@@ -20,6 +20,9 @@ test('Führungskraft: Entwurf der Selbstreflexion ist sichtbar als Stand, aber n
   // im Beurteilungsbogen: Hinweis auf den Entwurf, aber keine Inhalte daneben
   await page.goto(`/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`);
   await expect(page.getByTestId('self-note')).toContainText('Den Inhalt siehst du nach dem Abschicken.', { timeout: 15000 });
+  // U27: auch im Bogen heißt die angefangene Selbstreflexion „begonnen“ wie in Team, Akte und Suche
+  await expect(page.getByTestId('self-note')).toContainText(/Die Selbstreflexion wurde begonnen, aber noch nicht abgeschickt \(zuletzt gespeichert am \d{2}\.\d{2}\.\d{4}\)\. Den Inhalt siehst du nach dem Abschicken\./);
+  await expect(page.getByTestId('self-note')).not.toContainText('Entwurf');
   await expect(page.getByRole('button', { name: 'Selbstreflexion danebenlegen' })).toHaveCount(0);
   await expect(page.locator('main')).not.toContainText('Entwurf-Kommentar');
   // abgeschickt: lesbar wie bisher
@@ -28,6 +31,30 @@ test('Führungskraft: Entwurf der Selbstreflexion ist sichtbar als Stand, aber n
   await expect(page.locator('main')).toContainText('Entwurf-Kommentar', { timeout: 15000 });
   await page.goto('/team');
   await expect(row(page, 'tm-david').locator('[data-col="self"]').getByRole('link')).toContainText('Lesen', { timeout: 15000 });
+  expect(guard.errors).toEqual([]);
+});
+
+test('HR: Im Beurteilungsbogen, daneben und beim Lesen heißt die angefangene Selbstreflexion „begonnen“ (U27)', async ({ page, guard }) => {
+  await login(page, USERS.hr);
+  await page.goto(`/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`);
+  const note = page.getByTestId('self-note');
+  await expect(note).toContainText(/Die Selbstreflexion wurde begonnen, aber noch nicht abgeschickt \(zuletzt gespeichert am \d{2}\.\d{2}\.\d{4}\)\. Als HR siehst du den Zwischenstand; die Führungskraft sieht den Inhalt erst nach dem Abschicken\./, { timeout: 15000 });
+  await expect(note).not.toContainText('Entwurf');
+  // HR legt den Zwischenstand daneben: gekennzeichnet als begonnen, nicht als Entwurf
+  await page.getByRole('button', { name: 'Selbstreflexion danebenlegen' }).click();
+  const peek = page.getByTestId('self-peek');
+  await expect(peek).toContainText('Begonnen, noch nicht abgeschickt');
+  await expect(peek).not.toContainText('Entwurf, noch nicht abgeschickt');
+  expect(await axe(page)).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(peek).toHaveCount(0);
+  // Lese-Ansicht: HR sieht den Inhalt, der Hinweis darüber sagt dasselbe
+  await page.goto(`/team/selbst?m=tm-david&jahr=${YEAR}`);
+  await expect(page.locator('main')).toContainText('Entwurf-Kommentar', { timeout: 15000 });
+  await expect(page.locator('main')).toContainText('Begonnen, noch nicht abgeschickt.');
+  await expect(page.locator('main')).not.toContainText('Entwurf: noch nicht abgeschickt');
+  // nur Anzeige: Die Selbstreflexion bleibt unverändert ein Entwurf des Mitarbeiters
+  expect((await readDoc('teamAppraisals/ap-david-self-draft')).status).toBe('draft');
   expect(guard.errors).toEqual([]);
 });
 

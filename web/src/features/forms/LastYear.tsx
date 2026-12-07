@@ -1,5 +1,5 @@
 'use client'
-import { useState, type ReactNode } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 import { useTexts } from '@/i18n'
 import { Icon } from '@/ui/components/Icon'
 
@@ -22,4 +22,32 @@ export function LastYear({ label, text, children, testid }: { label: string; tex
       </div>
     </div>
   )
+}
+
+// Umschalter je Abschnitt (Wunsch des Auftraggebers vom 07.12.2026): blendet die Vorjahres-Hinweise oder die Hinweise aus der
+// Selbstreflexion nur in diesem Abschnitt ein oder aus. Gedrückt: blaue Fläche und Auge statt des Symbols (nicht nur Farbe).
+// Der Name nennt den Abschnitt, damit Vorleser die gleichnamigen Knöpfe der Abschnitte unterscheiden.
+// title: kurzer Hinweis beim Überfahren, was der Knopf tut (je nach Stand ein- oder ausblenden)
+export function HintToggle({ kind, on, onChange, label, where, title }: { kind: HintKind; on: boolean; onChange: (next: boolean) => void; label: string; where: string; title: { show: string; hide: string } }) {
+  return (
+    <button type="button" aria-pressed={on} aria-label={`${label}: ${where}`} title={on ? title.hide : title.show} data-testid={`hint-${kind}`} onClick={() => onChange(!on)}
+      className={`inline-flex h-7 shrink-0 select-none items-center gap-1.5 whitespace-nowrap rounded-[7px] border px-2.5 text-xs font-medium leading-none transition-colors duration-150 max-sm:min-h-11 ${on ? 'border-nw-blue bg-nw-blue-06 text-nw-blue' : 'border-line bg-white text-ink-60 hover:border-nw-blue-25 hover:text-nw-blue'}`}>
+      <Icon name={on ? 'eye' : kind === 'prev' ? 'history' : 'user'} size={14} />{label}
+    </button>
+  )
+}
+
+export type HintKind = 'prev' | 'self'
+
+// Welche Hinweise in welchem Abschnitt zu sehen sind. Beim Öffnen ist alles aus (keine Informationsflut); der Schalter oben
+// setzt alle Abschnitte auf einmal, die Knöpfe je Abschnitt nur ihren. Nur Anzeige, nichts davon wird gespeichert.
+export function useSectionHints(sections: number[]) {
+  const [on, setOn] = useState<Record<string, boolean>>({})
+  const key = (kind: HintKind, n: number) => `${kind}:${n}`
+  const shown = useCallback((kind: HintKind, n: number) => !!on[key(kind, n)], [on])
+  const set = useCallback((kind: HintKind, n: number, v: boolean) => setOn((m) => ({ ...m, [key(kind, n)]: v })), [])
+  const setAll = useCallback((kind: HintKind, v: boolean) => setOn((m) => ({ ...m, ...Object.fromEntries(sections.map((n) => [key(kind, n), v])) })), [sections])
+  // ns: die Abschnitte, in denen es für diese Art etwas zu zeigen gibt (sonst zählten Abschnitte ohne Knopf mit)
+  const all = (kind: HintKind, ns: number[] = sections) => ns.length > 0 && ns.every((n) => !!on[key(kind, n)])
+  return { shown, set, setAll, all }
 }

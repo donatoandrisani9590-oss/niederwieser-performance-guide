@@ -206,7 +206,9 @@ export function FlowOutline() {
   )
 }
 
-export function Section({ n, title, hint, children, testid }: { n: number; title: string; hint?: string; children: ReactNode; testid?: string }) {
+// tools: kleine Umschalter für Hilfen dieses Abschnitts (Vorjahr, Selbstreflexion). Rechts im Kopf; am Handy im geführten
+// Ablauf, wo der Kopf nur für Vorleser da ist, als eigene Zeile über dem Inhalt. Nicht im Druck.
+export function Section({ n, title, hint, children, testid, tools }: { n: number; title: string; hint?: string; children: ReactNode; testid?: string; tools?: ReactNode }) {
   const flow = useContext(FlowContext)
   const phone = usePhone()
   // Im geführten Ablauf ist nur der aktuelle Abschnitt zu sehen; im Druck immer alle
@@ -217,11 +219,13 @@ export function Section({ n, title, hint, children, testid }: { n: number; title
     <div id={flow ? `flow-sec-${n}` : undefined} data-flow-sec={flow ? n : undefined} className={away ? 'hidden print:block' : 'scroll-mt-4'}>
       <Pane as="section" className="mb-5">
         <div data-testid={testid}>
-          <div className={slim ? 'sr-only print:not-sr-only' : 'flex items-start gap-3 border-b border-line px-4 py-3'}>
+          <div className={slim ? 'sr-only print:not-sr-only' : 'flex flex-wrap items-start gap-x-3 gap-y-2 border-b border-line px-4 py-3'}>
             <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-nw-blue-06 text-sm font-semibold tnum text-nw-blue">{n}</span>
-            <div className="min-w-0"><h2 className="text-base font-semibold text-nw-blue">{title}</h2>{hint && <p className="mt-0.5 text-sm text-ink-60">{hint}</p>}</div>
+            <div className="min-w-0 flex-1 basis-48"><h2 className="text-base font-semibold text-nw-blue">{title}</h2>{hint && <p className="mt-0.5 text-sm text-ink-60">{hint}</p>}</div>
+            {tools && !slim && <div className="no-print ml-auto flex flex-wrap justify-end gap-1.5" data-testid="section-tools">{tools}</div>}
           </div>
           {slim && hint && <p aria-hidden className="border-b border-line px-4 py-3 text-sm text-ink-60">{hint}</p>}
+          {slim && tools && <div className="no-print flex flex-wrap gap-1.5 border-b border-line px-4 py-2" data-testid="section-tools">{tools}</div>}
           <div className="p-4">{children}</div>
         </div>
       </Pane>

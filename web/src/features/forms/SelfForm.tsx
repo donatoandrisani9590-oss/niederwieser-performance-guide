@@ -3,7 +3,7 @@ import { isEmail, mailName } from '@/domain/memberActions'
 import { CompetencyRating } from './LevelGuide'
 import { FlowNumber } from '@/ui/components/FlowNumber'
 import { ResultBand } from '@/ui/components/ResultBand'
-import { LastYear } from './LastYear'
+import { HintToggle, LastYear, useSectionHints } from './LastYear'
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -38,6 +38,9 @@ import type { AppraisalDoc } from '@/domain/placement'
 import { isReadOnly } from '@/data/write'
 import { selfLeaveSave } from '@/domain/leaveSave'
 import { PdfButton, Confirm, Field, FormBar, FormNotice, GoalsEditor, WlbScale, ResultHint, FlowOutline, Section, StatusChip, leaveForm, useDirtyGuard, useFlow, useLeaveSave, usePhone, StepFlow } from './parts'
+
+// Abschnitte mit Hinweisen aus der eigenen Selbstreflexion des Vorjahres (2 Ziele, 3 Kompetenzen, 4 Stärken, 5 Karriere, 6 Feedback)
+const HINT_SECTIONS = [2, 3, 4, 5, 6]
 
 // Selbstreflexion in „Mein Bereich“. Speichert in derselben Form wie die bisherige App (src/domain/selfDoc.ts).
 // Entwürfe werden zusätzlich automatisch gespeichert; abgeschickt wird nur ausdrücklich.
@@ -212,21 +215,37 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
     open.measures && sf.check.measures, open.wishes && sf.check.wishes, open.feedback && sf.check.feedback].filter((x): x is string => !!x)
 
   // Vorjahr: die eigene Selbstreflexion des Jahres davor, nur zum Nachlesen
-  const [showPrev, setShowPrev] = useState(true)
+  // Je Abschnitt ein- und ausblendbar, beim Öffnen aus (Wunsch des Auftraggebers vom 07.12.2026)
+  const hints = useSectionHints(HINT_SECTIONS)
   const prevYear = String(Number(year) - 1)
-  const prev = showPrev ? ctx.previous || null : null
-  const prevFd = ((prev?.formData || {}) as Record<string, unknown>)
-  const prevTag = `${t.reader.kinds.self} ${prevYear}`
+  const prevDoc = ctx.previous || null
+  const prevAt = (n: number) => (hints.shown('prev', n) ? prevDoc : null)
+  const prevFd = ((prevDoc?.formData || {}) as Record<string, unknown>)
   const prevMap = (v: unknown) => ((v && typeof v === 'object' ? v : {}) as Record<string, unknown>)
-  const prevGoals = (Array.isArray(prev?.goals) ? (prev!.goals as Record<string, unknown>[]) : []).filter((g) => String(g.name || '').trim())
-  const prevCareer = (Array.isArray(prev?.careerChecks) ? (prev!.careerChecks as unknown[]) : []).map((on, i) => (on ? labels.careerOptions[i] : '')).filter(Boolean)
+  const prevTag = `${t.reader.kinds.self} ${prevYear}`
+  const prevGoals = (Array.isArray(prevDoc?.goals) ? (prevDoc!.goals as Record<string, unknown>[]) : []).filter((g) => String(g.name || '').trim())
+  const prevCareer = (Array.isArray(prevDoc?.careerChecks) ? (prevDoc!.careerChecks as unknown[]) : []).map((on, i) => (on ? labels.careerOptions[i] : '')).filter(Boolean)
+  // Was es je Abschnitt aus dem Vorjahr zu zeigen gibt: Nur dort erscheint ein Knopf, nur diese zählen für den Schalter oben
+  const textOf = (v: unknown) => String(v ?? '').trim()
+  // Kompetenzen: dieselben Kennungen wie in der Anzeige darunter (Wert oder Kommentar). Werte unter anderen Schlüsseln
+  // (z. B. c1 bis c5 aus dem Link der bisherigen App) zeigt der Bogen nicht; dafür gibt es auch keinen Knopf.
+  const prevCompIn = (key: 'core' | 'lead') => !!prevDoc && s[key].some((c) => Number(prevMap(key === 'core' ? prevDoc.selfCoreScores : prevDoc.selfLeaderScores)[c.id]) > 0 || !!textOf(prevMap(key === 'core' ? prevDoc.selfCoreComments : prevDoc.selfLeaderComments)[c.id]))
+  const hasPrev: Record<number, boolean> = !prevDoc ? {} : {
+    2: prevGoals.length > 0,
+    3: prevCompIn('core') || (s.isLeader && prevCompIn('lead')),
+    4: [prevFd.strengths1, prevFd.strengths2, prevFd.development1, prevFd.development2].some((x) => !!textOf(x)),
+    5: prevCareer.length > 0 || !!textOf(prevFd.careerComment) || !!textOf(prevFd.wishesNextYear),
+    6: ['feedbackQ1', 'feedbackQ2', 'feedbackQ3', 'feedbackQ4', 'feedbackQ5', 'feedbackQ6', 'feedbackManager'].some((q) => !!textOf(prevFd[q])),
+  }
+  const prevSections = HINT_SECTIONS.filter((n) => hasPrev[n])
+  const tools = (n: number, where: string) => (hasPrev[n] ? <HintToggle kind="prev" on={hints.shown('prev', n)} onChange={(v) => hints.set('prev', n, v)} label={f.lastYear.section(prevYear)} where={where} title={f.lastYear.here} /> : undefined)
   const competencies = (key: 'core' | 'lead', display: string[]) => (
     <ol className="divide-y divide-line" data-testid={`self-${key}`}>
       {s[key].map((c, i) => (
         <li key={c.id} data-comp={c.id} className="py-4 first:pt-0 last:pb-0">
           <CompetencyRating group={key} compId={c.id} name={display[i] || c.name} anchors={labels.anchors[c.id as keyof typeof labels.anchors]} value={c.rating} onChange={(n) => rate(key, i, { rating: n })} pickerLabel={sf.fields.rating(display[i] || c.name)}
-            last={prev ? Number(prevMap(key === 'core' ? prev.selfCoreScores : prev.selfLeaderScores)[c.id]) || 0 : 0} lastLabel={f.lastYear.marker} />
-          {prev && String(prevMap(key === 'core' ? prev.selfCoreComments : prev.selfLeaderComments)[c.id] || '').trim() && <LastYear label={prevTag} text={prevMap(key === 'core' ? prev.selfCoreComments : prev.selfLeaderComments)[c.id]} testid="last-comp" />}
+            last={prevAt(3) ? Number(prevMap(key === 'core' ? prevDoc!.selfCoreScores : prevDoc!.selfLeaderScores)[c.id]) || 0 : 0} lastLabel={f.lastYear.marker} />
+          {prevAt(3) && String(prevMap(key === 'core' ? prevDoc!.selfCoreComments : prevDoc!.selfLeaderComments)[c.id] || '').trim() && <LastYear label={prevTag} text={prevMap(key === 'core' ? prevDoc!.selfCoreComments : prevDoc!.selfLeaderComments)[c.id]} testid="last-comp" />}
           <Field foldable className="mt-2" label={sf.fields.comment} optional={f.fields.optional} rows={2} value={c.comment || ''} onChange={(v) => rate(key, i, { comment: v })} />
         </li>
       ))}
@@ -276,9 +295,9 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
         </div>
       )}
 
-      {ctx.previous && (
+      {prevSections.length > 0 && (
         <div data-testid="context-bar" className="no-print mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-white px-3 py-2">
-          <Toggle checked={showPrev} onChange={setShowPrev} label={f.lastYear.toggle(prevYear)} />
+          <Toggle className="max-sm:min-h-11" checked={hints.all('prev', prevSections)} onChange={(v) => hints.setAll('prev', v)} label={f.lastYear.toggle(prevYear)} />
         </div>
       )}
 
@@ -302,7 +321,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
             </div>
           </Section>
 
-          <Section n={2} title={sf.sections.goals} hint={sf.hints.goals} testid="sec-goals">
+          <Section n={2} title={sf.sections.goals} hint={sf.hints.goals} testid="sec-goals" tools={tools(2, sf.sections.goals)}>
             {ctx.agreed.length > 0 && agreedMissing && (
               <div data-testid="take-goals" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2.5">
                 <span className="text-sm text-ink">{sf.take.has(ctx.agreed.length)}</span>
@@ -311,14 +330,14 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
             )}
             <Toggle checked={s.noGoals} onChange={(v) => change(v ? { noGoals: true, goals: [] } : { noGoals: false, goals: [{ id: Date.now(), name: '', weight: 60, achievement: 0 }, { id: Date.now() + 1, name: '', weight: 40, achievement: 0 }] })} label={sf.noGoals} />
             {!s.noGoals && <div className="mt-4"><GoalsEditor goals={s.goals} onChange={(goals) => change({ goals })} withAchievement /></div>}
-            {prevGoals.length > 0 && (
+            {prevAt(2) && prevGoals.length > 0 && (
               <div className="mt-3"><LastYear label={`${prevTag}: ${f.selfPeek.goals}`} testid="last-goals">
                 <ul className="mt-1 grid gap-1 text-ink">{prevGoals.map((g, i) => <li key={i}><span className="font-medium">{String(g.name)}</span><span className="text-ink-60 tnum"> · {f.selfPeek.achieved} {Number(g.achievement) || 0} %</span></li>)}</ul>
               </LastYear></div>
             )}
           </Section>
 
-          <Section n={3} title={sf.sections.comps} hint={sf.hints.comps} testid="sec-comps">
+          <Section n={3} title={sf.sections.comps} hint={sf.hints.comps} testid="sec-comps" tools={tools(3, sf.sections.comps)}>
             <h3 className="mb-2 text-sm font-semibold text-nw-blue">{t.gps.core}</h3>
             {competencies('core', t.gps.coreNames)}
             <div className="mt-4 border-t border-line pt-4">
@@ -329,16 +348,16 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
             </div>
           </Section>
 
-          <Section n={4} title={sf.sections.strengths} testid="sec-strengths">
+          <Section n={4} title={sf.sections.strengths} testid="sec-strengths" tools={tools(4, sf.sections.strengths)}>
             <div className="grid gap-3">
-              <div><Field label={labels.strengthsProfessional} rows={3} value={s.formData.strengths1} onChange={(v) => fd({ strengths1: v })} />{prev && <LastYear label={prevTag} text={prevFd.strengths1} />}</div>
-              <div><Field label={labels.strengthsPersonal} rows={3} value={s.formData.strengths2} onChange={(v) => fd({ strengths2: v })} />{prev && <LastYear label={prevTag} text={prevFd.strengths2} />}</div>
+              <div><Field label={labels.strengthsProfessional} rows={3} value={s.formData.strengths1} onChange={(v) => fd({ strengths1: v })} />{prevAt(4) && <LastYear label={prevTag} text={prevFd.strengths1} />}</div>
+              <div><Field label={labels.strengthsPersonal} rows={3} value={s.formData.strengths2} onChange={(v) => fd({ strengths2: v })} />{prevAt(4) && <LastYear label={prevTag} text={prevFd.strengths2} />}</div>
               {(ctx.devGoals || []).length > 0 && (
                 <LastYear label={f.lastYear.devGoals(year)} testid="agreed-dev">
                   <ul className="mt-1 grid gap-1 text-ink">{(ctx.devGoals || []).map((d, i) => <li key={i}><span className="font-medium">{d.name}</span>{d.target && <span className="text-ink-60"> · {d.target}</span>}</li>)}</ul>
                 </LastYear>
               )}
-              <div><Field label={sf.fields.development1} rows={2} value={s.formData.development1} onChange={(v) => fd({ development1: v })} />{prev && <LastYear label={prevTag} text={[String(prevFd.development1 || '').trim(), String(prevFd.development2 || '').trim()].filter(Boolean).join('\n')} />}</div>
+              <div><Field label={sf.fields.development1} rows={2} value={s.formData.development1} onChange={(v) => fd({ development1: v })} />{prevAt(4) && <LastYear label={prevTag} text={[String(prevFd.development1 || '').trim(), String(prevFd.development2 || '').trim()].filter(Boolean).join('\n')} />}</div>
               <Field label={sf.fields.development2} rows={2} value={s.formData.development2} onChange={(v) => fd({ development2: v })} />
             </div>
             <h3 className="mb-3 mt-5 text-sm font-semibold text-nw-blue">{f.review.measure.title}</h3>
@@ -360,7 +379,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
             <div className="mt-3"><Button icon="plus" onClick={() => change({ devPlan: [...s.devPlan, { id: Date.now(), measure: '', responsible: '', deadline: '' }] })}>{f.review.measure.add}</Button></div>
           </Section>
 
-          <Section n={5} title={sf.sections.career} hint={sf.hints.career} testid="sec-career">
+          <Section n={5} title={sf.sections.career} hint={sf.hints.career} testid="sec-career" tools={tools(5, sf.sections.career)}>
             <ul className="grid gap-2 sm:grid-cols-2">
               {labels.careerOptions.map((label, i) => (
                 <li key={label}>
@@ -371,26 +390,26 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
                 </li>
               ))}
             </ul>
-            {prevCareer.length > 0 && (
+            {prevAt(5) && prevCareer.length > 0 && (
               <LastYear label={`${prevTag}: ${f.lastYear.career}`} testid="last-career-checks">
                 <ul className="mt-1 grid gap-1 text-ink">{prevCareer.map((c) => <li key={c}>{c}</li>)}</ul>
               </LastYear>
             )}
             <Field className="mt-3" label={labels.comments} rows={2} value={s.formData.careerComment} onChange={(v) => fd({ careerComment: v })} />
-            {prev && <LastYear label={prevTag} text={prevFd.careerComment} testid="last-career" />}
+            {prevAt(5) && <LastYear label={prevTag} text={prevFd.careerComment} testid="last-career" />}
             <Field className="mt-3" label={sf.fields.wishes} rows={3} value={s.formData.wishesNextYear} onChange={(v) => fd({ wishesNextYear: v })} />
-            {prev && <LastYear label={prevTag} text={prevFd.wishesNextYear} />}
+            {prevAt(5) && <LastYear label={prevTag} text={prevFd.wishesNextYear} />}
           </Section>
 
-          <Section n={6} title={sf.sections.feedback} hint={labels.feedbackIntro} testid="sec-feedback">
+          <Section n={6} title={sf.sections.feedback} hint={labels.feedbackIntro} testid="sec-feedback" tools={tools(6, sf.sections.feedback)}>
             <div className="grid gap-3">
               {(['feedbackQ1', 'feedbackQ2', 'feedbackQ3', 'feedbackQ4', 'feedbackQ5', 'feedbackQ6'] as const).map((q) => (
-                <div key={q}><Field label={labels[q]} rows={2} value={String(s.formData[q] ?? '')} onChange={(v) => fd({ [q]: v })} />{prev && <LastYear label={prevTag} text={prevFd[q]} testid="last-feedback" />}</div>
+                <div key={q}><Field label={labels[q]} rows={2} value={String(s.formData[q] ?? '')} onChange={(v) => fd({ [q]: v })} />{prevAt(6) && <LastYear label={prevTag} text={prevFd[q]} testid="last-feedback" />}</div>
               ))}
               <div>
                 <WlbScale label={labels.feedbackQ7} value={Number(s.formData.feedbackQ7) || 0} onChange={(n) => fd({ feedbackQ7: n })} />
               </div>
-              <div><Field label={sf.fields.feedbackManager} rows={3} value={s.formData.feedbackManager} onChange={(v) => fd({ feedbackManager: v })} />{prev && <LastYear label={prevTag} text={prevFd.feedbackManager} testid="last-feedback" />}</div>
+              <div><Field label={sf.fields.feedbackManager} rows={3} value={s.formData.feedbackManager} onChange={(v) => fd({ feedbackManager: v })} />{prevAt(6) && <LastYear label={prevTag} text={prevFd.feedbackManager} testid="last-feedback" />}</div>
             </div>
           </Section>
           </StepFlow>

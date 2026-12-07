@@ -16,7 +16,7 @@ const DAVID = { id: 'tm-david', email: 'test.d.muster@niederwiesergroup.com', pa
 
 // [Rundgang, Adresse, Mindestzahl gezeigter Stellen nach der Einleitung]
 const KNOW = [['know', '/wissen', 0], ['gps', '/wissen/gps', 3], ['levels', '/wissen/stufen', 3], ['comp', '/wissen/kompetenzen', 2], ['cycle', '/wissen/ablauf', 1], ['glossary', '/wissen/glossar', 1]];
-const PERSON = [['review', `/team/beurteilung?m=tm-clara&jahr=${YEAR}&id=ap-clara-review`, 3], ['goals', `/team/ziele?m=tm-emil&jahr=${NEXT_YEAR}&id=ap-emil-goals-next`, 3],
+const PERSON = [['review', `/team/beurteilung?m=tm-clara&jahr=${YEAR}&id=ap-clara-review`, 4], ['goals', `/team/ziele?m=tm-emil&jahr=${NEXT_YEAR}&id=ap-emil-goals-next`, 3],
   ['selfRead', `/team/selbst?m=tm-clara&jahr=${YEAR}`, 0], ['file', '/team/akte?m=tm-clara', 3], ['progress', '/team/zwischenstand?m=tm-david', 1]];
 const PAGES = {
   employee: [['start', '/', 4], ['me', '/ich', 3], ['self', '/ich/selbstreflexion', 3], ...KNOW],

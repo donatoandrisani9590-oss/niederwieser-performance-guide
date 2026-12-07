@@ -93,6 +93,8 @@ test('Beurteilung aus der bisherigen App: öffnen, Selbsteinschätzung daneben, 
   await expect(page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ })).toHaveValue('Verhandlungsgeschick');
   await expect(page.getByTestId('measures').getByLabel('Maßnahme', { exact: true })).toHaveValue('Schulung SAP MM');
   await expect(page.getByTestId('self-note')).toContainText('Selbstreflexion vom');
+  // Hinweise je Abschnitt sind beim Öffnen aus (Wunsch des Auftraggebers vom 07.12.2026); der Knopf im Abschnitt Kompetenzen blendet die Kommentare der Selbstreflexion dort ein
+  await page.getByTestId('sec-comps').getByTestId('hint-self').click();
   await expect(page.getByTestId('comp-core').locator('[data-comp="fach"]').getByTestId('self-rating')).toContainText('Selbsteinschätzung:');
   await expect(page.getByTestId('comp-core').locator('[data-comp="fach"]').getByTestId('self-rating')).toContainText('Ich kenne mich gut aus');
   // die bestehende Unterlage wird nie automatisch mit Zielen überschrieben

@@ -12,7 +12,7 @@ const TOURS = {
   me: { path: '/ich', targets: [tid('my-next'), tid('year-bar'), '[data-testid^="my-year-"]', '[data-tour="my-account"]', tid('verify-action')] },
   self: { path: '/ich/selbstreflexion', targets: [tid('self-who'), tid('step-flow'), tid('form-bar')] },
   team: { path: '/team', targets: [tid('year-bar'), tid('team-stats'), tid('team-table', 'team-cards'), tid('next-step', 'next-early'), tid('shared-with'), tid('team-tools')] },
-  review: { path: '/team/beurteilung', targets: [tid('context-bar'), tid('step-flow'), tid('self-goals'), tid('authors-bar'), tid('form-bar')] },
+  review: { path: '/team/beurteilung', targets: [tid('context-bar'), tid('step-flow'), tid('section-tools'), tid('authors-bar'), tid('form-bar')] },
   goals: { path: '/team/ziele', targets: [tid('step-flow'), tid('goal-rows'), tid('weight-sum'), tid('form-bar')] },
   selfRead: { path: '/team/selbst', targets: [] },
   file: { path: '/team/akte', targets: ['[data-testid^="file-year-"]', tid('file-gps'), tid('file-line')] },

@@ -35,11 +35,14 @@ test('Beurteilung: Bonus-Berechnung, Wünsche aus der Selbstreflexion übernehme
   await fach.getByRole('button', { name: /: 1$/ }).click();
   await expect(fach.getByTestId('deviation')).toHaveText('Weicht um 3 Stufen von der Selbsteinschätzung ab. Sprecht im Gespräch darüber.');
 
-  // Wünsche übernehmen und speichern
+  // Wünsche übernehmen und speichern. Hinweise je Abschnitt sind beim Öffnen aus (Wunsch des Auftraggebers vom 07.12.2026); der Knopf im Abschnitt Karriere blendet den Wunsch aus der Selbstreflexion ein
+  await expect(page.getByTestId('self-wish')).toHaveCount(0);
+  await page.getByTestId('sec-career').getByTestId('hint-self').click();
   await expect(page.getByTestId('self-wish')).toContainText('Mehr Projektarbeit');
   await page.getByTestId('self-wish').getByRole('button', { name: 'Übernehmen' }).click();
   await expect(page.getByLabel('Wünsche für das kommende Jahr')).toHaveValue('Mehr Projektarbeit');
   await expect(page.getByTestId('self-wish')).toHaveCount(0);
+  await expect(page.getByTestId('sec-career').getByTestId('hint-self')).toHaveCount(0); // nichts mehr zu übernehmen
   await page.getByRole('button', { name: 'Entwurf speichern' }).first().click();
   const ask = page.getByRole('dialog');
   if (await ask.count()) await ask.getByRole('button').last().click();

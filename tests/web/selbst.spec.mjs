@@ -162,6 +162,9 @@ test('Vorjahr in der Selbstreflexion: eigene Eingaben des Vorjahres an den Felde
   const tag = `Selbstreflexion ${PREV_YEAR}`;
   // der Bogen dieses Jahres bleibt der Entwurf dieses Jahres
   await expect(page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ })).toHaveValue('Planung');
+  // Hinweise je Abschnitt sind beim Öffnen aus (Wunsch des Auftraggebers vom 07.12.2026); der Schalter oben blendet alle Abschnitte ein
+  await expect(page.getByTestId('last-goals')).toHaveCount(0);
+  await page.getByTestId('context-bar').getByText(`Vorjahr ${PREV_YEAR} einblenden`).click();
   await expect(page.getByTestId('last-goals')).toContainText(`${tag}: Ziele`);
   await expect(page.getByTestId('last-goals')).toContainText('Rüstzeit senken · Erreichung 90 %');
   const fach = page.getByTestId('self-core').locator('[data-comp="fach"]');
@@ -197,4 +200,61 @@ test('Ohne Selbstreflexion im Vorjahr gibt es keinen Schalter und keine Vorjahre
   await openSelf(page, PERSON.david, 'Weiter ausfüllen');
   await expect(page.getByTestId('context-bar')).toHaveCount(0);
   await expect(page.getByTestId('last-goals')).toHaveCount(0);
+});
+
+// Hinweise je Abschnitt (Wunsch des Auftraggebers vom 07.12.2026): das Vorjahr lässt sich in jedem Kasten ein- und ausblenden
+test('Vorjahr je Abschnitt in der Selbstreflexion: Knopf nur, wo es etwas gibt; ein- und ausblenden, ohne den Bogen zu ändern', async ({ page, guard }) => {
+  await account(PERSON.david);
+  await lastYearSelf('tm-david', PERSON.david.name);
+  await openSelf(page, PERSON.david, 'Weiter ausfüllen');
+  const sec = (id) => page.getByTestId(id);
+  const all = page.getByTestId('context-bar').getByRole('checkbox', { name: `Vorjahr ${PREV_YEAR} einblenden` });
+  await expect(all).not.toBeChecked();
+  await expect(sec('sec-about').getByTestId('section-tools')).toHaveCount(0);
+  for (const id of ['sec-goals', 'sec-comps', 'sec-strengths', 'sec-career', 'sec-feedback']) {
+    await expect(sec(id).getByTestId('hint-prev')).toHaveAttribute('aria-pressed', 'false');
+    await expect(sec(id).getByTestId('hint-self')).toHaveCount(0); // in der eigenen Selbstreflexion gibt es nur das Vorjahr
+  }
+  for (const id of ['last-goals', 'last-comp', 'last-career', 'last-feedback', 'last-year']) await expect(page.getByTestId(id)).toHaveCount(0);
+  // nur der gewählte Abschnitt
+  await sec('sec-feedback').getByTestId('hint-prev').click();
+  await expect(page.getByTestId('last-feedback')).toHaveCount(2);
+  await expect(page.getByTestId('last-goals')).toHaveCount(0);
+  await expect(page.getByTestId('last-comp')).toHaveCount(0);
+  await sec('sec-goals').getByTestId('hint-prev').click();
+  await expect(page.getByTestId('last-goals')).toContainText('Rüstzeit senken · Erreichung 90 %');
+  await expect(all).not.toBeChecked();
+  // alle einzeln an: der Schalter oben steht auf an; einer aus: nicht mehr
+  for (const id of ['sec-comps', 'sec-strengths', 'sec-career']) await sec(id).getByTestId('hint-prev').click();
+  await expect(all).toBeChecked();
+  await expect(sec('sec-comps').locator('[data-comp="fach"]').getByTestId('last-comp')).toContainText('Damals noch neu an der Anlage');
+  await expect(page.getByTestId('last-career')).toContainText('Schichtleitung reizt mich');
+  await sec('sec-goals').getByTestId('hint-prev').click();
+  await expect(all).not.toBeChecked();
+  await expect(page.getByTestId('last-goals')).toHaveCount(0);
+  await expect(page.getByTestId('last-career')).toBeVisible();
+  // nur Anzeige: der eigene Bogen gilt nicht als geändert
+  await expect(page.getByTestId('self-state')).toHaveText('');
+  expect(await axe(page)).toEqual([]);
+  expect(guard.errors).toEqual([]);
+});
+
+test('Vorjahr aus dem Link der bisherigen App (Stufen unter c1 bis c5): kein leerer Knopf bei den Kompetenzen; ein Kommentar ohne Stufe hat einen', async ({ page, guard }) => {
+  await account(PERSON.david);
+  await lastYearSelf('tm-david', PERSON.david.name);
+  await patchDoc('teamAppraisals/ap-tm-david-self-prev', { selfCoreScores: { c1: 3, c2: 3, c3: 3, c4: 3, c5: 3 }, selfCoreComments: {} });
+  await openSelf(page, PERSON.david, 'Weiter ausfüllen');
+  const all = page.getByTestId('context-bar').getByRole('checkbox', { name: `Vorjahr ${PREV_YEAR} einblenden` });
+  await expect(page.getByTestId('sec-comps').getByTestId('section-tools')).toHaveCount(0);
+  for (const id of ['sec-goals', 'sec-strengths', 'sec-career', 'sec-feedback']) await page.getByTestId(id).getByTestId('hint-prev').click();
+  await expect(all).toBeChecked(); // zählt nur Abschnitte, in denen es etwas zu zeigen gibt
+  await expect(page.getByTestId('last-comp')).toHaveCount(0);
+  // Kommentar ohne Stufe: Knopf da, der Kommentar erscheint
+  await patchDoc('teamAppraisals/ap-tm-david-self-prev', { selfCoreComments: { komm: 'Nur ein Kommentar' } });
+  await page.reload();
+  await expect(page.getByTestId('sec-about')).toBeVisible({ timeout: 15000 });
+  await page.getByTestId('sec-comps').getByTestId('hint-prev').click();
+  await expect(page.getByTestId('self-core').locator('[data-comp="komm"]').getByTestId('last-comp')).toContainText('Nur ein Kommentar');
+  await expect(page.getByTestId('self-state')).toHaveText('');
+  expect(guard.errors).toEqual([]);
 });

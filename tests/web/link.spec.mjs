@@ -82,6 +82,9 @@ test('Mitarbeiter-Link: die eigene Selbstreflexion des Vorjahres steht zum Nachl
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Selbstreflexion ${YEAR}`, { timeout: 15000 });
   // der neue Bogen ist leer, das Vorjahr steht nur daneben
   await expect(page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ })).toHaveValue('');
+  // Hinweise je Abschnitt sind beim Öffnen aus (Wunsch des Auftraggebers vom 07.12.2026); der Schalter oben blendet alle ein und wieder aus
+  await expect(page.getByTestId('last-goals')).toHaveCount(0);
+  await page.getByTestId('context-bar').getByText(`Vorjahr ${PREV_YEAR} einblenden`).click();
   await expect(page.getByTestId('last-goals')).toContainText('Ausschuss halbieren · Erreichung 80 %');
   await expect(page.getByTestId('self-core').locator('[data-comp="fach"]').getByTestId('last-comp')).toContainText('Solide im Tagesgeschäft');
   await expect(page.getByTestId('sec-strengths').getByTestId('last-year').first()).toContainText('Genauigkeit');

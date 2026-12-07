@@ -1,0 +1,177 @@
+'use client'
+import { canWriteYear } from '@/domain/notes'
+import { Icon } from '@/ui/components/Icon'
+import { useClosedYears } from '@/data/notes'
+import { fetchMemberDocs } from '@/data/memberDocs'
+import { devGoalsFromMeasures, latestReview, measuresOf, type DevMeasure } from '@/domain/documents'
+import { useEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { useAuth } from '@/features/auth/auth'
+import { ChangedMeanwhile, saveDocument } from '@/data/documents'
+import { buildGoalsDoc, completionCheck, goalsStateFrom, type DevGoal, type DocStatus, type FormContext, type GoalsState } from '@/domain/documents'
+import { docYear } from '@/domain/placement'
+import { goalsOpenSteps } from '@/domain/flowOpen'
+import { locale, useTexts } from '@/i18n'
+import { Button } from '@/ui/components/Button'
+import { PageHeader, Skeleton } from '@/ui/components/Layout'
+import { useUiStore } from '@/state/uiStore'
+import { useTeamHref } from '@/state/teamNav'
+import { DocReader } from '@/features/reader/DocReader'
+import { PdfButton, Confirm, Field, FormBar, FormNotice, GoalsEditor, Section, StatusChip, gapTexts, leaveForm, useDirtyGuard, useLeaveSave, StepFlow } from './parts'
+import { useFormContext } from './useFormContext'
+import { KiOpen, KiProvider, useKiForm } from '@/features/ki/Ki'
+import { isReadOnly } from '@/data/write'
+import { teamLeaveSave } from '@/domain/leaveSave'
+
+// Zielvereinbarung: Gesprächsdaten, Ziele mit Gewichten, Entwicklungsziele. Speichert in derselben Form wie die
+// bisherige App (src/domain/documents.ts); Maßnahmen aus einer früheren Fassung (devPlan) bleiben unverändert erhalten.
+const CATS = ['skill', 'leadership', 'certification', 'career', 'soft'] as const
+
+function Form({ ctx: initial }: { ctx: FormContext }) {
+  const t = useTexts()
+  const f = t.form
+  const router = useRouter()
+  // Zurück in die Team-Liste mit dem zuletzt gewählten Jahr und Filter (U02)
+  const teamHref = useTeamHref()
+  const { user, roles } = useAuth()
+  const [ctx, setCtx] = useState(initial)
+  const [s, setS] = useState<GoalsState>(() => goalsStateFrom(initial))
+  const [dirty, setDirty] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [savedAt, setSavedAt] = useState('')
+  const [ask, setAsk] = useState<null | 'blocked' | 'complete' | 'reopen'>(null)
+  const [paper, setPaper] = useState(false)
+  useDirtyGuard(dirty)
+  // Maßnahmen aus der letzten Beurteilung (nur lesen), zum Übernehmen als Entwicklungsziele
+  const [measures, setMeasures] = useState<DevMeasure[]>([])
+  const memberId = String(initial.employee.id || '')
+  useEffect(() => {
+    let alive = true
+    if (!memberId) return
+    fetchMemberDocs(memberId).then((docs) => { if (alive) setMeasures(measuresOf(latestReview(docs))) }, () => {})
+    return () => { alive = false }
+  }, [memberId])
+
+  const change = (patch: Partial<GoalsState>) => { setS((old) => ({ ...old, ...patch })); setDirty(true) }
+  const fd = (patch: Partial<GoalsState['formData']>) => change({ formData: { ...s.formData, ...patch } })
+  const dev = (i: number, patch: Partial<DevGoal>) => change({ devGoals: s.devGoals.map((d, k) => (k === i ? { ...d, ...patch } : d)) })
+  const year = docYear({ id: '', period: ctx.period })
+  const who = String(ctx.employee.name || s.formData.employee || '')
+  const check = completionCheck('goals', s.goals, s.devGoals)
+
+  const locked = !canWriteYear(year, useClosedYears(user?.uid).years, roles.includes('hr'))
+  const [conflict, setConflict] = useState<{ status: DocStatus; by: string; at: string } | null>(null)
+  // true nur, wenn die Unterlage gespeichert ist (U19: „Speichern und schließen“ wechselt erst dann die Seite)
+  async function save(status: DocStatus, force = false): Promise<boolean> {
+    if (locked) { useUiStore.getState().showToast(f.locked.blocked(year), 'error'); return false }
+    if (!user) return false
+    setAsk(null); setConflict(null)
+    setSaving(true)
+    try {
+      const saved = await saveDocument(buildGoalsDoc(ctx, s, status), user, { opened: ctx.existing, force })
+      setDirty(false)
+      if (status === 'draft') {
+        setCtx({ ...ctx, appraisalId: saved.id, existing: saved })
+        const at = new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
+        setSavedAt(at)
+        useUiStore.getState().showToast(f.savedDraft(f.goalsName, who, at), 'success')
+      } else {
+        useUiStore.getState().showToast(f.completed(f.goalsName, who), 'success')
+        router.push(teamHref)
+      }
+      return true
+    } catch (err) {
+      if (err instanceof ChangedMeanwhile) { setConflict({ status, by: err.by, at: new Date(err.at).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) }); return false }
+      const code = (err as { code?: string }).code
+      useUiStore.getState().showToast(code === 'permission-denied' ? f.denied : code === 'unavailable' || (typeof navigator !== 'undefined' && navigator.onLine === false) ? f.offline : f.notSaved, 'error')
+      return false
+    } finally { setSaving(false) }
+  }
+
+  // „Speichern und schließen“ in der Rückfrage der Hülle (U19), nur im einfachen Entwurfsfall: nicht abgeschlossen
+  // (dort fragt „wieder öffnen?“), Jahr offen, keine Leseprobe. Gespeichert wird mit demselben save('draft') wie
+  // „Entwurf speichern“. Läuft schon ein Speichern, wartet useLeaveSave zuerst dessen Ergebnis ab (sonst gäbe es eine
+  // Doppel-Unterlage, N2a). Bei Zeitablauf liefert es 'timeout'; die Meldung zeigt die Hülle, aber nur, solange die
+  // Rückfrage noch auf diesen Lauf wartet und der Bogen offen ist (N3).
+  const leave = useRef({ saving, save })
+  useEffect(() => { leave.current = { saving, save } })
+  useLeaveSave(teamLeaveSave({ locked, status: ctx.existing?.status, readOnly: isReadOnly() }),
+    () => leave.current.saving, () => leave.current.save('draft'))
+
+  useKiForm(() => [`${t.ki.coach.parts.goals}:`, ...s.goals.filter((g) => String(g.name || '').trim()).map((g, i) => `${i + 1}. ${String(g.name)} | ${t.ki.copilot.target}: ${String(g.target || '-')} | ${t.ki.copilot.weight}: ${String(g.weight ?? '-')} %`)].join('\n'), false, memberId)
+  const onDraft = () => (ctx.existing?.status === 'completed' ? setAsk('reopen') : save('draft'))
+  const onComplete = () => setAsk(check.blockedTotal !== null ? 'blocked' : 'complete')
+  const onClose = () => leaveForm(dirty, teamHref, (h) => router.push(h))
+
+  if (paper && ctx.existing) return <DocReader doc={ctx.existing} kind="goals" year={year} title={`${f.goalsTitle(year)} · ${who}`} onBack={() => setPaper(false)} />
+
+  return (
+    <>
+      <PageHeader title={f.goalsTitle(year)} meta={<><span className="font-medium text-ink">{who}</span>{ctx.employee.position && <><span aria-hidden>·</span><span>{ctx.employee.position}</span></>}</>} actions={<><PdfButton saved={!!ctx.existing} dirty={dirty} onOpen={() => setPaper(true)} /><KiOpen /><StatusChip status={ctx.existing?.status as string | undefined} /></>} />
+      {locked && <div role="status" data-testid="year-locked" className="mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-white px-3 py-2.5 text-sm text-ink"><Icon name="lock" size={16} className="mt-0.5 shrink-0" /><span><span className="font-semibold">{f.locked.title(year)}.</span> {f.locked.text}</span></div>}
+
+      {/* „noch offen“ nur, solange sich der Bogen bearbeiten lässt (N2b): nicht im gesperrten Jahr, nicht in der Leseprobe */}
+      <StepFlow steps={[f.sections.talk, f.sections.goals, f.sections.devGoals]} open={locked || isReadOnly() ? undefined : goalsOpenSteps(check)}>
+      <Section n={1} title={f.sections.talk} testid="sec-talk">
+        <div className="grid gap-3 md:grid-cols-2">
+          <Field label={f.fields.employee} value={s.formData.employee} onChange={(v) => fd({ employee: v })} />
+          <Field label={f.fields.position} value={s.formData.position} onChange={(v) => fd({ position: v })} />
+          <Field label={f.fields.manager} value={s.formData.manager} onChange={(v) => fd({ manager: v })} />
+          <Field label={f.fields.date} type="date" value={s.formData.date} onChange={(v) => fd({ date: v })} />
+          <Field label={f.fields.bonus} optional={f.fields.optional} inputMode="decimal" value={s.formData.plannedBonus} onChange={(v) => fd({ plannedBonus: v })} />
+        </div>
+      </Section>
+
+      <Section n={2} title={f.sections.goals} hint={f.hints.goals} testid="sec-goals">
+        <GoalsEditor goals={s.goals} onChange={(goals) => change({ goals })} bonus={parseFloat(String(s.formData.plannedBonus)) || 0} />
+      </Section>
+
+      <Section n={3} title={f.sections.devGoals} hint={f.hints.devGoals} testid="sec-dev">
+        {measures.length > 0 && (
+          <div className="mb-4 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2.5" data-testid="take-measures">
+            <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-semibold text-ink">{f.measures.title}</span><Button size="sm" onClick={() => { change({ devGoals: devGoalsFromMeasures(s.devGoals, measures) }); useUiStore.getState().showToast(f.measures.done(measures.length), 'success') }}>{f.measures.take}</Button></div>
+            <p className="mt-1 text-sm text-ink-60">{f.measures.text}</p>
+            <ul className="mt-2 list-disc pl-5 text-sm text-ink">{measures.map((d, i) => <li key={i}>{d.measure}{d.responsible ? ` · ${f.measures.responsible}: ${d.responsible}` : ''}{d.deadline ? ` · ${f.measures.until} ${new Date(d.deadline).toLocaleDateString(locale())}` : ''}</li>)}</ul>
+          </div>
+        )}
+        <ol className="space-y-3">
+          {s.devGoals.map((d, i) => (
+            <li key={d.id} className="rounded-lg border border-line p-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="eyebrow">{f.dev.n(i + 1)}</span>
+                <Button variant="ghost" size="sm" icon="trash" iconOnly aria-label={f.dev.remove(i + 1)} title={f.dev.remove(i + 1)} onClick={() => change({ devGoals: s.devGoals.filter((_, k) => k !== i) })} />
+              </div>
+              <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_170px_150px]">
+                <Field label={f.dev.name} value={d.name || ''} onChange={(v) => dev(i, { name: v })} />
+                <Field label={f.dev.target} value={d.target || ''} onChange={(v) => dev(i, { target: v })} />
+                <div>
+                  <label htmlFor={`dev-cat-${d.id}`} className="dlg-label">{f.dev.category}</label>
+                  <select id={`dev-cat-${d.id}`} value={d.category || 'skill'} onChange={(e) => dev(i, { category: e.target.value })} className="dlg-input w-full">
+                    {CATS.map((c) => <option key={c} value={c}>{f.dev.cats[c]}</option>)}
+                  </select>
+                </div>
+                <Field label={f.dev.deadline} type="date" value={d.deadline || ''} onChange={(v) => dev(i, { deadline: v })} />
+              </div>
+            </li>
+          ))}
+        </ol>
+        <div className="mt-3"><Button icon="plus" onClick={() => change({ devGoals: [...s.devGoals, { id: Date.now(), name: '', target: '', deadline: '', category: 'skill' }] })}>{f.dev.add}</Button></div>
+      </Section>
+      </StepFlow>
+
+      <FormBar dirty={dirty} saving={saving} savedText={savedAt ? t.selfForm.savedDraft(savedAt) : undefined} onDraft={onDraft} onComplete={onComplete} onClose={onClose} />
+
+      {ask === 'blocked' && <Confirm title={f.check.blockedTitle} text={f.check.blockedText(check.blockedTotal ?? 0)} note={f.check.blockedNote} okLabel={f.check.understood} cancelLabel={f.check.keep} onOk={() => setAsk(null)} onCancel={() => setAsk(null)} />}
+      {ask === 'complete' && (() => { const gaps = gapTexts(check, f.check); return <Confirm title={f.check.title(f.goalsName)} text={gaps.length ? f.check.open : undefined} items={gaps} okLabel={gaps.length ? f.check.anyway : f.complete} cancelLabel={f.check.keep} onOk={() => save('completed')} onCancel={() => setAsk(null)} /> })()}
+      {conflict && <Confirm danger title={f.conflict.title} text={f.conflict.text(conflict.by, conflict.at)} okLabel={f.conflict.ok} cancelLabel={f.conflict.cancel} onOk={() => save(conflict.status, true)} onCancel={() => setConflict(null)} />}
+      {ask === 'reopen' && <Confirm danger title={f.reopen.title} text={f.reopen.text} okLabel={f.reopen.ok} onOk={() => save('draft')} onCancel={() => setAsk(null)} />}
+    </>
+  )
+}
+
+export function GoalsFormScreen() {
+  const load = useFormContext('goals')
+  if (load.status === 'loading') return <div aria-busy="true" className="space-y-3"><Skeleton className="h-10 w-1/2" /><Skeleton className="h-40 w-full" /><Skeleton className="h-64 w-full" /></div>
+  if (load.status !== 'ready') return <FormNotice kind={load.status} />
+  return <KiProvider copilot names={[String(load.ctx.employee.name || ''), load.ctx.managerName]}><Form key={load.stamp} ctx={load.ctx} /></KiProvider>
+}

@@ -1,0 +1,921 @@
+# Neue App: Stand gegenüber der bisherigen App
+
+Stand 30.11.2026, nach den Entscheidungen des Auftraggebers. Grundlage ist die Funktionsinventur der bisherigen App (`docs/audit/FUNKTIONSINVENTUR.md`, Nummern
+in Spalte 1). Die neue App löst die bisherige erst ab, wenn jede Zeile hier „fertig“ oder ausdrücklich vom
+Auftraggeber gestrichen ist (Regel: nichts stillschweigend weglassen).
+
+**fertig** = gebaut und im Browser getestet · **teilweise** = nutzbar, aber mit Lücke (steht dabei) · **offen** = noch
+nicht gebaut.
+
+| # | Bereich | Funktion der bisherigen App | Neue App | Anmerkung |
+|---|---|---|---|---|
+| 1 | Rahmen | Seitenleiste, Handy-Menü, Sprache DE/IT/EN | fertig | Wegweiser statt „Zurück/Start“ |
+| 2 | Rahmen | Fehlerseite, Meldungen, einheitlicher Dialog | fertig | mit Hinweis bei fehlender Internetverbindung |
+| 3 | Rahmen | HR-Copilot | entfällt | Entscheidung des Auftraggebers vom 30.11.2026: kein HR-Copilot. Fachbegriffe und Anker findet die Suche (Strg K) und der Bereich Wissen |
+| 4 | Anmeldung | Anmelden, Passwort vergessen, Abmelden, Sitzung bleibt | fertig | Registrieren mit Firmen-Adresse und E-Mail-Bestätigung; gesperrte Konten werden abgemeldet. Ausnahmen für fremde Adressen gibt es nicht (Entscheidung vom 30.11.2026) |
+| 5 | Start | Stand des Jahres, offene Punkte mit Direktaktion | fertig | „Jetzt dran“ führt zum Team bzw. zur Selbstreflexion |
+| 6 | Team | Mitarbeiter anlegen | fertig | mit Nachfrage bei gleichem Namen |
+| 7 | Team | Status je Jahr, Jahreswähler | fertig | gleiche Zuordnung, mit der Sicherung verglichen |
+| 8 | Team | Kartenansicht | fertig | am Handy automatisch |
+| 9 | Team | Selbstreflexion einladen (Link, Versand, Erinnern) | fertig | Link kopieren; „Einladung senden“ mit fertigem Text für Outlook, Mail-Programm oder zum Kopieren (dient auch als Erinnerung). Die App verschickt wie bisher nichts selbst |
+| 10 | Team | Selbstreflexion ansehen, PDF | fertig | Druck über den Browser |
+| 11 | Team | Termin planen, Gespräch geführt, Zielgespräch geführt | fertig | je Jahr; ein Haken aus einem anderen Jahr bleibt erhalten |
+| 12 | Team | Mit Führungskraft teilen | fertig | teilen und beenden durch die eigene Führungskraft; die geteilte Führungskraft kann sich selbst austragen (Vorgabe vom 29.11.2026; der Regel-Vorschlag erlaubt genau das Entfernen der eigenen Adresse) |
+| neu | HR | Berichtslinien: Mitarbeiter neu zuordnen, mit Verlauf | fertig | Vorgabe vom 29.11.2026; `/hr/zuordnung`; schreibt nur den Mitarbeiter-Eintrag, siehe „Erweiterung des Datenmodells“ |
+| 13 | Team | PDF hochladen, ansehen, ersetzen, löschen | fertig | Menü „PDF-Unterlagen“; gleiche Unterlage, gleiche Kennung. Der Dateispeicher wird nur mit echten Daten benutzt; im Teststand liegen kleine Dateien wie bisher direkt in der Unterlage |
+| 14 | Team | E-Mail ergänzen | fertig | |
+| 15 | Team | Mitarbeiter entfernen (Papierkorb) | fertig | Name eintippen, Sicherungsdatei, erst Papierkorb, dann löschen; strenger als bisher: ohne Papierkorb wird nichts gelöscht |
+| 16 | Team | Mit Mitarbeiter teilen (Freigabe der Beurteilung) | fertig | einzeln freigeben und zurücknehmen; Sammel-Freigabe eines Jahres durch HR auf der HR-Seite |
+| 17 | Beurteilung | Ziele, Kompetenzen mit Ankern, GPS, Entwicklung, Karriere, Feedback | fertig | mit Bonus-Berechnung je Ziel und „Wünsche für das kommende Jahr“ |
+| 18 | Beurteilung | Ziele übernehmen, Selbstreflexion daneben | fertig | Stufen, Kommentare und Wünsche daneben; Hinweis ab zwei Stufen Abweichung |
+| 19 | Beurteilung | Entwurf, Abschließen mit Prüfung, Versionsverlauf, PDF | fertig | frühere Fassungen im Bogen aufklappbar; ändert HR eine abgeschlossene Beurteilung inhaltlich, ist eine Begründung Pflicht (steht im Verlauf und im Protokoll) |
+| 20 | Zielvereinbarung | Ziele, Entwicklungsziele, Bonus, Entwurf/Abschließen | fertig | mit SMART-Hinweisen (gegen die bisherige App geprüft), Bonus je Ziel und Übernahme der Maßnahmen aus der letzten Beurteilung |
+| 21 | Selbstreflexion | eigener Bogen, Auto-Save, Abschicken | fertig | in „Mein Bereich“, mit Übernahme der vereinbarten Ziele |
+| 22 | Mitarbeiter-Link | Bogen ohne Konto über Zugangscode | fertig | Willkommensseite, Bogen, Auto-Save, Abschicken; Adresse ist `/s?accessCode=…`, alte Links (`/?accessCode=…`) werden nicht umgeleitet (Entscheidung vom 29.11.2026: für 2026 ist nichts versendet, 2025 ist abgeschlossen) |
+| 23 | Wartende Selbstreflexionen | Übernahme über die Adresse der Führungskraft | fertig | Hinweis auf der Startseite; Übernahme legt den Mitarbeiter an (oder nutzt den vorhandenen) und ordnet die Unterlage zu |
+| 24 | Kalibrierung | Kennzahlen, Heatmap, Warnungen | fertig | mit Sortierung der Tabelle und Peer-Learning (gleiche Regel wie bisher) |
+| 25 | HR | Übersicht: Jahresfilter, Liste mit Suche/Filter, Ansehen, Bearbeiten | fertig | mit Kennzahlen, CSV-Export (gleiche Spalten und Absicherung wie bisher), Drucken und Löschen einzelner Unterlagen über den Papierkorb |
+| 26 | HR | Auswertungen (Normalverteilung, Rater-Bias, Kompetenz-Radar) | fertig | `/hr/auswertungen`: gleiche Rechnung (gegen die bisherige App geprüft), neu mit Jahreswahl; Einzelauswahl, Schnellwahl obere/untere 25 %, Detailtabellen und Begründungen je Kompetenz |
+| 27 | HR | Versionen, Backup erstellen, Backup laden mit Vergleich, wiederherstellen | fertig | Versionen ansehen und exportieren (`/hr/versionen`); Sicherung laden, vergleichen, einzeln oder gesammelt wiederherstellen (`/hr/sicherung`). Strenger als bisher: Gesammelt wird nichts überschrieben, was aktuell neuer ist, außer es wird ausdrücklich gewählt |
+| 28 | HR | Papierkorb: Wiederherstellen, endgültig löschen | fertig | getestet: nach Entfernen und Wiederherstellen steht jede Unterlage Feld für Feld wie vorher |
+| 29, 30 | HR | Benutzer, Werkzeuge | fertig | Benutzer (`/hr/benutzer`) und „Zugänge vorbereiten“ (`/hr/zugaenge`). Die Werkzeuge „Versionshistorie für alle anlegen“ und „Zuordnung reparieren“ entfallen (Entscheidung vom 30.11.2026) |
+| 31 | Gehaltsrunde | Budget, Tabelle, Zugriffe, Verlauf, Export | fertig | gleiche Unterlage und Rechnung (Zwillings-Prüfung); Schutz vor Überschreiben wie bisher; Zugriffe vergibt HR, neu mit Auswahl der zugewiesenen Zeilen; Verlauf zum Lesen. Einen Export hat die bisherige App an dieser Stelle nicht |
+| 32 | Ziel-Dashboard | Kennzahlen, Details | fertig | `/ziele`, nur lesen; gleiche Zählweise. Jede Zielvereinbarung steht als eigener Eintrag (bisher verdeckte bei „Alle Jahre“ die spätere Vereinbarung einer Person die frühere; betrifft 1 Person in der Sicherung) |
+| 33 | Wissen | Anleitung, Kompetenzen, GPS, Stufen, Ablauf | fertig | mit Glossar (Wortlaut aus der bisherigen App) |
+| 34 | Daten | Zyklus Juli–Juni, alte Daten laden unverändert | fertig | Zwillings-Prüfung und Rundlauf über die Sicherung |
+| 35 | Sicherheit | Regeln, Maskierung | fertig | Regeln sind dieselben; dazu die Schreibsperre der Leseprobe (`web/src/data/write.ts`) |
+| neu | Server-Teil | Konto löschen durch HR | fertig (Teststand) | Etappe 4. `/hr/benutzer` → „Konto löschen“. Der Server prüft selbst: nur HR, nie das eigene oder ein HR-Konto, kein Konto mit eigenem Team (erst neu zuordnen). Gelöscht wird nur das Anmelde-Konto; der Eintrag bleibt gesperrt stehen, alle Unterlagen bleiben. Mit echten Daten erst aktiv, wenn der Dienst-Schlüssel (`NW_SERVICE_ACCOUNT`) hinterlegt und das Schreiben eingeschaltet ist; bis dahin fehlt der Menüpunkt |
+| entfällt | E-Mail | Versand durch die App | entschieden | Entscheidung vom 30.11.2026: kein eigener Mail-Dienst. Einladung und Erinnerung öffnen Outlook mit fertigem Entwurf (dazu Mail-Programm und Kopieren); gesendet wird von der Person selbst |
+| neu | HR | Überfällige Schritte je Führungskraft, Erinnerung | fertig | Fristen: Selbstreflexion 30.11., Beurteilung 31.01., Zielvereinbarung Ende Februar. Erinnerung als fertiger Text (Mail-Programm oder Kopieren); keine neuen Felder |
+| neu | Ziele | Zwischenstand je Ziel, messbare Ziele | fertig | `/team/zwischenstand`: Ampel, Wert, Notiz, Verlauf; Messgröße mit Start und Ziel; Vorschlag der Zielerreichung in der Beurteilung; Ampel in „Mein Bereich“. Neue Felder, siehe unten |
+| neu | Entwicklung | Status je Entwicklungsmaßnahme mit Wiedervorlage | fertig | auf derselben Seite; fällige Wiedervorlagen stehen auf der Startseite. Neues Feld, siehe unten |
+| neu | Beurteilung | Interne Notiz | fertig | nur für die verfassende Person; eigene Sammlung, die der Mitarbeiter nicht lesen kann. Braucht die neue Regel |
+| neu | HR | Jahr abschließen und wieder öffnen | fertig | abgeschlossenes Jahr: Beurteilung, Zielvereinbarung und Zwischenstand nur ansehen (HR ausgenommen). Braucht die neue Regel |
+| neu | Team | Akte je Person | fertig | `/team/akte`: je Jahr Stand von Selbstreflexion, Beurteilung (GPS, Gespräch, Freigabe) und Zielvereinbarungen, Zwischenstand, Berichtslinie mit Verlauf. Nur lesen, keine neuen Daten |
+| neu | HR | Zentrales Protokoll | fertig | `/hr/protokoll`: letzte 500 Einträge, Suche und Bereich. Nur lesen |
+| neu | Rahmen | Suche (Strg K) | fertig | Seiten, Personen (Führungskraft: eigenes Team, HR: alle) und Fachbegriffe. Nur lesen |
+| neu | Rahmen | Geschäftsjahr-Leiste, Sprachwahl mit Flagge | fertig | auf jeder Seite mit Jahreswahl (Mein Team, HR, Kalibrierung, Zwischenstand, Ziel-Dashboard, Auswertungen): Jahr groß und mit Erklärung; Mein Bereich: ein Geschäftsjahr zur Zeit, jedes neue Jahr kommt von selbst dazu. Sprachwahl oben neben der Suche |
+| neu | Team | Sammel-Einladung zur Selbstreflexion | fertig | je Person ein Outlook-Entwurf mit persönlichem Link; schreibt nichts |
+| neu | Bögen | Geführter Ablauf „Schritt für Schritt“ | fertig | umschaltbar in Beurteilung, Zielvereinbarung und Selbstreflexion; Vorgabe „Alles auf einer Seite“, die Wahl bleibt gemerkt (Browser-Schlüssel `nw_web_form_mode`, nur neue App). Gespeichert und geprüft wird immer der ganze Bogen |
+
+Zusätzlich in der neuen App, in der bisherigen nur hinter Schaltern: „Mein Bereich“ mit eigener Lese-Ansicht,
+„Gelesen und besprochen“, Selbstreflexion direkt am Mitarbeiter-Eintrag.
+
+## Entscheidungen des Auftraggebers vom 30.11.2026
+
+1. Das Feld `teamMembers.managerHistory` und die Austragen-Regel im Regel-Vorschlag sind freigegeben.
+2. Die beiden HR-Werkzeuge „Versionshistorie für alle anlegen“ und „Zuordnung reparieren“ entfallen.
+3. Konten ohne Firmen-Adresse: keine Ausnahmen.
+4. Etappe 4 (Server-Teil) ist gewünscht; sie braucht den Dienst-Schlüssel bei Vercel.
+5. Etappe 5 (Ablösung) ist freigegeben. Ablauf: `docs/konzept/ABLOESUNG.md`.
+6. Kein Demo-Modus mit erfundenen Daten.
+
+## Erweiterung des Datenmodells (freigegeben am 30.11.2026)
+
+**`teamMembers.managerHistory`** (neu, optional): Liste der Wechsel der Führungskraft. Je Wechsel: Zeitpunkt, bisherige
+und neue Führungskraft (Kennung, Adresse, Name), wer geändert hat, Grund, ob die bisherige Führungskraft Einblick behält.
+
+- Geschrieben wird nur von der neuen App, nur durch HR, nur beim Neu-Zuordnen (`/hr/zuordnung`).
+- Beim Neu-Zuordnen ändern sich am Mitarbeiter-Eintrag außerdem die vorhandenen Felder `userId` und `ownerEmail`
+  (Besitzer, gleiche Bedeutung wie bisher) und gegebenenfalls `sharedWith`. Keine Unterlage wird angefasst.
+- Fehlt das Feld, verhält sich alles wie vorher. Die bisherige App liest das Feld nicht und lässt es stehen.
+- Bis zur Ablösung arbeitet die neue App nur mit Testdaten; in echten Daten entsteht das Feld erst danach.
+
+Zu wissen: Die bisherige App gleicht, sobald HR sie öffnet, die Kennung der Führungskraft in den Unterlagen an den
+aktuellen Besitzer an (vorhandene stille Korrektur, der alte Wert wird dabei vermerkt). Der Name der Führungskraft,
+die eine Beurteilung geführt hat, bleibt in der Unterlage stehen.
+
+## Weitere Entscheidungen vom 30.11.2026
+
+7. Kein eigener E-Mail-Dienst. Wo die App eine Nachricht vorbereitet, öffnet sich Outlook mit fertigem Entwurf.
+8. Kein HR-Copilot.
+9. Neue Felder und Sammlungen dürfen ohne Rückfrage ergänzt werden, solange bestehende Daten unberührt bleiben.
+
+## Erweiterungen vom 30.11.2026 (Ausbau, freigegeben: „du kannst ruhig die neuen Datenfelder bauen“)
+
+Alles ist ergänzend und optional. Geschrieben wird nur von der neuen App. Fehlt ein Feld, verhält sich alles wie vorher.
+
+| Was | Wo | Inhalt | Wer schreibt |
+|---|---|---|---|
+| `goalMeasures` | Zielvereinbarung (`teamAppraisals`, oberste Ebene) | je Ziel-Kennung: Einheit, Startwert, Zielwert | Führungskraft, HR |
+| `goalCheckins` | Zielvereinbarung, oberste Ebene | Liste, nur anhängen: Ziel-Kennung, Zeitpunkt, wer, Ampel, Wert, Notiz | Führungskraft, HR |
+| `measureStatus` | Beurteilung, oberste Ebene | je Maßnahmen-Kennung: Status, Wiedervorlage, Notiz, Zeitpunkt, wer | Führungskraft, HR |
+| `managerNotes` | neue Sammlung, Kennung `<Beurteilung>_<Person>` | Notiz, Beurteilung, Mitarbeiter, verfassende Person, Zeitpunkte | verfassende Person |
+| `cycleLocks` | neue Sammlung, Kennung = Jahr | abgeschlossen ja/nein, wann, durch wen | HR |
+
+- Vorhandene Felder der Unterlagen (Ziele, Gewichtung, Status, Versionen, `updatedAt`) werden dabei nicht angefasst.
+  Die Browser-Tests vergleichen die Unterlage vorher und nachher Feld für Feld.
+- Die bisherige App liest die neuen Felder nicht. Beim Speichern ändert sie einzelne Felder und lässt die neuen stehen.
+  Ausnahme: „Backup laden und wiederherstellen“ in der bisherigen App setzt eine Unterlage auf den Stand der Sicherung
+  zurück; neue Felder, die in der Sicherung fehlen, sind danach weg.
+- `managerNotes` und `cycleLocks` brauchen die beiden neuen Abschnitte im Regel-Vorschlag (`tests/rules/vorschlag.rules`).
+  Solange die Regeln nicht eingespielt sind, meldet die interne Notiz „noch nicht freigeschaltet“ und kein Jahr gilt
+  als abgeschlossen.
+- Die Sicherung der neuen App (HR → Sicherung) enthält beide Sammlungen.
+- Grenzen, bewusst so: Die Notiz zu einem Zwischenstand sieht der Mitarbeiter in der App nicht, technisch liegt sie
+  aber in der Zielvereinbarung, die er lesen darf. Vertrauliches gehört in die interne Notiz. Die Jahressperre gilt in
+  der neuen App; die bisherige App kennt sie nicht, und die eigene Selbstreflexion des Mitarbeiters sperrt sie nicht.
+- Mit der Sicherung geprüft: 187 Unterlagen, in keiner sind die neuen Felder vorhanden, und jede Auswertung der neuen
+  Felder liefert dort „nichts eingetragen“.
+
+## Hilfen in den Bögen (30.11.2026, nur Anzeige, keine neuen Felder)
+
+- **Stufen erklärt:** Beim Überfahren oder mit der Tastatur zeigt jede Stufe 1 bis 5 ihre Beschreibung. „Stufen
+  erklärt“ klappt Definition und alle fünf Stufen mit Beispielen auf; ein Klick wählt die Stufe. Leitfaden Büro oder
+  Produktion umschaltbar. Gilt in Beurteilung und Selbstreflexion. Texte wie auf der Seite „Kompetenzen“.
+- **Selbstreflexion danebenlegen:** Leiste am rechten Rand mit der ganzen Selbstreflexion; der Bogen bleibt
+  bedienbar. Zusätzlich an den Feldern: Selbsteinschätzung der Ziele, eigene Stärken und Entwicklungsfelder.
+- **Vorjahr je Feld:** Unter Kompetenz, Stärken, Karriere und Wünschen steht, was im Jahr davor dort stand; dazu die
+  damals vereinbarten Maßnahmen mit ihrem Stand und die Entwicklungsziele aus der Zielvereinbarung. Abschaltbar.
+  In der Selbstreflexion dasselbe mit der eigenen Selbstreflexion des Vorjahres.
+- **Selbstreflexion vorbelegt:** Name aus dem Konto, Führungskraft aus der letzten Zielvereinbarung, vereinbarte
+  Ziele stehen bei einem neuen Bogen gleich drin. Gespeichert wird in derselben Form wie bisher.
+
+## Suche und Feinschliff (01.12.2026, nur Anzeige)
+
+- **Suche (Strg K):** Person eingeben, darunter stehen ihre Unterlagen als Sprungziel (Beurteilung, Selbstreflexion,
+  Zielvereinbarung je Jahr mit Stand, Zwischenstand). „clara beurteilung“ öffnet den Bogen direkt. Mehrere Wörter in
+  beliebiger Reihenfolge, Umlaute und ihre Umschrift, Tippfehler, andere Wörter für dieselbe Seite („bonus“ findet
+  die Gehaltsrunde), Kompetenzen. Ohne Eingabe: zuletzt Geöffnetes (nur im Speicher der Sitzung). HR sieht alle
+  Personen, eine Führungskraft ihr Team; die Sichtbarkeit folgt denselben Regeln wie die Seiten selbst.
+- **HR:** Werkzeuge in drei Gruppen (auswerten, Personen, Daten). **Akte:** Führungskraft mit Namen.
+- **Anmeldung, Seitenleiste, Start:** Sprachwahl sitzt oben rechts, Ablauf als Zeitleiste, Markierung der
+  aktiven Seite, Datum und Geschäftsjahr über der Begrüßung.
+
+## Korrekturen nach der Nutzer-Simulation (02.12.2026, freigegeben: „1 ja, 2 ok, 3 ok, 4 ok“)
+
+Bericht: `docs/audit/NUTZER-SIMULATION-2026-12-01.md`. Vorhandene Felder und Unterlagen bleiben unverändert.
+
+| Was | Wo | Wer schreibt |
+|---|---|---|
+| Bögen und Lese-Ansicht der Selbstreflexion öffnen nur für eigene Führungskraft, eingeladene Führungskraft, HR | nur Anzeige | niemand |
+| Adresse ohne Kennung öffnet die vorhandene Unterlage für Person und Jahr (kein Doppel); neue Unterlagen nur für die Jahre 2015 bis laufendes Jahr + 2 | nur Anzeige | niemand |
+| Warnung, wenn die Unterlage seit dem Öffnen geändert wurde (Vergleich über das vorhandene Feld `lastEditedAt`) | nur Anzeige | niemand |
+| Entfernen eines Mitarbeiters nimmt alle Unterlagen der Person in den Papierkorb, auch die einer früheren Führungskraft | `trash/…/items`, wie bisher | die entfernende Führungskraft |
+| Neue Protokoll-Einträge: `appraisal_completed`, `appraisal_reopened`, `appraisal_changed_after_completion`, `member_added`, `meeting_done`, `meeting_undone` | `auditLog` (nur anhängen) | das handelnde Konto |
+| Grenzen für neue Eingaben: Gewicht 0 bis 100 %, Erreichung 0 bis 300 %, Beträge 0 bis 9.999.999, Erhöhung 0 bis 100 %. Gespeicherte Werte werden beim Öffnen nicht verändert | nur Eingabe | niemand |
+| Neue Sammlung `accessLinks/<Zugangscode>` mit `memberId`, `createdAt`, `createdByUid` | neu | Führungskraft des Eintrags oder HR (beim Anlegen und still beim Öffnen von Team oder HR-Bereich, nur im Schreibbetrieb) |
+| Neue Sammlung `linkSessions/<Sitzung>` mit `code`, `memberId`, `at` | neu | die Sitzung des Mitarbeiter-Links |
+| Unterpaket `@grpc/grpc-js` auf 1.14.7 festgelegt (`overrides` in `web/package.json`); `firebase` war schon aktuell (13.4.0). `npm audit`: 0 Befunde | Abhängigkeit | – |
+
+Regeln dazu: `tests/rules/vorschlag-2.rules` (Stufe 2) und `tests/rules/vorschlag-2b.rules` (Stufe 2b), Beschreibung in
+`docs/konzept/FIRESTORE-REGELN.md`. Solange die eingespielten Regeln `accessLinks` nicht kennen, schlägt das Anlegen
+still fehl und der Link nimmt den bisherigen Weg.
+
+## Geteilte Mitarbeiter, Vermerke und klarere Bedienung (02.12.2026)
+
+Wunsch des Auftraggebers vom 02.12.2026. Vorhandene Felder und Unterlagen bleiben unverändert.
+
+| Was | Wo | Wer schreibt |
+|---|---|---|
+| Neue Sammlung `appraisalAuthors/<Kennung der Beurteilung>` mit `employeeId`, `fields` (je Feld: `by`, `name`, `at`), `updatedAt`: wer welches Feld der Beurteilung zuletzt geändert hat | neu, getrennt von der Beurteilung | die speichernde Führungskraft oder HR, beim Speichern des Beurteilungsbogens |
+| Anzeige im Beurteilungsbogen: „Eingetragen von …“ unter dem Feld und „Mitgewirkt“ oben; nie im Druck, nie in der Ansicht der beurteilten Person | nur Anzeige | niemand |
+| Team-Übersicht: Plakette „Geteilt mit N“ (Adressen im Hinweis); bei geteilten Personen der Hinweis, zu wessen Team sie gehören | nur Anzeige | niemand |
+| Team-Übersicht: neben jedem Stand steht die Aktion („Beginnen“, „Weiter bearbeiten“, „Öffnen“, „Lesen“), der nächste Schritt ist ein Knopf | nur Anzeige | niemand |
+| Selbstreflexion: Kasten „Entwurf: noch nicht abgeschickt“ bzw. „Abgeschickt am …“ mit den Empfängern (Führungskraft des Eintrags und alle, mit denen geteilt ist); dieselbe Zeile vor dem Abschicken | nur Anzeige | niemand |
+
+| Team-Übersicht: Fehlt noch die Selbstreflexion, steht unter „Selbstreflexion anfordern“ der Knopf „Beurteilung schon beginnen“ | nur Anzeige | niemand |
+| Beurteilung: Die Ziele der Zielvereinbarung desselben Jahres werden jetzt auch in einem vorhandenen Entwurf vorbelegt, wenn dort noch kein einziges Ziel steht (bisher nur bei einer neuen Beurteilung). Gespeichert wird erst auf Knopfdruck; Entwürfe mit eigenen Zielen und abgeschlossene Beurteilungen bleiben unangetastet | nur Vorbelegung im Bogen | die Führungskraft beim Speichern |
+
+| Entwurf der Selbstreflexion bleibt für die Führungskraft verborgen (Entscheidung des Auftraggebers vom 02.12.2026): In „Mein Team“ steht nur der Stand „Entwurf“, die Lese-Ansicht und der Beurteilungsbogen zeigen den Inhalt erst nach dem Abschicken. HR sieht weiterhin alles | nur Anzeige | niemand |
+| Hinweis-Fenster nach „Entwurf speichern“: in der Selbstreflexion („noch nicht an deine Führungskraft gesendet … klicke auf Abschicken“), in der Beurteilung („der Mitarbeiter sieht sie nicht … erst abgeschlossen und freigegeben“) | nur Anzeige | niemand |
+
+Grenze: Das Verbergen des Entwurfs geschieht in der Oberfläche der neuen App. Die bisherige App zeigt der Führungskraft
+den Entwurf weiterhin, und die Regeln lassen das Lesen technisch zu (sie können den Stand der Unterlage nicht prüfen,
+ohne die Abfragen der bisherigen App zu sperren).
+
+| HR trägt E-Mail-Adressen als bestätigt ein (Entscheidung des Auftraggebers vom 02.12.2026: „ich kann sie als HR bestätigen“): Server-Adresse `/api/konten/bestaetigen`, nur HR, nur Firmen-Adressen; einzeln oder alle offenen auf einmal. Geändert wird nur das Merkmal „bestätigt“ am Anmelde-Konto; Protokoll-Eintrag `email_confirmed_by_hr` | Anmelde-Konto (über den Server mit Dienst-Schlüssel), `auditLog` | HR |
+
+Teilen mit mehreren Führungskräften gab es schon (`sharedWith` ist eine Liste); neu ist nur, dass man es sieht.
+Regeln für `appraisalAuthors` stehen in allen vier Fassungen (`vorschlag`, `vorschlag-1c`, `vorschlag-2`, `vorschlag-2b`):
+lesen und schreiben nur die Führungskraft des Mitarbeiters, eine eingeladene Führungskraft und HR. Solange die
+eingespielten Regeln die Sammlung nicht kennen, speichert die Beurteilung wie bisher, nur die Vermerke fehlen.
+
+## Rundgang je Seite (02.12.2026, nur Anzeige)
+
+Auftrag: Beim ersten Besuch einer Seite sollen einzelne Stellen hervorgehoben und erklärt werden, für jede Seite und
+jede Rolle.
+
+- Jede der 27 Seiten der App und der Bogen hinter dem persönlichen Link haben einen Rundgang (28 insgesamt). Er beginnt
+  mit einer Einleitung (wofür ist die Seite da) und zeigt danach die Stellen der Seite, je eine Karte mit „Weiter“,
+  „Zurück“ und „Überspringen“. Der Rest der Seite ist solange abgedunkelt und gesperrt.
+- Je Rolle: Die Einleitung auf „Start“ und „Mein Bereich“ ist für Mitarbeiter, Führungskraft und HR verschieden
+  formuliert. Stellen, die es für ein Konto oder eine Bildschirmbreite nicht gibt, entfallen von selbst.
+- Erneut starten: „Rundgang zu dieser Seite“ im Menü unter dem Namen (beim persönlichen Link das Info-Symbol oben).
+- Bedienung: Pfeiltasten, Esc beendet, Fokus bleibt in der Karte; ohne Bewegung, wenn das Gerät das so wünscht.
+  Deutsch, Italienisch, Englisch.
+- Die Anmeldeseite hat keinen Rundgang.
+- **Keine Daten:** Es wird nichts in der Datenbank gelesen oder geschrieben. Was dazukommt: ein eigener Schlüssel im
+  Browser, `nw_web_tour_seen` (Liste der schon gesehenen Rundgänge). Geschrieben wird er nur im Browser der Person,
+  beim Beenden eines Rundgangs. Folge: Auf einem zweiten Gerät erscheint der Rundgang noch einmal.
+- Tests: `tests/web/rundgang.spec.mjs` (5). In automatisch gesteuerten Browsern startet der Rundgang nicht von selbst,
+  damit er nicht über den übrigen Tests liegt; der Test schaltet ihn ein.
+- Dateien: `web/src/features/tour/` (`tours.ts`: Seiten und Stellen, `Tour.tsx`: Anzeige), Texte in `web/src/i18n`.
+- Nachprüfung am selben Tag (Frage des Auftraggebers: „funktioniert wirklich alles, in jeder Sprache?“):
+  - Neuer Test `tests/web/rundgang-alle.spec.mjs` (22): jede Seite, für Mitarbeiter, Führungskraft, HR und den
+    persönlichen Link, in Deutsch, Italienisch und Englisch, am großen Bildschirm und am Handy. Je Schritt: Der Text
+    steht wörtlich so in der gewählten Sprache, die Karte liegt ganz im Fenster und verdeckt die Stelle nicht.
+  - Behoben: Die Karte verdeckte hohe Stellen (Wissen › Kompetenzen, am Handy „Der Ablauf im Jahr“). Sie weicht jetzt
+    zur Seite aus; Stelle und Karte werden zusammen in die Mitte gerollt.
+  - Behoben: Auf 19 Seiten beschrieb der Text etwas, das die Seite so nicht zeigt (zum Beispiel ein Download auf
+    „Sicherung“, ein Zeitraum-Filter im Protokoll, „frühere Runden“ in der Gehaltsrunde). Alle Texte sind Aussage für
+    Aussage mit den Seiten abgeglichen und in allen drei Sprachen berichtigt.
+  - Stellen, die beim ersten Besuch nie zu sehen waren, sind ersetzt: Sicherung zeigt die Datei-Auswahl, das Protokoll
+    Suche und Filter, die Auswertungen die Umschaltung der drei Ansichten, die Akte die Jahre und die Berichtslinie.
+  - Grenze: Wo eine Seite noch leer ist (kein Team, leerer Papierkorb), besteht der Rundgang nur aus der Einleitung.
+- Vergleich mit driver.js und react-joyride (Wunsch des Auftraggebers, beide MIT-Lizenz, Quelltext gelesen). Keine der
+  beiden Bibliotheken wurde eingebaut: Beide brächten eigene Farben, Radien und Schriftgrößen mit, und keine achtet
+  durchgehend auf „keine Bewegung“. Übernommen sind ihre Techniken, von Hand nachgebaut:
+  - Tasten gelten im ganzen Fenster. Vorher wirkten Esc und Pfeiltasten nicht mehr, sobald man auf die abgedunkelte
+    Seite geklickt hatte, und Tab lief durch die gesperrte Seite.
+  - Die Hervorhebung wird nachgemessen, wenn sich die Seite von selbst ändert (Inhalt lädt nach, Liste wächst).
+  - Zu einer Stelle, die fest im Fenster steht (Knopfleiste der Bögen, Menü), wird nicht mehr gerollt.
+  - Die Karte bleibt unsichtbar, bis ihre Stelle gemessen ist (kein Aufblitzen an der alten Stelle), und rollt in
+    sich, falls sie höher als das Fenster wäre (starke Vergrößerung).
+  - Feinschliff: Die Hervorhebung gleitet von Stelle zu Stelle, der helle Ausschnitt hat runde Ecken, die Karte hat
+    einen kleinen Zeiger zur Stelle, der Fokus liegt auf „Weiter“ (Eingabetaste blättert), jeder Schritt wird für
+    Vorlesehilfen angesagt, eine gedrückt gehaltene Taste blättert nicht durch.
+  - Tests dazu: `tests/web/rundgang.spec.mjs` (jetzt 7).
+
+## Was die Prüfungen heute belegen
+
+- Gleicher Platz: 187 Unterlagen der Sicherung, 7.040 Felder der Team-Übersicht, 0 Abweichungen zur bisherigen App.
+- Gleiche Form beim Speichern: 34 Zielvereinbarungen, 63 Beurteilungen und 80 Selbstreflexionen der Sicherung geöffnet
+  und neu gebaut, Inhalt verändert: 0.
+- Gehaltsrunde: 10 Zeilen der Sicherung geladen und neu gebaut, verändert: 0; alle 3 Zugriffe werden erkannt.
+- Gleiche Unterlage in beiden Apps: Zielvereinbarung, Beurteilung und Selbstreflexion aus der neuen App erscheinen in
+  der bisherigen App am selben Platz und mit demselben Ergebnis (Browser-Tests).
+
+## Auffälligkeiten in den Daten (nur Zahlen, nichts verändert)
+
+- **E-Mail-Adressen sind nicht bestätigt:** In der Sicherung trägt keines der 143 Konten eine bestätigte Adresse
+  (31 ausdrücklich unbestätigt, 112 ohne Angabe). „Mein Bereich“ zeigt Ziele und freigegebene Beurteilungen aus dem
+  Mitarbeiter-Eintrag erst nach der Bestätigung (Schutz: sonst sähe ein fremdes Konto mit derselben Adresse sie).
+  Die Seite sagt das jetzt deutlich und bietet die Bestätigungs-Mail an. Für den Start heißt das: Jede Person
+  bestätigt einmal ihre Adresse.
+- 3 von 83 Selbstreflexionen sind selbst begonnene Entwürfe ohne Anlagedatum (Januar 2026, Jahres-Eintrag 2026).
+  Die neue App ordnet sie nach dem Datum im Bogen dem Geschäftsjahr 2025 zu (`selfCycleYear`); sonst würden sie als
+  die Selbstreflexion 2026 weitergeführt. An den Unterlagen wird nichts geändert. Sie haben keinen
+  Mitarbeiter-Eintrag und stehen in keiner Team-Übersicht.
+
+- 1 von 47 abgeschlossenen Beurteilungen trägt einen gespeicherten GPS, der von der heutigen Rechnung abweicht. Beim
+  nächsten Speichern (in jeder der beiden Apps) würde er neu berechnet.
+- 3 abgeschlossene Selbstreflexionen ebenso.
+- 5 ältere Selbstreflexionen tragen ihre Stufen nur als Einzelwerte, nicht als Liste. Die neue App übernimmt sie beim
+  Öffnen von dort, damit beim erneuten Speichern keine Einschätzung auf die Vorbelegung zurückfällt.
+
+## Anmeldeseite und Suche (02.12.2026)
+
+- **Anmeldeseite:** oben links steht das Logo direkt auf der blauen Fläche (`nw-logo-weiss.svg`: Schriftzug weiß,
+  Zusatz im Marken-Grün; abgeleitet aus dem offiziellen Logo, bis eine offizielle Fassung für dunklen Grund vorliegt).
+  Die linke Fläche ist reines NW-Blau `#243186`, ohne Verlauf und ohne Schmuckkreise.
+- **Suche, nach Vergleich mit cmdk und orama** (beide nur gelesen, keine neue Abhängigkeit):
+  - Treffer stehen nach Art gruppiert (Seiten, Personen, Unterlagen, Begriffe), die Gruppe mit dem besten Treffer oben.
+  - Knöpfe grenzen auf eine Art ein und zeigen die Zahl der Treffer.
+  - Füllwörter zählen nicht („beurteilung von clara“), Mehrzahl wird verstanden („beurteilungen“),
+    Anfangsbuchstaben finden Personen („cb“).
+  - Die Liste wird einmal aufbereitet statt bei jedem Tastendruck.
+  - Pfeiltasten laufen im Kreis, die gewählte Zeile bleibt sichtbar, die Maus wählt nur bei echter Bewegung.
+  - HR sieht, solange die Personen laden, einen Hinweis; schlägt das Laden fehl, steht es da.
+- **Ungespeicherter Bogen:** Die Rückfrage kommt jetzt auch beim Sprung über die Suche, beim Klick aufs Logo und beim
+  Abmelden. Offen bleiben Zurück-Taste des Browsers und abgelaufene Sitzung.
+- Daten: nichts Neues, die Suche liest nur.
+
+## Mein Konto (02.12.2026)
+
+In „Mein Bereich“ steht der Abschnitt „Mein Konto“.
+
+- **Name ändern:** schreibt den Anzeigenamen des Kontos und im eigenen Eintrag `registeredUsers/{uid}` die Felder
+  `fullName`, `fullNameChangedAt`, `fullNameChangedBy`. Das sind dieselben Felder, die HR beim Umbenennen schreibt,
+  kein neues Feld. Bestehende Unterlagen werden nicht angefasst, dort bleibt der Name, wie er gespeichert ist.
+- **Passwort ändern:** erst das bisherige Passwort, dann das neue (mindestens 6 Zeichen, zweimal). Gespeichert wird
+  es bei der Anmeldung von Firebase, nicht in der Datenbank. Wer das bisherige nicht mehr weiß, lässt sich den Link
+  zum Zurücksetzen schicken.
+- **E-Mail-Adresse:** nur Anzeige. An ihr hängt die Zuordnung der Unterlagen, deshalb ändert sie niemand selbst.
+- **Protokoll:** zwei neue Einträge `own_name_changed` (mit altem und neuem Namen) und `own_password_changed`
+  (ohne Inhalt). Schreibt die Person selbst, in `auditLog`.
+- Regeln: keine Änderung nötig. Den eigenen Konto-Eintrag darf jede Person schon heute ändern (außer den Sperrfeldern).
+- In der Leseprobe ist beides gesperrt, die Meldung sagt das.
+
+## Selbstreflexion: Vorjahr einblenden (02.12.2026)
+
+- In der Selbstreflexion steht die eigene, abgeschickte Selbstreflexion des Vorjahres zum Nachlesen an den Feldern:
+  Ziele mit Erreichung, Stufe und Kommentar je Kompetenz, Stärken, Entwicklungsfelder, Karriere, Wünsche, Feedback.
+- Ein Schalter „Vorjahr einblenden“ blendet alles aus. Er erscheint nur, wenn es eine Vorjahres-Unterlage gibt.
+- Gilt für Mitarbeiter mit Konto, über den Einladungs-Link und für Konten ohne Mitarbeiter-Eintrag.
+- Nur Anzeige. Kein neues Feld, keine neue Sammlung, nichts wird übernommen oder geschrieben.
+
+## KI-Assistent, Phase 1 (03.12.2026, freigegeben am 02.12.2026: „3 ja zustimmung“)
+
+- **Ausgeschaltet.** Server-Route `/api/ki` (nur Server, keine Knöpfe in der Oberfläche). Ohne `NW_KI=on` bei
+  Vercel antwortet sie wie eine Adresse, die es nicht gibt. Konzept und Stand: `docs/konzept/KI-ASSISTENT.md`.
+- **Neue Abhängigkeit der neuen App:** `@anthropic-ai/sdk` (nur Server-Code).
+- **Neue Sammlung:** `aiUsage/<uid>_<JJJJ-MM-TT>` mit `uid`, `date`, `write`, `copilot`, `coach` (Zahlen),
+  `updatedAt`. Geschrieben wird nur vom Server mit dem Dienst-Schlüssel, und erst, wenn die KI eingeschaltet ist.
+  Browser haben keinen Zugriff (keine Regel = gesperrt). Bestehende und historische Daten bleiben unberührt.
+- Neue Umgebungsvariablen (alle noch nicht gesetzt): `NW_KI`, `NW_KI_PILOT`, `ANTHROPIC_API_KEY`.
+
+## KI-Assistent, Phase 2 bis 4 (03.12.2026, freigegeben am 03.12.2026: „komplett bauen“)
+
+- **Ausgeschaltet.** Schreibhilfe als Symbol an den Textfeldern, SMART-Prüfung je Ziel, ein Fenster „KI-Assistent“
+  (Fragen, in der Beurteilung zusätzlich Gesprächsleitfaden) über einen Knopf im Bogenkopf und einen Eintrag in
+  der Seitenleiste. Sichtbar nur mit `NEXT_PUBLIC_NW_KI=on` und nur für Konten, die der Server zulässt (Schalter `NW_KI`,
+  Pilotliste `NW_KI_PILOT`, Schlüssel hinterlegt). Einschalt-Anleitung: `docs/konzept/KI-ASSISTENT.md`.
+- **Kein neues Feld, keine neue Sammlung** gegenüber Phase 1. Geschrieben wird weiter nur der Tageszähler
+  `aiUsage/<uid>_<JJJJ-MM-TT>` durch den Server. Die KI speichert keinen Vorschlag und ändert keine Unterlage;
+  übernommen wird nur per Klick in das Feld, gespeichert erst mit „Entwurf speichern“ wie jede andere Eingabe.
+- Neue Route-Methode `GET /api/ki` (Auskunft für die Oberfläche; gibt weder Pilotliste noch Modell preis).
+- Neuer Browser-Schlüssel nur im Teststand: `nw_web_ki` in sessionStorage (schaltet die Knöpfe für Tests ein; mit
+  echten Daten ohne Wirkung). Neue Umgebungsvariable: `NEXT_PUBLIC_NW_KI`. Im Test zusätzlich `ANTHROPIC_BASE_URL`
+  auf den nachgebildeten Server (`tests/web/ki-mock.mjs`).
+
+## KI-Assistent als Chat mit Handbuch und Unterlagen (03.12.2026, Auftrag des Auftraggebers vom 03.12.2026)
+
+- **Chat-Fenster.** Der Assistent ist ein Fenster, das die Seite nicht sperrt: verschieben an der Kopfzeile (Zeiger
+  oder Pfeiltasten), aus- und einblenden, Verlauf bleibt bis „Neues Gespräch“ oder Neuladen. Am Handy ein Blatt am
+  unteren Rand. Der Hinweis zum Datenschutz steht dauerhaft im Fenster.
+- **Handbuch.** Der Server gibt dem Assistenten bei Fragen ein Handbuch mit, das aus den Texten der App entsteht
+  (`web/src/server/kiWissen.ts`): Ablauf im Jahr, Stufen, GPS, Glossar, Rollen, jede Seite mit ihren Rundgängen, alle
+  Kompetenzen mit Verhaltensankern. Keine Daten von Personen.
+- **Frühere Unterlagen.** Mit der Frage gehen die Unterlagen mit, die die fragende Person selbst sehen darf: ohne
+  geöffneten Bogen die eigenen (dieselben Abfragen wie „Mein Bereich“), im Bogen die der Person des Bogens (eine
+  Selbstreflexion im Entwurf bleibt verborgen). Abschaltbar je Frage. Es geht nur der fachliche Inhalt hinaus: keine
+  Kennungen, keine Adressen, kein Bonus, kein Gehalt; Namen ersetzt der Server (`web/src/domain/kiText.ts`).
+- **Datenmodell:** keine Ergänzung in der Datenbank, es wird nur gelesen. Neu im Browser: der Schlüssel
+  `nw_web_ki_pos` (Platz des Fensters, zwei Zahlen). Schnittstelle `/api/ki` unverändert; die Grenze für Fragen liegt
+  jetzt bei 60 000 Zeichen, das Modell für Fragen ist `claude-sonnet-5-5`.
+- **Offen:** Eine echte Antwort der KI ist nur im Test mit Nachbildung geprüft, nicht gegen Anthropic.
+
+## Frühere Fassung zurückholen und Sprachregel im KI-Chat (03.12.2026, Auftrag des Auftraggebers)
+
+- **Beurteilung:** Im Verlauf („frühere Fassungen“ im Ergebnis-Kasten) hat jede Fassung „Zurückholen“. Die Fassung
+  kommt erst in den Bogen; übernommen wird sie mit dem nächsten Speichern. Der Stand davor wandert dabei immer in den
+  Verlauf (auch wenn sich nur Texte unterscheiden) und lässt sich genauso zurückholen. Vorbild ist das Zurückholen
+  der bisherigen App (`restoreVersion` in `index.html`): nichts wird gelöscht, der Verlauf wächst nur.
+- **Selbstreflexion:** Stände, die ausdrücklich gespeichert oder abgeschickt werden, stehen im Verlauf (nicht das
+  automatische Speichern). Hat eine bestehende Unterlage noch keinen Verlauf, wird beim ersten Speichern auch der
+  Stand festgehalten, der beim Öffnen gespeichert war.
+- **Ergänzung des Datenmodells (nur neue, optionale Angaben; bestehende Unterlagen bleiben unberührt):**
+  - `teamAppraisals.versionHistory[]` jetzt auch an Selbstreflexionen (`type` `self_assessment`,
+    `self_assessment_standalone`). Einträge: `savedAt`, `savedStatus`, `finalGPS`, dazu der Inhalt (`formData`,
+    `goals`, `noGoalsMode`, `coreList`, `leadList`, `devPlan`, `careerChecks`, `isManager`, `selfCoreScores`,
+    `selfCoreComments`, `selfLeaderScores`, `selfLeaderComments`). Höchstens 15. Es schreibt die Person selbst beim
+    Speichern oder Abschicken (neue App, angemeldet oder per Link).
+  - Eintrag im Verlauf einer Beurteilung: neuer, optionaler Schlüssel `replacedByVersionOf` (Zeitpunkt der
+    zurückgeholten Fassung). Es schreibt, wer die Beurteilung speichert.
+  - Hinweis: Wer die Selbstreflexion lesen darf (Führungskraft nach dem Abschicken, HR), kann technisch auch deren
+    Verlauf lesen. Die Oberfläche zeigt ihn nur der Person selbst.
+- **KI-Chat:** Der Assistent antwortet in der Sprache, in der die Frage gestellt ist, unabhängig von der Sprache der
+  Oberfläche (`systemPrompt` in `web/src/server/ki.ts`). Schreibhilfe und Gesprächsleitfaden bleiben bei der Sprache
+  der App.
+
+## HR teilt Profile und bestätigt alle Konten (03.12.2026, Auftrag des Auftraggebers: Belastungstest)
+
+Anlass: Sabine Niederwieser, Hannes Niederwieser und Matthias Schweizer sollen acht Profile samt früherer Jahre sehen.
+Dabei fielen zwei Lücken auf.
+
+- **Berichtslinien, neuer Knopf „Teilen“ (nur HR):** HR trägt weitere Führungskräfte in die Teilen-Liste eines
+  Mitarbeiters ein (mehrere Adressen auf einmal) oder nimmt eine wieder heraus. Geschrieben wird nur
+  `teamMembers.sharedWith` (vorhandenes Feld, es wird nur angehängt oder eine Adresse entfernt). Besitzer (`userId`,
+  `ownerEmail`) und alle Unterlagen bleiben unberührt. Protokoll: `member_shared_by_hr`, `member_unshared_by_hr` in
+  `auditLog` (neue Werte im vorhandenen Feld `action`). Wer schreibt: HR.
+- **Benutzerliste zeigt alle Konten:** Bisher standen dort nur Konten mit Eintrag in `registeredUsers` (im Echtbestand
+  4 von 143). Jetzt kommen die übrigen Anmelde-Konten vom Server dazu (nur für HR, gekennzeichnet „Aus der bisherigen
+  App“). Für sie gibt es „Passwort-Reset senden“ und „Adresse bestätigen“; „Alle Firmen-Adressen bestätigen“ zählt sie
+  mit und arbeitet in Päckchen zu 20. Es entsteht kein neuer Eintrag und kein neues Feld. Die Antwort von
+  `GET /api/konten/bestaetigen` (eigene Route der neuen App) nennt zusätzlich die Adresse je Konto.
+- **Korrektur:** Teilt jemand, der nicht Besitzer ist, wird seine Adresse nicht mehr als `ownerEmail` nachgetragen.
+- **Anzeige:** Fehlt `ownerEmail` an einem Eintrag, zeigt die Berichtslinie die Adresse, die an anderen Einträgen
+  derselben Führungskraft steht, statt „Ohne Zuordnung“. Gespeichert wird dabei nichts.
+
+## Korrigieren, Zusammenführen, Geteilt-mit und PDF-Knopf (03.12.2026, Auftrag des Auftraggebers)
+
+- **PDF in jedem Bogen:** Beurteilung, Zielvereinbarung und Selbstreflexion haben im Kopf den Knopf „PDF / Drucken“. Er
+  zeigt den gespeicherten Stand in der Lese-Ansicht; von dort drucken oder als PDF speichern. Ungespeicherte Eingaben:
+  Hinweis, zuerst zu speichern. Es wird nichts geschrieben.
+- **Geteilt mit:** In „Mein Team“ stehen die Namen direkt in der Zeile; ein Klick zeigt die Liste mit „Entfernen“.
+  In HR → Berichtslinien steht je Adresse Name, Adresse und ein Entfernen-Knopf.
+- **HR korrigiert Stammdaten** (Berichtslinien → „Korrigieren“): Name, Position, E-Mail-Adresse eines Eintrags.
+  - Was kommt dazu: `teamMembers.masterChanges` (neu, optional): Liste aus `{ at, by, changes: { feld: { from, to } } }`.
+  - Wo wird geschrieben: `teamMembers/{id}` (nur die geänderten Felder und der Verlauf). Auf Wunsch ziehen
+    `employeeName`, `formData.employee`, `formData.position` in den Unterlagen der Person nach, nur wo genau der
+    bisherige Wert steht; frühere Fassungen und die Lese-Fassung für den Mitarbeiter bleiben unberührt.
+  - Wer schreibt: nur HR. Protokoll: `member_edited_by_hr` mit alten und neuen Werten.
+- **HR führt doppelte Einträge zusammen** (im selben Dialog, nur bei gleichem Namen angeboten; ausdrücklicher Auftrag
+  des Auftraggebers): Die Unterlagen des doppelten Eintrags bekommen den bleibenden Eintrag.
+  - Was kommt dazu: `teamAppraisals.mergedFromEmployeeId`, `mergedAt`, `mergedBy` (neu, optional);
+    `trash.mergedInto`, `trash.movedDocs` (neu, optional).
+  - Was sich an bestehenden Feldern ändert: nur `employeeId` der gewanderten Unterlagen. Inhalt, Jahr, Art, Status und
+    Verfasser bleiben. Nichts wird überschrieben: Gibt es am bleibenden Eintrag schon dieselbe Art im selben Jahr, oder
+    hängt am doppelten Eintrag ein hochgeladenes PDF, passiert nichts.
+  - Der doppelte Eintrag liegt danach im Papierkorb. Rückweg: Eintrag aus dem Papierkorb wiederherstellen und bei den
+    im Protokoll (`members_merged_by_hr`, `movedDocs`) genannten Unterlagen `employeeId` auf `mergedFromEmployeeId` setzen.
+  - Wer schreibt: nur HR.
+
+## Kommentare zur Beurteilung, Team-Wissen der KI, Seitenbreite (03.12.2026, Wünsche des Auftraggebers)
+
+**Kommentare wie in einem Word-Dokument.** Im Beurteilungsbogen steht an jedem Ziel, an jeder Kompetenz und an den
+Stärken eine Marke „Kommentieren“. Führungskräfte, die eine Person gemeinsam führen, schreiben dort, was sie anders
+sehen („Sehe ich anders“ mit Begründung und freiwilligem Vorschlag einer Stufe, oder „Hinweis“), antworten einander
+und markieren den Kommentar als erledigt (wieder öffnen geht). Oben im Bogen steht, wie viele Kommentare offen und wie
+viele neu sind. Vorbild für Aufbau und Regeln: Thread-Modell von Liveblocks (Anker als Daten am Faden), Regeln von
+Outline (eine Antwort-Ebene, erledigt mit Person und Zeit); nachgebaut, keine neue Abhängigkeit.
+
+- Neue Sammlung **`reviewComments`**, ein Eintrag je Kommentar-Faden: `appraisalId`, `employeeId`,
+  `anchor { key, label }`, `valueAtCreate`, `kind`, `proposal`, `status`, `resolvedAt`, `resolvedBy`, `createdByUid`,
+  `createdBy`, `createdByName`, `createdAt`, `updatedAt`, `posts[]`, `readBy{}`.
+- Geschrieben wird nur von der neuen App, von Führungskräften der Person (eigene oder geteilte) und HR.
+- Die Beurteilung selbst wird nie angefasst (im Test Feld für Feld verglichen); ein Vorschlag wird nie von selbst
+  übernommen. Kommentare werden nicht gedruckt und stehen nicht in der Lese-Fassung des Mitarbeiters.
+- Braucht eine neue Regel (in `tests/rules/vorschlag-2.rules` und `vorschlag-2b.rules`, Block `reviewComments`):
+  lesen und schreiben nur, wer die Person führt, und HR; Verknüpfung nach dem Anlegen fest; löschen nie.
+  **Solange die Regel nicht eingespielt ist, bleibt die Funktion in der App unsichtbar** (die Sammlung lässt sich
+  dann nicht lesen). Das ist der Schalter.
+
+**KI kennt das eigene Team.** Fragt eine Führungskraft (oder HR) im Chat außerhalb eines Bogens, gehen mit: wer
+angemeldet ist, die Liste des eigenen Teams (eigene und geteilte Mitarbeiter, höchstens 30 Zeilen) und, sobald ein
+Name aus dem Team in der Frage steht, die Unterlagen dieser Person aus allen Jahren (höchstens drei Personen je Frage;
+eine Selbstreflexion im Entwurf bleibt verborgen). Gelesen wird mit den Rechten der angemeldeten Person, geschrieben
+wird nichts. Alle Namen werden wie bisher vor dem Aufruf ersetzt; dafür nimmt die eigene Server-Route jetzt bis zu
+40 Namen an (bisher 10). Schalter und Pilotgruppe der KI gelten unverändert.
+
+**Darstellung.** Seiten und Bögen nutzen die ganze Seitenbreite. „Mein Team“: „Geteilt mit“ steht ruhig unter der
+Position, der frühe Beginn der Beurteilung ist ein kleiner Textlink. „Mein Bereich“: In der Zeile der Selbstreflexion
+und in ihrer Ansicht steht direkt „Weiter ausfüllen“ (bzw. „Selbstreflexion starten“, „Ändern“).
+
+## Zugang mit Initialpasswort (03.12.2026, Auftrag des Auftraggebers)
+
+- **Was kommt dazu:** im Konto-Eintrag `registeredUsers/<Kennung>` die neuen, optionalen Felder `mustChangePassword`,
+  `initialPasswordAt`, `initialPasswordBy` und `passwordChangedAt`. Fehlen sie, verhält sich die App wie vorher.
+- **Wo wird geschrieben:** neue Server-Route `POST /api/konten/zugang` (nur HR, nur Firmen-Adressen, nie das eigene und
+  nie ein HR-Konto). Sie legt das Konto an oder setzt das Passwort neu und trägt `mustChangePassword` ein. Das
+  Initialpasswort entsteht auf dem Server, steht nur in der Antwort an HR und wird nirgends gespeichert.
+- **Wer schreibt:** der Server im Auftrag von HR (HR → Benutzer → „Zugang mit Initialpasswort“); die Person selbst
+  setzt nach der ersten Anmeldung ihr eigenes Passwort und damit `mustChangePassword` auf falsch (Sperrseite
+  „Lege dein eigenes Passwort fest“). Protokoll: `initial_password_set`, `account_created_by_hr`, `initial_password_changed`.
+- Vorhandene Felder und Unterlagen werden nicht verändert.
+
+## Teams der Führungskräfte (03.12.2026, Auftrag des Auftraggebers)
+
+Neue HR-Seite `/hr/teams` (Kachel unter HR, Werkzeuge, Personen; auch über die Suche). HR wählt eine Führungskraft und
+sieht ihre eigenen und die mit ihr geteilten Mitarbeiter. Ein bestehender Mitarbeiter lässt sich dazunehmen, ohne ihn
+jemandem wegzunehmen:
+
+- **Teilen**: hängt nur die Adresse der Führungskraft an `sharedWith` (dieselbe Funktion wie unter Berichtslinien).
+- **Allein zuordnen**: nur möglich, wenn die Person keine zuständige Führungskraft mit Konto hat. Schreibt `userId`,
+  `ownerEmail` und einen Eintrag in `managerHistory` (dieselbe Funktion wie „Neu zuordnen“).
+
+Kein neues Feld, keine neue Sammlung, keine Unterlage wird angefasst. Ein Wechsel der zuständigen Führungskraft bleibt
+bewusst unter Berichtslinien. Test: `tests/web/teams.spec.mjs`.
+
+## KI-Assistent: eine Sprache je Antwort, Gruß mit Vornamen (03.12.2026, Meldung des Auftraggebers)
+
+- In englischen und italienischen Antworten standen deutsche Wörter. Die feste Anweisung verlangt jetzt die ganze
+  Antwort in der Sprache der Frage und enthält die Fachbegriffe in Deutsch, Englisch und Italienisch. Wörtliche Zitate
+  aus Unterlagen bleiben unverändert.
+- Vor der ersten Antwort eines Gesprächs schickt die Oberfläche eine Zeile „Begrüßung: … Vorname …“ im Kontext mit;
+  der Assistent grüßt dann kurz mit dem Vornamen. Bei jeder weiteren Nachricht fehlt die Zeile.
+- Keine Änderung an Daten, Schnittstelle oder Grenzen des Assistenten.
+
+## KI-Assistent: Antwort läuft mit, kein Tageslimit, Rückmeldung, Abgleich (03.12.2026, Auftrag des Auftraggebers)
+
+Auftrag: „1 machen, 3 keine Tageslimits, 4 ok um zu verbessern für uns, 6 ja“. Einzelheiten:
+`docs/konzept/KI-ASSISTENT.md`, Nachtrag 03.12.2026 (2).
+
+- **Neue Sammlung `kiFeedback`** (ein Eintrag je Daumen, Kennung vom Server vergeben): `at` (Zeitpunkt), `vote`
+  (`up`/`down`), `mode` (Funktion), `lang` (Sprache der Oberfläche), `reason` (leer oder einer von vier festen
+  Gründen). Kein Text der Frage oder Antwort, keine Person, keine Kennung. **Geschrieben und gelesen nur vom Server**
+  mit dem Dienst-Schlüssel (`/api/ki/feedback`: schreiben darf, wer die KI nutzen darf; lesen nur HR). Eine neue
+  Firestore-Regel ist nicht nötig.
+- **Kein Tageslimit:** `aiUsage` wird weiter gezählt, sperrt aber nicht mehr. Kein Feld geändert; für den Abgleich
+  kommt dort der neue, optionale Zähler `compare` dazu (schreibt nur der Server).
+- **Schnittstelle `/api/ki`:** neues optionales Feld `stream` in der Anfrage und neue Funktion `compare`. Ohne beides
+  verhält sich die Route wie vorher.
+- Bestehende Unterlagen werden nur gelesen (Selbstreflexion für den Abgleich, nur was die Person ohnehin sieht).
+- Tests: `web/src/server/ki.test.ts`, `tests/web/ki.spec.mjs` („Abgleich und Rückmeldung“).
+- **Offen:** Eine echte, mitlaufende Antwort ist nur im Test mit Nachbildung geprüft, nicht gegen Anthropic.
+
+## Handy-Ansicht aufgeräumt, Namen statt Adressen, Warnung bei doppelter Adresse (03.12.2026, Auftrag des Auftraggebers)
+
+Nur Darstellung, kein neues Feld, keine Unterlage wird angefasst.
+
+- Seitenkopf: Am Handy stehen Titel und Aktionen untereinander (vorher wurde der Titel neben den Knöpfen gequetscht).
+- Selbstreflexion: Empfänger als Namen statt Adressen (Adresse als Tooltip); der Regeltext zum Entwurf klappt am Handy auf.
+- Startseite am Handy: vom Ablauf nur der aktuelle Schritt (Rest aufklappbar), Bereiche kompakt, Texte unter „Jetzt dran“
+  brechen um statt abgeschnitten zu werden.
+- Hinweise auf die „bisherige App“ unter Mein Bereich und Mein Team entfernt.
+- HR-Startseite: Warnhinweis, wenn eine E-Mail-Adresse in mehreren Einträgen steht (diese Personen bekommen ihre
+  Selbstreflexion sonst nicht zugeordnet), mit Sprung zu den Berichtslinien.
+- Tests: `tests/web/handy.spec.mjs` (neu: Ablauf und Kopf am Handy), `tests/web/teilen-vermerke.spec.mjs` angepasst
+  (Namen statt Adressen, mit Begründung im Test).
+
+## Selbstreflexion und Beurteilung: Handy wie eine App, Rechner mit Inhaltsverzeichnis (03.12.2026, Auftrag des Auftraggebers)
+
+Nur Darstellung, kein neues Feld, keine Unterlage wird angefasst. Berechnung (GPS, WAS, WIE), Speichern und
+Abschicken sind unverändert. Alle bisherigen Funktionen bleiben erreichbar.
+
+- Handy, beide Bögen: ein Schritt je Bildschirm. Oben ein fester Kopf („Schritt 2 von 6“, Titel, Fortschrittsbalken),
+  ein Tipp darauf öffnet die Liste aller Schritte und die Wahl „Alles auf einer Seite“. Unten eine Leiste mit einer
+  Hauptaktion („Weiter“, im letzten Schritt „Abschicken“ bzw. „Abschließen“), Zurück-Pfeil und „Weitere Aktionen“
+  (Entwurf speichern, Abschicken/Abschließen, Schließen).
+- Handy: leere freiwillige Textfelder (Anmerkung, Kommentar) sind eingeklappt („Kommentar hinzufügen“); das Ergebnis
+  steht in der Selbstreflexion erst im letzten Schritt.
+- Handy, ganze App: Leiste unten mit den wichtigsten Bereichen und „Mehr“ (in den Bögen ausgeblendet).
+- Rechner, beide Bögen: rechts unter dem Ergebnis ein Inhaltsverzeichnis. Es zeigt den Abschnitt, in dem man gerade
+  ist, und springt per Klick zu jedem Abschnitt (in beiden Ansichten).
+- Ergebnis: Solange nichts eingeschätzt ist, steht „–“ statt 2,00, mit dem Satz, wann das Ergebnis erscheint. Danach
+  steht darunter in einem Satz, was GPS, WAS und WIE bedeuten, mit Sprung zu „So entsteht dein GPS“. Die gespeicherte
+  Zahl ist dieselbe wie vorher.
+- Startseite: „Deine Selbstreflexion“ unter „Jetzt dran“ öffnet direkt den Bogen (vorher Umweg über Mein Bereich).
+- Selbstreflexion: Der Hinweis „Ziele übernehmen“ erscheint nur noch, wenn vereinbarte Ziele im Bogen fehlen.
+- Anmeldung: Hinweis für Personen, die schon ein Initialpasswort bekommen haben, damit sie nicht in die Registrierung
+  laufen.
+- Bewusst nicht geändert (Entscheidung des Auftraggebers): Ein Bogen darf auch mit leeren Feldern abgeschickt werden.
+
+## KI-Assistent: Gesprächstermin eintragen (03.12.2026, Wunsch des Auftraggebers)
+
+Kein neues Feld, keine neue Sammlung. Gespeichert werden dieselben drei Felder wie bei „Termin planen“ unter Mein
+Team (`scheduledAt`, `scheduledSource: 'manual'`, `scheduledByName` am Mitarbeiter-Eintrag), mit den Rechten der
+angemeldeten Person.
+
+- Führungskraft oder HR schreibt dem Assistenten, mit wem und wann das Gespräch vereinbart ist. Die KI bestätigt in
+  einem Satz und hängt eine Marke an ihre Antwort. Die App zeigt dazu eine Karte „Gesprächstermin“ mit Person, Datum
+  und Uhrzeit und den Knöpfen „Termin speichern“ und „Nicht speichern“.
+- Die KI speichert nie selbst. Geschrieben wird erst mit dem Klick, im Browser der Person. Der Server der KI hat
+  weiterhin keinen Schreibweg.
+- Die Person wird nur zugeordnet, wenn sie eindeutig im eigenen Team steht (genauer Name oder ein einziger Treffer).
+  Sonst sagt die Karte, dass der Termin unter Mein Team einzutragen ist. Fehlen Datum oder Uhrzeit, fragt die KI nach.
+- Die KI bekommt dafür zusätzlich die Zeile „Heute: Wochentag, Datum“. Namen bleiben wie bisher durch Platzhalter
+  ersetzt.
+- Beim Öffnen des Assistenten steht für Führungskräfte und HR der Hinweis „Gesprächstermin eintragen“. Ein Klick
+  füllt nur das Eingabefeld vor, gesendet wird nichts.
+- Code: `web/src/domain/kiTermin.ts` (mit Test), `web/src/features/ki/Ki.tsx`, Anweisung in `web/src/server/ki.ts`.
+  Test: `tests/web/ki.spec.mjs` (Gesprächstermin über die KI).
+
+## Startseite moderner, Karten leicht angehoben (03.12.2026, Wunsch des Auftraggebers)
+
+Nur Darstellung. Farben, Schriftgrößen und Radien stammen unverändert aus dem Designsystem; keine neue Abhängigkeit.
+Vorlage war das offene Projekt `Kiranism/next-shadcn-dashboard-starter` (Aufbau: Begrüßung, Kennzahlen-Kacheln,
+ruhige Karten). Kein Code übernommen. Das genannte Dribbble-Beispiel war aus der Arbeitsumgebung nicht abrufbar
+(Bot-Schutz der Seite) und ist deshalb nicht eingeflossen.
+
+- Startseite: Begrüßung als Kopfkarte mit der wichtigsten Aktion („Selbstreflexion ausfüllen“ oder „Zum Team“).
+- Führungskräfte: vier Kennzahlen-Kacheln (Team, Selbstreflexionen, Beurteilungen, Ziele des Folgejahres), dieselben
+  Zahlen wie unter Mein Team (`teamStats`), mit Symbol und Fortschrittsbalken.
+- KI-Assistent als eigene Kachel auf der Startseite (nur für Konten, die die KI nutzen dürfen).
+- Alle Karten (`Pane`, `StatCard`) tragen den vorhandenen Schatten `shadow-card`; Kacheln unter Mein Team haben
+  Symbol und Fortschrittsbalken.
+
+## Gezielte UX-Optimierung, erster Schritt (03.12.2026)
+
+Liste mit Befund, Nutzen, Aufwand, Risiko und Stand: `docs/konzept/UX-OPTIMIERUNG.md`. Umgesetzt sind die Punkte 1
+bis 9 (Startseite als Aktionszentrale, Filter und Suche unter Mein Team, dauerhafter Speicherstand in Beurteilung und
+Zielvereinbarung, Abschnitte in Mein Bereich, einheitliche Link-Knöpfe, Handy-Korrekturen). Nur Darstellung; keine
+neuen Felder, nichts wird anders gespeichert.
+
+## Fristen bei „Jetzt dran“ und „Nächster Schritt“ (04.12.2026, UX-Punkt U07, nur Anzeige)
+
+Führungskräfte sehen jetzt dieselben Fristen, die HR schon für die Überfällig-Liste nutzt (`dueDates`): unter jedem
+Schritt des Teams in „Jetzt dran“ und in der Spalte „Nächster Schritt“ unter Mein Team (Tabelle und Karten). Keine
+neuen Felder, keine neue Sammlung, kein Schreibweg; `dueDates`, `managerRows`, `nextStep` und `openSteps` bleiben
+unverändert.
+
+- Zuordnung: Selbstreflexion 30.11. (seit U07b für Führungskräfte 2 Tage vor dem Gesprächstermin, siehe unten),
+  Beurteilung beginnen oder abschließen und Gespräch 31.01., Zielvereinbarung Ende Februar. Erledigt: keine Frist.
+  Überfällig wie bei HR erst am Tag nach der Frist.
+- Darstellung: „Frist 31.01.2027“, ab 14 Tagen davor mit „noch 5 Tage“ bzw. „heute fällig“. Nach der Frist steht das
+  Datum mit dem Chip „seit 4 Tagen überfällig“ (Ton warn, Warnsymbol, damit er sich vom Chip „Entwurf“ abhebt).
+- Nur im laufenden Geschäftsjahr; im Vorjahr der Team-Übersicht erscheint keine Frist.
+- Die eigene Selbstreflexion in „Jetzt dran“ bleibt ohne Frist (wäre auch für Mitarbeiter sichtbar, nur nach
+  Rückfrage).
+- Bewusste Abweichungen zur HR-Liste (dort ändert sich nichts): (a) Ist das Gespräch nach dem 31.01. noch offen,
+  sieht die Führungskraft „überfällig“, weil die Frist laut `dueDates` für „Beurteilung mit Gespräch“ gilt; die
+  HR-Liste zählt nur die abgeschlossene Beurteilung. (b) Liegt die Selbstreflexion als Entwurf vor, meldet HR sie
+  als überfällig; bei der Führungskraft ist der nächste Schritt aber „Beurteilung beginnen“ mit Frist 31.01.
+- Code: `dueInfo` in `web/src/domain/hrView.ts` (mit Test), `web/src/features/common/DueNote.tsx`, Einbau in
+  `StartScreen.tsx` und `TeamScreen.tsx`, Texte unter `due` in de, it und en. Tests: `tests/web/fundament.spec.mjs`
+  und `tests/web/team.spec.mjs` (Fristen, mit fest gestellter Uhr im Browser).
+
+## Frist der Selbstreflexion erst 2 Tage vor dem Gesprächstermin (04.12.2026, UX-Punkt U07b, nur Anzeige)
+
+Anweisung des Auftraggebers vom 04.12.2026 (nach Ansicht der Vorschau von U07): „wegen der frist selbstreflexion, bitte
+erst einblenden, ab 2 tage vor eingetragenen gesprächstermin, sonst nicht“. Hintergrund: Mitarbeiter sollen ihre
+Selbstreflexion am besten 2 Tage vor dem Termin abschicken (so steht es in den Einladungs-Mails); die feste Frist 30.11.
+zeigte Führungskräften schon „überfällig“.
+
+- Gilt nur für die Fristzeile beim Schritt Selbstreflexion der Führungskraft: „Jetzt dran“ auf der Startseite und
+  „Nächster Schritt“ unter Mein Team (Tabelle und Karten). Alle anderen Schritte bleiben wie in U07.
+- Grundlage ist der eingetragene Gesprächstermin `scheduledAt` am Mitarbeiter-Eintrag, so wie `memberStatus` ihn liefert
+  (nur wenn er ins angezeigte Beurteilungsjahr fällt). Er wird nur gelesen.
+- Frist = Kalendertag des Termins in lokaler Zeit minus 2 Tage. Ohne Termin keine Zeile; vor dem Fristtag keine Zeile;
+  am Fristtag „Frist 04.12.2026 · heute fällig“; danach Datum und Chip „seit 3 Tagen überfällig“ (überfällig ab dem Tag
+  nach der Frist, wie bisher). Liegt der Termin schon zurück und fehlt die Selbstreflexion weiter, bleibt sie überfällig.
+  Nur im laufenden Geschäftsjahr.
+- „Jetzt dran“: Die Gruppe Selbstreflexion zeigt die dringendste Frist (früheste) unter den Personen, die eine Zeile
+  bekämen; bei mehreren Personen in der Gruppe mit dem Namen in Klammern („Frist 01.12.2026 (Greta Probe)“), bei einer
+  Person ohne Namen. Neuer Text `due.sinceFor` in de, it und en. Die eigene Selbstreflexion bleibt ohne Frist.
+- Ausdrücklich unverändert: die HR-Überfällig-Liste und die Erinnerungstexte für HR (`managerRows`, `dueDates`) bleiben
+  beim 30.11.; der Auftraggeber kann das später gesondert ändern. `nextStep` und `openSteps` bleiben unverändert.
+- Code: `dueInfo` (neuer optionaler Parameter `scheduledAt`) und `mostUrgentSelfDue` in `web/src/domain/hrView.ts` (mit
+  Tests), `web/src/features/common/DueNote.tsx` (optionale Props `scheduledAt` und `who`), Einbau in `TeamScreen.tsx`
+  und `StartScreen.tsx`. Tests: `tests/web/team.spec.mjs` (Fristen: ohne Termin, Termin in 5 Tagen, in 2 Tagen,
+  gestern; Fristzeilen nur im Team-Bereich gezählt) und `tests/web/fundament.spec.mjs` (Gruppe mit Namen in Klammern).
+- Keine neuen Felder, Sammlungen, Schreibwege, Routen oder Speicher-Schlüssel.
+
+## Ab 01.02. abgelaufene Beurteilungsfrist auch bei offener Selbstreflexion (04.12.2026, UX-Punkt U07c, nur Anzeige)
+
+Entscheidung des Auftraggebers vom 04.12.2026 (Rückfrage nach der Gesamtprüfung von Welle 1, Antwort „Ja, ab 01.02.
+zeigen“): Bei einer Person ohne eingetragenen Gesprächstermin, ohne Selbstreflexion und mit offener Beurteilung zeigte
+Mein Team seit U07b gar keine Frist. Ab 01.02. (Tag nach der Beurteilungsfrist 31.01.) steht dort die abgelaufene
+Beurteilungsfrist als „überfällig“. Nur Anzeige, an den Daten nichts.
+
+- Gilt für den nächsten Schritt Selbstreflexion in „Nächster Schritt“ unter Mein Team (Tabelle und Karten) und in
+  „Jetzt dran“ auf der Startseite. Ergibt der Gesprächstermin eine Fristzeile (U07b: Termin vorhanden und heute
+  frühestens 2 Tage davor), bleibt es genau dabei.
+- Sonst (kein Termin oder Termin weiter als 2 Tage entfernt): Ist die Beurteilungsfrist `dueDates(year).review`
+  (31.01. des Folgejahres) vorbei, steht sie mit Bezug und Überfällig-Chip da: „Beurteilung: Frist 31.01.2027“ und
+  „seit 5 Tagen überfällig“ (Warnsymbol). Überfällig wie in U07 ab dem Tag nach der Frist; vor dem 01.02. und am 31.01.
+  selbst nichts. Neuer Text `due.sinceReview` in de, it und en („Valutazione: scadenza …“, „Review: due …“).
+- „Jetzt dran“, Gruppe Selbstreflexion: Die dringendste Frist aus einem Termin (U07b, mit Namen bei mehreren Personen)
+  hat Vorrang. Hat niemand in der Gruppe eine solche Frist, steht ab 01.02. einmal die Beurteilungsfrist, ohne Namen
+  (sie gilt für die ganze Gruppe gleich).
+- Nur im laufenden Geschäftsjahr (Bedingung in DueNote unverändert). Die eigene Selbstreflexion bleibt ohne Frist.
+- Ausdrücklich unverändert: `dueInfo`, `dueDates`, `managerRows` (HR-Überfällig-Liste, Erinnerungstexte), `nextStep`,
+  `openSteps` und `mostUrgentSelfDue`. Keine neuen Felder, Sammlungen, Schreibwege, Routen oder Speicher-Schlüssel.
+- Code: neuer reiner Helfer `shownDue` in `web/src/domain/hrView.ts` (dueInfo plus Kennung `of`, zu welcher Frist die
+  Zeile gehört: Frist des Schritts oder ersatzweise 'review'), `web/src/features/common/DueNote.tsx` wählt damit den
+  Bezug-Text. Tests: `hrView.test.ts` (31.01. nichts, 01.02. ein Tag überfällig, Termin in 10, 3 und 2 Tagen, Termin
+  gestern, andere Schritte unverändert), `tests/web/team.spec.mjs` (Fristen ab 01.02., auch am Handy in drei Sprachen)
+  und `tests/web/fundament.spec.mjs` („Jetzt dran“ ohne Namen, Vorrang der Termin-Frist). Die zwei Prüfungen in
+  `fundament.spec.mjs`, die mit der echten Uhr laufen, erwarten ab dem 01.02. des Folgejahres die neue Zeile.
+
+## Gemeinsamer Sortierkopf, Team nach nächstem Schritt (04.12.2026, UX-Punkt U09, nur Anzeige)
+
+Neuer Baustein `web/src/ui/components/SortHeader.tsx` (nur Darstellung, ohne eigenen Zustand und ohne Sortierlogik):
+th mit `aria-sort` und einem Knopf, dessen Name den sichtbaren Text enthält („Nach Mitarbeiter sortieren“). Aktive
+Spalte mit Pfeil nach oben oder unten in NW-Blau, inaktive Spalte mit Doppelpfeil (mit Maus bei Hover oder
+Tastaturfokus, auf Touch immer); der Platz des Symbols ist reserviert, nichts springt.
+
+- Kalibrierung: nutzt den Baustein statt der Textpfeile. Zustand (GPS absteigend), Umschaltung (erster Klick
+  absteigend, danach Wechsel), `sortRows` in `domain/calibration.ts`, aria-label und title bleiben unverändert.
+- Mein Team: Tabelle sortierbar nach „Mitarbeiter“ und „Nächster Schritt“, sonst keine Spalte. Start ist die
+  bisherige Reihenfolge (Name aufsteigend wie `useTeam`); nach dem nächsten Schritt in der Reihenfolge des Jahres
+  (`STEP_ORDER`, erledigt am Ende), bei Gleichstand nach Name. Sortiert wird eine Kopie nach Filter und Suche, die
+  Karten am Handy folgen derselben Reihenfolge (dort ohne Sortiersteuerung). Der Zustand lebt nur im Arbeitsspeicher,
+  kein Browser-Speicher-Schlüssel. Code: `sortTeamRows` in `web/src/domain/teamView.ts` (mit Test), Text `team.sortBy`
+  in de, it und en.
+- Einheitlichkeit nur teilweise: Die Gehaltsrunde behält ihre eigenen Spaltenköpfe (bewusst ausgenommen, siehe
+  `UX-OPTIMIERUNG.md`). Ob sich ein gemeinsamer Sortier-Hook lohnt, wird mit den HR-Listen (U15) geprüft.
+- Keine neuen Felder, Sammlungen, Schreibwege, Routen oder Speicher-Schlüssel.
+
+## HR-Unterlagen und Benutzer sortierbar (04.12.2026, UX-Punkt U15, nur Anzeige)
+
+Beide HR-Listen nutzen den gemeinsamen Sortierkopf aus U09 (`SortHeader`, gleiches Muster: th mit `aria-sort`, Knopf
+„Nach X sortieren“). Start ist jeweils die bisherige Reihenfolge (nach Name), ehrlich als aufsteigend angezeigt. Klick
+auf die aktive Spalte dreht die Richtung um; eine andere Spalte beginnt bei Text und Datum aufsteigend, bei Zahlen
+(GPS, Team) absteigend. Leere Werte stehen in beiden Richtungen am Ende, bei Gleichstand entscheidet der Name.
+
+- HR-Unterlagen: Mitarbeiter, Art (Reihenfolge der Auswahl: Beurteilung, Ziele, Selbstreflexion, PDF), Stand (wie die
+  Zelle: Entwurf, Abgeschlossen, Als PDF), GPS, Führungskraft und Zuletzt geändert (`updatedAt`, sonst `createdAt`).
+  Mit dem Filter „Entwurf“ steht so die älteste offene Unterlage oben. Nur die Tabelle zeigt die sortierte Kopie: der
+  CSV-Export `HR_Dashboard_Export_<datum>.csv`, die Trefferzahl und die Knöpfe bleiben bei der gefilterten Liste,
+  Inhalt und Reihenfolge des Exports ändern sich nicht. Die Statuslogik (`isDone`, Filter, `hrKpis`) bleibt unberührt.
+- Benutzer: Name, Rolle (HR, Führungskraft, ohne Team), Team und Registriert (`createdAt`; Konten ohne Eintrag am
+  Ende). E-Mail und Stand bleiben ohne Sortierung. Zähler, Auswahl und „Alle bestätigen“ bleiben unverändert.
+- Zugänge und Papierkorb bleiben, wie sie sind (schon nach Name bzw. „gelöscht am“ sortiert).
+- Code: reine Funktionen in `web/src/domain/listSort.ts` (mit Test), Zustand per `useState` in `HrScreen.tsx` und
+  `UsersScreen.tsx`. Ein eigener Sortier-Hook lohnt sich nicht: je Seite ist es eine Zeile Zustand. Der Sortierknopf
+  hat jetzt eine Trefferfläche von mindestens 24 px (gilt auch für Mein Team und Kalibrierung, die Kopfzeile wird
+  dadurch nicht höher). Text wie in U09 (`team.sortBy`), keine neuen Texte.
+- Keine neuen Felder, Sammlungen, Schreibwege, Routen oder Speicher-Schlüssel; die Wahl lebt nur im Arbeitsspeicher.
+
+## Strg/⌘+S speichert den Entwurf, Speicherstand wird angesagt (04.12.2026, UX-Punkt U04, nur Anzeige)
+
+In Beurteilung, Zielvereinbarung und Selbstreflexion (auch per Mitarbeiter-Link) löst Strg+S bzw. ⌘+S jetzt
+„Entwurf speichern“ aus. Es ist derselbe Handler wie am Knopf (`onDraft` aus `ReviewForm.tsx`, `GoalsForm.tsx`,
+`SelfForm.tsx`); Wieder-öffnen-Abfrage, HR-Grund, Konfliktdialog, Jahressperre und das Fenster „Als Entwurf
+gespeichert“ laufen unverändert. Keine neue Speicherlogik.
+
+- Gespeichert wird nur, wenn es den Knopf gibt, etwas ungespeichert ist, nicht schon gespeichert wird und kein
+  Fenster den Tastendruck hat (modale Fenster, KI-Fenster, Vergleichsleiste). Abgefangen wird das Kürzel immer,
+  damit der Browser nicht „Seite speichern“ anbietet. Im Lesemodus hängt kein Listener. Strg+Umschalt+S, Alt und
+  eine gehaltene Taste lösen nichts aus.
+- Am Knopf: `aria-keyshortcuts="Control+S Meta+S"` und Hinweis „Entwurf speichern (Strg S)“; ab Tablet-Breite steht
+  daneben ein kleines „Strg S“ (für Screenreader ausgeblendet). Am Handy kein Hinweis im Menü „Weitere Aktionen“.
+- Der Stand neben den Knöpfen („Nicht gespeicherte Änderungen“, in der Selbstreflexion „Automatisch gespeichert um
+  …“) steht in einer ständig vorhandenen Live-Region (`role="status"`). „Gespeichert“ sagt weiter die Meldung unten
+  an, deshalb liegt `form-saved` außerhalb. Texte und Bedingungen von `form-dirty`, `self-state` und `form-saved`
+  bleiben gleich.
+- Code: reine Entscheidung in `web/src/domain/saveShortcut.ts` (mit Test), Einbau in `FormBar`
+  (`web/src/features/forms/parts.tsx`), neuer Text `form.saveShortcut` in de, it und en. Test:
+  `tests/web/bogen-fuehrung.spec.mjs`.
+- Bestehendes Verhalten, nicht geändert (Hinweis an den Auftraggeber): Wer oft Strg+S drückt, sieht in Beurteilung
+  und Selbstreflexion jedes Mal das Fenster „Als Entwurf gespeichert“; in der Selbstreflexion legt jedes ausdrückliche
+  Speichern eines geänderten Inhalts eine Fassung an (höchstens 15), ältere fallen dadurch früher heraus. Ob das
+  Fenster nur einmal je Öffnen erscheinen soll, entscheidet der Auftraggeber.
+- Keine neuen Felder, Sammlungen, Schreibwege, Routen oder Speicher-Schlüssel.
+
+## Suche: Kürzel am Knopf, Strg K öffnet direkt nach Esc wieder (04.12.2026, UX-Punkt U13, nur Anzeige)
+
+- Am Knopf „Suchen“ in der Seitenleiste steht rechts das Kürzel als kleines `kbd`: „Strg K“ (de) bzw. „Ctrl K“ (it, en)
+  aus dem vorhandenen Text `search.shortcut`, auf Mac, iPhone und iPad „⌘K“. Für Screenreader ausgeblendet, auf
+  Touch-Geräten nicht angezeigt. Der Hinweis beim Darüberfahren folgt demselben Kürzel, `aria-keyshortcuts` nennt jetzt
+  „Control+K Meta+K“ (der Handler nahm Cmd K schon immer an). Der Knopf heißt weiter „Suchen“; die kompakte Lupe in der
+  Kopfzeile am Handy ist unverändert. Das Betriebssystem liest der neue Hook `useIsMac()` in
+  `web/src/ui/components/shortcut.ts`; Server und erstes Zeichnen zeigen „Strg K“, ohne Hydration-Abweichung.
+- Damit „Suchen“ in der 264 px breiten Seitenleiste neben dem Kürzel ungekürzt bleibt (vorher wäre es zu „Suc…“
+  abgeschnitten worden), hat der Knopf jetzt Innenabstand und Lücke wie die Sprachwahl daneben (8 px statt 10 px,
+  6 px statt 8 px).
+- Befund U-05 aus der Nutzer-Simulation vom 01.12.2026 behoben: Strg K direkt nach dem Schließen mit Esc öffnete die
+  Suche nicht wieder, weil der kurze Abgang des Fensters 130 ms später das Schließen nachholte. Jedes Kürzel baut den
+  Suchdialog jetzt frisch auf (neuer `key`); `Modal` und der Fokus-Stapel sind unverändert. Folge: Strg K bei schon
+  offener Suche beginnt sie neu mit leerem Feld.
+- Die Fußzeile „Pfeiltasten wählen, Eingabe öffnet, Esc schließt.“ bleibt Text. „/“ für die Listensuchen kommt
+  später als eigener Schritt.
+- Code: `web/src/features/shell/CommandSearch.tsx`, `web/src/ui/components/shortcut.ts`. Test:
+  `tests/web/suche.spec.mjs` (Kürzel am Knopf, Wieder-Öffnen nach Esc, Mac-Anzeige mit Cmd K).
+- Keine neuen Texte, Felder, Sammlungen, Schreibwege, Routen oder Speicher-Schlüssel.
+
+## Handy: Team-Kennzahlen als eine Zeile, Kacheln aufklappbar (04.12.2026, UX-Punkt U17, nur Anzeige)
+
+Am Handy stehen unter Mein Team die vier Kennzahlen jetzt als eine kurze Zeile vor dem Filter, zum Beispiel
+„Selbstreflexionen 1 von 4“, „Beurteilungen 2 von 4“, „Ziele 2027 1 von 4“ und „GPS im Schnitt 3,8“ (je Paar ohne
+Umbruch, die Zeile bricht nur zwischen den Paaren). Dahinter steht der Knopf „Alle Kennzahlen zeigen“ bzw. „Weniger zeigen“ (NW-Blau mit Pfeil, wie „Alle
+fünf Schritte zeigen“ auf der Startseite), der die vier Kacheln unverändert aufklappt. Damit ist Punkt 10 aus
+`UX-OPTIMIERUNG.md` erledigt (einklappen statt unter die Liste).
+
+- Ab Tablet-Breite ändert sich nichts: keine Zeile, kein Knopf, die Kacheln stehen wie bisher. Die Sichtbarkeit regelt
+  nur CSS, es gibt keine Abfrage der Bildschirmbreite im Code.
+- Zahlen unverändert aus `teamStats`, sie zählen weiter das ganze Team. „1 von 4“ statt „1/4“ und „GPS im Schnitt“
+  statt „Ø“, damit Screenreader es richtig vorlesen. Zeile als Definitionsliste, Knopf mit `aria-expanded` und
+  `aria-controls`; am Handy ist immer nur eine der beiden Darstellungen eingeblendet.
+- Der Klappzustand lebt nur im Arbeitsspeicher (beim nächsten Öffnen wieder zu), kein Browser-Speicher-Schlüssel.
+  Keine Animation.
+- Der Rundgang zeigt weiter auf `team-stats` (jetzt die Zeile samt Knopf). PageHeader mit Fortschritt, Jahr,
+  Werkzeuge, Filter, Hinweis, Karten und Tabelle sind unverändert; die Kennzahlen der Startseite bleiben, wie sie sind.
+- Code: `web/src/features/team/TeamScreen.tsx`, neue Texte `team.stats.short`, `team.stats.more`, `team.stats.less` in
+  de, it und en. Test: `tests/web/team.spec.mjs` (Handy: Zeile, eingeklappte Kacheln, Aufklappen, kein seitliches
+  Scrollen, axe; Rechner: Kacheln sichtbar, Zeile und Knopf nicht).
+- Keine neuen Felder, Sammlungen, Schreibwege, Routen oder Speicher-Schlüssel.
+
+## Seitenleiste: aktiver Unterpunkt beim Öffnen sichtbar (04.12.2026, UX-Punkt U08b, nur Anzeige)
+
+Seit U08 stehen auf jeder HR-Unterseite alle neun HR-Unterseiten als Unter-Navigation „HR-Bereiche“ in der Seitenleiste;
+Suche und Navigation rollen in einem eigenen Bereich, Konto-Block und Abmelden bleiben unten sichtbar. Am Laptop
+(1440 × 900 und kleiner) und in der Schublade am Handy ist die Leiste damit höher als das Fenster. Wer direkt oder über
+die Karten auf /hr zu einem unteren Unterpunkt kam (Berichtslinien, Teams, Sicherung, Papierkorb), sah die Markierung
+erst nach dem Rollen.
+
+- Beim Öffnen einer Seite und beim Wechsel der Seite holt die Leiste den markierten Eintrag (`aria-current="page"`; auf
+  einer HR-Unterseite der Unterpunkt, sonst der Hauptpunkt) in ihren sichtbaren Teil, mit 8 px Abstand zum Rand. Ist er
+  schon ganz zu sehen, rollt nichts. Gerollt wird nur der Bereich der Leiste, nie die Seite; ohne Animation; der Fokus
+  bleibt, wo er ist. Die Schublade prüft beim Öffnen. Lädt die Schrift erst danach, wird noch einmal geprüft.
+- Nachbesserung nach der Prüfung: Der Konto-Block unter dem Rollbereich kann nach dem Öffnen noch wachsen, vor allem
+  durch den KI-Knopf, der erst nach der Antwort von /api/ki erscheint (48 px). Die Leiste beobachtet deshalb die Höhe
+  ihres Bereichs und seines Inhalts (ResizeObserver) und prüft bei einer Änderung erneut, aber nur in den ersten vier
+  Sekunden nach dem Öffnen und nur, bis die Person selbst in der Leiste rollt, tippt oder klickt. Ihr Rollen wird nie
+  überschrieben. Wird die Leiste erst später sichtbar (Fenster vom Handy auf Rechnerbreite gezogen), zählt das wie ein
+  neues Öffnen.
+- Das Logo der Leiste hält beim Laden jetzt den Platz im Seitenverhältnis der Wortmarke frei (196 × 65 wie auf der
+  Anmeldeseite statt 196 × 46). Vorher wurde die Leiste nach dem Laden des Bilds um 19 px niedriger und hätte den eben
+  geholten Eintrag wieder angeschnitten. Nach dem Laden sieht alles aus wie bisher.
+- Code: `revealDelta` in `web/src/features/shell/nav.ts` (Test `web/src/domain/navReveal.test.ts`), `SideScroll` in
+  `web/src/features/shell/AppShell.tsx` (mit `data-testid="side-scroll"`). Test: `tests/web/hr.spec.mjs` (Papierkorb
+  direkt bei 1440 × 900 und 1280 × 720, Berichtslinien über die Karten, kein Springen beim Nachbarpunkt, Schublade bei
+  390 px, Abmelden im Bild, axe; dazu mit eingeschalteter KI für Anna: /wissen bei 1280 × 480 mit zurückgehaltener
+  Antwort von /api/ki, bis die Leiste gerollt hat, Schublade bei 390 × 480 und Verbreitern vom Handy auf Rechnerbreite,
+  jeweils erst geprüft, wenn der KI-Knopf steht).
+- Keine neuen Texte, Felder, Sammlungen, Schreibwege, Routen oder Speicher-Schlüssel.
+
+## Team-Liste behält Jahr und Filter auf dem Rückweg (05.12.2026, UX-Punkt U02, nur Anzeige)
+
+Entscheidung des Auftraggebers vom 04.12.2026: Jahr und Filter der Team-Übersicht kommen als optionale Parameter in die
+Adresse, die Suche nicht. Wer 2025 mit „Bei mir offen“ abarbeitet, landet nach dem Bogen wieder genau dort.
+
+- Neue optionale Query-Parameter an `/team` der neuen App: `jahr` (vierstellig) und `filter` (`mine`, `waiting`,
+  `done`), immer in dieser Reihenfolge, zum Beispiel `/team?jahr=2025&filter=mine`. Standardwerte (laufendes
+  Geschäftsjahr, „Alle“) stehen nie in der Adresse: `/team` ohne Parameter verhält sich wie bisher, bestehende Links und
+  Lesezeichen funktionieren weiter. Ein Jahr ohne Unterlagen oder ein unbekannter Filter zeigt die Standardansicht
+  (geprüft wie vorher die Auswahl); die Adresse wird dabei nicht umgeschrieben. Die Suche bleibt nur im Arbeitsspeicher,
+  damit keine Namen von Beschäftigten in Verlauf, geteilte Links oder Server-Logs geraten.
+- Geschrieben wird die Adresse nur beim Wählen (Jahresleiste, Filter, „Alle anzeigen“), mit `history.replaceState`:
+  kein neuer Schritt für Browser-Zurück, kein Neuaufbau der Liste, der Fokus bleibt. Neuladen behält die Auswahl.
+- Rückweg: Die Team-Liste merkt sich ihre bereinigte Query je Konto im Arbeitsspeicher (zusammengeführt mit der
+  zuletzt geöffneten Person aus U14 in `web/src/state/teamNav.ts`, `useTeamHref`). Damit führen zurück: „Schließen“,
+  „Schließen ohne Speichern“ und „Abschließen“ in Beurteilung und Zielvereinbarung, „Zurück“ im Leser der Selbstreflexion, „Zurück
+  zum Team“ bei einem nicht zu öffnenden Bogen, der Wegweiser „Mein Team“ auf allen Team-Unterseiten und die Links
+  „Zum Team“ bzw. „Zurück zum Team“ in den Leer- und Fehlerzuständen von Akte, Zwischenstand und Kalibrierung. Nach
+  einem Kontowechsel im selben Fenster passt das Konto nicht mehr, der Rückweg ist dann wieder `/team`.
+- Bewusst unverändert als frischer Einstieg auf `/team`: Menüpunkt und untere Leiste „Mein Team“, Start-Kachel und
+  „Jetzt dran“ (seit U10 mit passendem Filter, siehe unten). Die Scrollposition wird nicht wiederhergestellt (die
+  zuletzt geöffnete Person holt weiter U14 ins Bild).
+- Code: reine Helfer `TEAM_FILTERS`, `readTeamView`, `teamViewQuery` und `teamHrefFor` in
+  `web/src/domain/teamView.ts` (Test `teamView.test.ts`), `TeamScreen.tsx` liest Jahr und Filter mit
+  `useSearchParams`, `app/(app)/team/page.tsx` hat dafür eine Suspense-Hülle mit dem vorhandenen Platzhalter. Test:
+  `tests/web/team.spec.mjs` (Vorjahr und „Bei mir offen“ wählen, Bogen schließen, Browser-Zurück, Akte und Wegweiser,
+  Neuladen, Leser, Menüpunkt, „Alle anzeigen“, ungültige Werte, axe).
+- Keine Datenmodell-Änderung: keine neuen Texte, Felder, Sammlungen, Schreibwege oder Speicher-Schlüssel; die Route
+  `/team` bleibt. Die geschützten Adress-Parameter der bisherigen App (PROTECTED.md §6) sind nicht betroffen.
+
+## „Jetzt dran“ öffnet die passend gefilterte Team-Liste (05.12.2026, UX-Punkt U10, nur Anzeige)
+
+Entscheidung des Auftraggebers vom 04.12.2026: Nur „Jetzt dran“ und der Knopf im Kopf der Startseite verlinken
+gefiltert; die Kennzahl-Kacheln bleiben ohne Link (sie zählen Erledigtes, die Filter zeigen Offenes).
+
+- Jeder Schritt unter „Jetzt dran“ führt auf `/team` mit dem Filter aus U02: „Selbstreflexion fehlt noch“ auf
+  `/team?filter=waiting` (genau dieselben Personen, beide nach dem nächsten Schritt), Beurteilung, Gespräch und
+  Zielvereinbarung auf `/team?filter=mine` (eine Obermenge, die jede gemeinte Person enthält). Kein Jahr in der Adresse:
+  Die Startseite zeigt das laufende Jahr, und das ist die Vorgabe der Team-Liste. Texte, Symbole und Fristen bleiben.
+- Knopf im Kopf der Startseite: Ist die eigene Selbstreflexion fällig, führt er wie bisher dorthin. Sonst auf
+  `/team?filter=mine`, sobald ein Schritt bei der Führungskraft liegt, andernfalls `/team?filter=waiting`; so landet
+  niemand in einer leeren Auswahl.
+- Der Filter kommt aus der Adresse (U02), auch wenn das Framework eine früher besuchte Team-Seite samt Zustand
+  bereithält. Menüpunkt, untere Leiste und Start-Kachel führen weiter auf `/team` ohne Filter.
+- Code: reiner Helfer `teamHrefForSteps` in `web/src/domain/teamView.ts` (Test `teamView.test.ts`), verwendet in
+  `web/src/features/start/StartScreen.tsx`. Tests: `tests/web/fundament.spec.mjs` (Einträge mit Ziel, Emil allein unter
+  „Wartet auf Mitarbeiter“, früherer Besuch mit „Fertig“, Menüpunkt volle Liste, Knopf nach abgeschickter eigener
+  Selbstreflexion, axe); der bisherige Klick auf „Beurteilung abschließen“ erwartet jetzt `/team?filter=mine`.
+- Keine Datenmodell-Änderung: keine neuen Texte, Felder, Sammlungen, Schreibwege oder Speicher-Schlüssel; die Route
+  `/team` und ihr Verhalten ohne Parameter bleiben.
+
+## Gespräch direkt in der Spalte „Gespräch“ planen oder vermerken (05.12.2026, UX-Punkt U11, nur Anzeige)
+
+Entscheidung des Auftraggebers vom 04.12.2026: umsetzen; das Menü „Aktionen ▾“ bleibt exakt gleich (Texte,
+Reihenfolge, Gruppen, Meldungen, Schreibwege).
+
+- Die Gesprächs-Plakette der Team-Liste ist jetzt ein Knopf (Tabelle und Karte) und öffnet ein kurzes Menü mit genau den
+  drei Einträgen der Gruppe „Gespräch“ aus „Aktionen“: „Termin planen/ändern“, „Gespräch geführt/doch nicht geführt“,
+  „Zielgespräch geführt/doch nicht geführt“. „Termin planen/ändern“ steht immer oben, damit der zuerst fokussierte
+  Eintrag nie einen Vermerk zurücknimmt. Neben der Plakette steht ein Chevron wie bei den anderen anklickbaren Ständen;
+  der Name des Knopfs („Gespräch: {Name} – {Stand}“) enthält den sichtbaren Text, die Zelle bekommt keinen weiteren Text.
+- Ist das Gespräch der nächste Schritt, steht in „Nächster Schritt“ statt des reinen Texts der Knopf „Gespräch führen“
+  (`data-testid="next-meeting"`, nicht `next-step`; `next-step` bleibt ein Link in einen Bogen, auch für den Rundgang).
+  Dann entfällt das Chevron an der Plakette (ein Hauptschritt je Zeile), die Plakette bleibt anklickbar. Verschwindet der
+  Knopf nach dem Vermerk, springt der Fokus auf die Plakette derselben Zeile.
+- Code: `web/src/features/team/TeamActions.tsx` mit `meetingItems` (eine Quelle für beide Menüs), `ScheduleDialog` (das
+  bisherige Termin-Fenster, jetzt eigene Komponente) und `MeetingMenu`; `RowActions` baut seine Gruppe „Gespräch“ und
+  das Termin-Fenster daraus. `TeamScreen.tsx` setzt die Auslöser in die Zellen. Test: `tests/web/team-aktionen.spec.mjs`
+  (Termin über die Plakette, Vermerk über „Gespräch führen“ samt geschriebener Felder, Fokus, Handy-Karte, axe bei
+  offenem Menü); die bestehenden Tests blieben unverändert.
+- Keine Datenmodell-Änderung: dieselben Schreibwege (`setMeeting`, `setSchedule`, `clearSchedule`) und Felder, keine
+  neuen Texte, Sammlungen, Rechte, Routen oder Speicher-Schlüssel. Der optionale „Rückgängig“-Knopf im Toast ist nicht
+  umgesetzt (eigener Schritt, bräuchte einen neuen Text).
+
+## Startseite für HR: Überfälliges der Jahresrunde je Führungskraft (05.12.2026, UX-Punkt U12, nur Anzeige)
+
+Entscheidung des Auftraggebers vom 04.12.2026: umsetzen als eigener Abschnitt unter „Jetzt dran“, nicht in dessen Liste;
+nur lesend, `managerRows`, `dueDates` und `reminderText` bleiben unverändert.
+
+- Nur für die Rolle HR steht auf der Startseite direkt unter „Jetzt dran“ der Abschnitt „Überfällig in der Jahresrunde“
+  (`data-testid="start-hr-overdue"`, Zeilen `start-hr-overdue-row`, kein `data-tour`). Je Führungskraft mit
+  Überfälligem eine Zeile im Aussehen von „Jetzt dran“: Name (bei zwei Konten mit gleichem Namen die Adresse darunter, wie
+  auf /hr), darunter die Schritte mit den vorhandenen Texten („Selbstreflexion: 2 · Beurteilung: 1“), rechts „Zum
+  Stand“. Höchstens fünf Zeilen, danach „N weitere Führungskräfte“. Jeder Link führt auf `/hr#hr-stand`; „Erinnern“ und
+  der Dialog bleiben nur auf /hr. Zahlen und Jahr wie „Stand je Führungskraft“ auf /hr in der Voreinstellung (laufendes
+  Geschäftsjahr). Solange die Daten laden, bei einem Fehler oder ohne Überfälliges steht nichts da (kein Platzhalter);
+  von Juli bis November ist das der Regelfall. „Jetzt dran“, der Zähler im Kopf und der Ladezustand der Startseite
+  bleiben unverändert und warten nicht auf die HR-Daten; andere Rollen laden nichts zusätzlich.
+- `/hr` springt eine Sprungmarke aus der Adresse (`#hr-stand`, `#hr-werkzeuge`, `#hr-freigabe`, `#hr-unterlagen`)
+  einmal an, sobald die Abschnitte nach dem Laden dastehen (`scrollIntoView` ohne Animation). Vorher landete
+  `/hr#hr-stand` oben auf der Seite, weil der Anker erst nach dem Laden existiert.
+- Nebenwirkung, benannt: Der Abschnitt nutzt `useHrData` wie alle HR-Seiten. Dieser Hook legt über `ensureAccessLinks`
+  fehlende Dokumente in der schon freigegebenen Sammlung `accessLinks` an (Ergänzung vom 02.12.2026: je Zugangscode
+  einmal pro Sitzung, idempotent, in der Leseprobe gar nicht). Für HR geschieht das bisher beim Öffnen einer HR-Seite,
+  jetzt zusätzlich schon auf der Startseite. Vorhandene und historische Daten bleiben unberührt; wer schreibt: das
+  HR-Konto, wie bisher.
+- Code: reiner Helfer `overdueLeaders` in `web/src/domain/hrView.ts` (filtert `overdue.length > 0`, ordnet nach der Summe
+  der überfälligen Namen, dann nach Name; Test `hrView.test.ts`), Komponente `web/src/features/start/HrOverdue.tsx`,
+  eingebunden in `StartScreen.tsx`; Sprung in `HrScreen.tsx`. Neue Texte `start.hrOverdue` in de, it, en. Test:
+  `tests/web/hr.spec.mjs` (mit der echten Uhr: von Dezember bis Juni Abschnitt mit Anna oben, fünf Zeilen und „1 weitere
+  Führungskraft“, Adresse bei gleichem Namen, Klick springt zum Stand, Handy-Breite, axe; sonst kein Abschnitt; Teams und
+  Unterlagen unverändert).
+- Keine Datenmodell-Änderung: keine neuen Felder, Sammlungen, Rechte, Routen oder Speicher-Schlüssel; die Route `/hr` und
+  ihr Anker `hr-stand` bestehen schon.
+
+## Neues Passwort direkt aus der Benutzerliste (07.12.2026, Auftrag des Auftraggebers)
+
+Wunsch: HR soll einer Person schnell ein neues Passwort geben können, ohne Umweg über ein eigenes Formular. Unter
+HR → Benutzer hat jede Zeile im Menü „Aktionen“ jetzt den Punkt **„Neues Passwort vergeben“** (Schlüssel-Symbol), auch
+bei Konten aus der bisherigen App ohne Listeneintrag. Nicht angeboten für das eigene Konto, HR-Konten und fremde
+Adressen (dieselbe Prüfung wie auf dem Server) und nur, wenn der Server-Teil bereit ist.
+
+- **Dialog:** HR wählt „Automatisch erzeugen (empfohlen)“ (wie bisher 12 Zeichen) oder „Selbst festlegen“ (mindestens
+  8 Zeichen, Buchstaben und Ziffern, kein Leerzeichen am Rand, nicht die Adresse; Hinweis beim Tippen, verbindlich auf
+  dem Server). Danach steht das Passwort einmalig da, mit „Kopieren“ und einem fertigen Mail-Text in Deutsch,
+  Italienisch oder Englisch („Mail-Text kopieren“). Derselbe Ergebnis-Dialog gilt jetzt auch für „Zugang mit
+  Initialpasswort“ oben auf der Seite.
+- **Was kommt dazu (Daten):** kein neues Feld im Konto-Eintrag. Die Route `POST /api/konten/zugang` nimmt zusätzlich ein
+  optionales Feld `password` an; fehlt es, verhält sie sich genau wie vorher. Ein zu schwaches Passwort lehnt sie mit
+  400 `nw/weak-password` ab, bevor etwas geändert wird. Im Protokoll-Eintrag (`auditLog`, `initial_password_set` bzw.
+  `account_created_by_hr`) steht bei einem selbst festgelegten Passwort zusätzlich das optionale Feld `chosenByHr: true`.
+- **Wo und wer schreibt:** wie beim Initialpasswort der Server im Auftrag von HR: neues Passwort im Anmelde-Konto,
+  `mustChangePassword`, `initialPasswordAt`, `initialPasswordBy` im Konto-Eintrag. Die Person muss bei der nächsten
+  Anmeldung ein eigenes Passwort festlegen. Das Passwort und der Mail-Text werden nirgends gespeichert.
+- Vorhandene Felder und Unterlagen bleiben unverändert. Kein Schalter: Die Funktion erweitert das vorhandene
+  Initialpasswort um einen kürzeren Weg und war dringend gewünscht.
+- Code: `web/src/domain/passwords.ts` (Regel, Test `passwords.test.ts`), `web/src/domain/accessMail.ts` (Mail-Text, Test
+  `accessMail.test.ts`), `web/src/features/hr/NewPassword.tsx`, `web/src/features/hr/AccessResult.tsx`, Menüpunkt in
+  `UsersScreen.tsx`, Route `web/src/app/api/konten/zugang/route.ts`. Neue Texte `hr.users.newPw` und
+  `hr.users.initialPw.mail*` in de, it, en. Test: `tests/web/initialpasswort.spec.mjs` (Menüpunkt fehlt am eigenen Konto,
+  Regeln im Dialog, selbst festgelegtes Passwort, Mail-Text auf Italienisch, altes Passwort gilt nicht mehr, Sperrseite).
+  `tests/web/adresse-bestaetigen.spec.mjs` erwartet den neuen Menüpunkt bei Konten ohne Listeneintrag.

@@ -1,0 +1,576 @@
+'use client'
+import { cleanReason, reviewContentChanged, reviewStateFromVersion } from '@/domain/documents'
+import { logHrChange } from '@/data/documents'
+import { DialogButtons, Modal } from '@/ui/components/Modal'
+import { bonusPayout } from '@/domain/gps'
+import { useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { goalRows, measureRows } from '@/domain/progress'
+import { reviewOpenSteps } from '@/domain/flowOpen'
+import { canWriteYear } from '@/domain/notes'
+import { useClosedYears } from '@/data/notes'
+import { InternalNote } from './InternalNote'
+import { CommentMark, CommentsBar, CommentsDialog, type CommentAnchor } from './Comments'
+import { useComments } from '@/data/comments'
+import { FlowNumber } from '@/ui/components/FlowNumber'
+import { ResultBand } from '@/ui/components/ResultBand'
+import { CompetencyRating } from './LevelGuide'
+import { LastYear } from './LastYear'
+import { SelfPeek, type PeekRating } from './SelfPeek'
+import { useAuth } from '@/features/auth/auth'
+import { formTexts } from '@/content/formTexts'
+import { ChangedMeanwhile, saveDocument } from '@/data/documents'
+import { fetchMemberDocs } from '@/data/memberDocs'
+import { leadsTeam } from '@/data/leads'
+import {
+  agreementGoalsAsRows, buildReviewDoc, completionCheck, displayNameOf, reviewScores, reviewStateFrom,
+  type DevMeasure, type DocStatus, type FormContext, type Rated, type ReviewState,
+} from '@/domain/documents'
+import { cycleYear, docYear, memberStatus, type AppraisalDoc } from '@/domain/placement'
+import { locale, useLang, useTexts } from '@/i18n'
+import { Chip } from '@/ui/components/Badge'
+import { Button } from '@/ui/components/Button'
+import { Toggle } from '@/ui/components/Field'
+import { Icon } from '@/ui/components/Icon'
+import { PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
+import { TableScroll } from '@/ui/components/TableScroll'
+import { useUiStore } from '@/state/uiStore'
+import { useTeamHref } from '@/state/teamNav'
+import { DocReader } from '@/features/reader/DocReader'
+import { PdfButton, AuthorNote, Confirm, Field, FormBar, FormNotice, GoalsEditor, WlbScale, ResultHint, FlowOutline, Section, StatusChip, gapTexts, leaveForm, useDirtyGuard, useLeaveSave, StepFlow, ReadOnlyContext } from './parts'
+import { useFormContext } from './useFormContext'
+import { KiOpen, KiProvider, useKiForm } from '@/features/ki/Ki'
+import { isSelfSubmitted, selfReadable } from '@/domain/selfDoc'
+import { changedKeys, contributors, nextAuthors, type FieldAuthors } from '@/domain/authors'
+import { loadAuthors, saveAuthors } from '@/data/authors'
+import { isReadOnly } from '@/data/write'
+import { teamLeaveSave } from '@/domain/leaveSave'
+
+// Beurteilung: Ziele mit Erreichung (WAS), Kompetenzen (WIE), Ergebnis, Stärken, Karriere, Feedback.
+// Speichert in derselben Form wie die bisherige App (src/domain/documents.ts), mit Versionsverlauf.
+const fmt = (n: number) => n.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const day = (raw: unknown) => { const d = new Date(String(raw || '')); return isNaN(d.getTime()) ? '' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
+const named = (doc: AppraisalDoc | undefined) => ((doc && Array.isArray(doc.goals) ? doc.goals : []) as { name?: unknown }[]).filter((g) => g && String(g.name || '').trim()).length
+
+function Form({ ctx: initial }: { ctx: FormContext }) {
+  const t = useTexts()
+  const f = t.form, r = t.form.review
+  const labels = formTexts(useLang())
+  const router = useRouter()
+  // Zurück in die Team-Liste mit dem zuletzt gewählten Jahr und Filter (U02)
+  const teamHref = useTeamHref()
+  const { user, roles } = useAuth()
+  const [ctx, setCtx] = useState(initial)
+  const [s, setS] = useState<ReviewState>(() => reviewStateFrom(initial))
+  const [dirty, setDirty] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [savedAt, setSavedAt] = useState('')
+  const [ask, setAsk] = useState<null | 'blocked' | 'complete' | 'reopen' | 'replace'>(null)
+  const [paper, setPaper] = useState(false)
+  // self: nur die abgeschickte Selbstreflexion (ein Entwurf bleibt verborgen); selfDraft: nur für den Hinweis, dass es einen Entwurf gibt
+  const [linked, setLinked] = useState<{ agreement?: AppraisalDoc; self?: AppraisalDoc; selfDraft?: AppraisalDoc; prev?: AppraisalDoc } | null>(null)
+  const [draftInfo, setDraftInfo] = useState(false)
+  const [showPrev, setShowPrev] = useState(true)
+  const [peek, setPeek] = useState(false)
+  const [taken, setTaken] = useState(false)
+  const autoApplied = useRef(false)
+  // Wer hat was eingetragen (nur für Führungskräfte und HR): Vermerke je Feld, verglichen mit dem Stand beim Öffnen
+  const [authors, setAuthors] = useState<FieldAuthors>({})
+  const opened = useRef<ReviewState>(s)
+  useEffect(() => {
+    if (!initial.existing) return
+    let alive = true
+    loadAuthors(initial.appraisalId).then((a) => { if (alive) setAuthors(a) })
+    return () => { alive = false }
+  }, [initial])
+  useDirtyGuard(dirty)
+
+  // Jahr der Beurteilung: bei einer bestehenden Unterlage ihr Beurteilungsjahr, sonst das Jahr aus der Adresse
+  const year = initial.existing ? cycleYear(initial.existing) : docYear({ id: '', period: initial.period })
+  const who = String(ctx.employee.name || s.formData.employee || '')
+
+  // Verknüpfte Unterlagen desselben Jahres: Zielvereinbarung (Grundlage der Ziele) und Selbstreflexion (zum Vergleich)
+  useEffect(() => {
+    let alive = true
+    fetchMemberDocs(initial.employee.id).then((docs) => {
+      if (!alive) return
+      const st = memberStatus(initial.employee, year, docs)
+      const hideDraft = !!st.selfDigital && !selfReadable(st.selfDigital, roles.includes('hr'))
+      setLinked({ agreement: st.goalsForReview, self: hideDraft ? undefined : st.selfDigital, selfDraft: hideDraft ? st.selfDigital : undefined, prev: [memberStatus(initial.employee, String(Number(year) - 1), docs).reviewDigital].find((d) => d?.status === 'completed') })
+      // Ziele der Vereinbarung einmalig vorbelegen: bei einer neuen Beurteilung und bei einem Entwurf, in dem noch kein
+      // einziges Ziel steht (zum Beispiel vor der Zielvereinbarung begonnen). Stehen schon Ziele im Bogen oder ist die
+      // Beurteilung abgeschlossen, wird nichts verändert; dann bleibt der Knopf „Ziele übernehmen“.
+      const ex = initial.existing, agreement = st.goalsForReview
+      const emptyDraft = !!ex && ex.status !== 'completed' && !(Array.isArray(ex.goals) ? (ex.goals as { name?: unknown }[]) : []).some((g) => g && String(g.name || '').trim())
+      if (!agreement || named(agreement) === 0 || autoApplied.current || (ex && !emptyDraft)) return
+      autoApplied.current = true
+      setS((old) => (old.goals.some((g) => String(g.name || '').trim()) ? old : { ...old, goals: agreementGoalsAsRows(agreement, old.goals) }))
+      setTaken(true)
+      if (ex) setDirty(true) // im vorhandenen Entwurf zählen die übernommenen Ziele als ungespeicherte Änderung
+    }).catch(() => { if (alive) setLinked({}) })
+    return () => { alive = false }
+  }, [initial.employee, initial.existing, year, roles])
+
+  // Abgeschlossen heißt zuerst: nur lesen. „Bearbeiten“ entsperrt den Bogen; gespeichert wird danach wie bisher.
+  const [unlocked, setUnlocked] = useState(false)
+  const readOnly = ctx.existing?.status === 'completed' && !unlocked && !dirty
+  const change = (patch: Partial<ReviewState>) => { if (readOnly) return; setS((old) => ({ ...old, ...patch })); setDirty(true) }
+  // Hat die beurteilte Person ein Team, ist „Mit Führungsverantwortung“ in der neuen Beurteilung schon eingeschaltet
+  // (bleibt abschaltbar). Eine gespeicherte Beurteilung wird nie still geändert: Dort steht nur ein Hinweis mit Knopf.
+  const [leadsATeam, setLeadsATeam] = useState(false)
+  const [leaderAuto, setLeaderAuto] = useState(false)
+  const leaderTouched = useRef(false)
+  const [leaderChosen, setLeaderChosen] = useState(false)
+  const isNew = !initial.existing, empMail = String(initial.employee.email || '')
+  useEffect(() => {
+    if (!empMail) return
+    let alive = true
+    leadsTeam({ email: empMail }).then((yes) => {
+      if (!alive || !yes) return
+      setLeadsATeam(true)
+      if (isNew && !leaderTouched.current) { setS((old) => ({ ...old, isLeader: true })); setLeaderAuto(true) }
+    })
+    return () => { alive = false }
+  }, [isNew, empMail])
+  const setLeader = (v: boolean) => { leaderTouched.current = true; setLeaderChosen(true); setLeaderAuto(false); change({ isLeader: v }) }
+  const fd = (patch: Partial<ReviewState['formData']>) => change({ formData: { ...s.formData, ...patch } })
+  const rate = (key: 'core' | 'lead', i: number, patch: Partial<Rated>) => change({ [key]: s[key].map((c, k) => (k === i ? { ...c, ...patch } : c)) } as Partial<ReviewState>)
+  const measure = (i: number, patch: Partial<DevMeasure>) => change({ devPlan: s.devPlan.map((d, k) => (k === i ? { ...d, ...patch } : d)) })
+  const scores = reviewScores(s)
+  const check = completionCheck('review', s.goals, s.devPlan)
+  const history = Array.isArray(ctx.existing?.versionHistory) ? ctx.existing.versionHistory.length : 0
+
+  // Vorschlag der Zielerreichung aus dem letzten gemessenen Zwischenstand (nur messbare Ziele; nur solange der
+  // Bogen einen anderen Wert trägt). Übernommen wird erst auf Knopfdruck.
+  const suggestions = goalRows(linked?.agreement).filter((row) => row.measure && row.pct !== null && s.goals.some((g) => String(g.name || '').trim() === row.name && Number(g.achievement) !== row.pct))
+    .map((row) => ({ name: row.name, pct: row.pct!, at: row.history.find((c) => c.value !== undefined)!.at }))
+  const takeGoals = () => {
+    setAsk(null)
+    const rows = agreementGoalsAsRows(linked?.agreement, s.goals)
+    change({ goals: rows })
+    setTaken(true)
+    useUiStore.getState().showToast(r.take.toast(rows.length), 'success')
+  }
+
+  // HR ändert eine abgeschlossene Beurteilung einer anderen Führungskraft: Bei inhaltlicher Änderung ist eine Begründung Pflicht
+  // Abgeschlossenes Jahr: ansehen ja, ändern nur HR
+  const locked = !canWriteYear(year, useClosedYears(user?.uid).years, roles.includes('hr'))
+  const hrEdit = roles.includes('hr') && !!ctx.existing && ctx.existing.status === 'completed' && ctx.existing.userId !== user?.uid
+  const [reasonFor, setReasonFor] = useState<DocStatus | null>(null)
+  const [reason, setReason] = useState('')
+  const [conflict, setConflict] = useState<{ status: DocStatus; why?: string; by: string; at: string } | null>(null)
+  // Frühere Fassung zurückholen: erst in den Bogen, übernommen wird sie mit dem nächsten Speichern
+  const [restoreAsk, setRestoreAsk] = useState<Record<string, unknown> | null>(null)
+  const [restored, setRestored] = useState<string | null>(null)
+  const restore = (v: Record<string, unknown>) => {
+    setRestoreAsk(null)
+    setS((old) => reviewStateFromVersion(ctx, old, v))
+    setDirty(true)
+    setRestored(String(v.savedAt || ''))
+    useUiStore.getState().showToast(f.versions.loaded(day(v.savedAt)), 'success')
+  }
+  // true nur, wenn die Unterlage gespeichert ist (U19: „Speichern und schließen“ wechselt erst dann die Seite).
+  // leaving: nur Anzeige, das Fenster „Als Entwurf gespeichert“ entfällt beim Verlassen; gespeichert wird dasselbe.
+  async function save(status: DocStatus, why?: string, force = false, view: { leaving?: boolean } = {}): Promise<boolean> {
+    if (locked) { useUiStore.getState().showToast(f.locked.blocked(year), 'error'); return false }
+    if (!user) return false
+    setAsk(null); setConflict(null)
+    if (hrEdit && !why && reviewContentChanged(ctx.existing!, buildReviewDoc(ctx, s, status))) { setReason(''); setReasonFor(status); return false }
+    setReasonFor(null)
+    setSaving(true)
+    try {
+      const saved = await saveDocument(buildReviewDoc(ctx, s, status, new Date(), why ? { reason: why, by: user.email || '' } : undefined, restored || undefined), user, { opened: ctx.existing, force, hrReason: !!why })
+      if (why) void logHrChange(user, saved, why, ctx.existing)
+      const keys = changedKeys(opened.current, s)
+      if (keys.length > 0) {
+        const next = nextAuthors(authors, keys, { email: user.email, name: displayNameOf(user) })
+        if (await saveAuthors(saved.id, String(ctx.employee.id || ''), next)) setAuthors(next)
+      }
+      opened.current = s
+      setDirty(false)
+      setRestored(null)
+      if (status === 'draft') {
+        setCtx({ ...ctx, appraisalId: saved.id, existing: saved })
+        const at = new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
+        setSavedAt(at)
+        useUiStore.getState().showToast(f.savedDraft(f.reviewName, who, at), 'success')
+        if (!view.leaving) setDraftInfo(true)
+      } else {
+        useUiStore.getState().showToast(f.completed(f.reviewName, who), 'success')
+        router.push(teamHref)
+      }
+      return true
+    } catch (err) {
+      if (err instanceof ChangedMeanwhile) { setConflict({ status, why, by: err.by, at: new Date(err.at).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) }); return false }
+      const code = (err as { code?: string }).code
+      useUiStore.getState().showToast(code === 'permission-denied' ? f.denied : code === 'unavailable' || (typeof navigator !== 'undefined' && navigator.onLine === false) ? f.offline : f.notSaved, 'error')
+      return false
+    } finally { setSaving(false) }
+  }
+
+  // „Speichern und schließen“ in der Rückfrage der Hülle (U19), nur im einfachen Entwurfsfall: nicht abgeschlossen (also
+  // auch keine HR-Änderung mit Grund), Jahr offen, keine Leseprobe. Gespeichert wird mit demselben save('draft') wie
+  // „Entwurf speichern“. Läuft schon ein Speichern, wartet useLeaveSave zuerst dessen Ergebnis ab (sonst gäbe es eine
+  // Doppel-Unterlage, N2a). Bei Zeitablauf liefert es 'timeout'; die Meldung zeigt die Hülle, aber nur, solange die
+  // Rückfrage noch auf diesen Lauf wartet und der Bogen offen ist (N3).
+  const leave = useRef({ saving, save })
+  useEffect(() => { leave.current = { saving, save } })
+  useLeaveSave(teamLeaveSave({ locked, status: ctx.existing?.status, readOnly: isReadOnly() }),
+    () => leave.current.saving, () => leave.current.save('draft', undefined, false, { leaving: true }))
+
+  const me = String(user?.email || '').toLowerCase()
+  /** Vermerk unter einem Feld: der jüngste Eintrag der genannten Schlüssel */
+  const by = (...keys: string[]) => {
+    const a = keys.map((k) => authors[k]).filter(Boolean).sort((x, y) => y.at.localeCompare(x.at))[0]
+    return a ? <AuthorNote text={f.authors.by(a.by === me ? f.authors.you : a.name || a.by, day(a.at))} /> : null
+  }
+  const team = contributors(authors)
+  // Kommentare (eigene Sammlung): erst am gespeicherten Bogen; lässt sich die Sammlung nicht lesen, bleibt alles unsichtbar
+  const employeeId = String(ctx.employee.id || '')
+  const comments = useComments(ctx.appraisalId, employeeId, !!ctx.existing)
+  const [commentAt, setCommentAt] = useState<CommentAnchor | 'all' | null>(null)
+  const cm = (key: string, label: string, value = '', scale = false) => (comments.state === 'ready' ? <CommentMark threads={comments.threads} anchor={{ key, label, value, scale }} onOpen={setCommentAt} /> : null)
+
+  const selfScores = (key: 'selfCoreScores' | 'selfLeaderScores') => ((linked?.self?.[key] && typeof linked.self[key] === 'object' ? linked.self[key] : {}) as Record<string, unknown>)
+  const selfComments = (key: 'selfCoreComments' | 'selfLeaderComments') => ((linked?.self?.[key] && typeof linked.self[key] === 'object' ? linked.self[key] : {}) as Record<string, unknown>)
+
+  const bonus = bonusPayout(s.goals, s.formData.plannedBonus)
+  const eur = (v: number) => `${Math.round(v).toLocaleString(locale())} €`
+  const selfWish = String(((linked?.self?.formData || {}) as Record<string, unknown>).wishesNextYear || '').trim()
+  // Vorjahr: die Beurteilung des Jahres davor, nur zum Nachlesen neben den Feldern
+  const prevYear = String(Number(year) - 1)
+  const prev = showPrev ? linked?.prev : undefined
+  const prevFd = ((prev?.formData || {}) as Record<string, unknown>)
+  const map = (v: unknown) => ((v && typeof v === 'object' ? v : {}) as Record<string, unknown>)
+  const prevTag = t.form.lastYear.tag(prevYear)
+  const prevMeasures = prev ? measureRows(prev) : []
+  const prevCareer = (Array.isArray(prev?.careerChecks) ? (prev.careerChecks as unknown[]) : []).map((on, i) => (on ? labels.careerOptions[i] : null)).filter((x): x is string => !!x)
+  const agreedDev = ((linked?.agreement && Array.isArray(linked.agreement.devGoals) ? linked.agreement.devGoals : []) as Record<string, unknown>[]).filter((d) => d && String(d.name || '').trim())
+  const selfFd = ((linked?.self?.formData || {}) as Record<string, unknown>)
+  const selfGoals = ((linked?.self && Array.isArray(linked.self.goals) ? linked.self.goals : []) as Record<string, unknown>[]).filter((g) => g && String(g.name || '').trim())
+  const peekRatings: PeekRating[] = !linked?.self ? [] : ([['core', 'selfCoreScores', 'selfCoreComments', t.gps.coreNames], ['lead', 'selfLeaderScores', 'selfLeaderComments', t.gps.leadNames]] as const).flatMap(([key, sc, co, names]) =>
+    s[key].map((c, i) => ({ name: names[i], rating: Number(selfScores(sc)[c.id]) || 0, comment: String(selfComments(co)[c.id] || '').trim(), anchor: labels.anchors[c.id as keyof typeof labels.anchors]?.[(Number(selfScores(sc)[c.id]) || 0) - 1] || '' })).filter((c) => c.rating > 0 && (key === 'core' || !!linked.self?.isManager || s.isLeader)))
+
+  // Stand des Bogens als Text für Copilot und Coach. Ohne Bonus und ohne Kennungen; Namen ersetzt der Server.
+  const kiDraft = () => {
+    const p = t.ki.coach.parts, line = (label: string, v: unknown) => (String(v ?? '').trim() ? `${label}: ${String(v).trim()}` : '')
+    const comps = (key: 'core' | 'lead', names: string[]) => s[key].map((c, i) => `- ${names[i]}: ${p.level} ${c.rating}${c.comment.trim() ? `. ${p.comment}: ${c.comment.trim()}` : ''}`)
+    return [
+      line(p.person, who), line(p.position, ctx.employee.position), line(p.year, year),
+      `\n${p.goals}:`, ...s.goals.filter((g) => String(g.name || '').trim()).map((g) => `- ${String(g.name)}: ${p.achievement} ${String(g.achievement ?? '-')} %${String(g.comment || '').trim() ? `. ${p.comment}: ${String(g.comment).trim()}` : ''}`),
+      `\n${p.comps}:`, ...comps('core', t.gps.coreNames), ...(s.isLeader ? comps('lead', t.gps.leadNames) : []),
+      `\n${p.strengths}:`, s.formData.strengths1, s.formData.strengths2,
+      `\n${p.measures}:`, ...s.devPlan.filter((d) => String(d.measure || '').trim()).map((d) => `- ${d.measure}`),
+      line(`\n${p.career}`, s.formData.careerComment), line(p.wishes, s.formData.wishesNextYear),
+      selfFd.strengths1 || selfFd.strengths2 ? `\n${p.self}: ${[selfFd.strengths1, selfFd.strengths2, selfFd.development1, selfFd.development2].map((x) => String(x || '').trim()).filter(Boolean).join(' | ')}` : '',
+    ].filter((x) => String(x || '').trim()).join('\n')
+  }
+
+  useKiForm(kiDraft, true, String(ctx.employee.id || ''), String(year))
+
+  const competencies = (key: 'core' | 'lead', names: string[]) => (
+    <ol className="divide-y divide-line" data-testid={`comp-${key}`}>
+      {s[key].map((c, i) => {
+        const self = Number(selfScores(key === 'core' ? 'selfCoreScores' : 'selfLeaderScores')[c.id]) || 0
+        const selfNote = String(selfComments(key === 'core' ? 'selfCoreComments' : 'selfLeaderComments')[c.id] || '').trim()
+        const last = prev ? Number(map(key === 'core' ? prev.coreScores : prev.leaderScores)[c.id]) || 0 : 0
+        const lastNote = prev ? String(map(key === 'core' ? prev.coreComments : prev.leaderComments)[c.id] || '').trim() : ''
+        return (
+          <li key={c.id} data-comp={c.id} className="py-4 first:pt-0 last:pb-0">
+            <CompetencyRating group={key} compId={c.id} name={names[i]} anchors={labels.anchors[c.id as keyof typeof labels.anchors]} value={c.rating} onChange={(n) => rate(key, i, { rating: n })}
+              pickerLabel={r.rating(names[i])} self={self} last={last} lastLabel={t.form.lastYear.marker} />
+            {self > 0 && selfNote && (
+              <p className="mt-2 inline-flex flex-wrap items-center gap-2 text-sm text-ink-60" data-testid="self-rating">
+                <span className="font-medium text-ink">{r.self.label}:</span><span className="min-w-0">„{selfNote}“</span>
+              </p>
+            )}
+            {self > 0 && Math.abs(c.rating - self) >= 2 && <p className="mt-1 text-xs text-warn" data-testid="deviation">{f.deviation(Math.abs(c.rating - self))}</p>}
+            {last > 0 && <LastYear label={`${prevTag}: ${t.form.lastYear.level(last)}`} text={lastNote} testid="last-comp">{!lastNote && <span className="sr-only">{names[i]}</span>}</LastYear>}
+            <Field foldable className="mt-2" label={r.comment} optional={f.fields.optional} rows={2} value={c.comment} onChange={(v) => rate(key, i, { comment: v })} />
+            {by(`${key}:${c.id}`, `${key}Note:${c.id}`)}
+            <div>{cm(`${key}:${c.id}`, names[i], c.rating ? f.comments.anchors.level(c.rating) : '', true)}</div>
+          </li>
+        )
+      })}
+    </ol>
+  )
+
+  // Ergebnis erst zeigen, wenn ein Ziel oder eine Kompetenz eingeschätzt ist (vorher wäre es der Rechenwert leerer Felder)
+  const rated = s.goals.some((g) => String(g.name || '').trim() && Number(g.achievement) > 0) || [...s.core, ...(s.isLeader ? s.lead : [])].some((c) => Number(c.rating) !== 3 || String(c.comment || '').trim() !== '')
+  const result = (
+    <Pane>
+      <PaneHeader title={r.sections.result} />
+      <div className="p-4" aria-live="polite">
+        <div className="text-center">
+          <div className="eyebrow">GPS</div>
+          <div className="mt-1 text-[44px] font-semibold leading-none tracking-[-.02em] tnum text-nw-blue">{rated ? <FlowNumber value={scores.gps} testid="review-gps" /> : <span data-testid="review-gps-empty" aria-label={f.flow.resultEmpty}>–</span>}</div>
+          {/* Einordnung des GPS nach der verbindlichen Note in die fünf Ergebnis-Bänder (wie in Wissen › Die fünf Stufen, U32); nur Anzeige */}
+          {rated && <ResultBand gps={scores.gps} testid="review-gps-band" className="mt-2" />}
+        </div>
+        {rated && (<dl className="mt-4 space-y-2 border-t border-line pt-3 text-sm">
+          <div className="flex items-baseline justify-between gap-3"><dt className="text-ink-60">{t.gps.was}</dt><dd className="font-semibold tnum text-ink"><FlowNumber value={scores.was} testid="review-was" /></dd></div>
+          <div className="flex items-baseline justify-between gap-3"><dt className="text-ink-60">{t.gps.wie}</dt><dd className="font-semibold tnum text-ink"><FlowNumber value={scores.wieCore} testid="review-wie" /></dd></div>
+          {s.isLeader && <div className="flex items-baseline justify-between gap-3"><dt className="text-ink-60">{t.gps.wieLead}</dt><dd className="font-semibold tnum text-ink">{fmt(scores.wieLead)}</dd></div>}
+        </dl>)}
+        <ResultHint empty={!rated} />
+        <Link href="/wissen/gps" className="mt-2 inline-flex items-center gap-1 rounded-sm text-sm font-medium text-nw-blue underline-offset-2 hover:underline">{t.knowledge.gps.title}<Icon name="arrow-right" size={14} /></Link>
+        {history > 0 && (
+          <details className="mt-3 border-t border-line pt-3 text-xs text-ink-60" data-testid="review-versions">
+            <summary className="cursor-pointer">{r.versions(history)}</summary>
+            <ol className="mt-2 space-y-1.5">
+              {(ctx.existing!.versionHistory as Record<string, unknown>[]).map((v, i) => (
+                <li key={i} data-testid="version-row">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="tnum text-ink">{f.versions.row(day(v.savedAt), fmt(Number(v.gpsScore) || 0))}</span>
+                    {!locked && !readOnly && <button type="button" data-testid="version-restore" onClick={() => setRestoreAsk(v)} className="inline-flex min-h-6 items-center rounded-sm text-xs font-medium text-nw-blue underline-offset-2 hover:underline max-sm:min-h-11">{f.versions.restore}</button>}
+                  </span>
+                  {v.replacedByVersionOf ? <span className="block">{f.versions.replaced(day(v.replacedByVersionOf))}</span> : null}
+                  {v.changeReason ? <span className="block text-ink" data-testid="version-reason">{f.versions.byHr(String(v.changedBy || ''), String(v.changeReason))}</span> : null}
+                </li>
+              ))}
+            </ol>
+            {restored && <p className="mt-2 text-ink" role="status" data-testid="version-pending">{f.versions.pending(day(restored))}</p>}
+          </details>
+        )}
+      </div>
+    </Pane>
+  )
+
+  if (paper && ctx.existing) return <DocReader doc={ctx.existing} kind="review" year={year} title={`${f.reviewTitle(year)} · ${who}`} onBack={() => setPaper(false)} />
+
+  return (
+    <>
+      <PageHeader title={f.reviewTitle(year)} meta={<><span className="font-medium text-ink">{who}</span>{ctx.employee.position && <><span aria-hidden>·</span><span>{ctx.employee.position}</span></>}</>} actions={<><PdfButton saved={!!ctx.existing} dirty={dirty} onOpen={() => setPaper(true)} /><KiOpen /><StatusChip status={ctx.existing?.status as string | undefined} /></>} />
+      {locked && <div role="status" data-testid="year-locked" className="mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-white px-3 py-2.5 text-sm text-ink"><Icon name="lock" size={16} className="mt-0.5 shrink-0" /><span><span className="font-semibold">{f.locked.title(year)}.</span> {f.locked.text}</span></div>}
+
+      {(linked?.self || linked?.prev) && (
+        <div className="no-print mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-card border border-line bg-white px-3 py-2 shadow-card" data-testid="context-bar">
+          {linked.self && <Button size="sm" icon="panel-right" aria-pressed={peek} onClick={() => setPeek((v) => !v)}>{t.form.selfPeek.open}</Button>}
+          {linked.prev && <Toggle checked={showPrev} onChange={setShowPrev} label={t.form.lastYear.toggle(prevYear)} />}
+        </div>
+      )}
+      {team.length > 0 && (
+        <div className="no-print mb-4 rounded-card border border-line bg-white px-3 py-2 text-sm shadow-card" data-testid="authors-bar">
+          <span className="font-semibold text-nw-blue">{f.authors.title}:</span>{' '}
+          <span className="text-ink">{team.map((c) => `${c.by === me ? displayNameOf(user!) || c.name : c.name} (${f.authors.count(c.fields)})`).join(' · ')}</span>
+          <span className="mt-0.5 block text-xs text-ink-60">{f.authors.hint}</span>
+        </div>
+      )}
+      {peek && linked?.self && <SelfPeek doc={linked.self} name={who} ratings={peekRatings} onClose={() => setPeek(false)} />}
+
+      {comments.state === 'ready' && <CommentsBar threads={comments.threads} onOpen={() => setCommentAt('all')} />}
+      <ReadOnlyContext.Provider value={readOnly}>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
+        <div className="min-w-0">
+          {/* „noch offen“ nur, solange sich der Bogen bearbeiten lässt: nicht im Lesemodus, (N2b) nicht im gesperrten Jahr und nicht in der Leseprobe */}
+          <StepFlow steps={[f.sections.talk, f.sections.goals, r.sections.comps, r.sections.strengths, r.sections.career, r.sections.feedback]} open={readOnly || locked || isReadOnly() ? undefined : reviewOpenSteps(check)}>
+          <Section n={1} title={f.sections.talk} testid="sec-talk">
+            <div className="grid gap-3 md:grid-cols-2">
+              <Field label={f.fields.employee} value={s.formData.employee} onChange={(v) => fd({ employee: v })} />
+              <Field label={f.fields.position} value={s.formData.position} onChange={(v) => fd({ position: v })} />
+              <Field label={f.fields.manager} value={s.formData.manager} onChange={(v) => fd({ manager: v })} />
+              <Field label={f.fields.date} type="date" value={s.formData.date} onChange={(v) => fd({ date: v })} />
+              <Field label={f.fields.bonus} optional={f.fields.optional} inputMode="decimal" value={s.formData.plannedBonus} onChange={(v) => fd({ plannedBonus: v })} />
+            </div>
+            {linked && (
+              <p className="mt-3 flex items-start gap-2 text-sm text-ink-60" data-testid="self-note">
+                <Icon name="info" size={16} className="mt-0.5 shrink-0" />
+                {linked.selfDraft ? r.self.draft(day(linked.selfDraft.updatedAt || linked.selfDraft.createdAt)) : !linked.self ? r.self.none : !isSelfSubmitted(linked.self) ? r.self.draftHr(day(linked.self.updatedAt || linked.self.createdAt)) : r.self.has(day(linked.self.submittedAt || linked.self.updatedAt || linked.self.createdAt))}
+              </p>
+            )}
+          </Section>
+
+          <Section n={2} title={f.sections.goals} hint={r.hints.goals} testid="sec-goals">
+            {linked && (
+              <div data-testid="take-goals" className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3 py-2.5 ${linked.agreement ? 'border-nw-blue-25 bg-nw-blue-06' : 'border-warn/30 bg-white'}`}>
+                <span className="text-sm text-ink">
+                  {!linked.agreement ? r.take.none(year) : taken ? r.take.taken(docYear(linked.agreement)) : r.take.has(docYear(linked.agreement), named(linked.agreement))}
+                </span>
+                {linked.agreement && !taken && !readOnly && <Button size="sm" onClick={() => (s.goals.some((g) => String(g.name || '').trim()) ? setAsk('replace') : takeGoals())}>{r.take.button}</Button>}
+              </div>
+            )}
+            <GoalsEditor goals={s.goals} onChange={(goals) => change({ goals })} withAchievement note={(g) => <>{by('goal:' + String(g.id))}{String(g.name || '').trim() ? <div>{cm('goal:' + String(g.id), f.comments.anchors.goal(String(g.name)), f.comments.anchors.percent(String(g.achievement ?? '-')))}</div> : null}</>} />
+            {selfGoals.length > 0 && (
+              <div className="mt-3 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2 text-sm" data-testid="self-goals">
+                <div className="text-xs font-semibold text-nw-blue">{t.form.selfPeek.goalsInline}</div>
+                <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-ink">{selfGoals.map((g, i) => <li key={i}>{String(g.name)}: <span className="font-semibold tnum">{String(g.achievement ?? 0)} %</span></li>)}</ul>
+              </div>
+            )}
+            {suggestions.length > 0 && !readOnly && (
+              <ul className="mt-3 space-y-2" data-testid="goal-suggestions">
+                {suggestions.map((x) => (
+                  <li key={x.name} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2 text-sm text-ink">
+                    <span><span className="font-medium">{x.name}:</span> {t.progress.suggest(x.pct, day(x.at))}</span>
+                    <Button size="sm" aria-label={`${t.progress.suggestTake}: ${x.name}`} onClick={() => change({ goals: s.goals.map((g) => (String(g.name || '').trim() === x.name ? { ...g, achievement: x.pct } : g)) })}>{t.progress.suggestTake}</Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {bonus.planned > 0 && s.goals.length > 0 && (
+              <div className="mt-4 rounded-lg border border-line p-3" data-testid="bonus-calc">
+                <h3 className="mb-2 text-sm font-semibold text-nw-blue">{f.bonusCalc.title}</h3>
+                <TableScroll>
+                  <table className="w-full text-sm">
+                    <thead><tr className="border-b border-line text-left text-xs text-ink-60"><th scope="col" className="py-1.5 pr-2 font-medium">{f.bonusCalc.goal}</th><th scope="col" className="px-2 py-1.5 text-right font-medium">{f.bonusCalc.weight}</th><th scope="col" className="px-2 py-1.5 text-right font-medium">{f.bonusCalc.share}</th><th scope="col" className="px-2 py-1.5 text-right font-medium">{f.bonusCalc.achieved}</th><th scope="col" className="py-1.5 pl-2 text-right font-medium">{f.bonusCalc.payout}</th></tr></thead>
+                    <tbody>{bonus.rows.map((b, i) => <tr key={i} className="border-b border-line last:border-0"><th scope="row" className="py-1.5 pr-2 text-left font-normal text-ink">{b.name || f.goal.n(i + 1)}</th><td className="px-2 py-1.5 text-right tnum text-ink-60">{b.weight} %</td><td className="px-2 py-1.5 text-right tnum text-ink-60">{eur(b.share)}</td><td className="px-2 py-1.5 text-right tnum text-ink-60">{b.achievement} %</td><td className="py-1.5 pl-2 text-right font-semibold tnum text-ink">{eur(b.payout)}</td></tr>)}</tbody>
+                  </table>
+                </TableScroll>
+                <p className="mt-2 flex flex-wrap justify-between gap-2 text-sm"><span className="text-ink-60">{f.bonusCalc.planned}: <span className="tnum">{eur(bonus.planned)}</span></span><span className="font-semibold text-nw-blue" data-testid="bonus-total">{f.bonusCalc.total}: <span className="tnum">{eur(bonus.total)} ({Math.round(bonus.percent)} %)</span></span></p>
+                <p className="mt-1 text-xs text-ink-60">{f.bonusCalc.note}</p>
+              </div>
+            )}
+          </Section>
+
+          <Section n={3} title={r.sections.comps} hint={r.hints.comps} testid="sec-comps">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-nw-blue">{t.gps.core}</h3>
+              <Link href="/wissen/kompetenzen" target="_blank" className="rounded-sm text-sm font-medium text-nw-blue underline-offset-2 hover:underline">{r.anchors}</Link>
+            </div>
+            {competencies('core', t.gps.coreNames)}
+            <div className="mt-4 border-t border-line pt-4">
+              <Toggle checked={s.isLeader} disabled={readOnly} onChange={setLeader} label={t.gps.leader} />
+              <p className="mt-1 text-xs text-ink-60">{t.gps.leaderHint}</p>
+              {leaderAuto && s.isLeader && <p className="mt-1 text-xs text-ink-60" data-testid="leader-auto">{t.gps.leaderAuto(who)}</p>}
+              {leadsATeam && !s.isLeader && !leaderChosen && !readOnly && <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink" data-testid="leader-off"><Icon name="info" size={16} className="shrink-0 text-nw-blue" /><span>{t.gps.leaderOff(who)}</span><Button size="sm" onClick={() => setLeader(true)}>{t.gps.leaderOn}</Button></p>}
+              {s.isLeader && <div className="mt-4"><h3 className="mb-2 text-sm font-semibold text-nw-blue">{t.gps.lead2}</h3>{competencies('lead', t.gps.leadNames)}</div>}
+            </div>
+          </Section>
+
+          <div className="mb-5 lg:hidden">{result}</div>
+
+          <Section n={4} title={r.sections.strengths} testid="sec-strengths">
+            <div className="grid gap-3">
+              <div>
+                <Field label={labels.strengthsProfessional} rows={3} value={s.formData.strengths1} onChange={(v) => fd({ strengths1: v })} />
+                {by('fd:strengths1')}
+                <div>{cm('fd:strengths1', labels.strengthsProfessional)}</div>
+                {String(selfFd.strengths1 || '').trim() && <LastYear label={t.form.selfPeek.strengthsInline} text={selfFd.strengths1} testid="self-strength" />}
+                {prev && <LastYear label={prevTag} text={prevFd.strengths1} />}
+              </div>
+              <div>
+                <Field label={labels.strengthsPersonal} rows={3} value={s.formData.strengths2} onChange={(v) => fd({ strengths2: v })} />
+                {by('fd:strengths2')}
+                <div>{cm('fd:strengths2', labels.strengthsPersonal)}</div>
+                {String(selfFd.strengths2 || '').trim() && <LastYear label={t.form.selfPeek.strengthsInline} text={selfFd.strengths2} testid="self-strength" />}
+                {prev && <LastYear label={prevTag} text={prevFd.strengths2} />}
+              </div>
+            </div>
+            <h3 className="mb-1 mt-5 text-sm font-semibold text-nw-blue">{r.measure.title}</h3>
+            <p className="mb-3 text-sm text-ink-60">{labels.devIntro}</p>
+            {[String(selfFd.development1 || '').trim(), String(selfFd.development2 || '').trim()].filter(Boolean).length > 0 && (
+              <div className="mb-3"><LastYear label={`${t.form.selfPeek.strengthsInline}: ${t.form.selfPeek.development}`} text={[String(selfFd.development1 || '').trim(), String(selfFd.development2 || '').trim()].filter(Boolean).join('\n')} testid="self-development" /></div>
+            )}
+            {showPrev && agreedDev.length > 0 && (
+              <div className="mb-3"><LastYear label={t.form.lastYear.devGoals(year)} testid="agreed-dev">
+                <ul className="mt-1 grid gap-1 text-ink">{agreedDev.map((d, i) => <li key={i}><span className="font-medium">{String(d.name)}</span>{String(d.target || '').trim() && <span className="text-ink-60"> · {String(d.target)}</span>}{day(d.deadline) && <span className="text-ink-60"> · {t.form.lastYear.until(day(d.deadline))}</span>}</li>)}</ul>
+              </LastYear></div>
+            )}
+            {prevMeasures.length > 0 && (
+              <div className="mb-3"><LastYear label={`${prevTag}: ${t.form.lastYear.measures}`} testid="last-measures">
+                <ul className="mt-1 grid gap-1 text-ink">{prevMeasures.map((m) => <li key={m.key} className="flex flex-wrap items-center gap-x-2 gap-y-0.5"><span className="font-medium">{m.measure}</span>{m.responsible && <span className="text-ink-60">· {m.responsible}</span>}{day(m.deadline) && <span className="text-ink-60">· {t.form.lastYear.until(day(m.deadline))}</span>}<Chip tone={m.info.state === 'done' ? 'ok' : m.info.state === 'dropped' ? 'neutral' : m.info.state === 'in_progress' ? 'brand' : 'warn'}>{t.progress.states[m.info.state]}</Chip></li>)}</ul>
+              </LastYear></div>
+            )}
+            <ol className="space-y-3" data-testid="measures">
+              {s.devPlan.map((d, i) => (
+                <li key={d.id} className="rounded-lg border border-line p-3">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="eyebrow">{r.measure.n(i + 1)}</span>
+                    {!readOnly && <Button variant="ghost" size="sm" icon="trash" iconOnly aria-label={r.measure.remove(i + 1)} title={r.measure.remove(i + 1)} onClick={() => change({ devPlan: s.devPlan.filter((_, k) => k !== i) })} />}
+                  </div>
+                  <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_200px_170px]">
+                    <Field label={r.measure.measure} value={d.measure || ''} onChange={(v) => measure(i, { measure: v })} />
+                    <Field label={r.measure.responsible} value={d.responsible || ''} onChange={(v) => measure(i, { responsible: v })} />
+                    <Field label={r.measure.deadline} type="date" value={d.deadline || ''} onChange={(v) => measure(i, { deadline: v })} />
+                  </div>
+                </li>
+              ))}
+            </ol>
+            {by('devPlan')}
+            {!readOnly && <div className="mt-3"><Button icon="plus" onClick={() => change({ devPlan: [...s.devPlan, { id: Date.now(), measure: '', responsible: '', deadline: '' }] })}>{r.measure.add}</Button></div>}
+          </Section>
+
+          <Section n={5} title={r.sections.career} hint={labels.careerIntro} testid="sec-career">
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {labels.careerOptions.map((label, i) => (
+                <li key={label}>
+                  <label className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-lg border border-line px-3 py-2 text-sm text-ink transition-colors duration-150 hover:border-nw-blue-25">
+                    <input type="checkbox" className="h-4 w-4 accent-[#232f89]" checked={!!s.careerChecks[i]} disabled={readOnly} onChange={(e) => change({ careerChecks: Array.from({ length: Math.max(s.careerChecks.length, i + 1) }, (_, k) => (k === i ? e.target.checked : !!s.careerChecks[k])) })} />
+                    {label}
+                  </label>
+                </li>
+              ))}
+            </ul>
+            <Field className="mt-3" label={labels.comments} rows={2} value={s.formData.careerComment} onChange={(v) => fd({ careerComment: v })} />
+            {by('career', 'fd:careerComment')}
+            {prev && (prevCareer.length > 0 || String(prevFd.careerComment || '').trim()) && (
+              <LastYear label={`${prevTag}: ${t.form.lastYear.career}`} text={prevFd.careerComment} testid="last-career">
+                {prevCareer.length > 0 && <ul className="mt-1 flex flex-wrap gap-1.5">{prevCareer.map((c) => <li key={c}><Chip tone="neutral">{c}</Chip></li>)}</ul>}
+              </LastYear>
+            )}
+            {selfWish && !readOnly && selfWish !== String(s.formData.wishesNextYear || '') && (
+              <div className="mt-3 flex flex-wrap items-start justify-between gap-2 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2 text-sm" data-testid="self-wish">
+                <span className="min-w-0 text-ink"><span className="font-medium">{f.wishes.fromSelf}:</span> <span className="whitespace-pre-wrap">{selfWish}</span></span>
+                <Button size="sm" onClick={() => fd({ wishesNextYear: selfWish })}>{f.wishes.take}</Button>
+              </div>
+            )}
+            <Field className="mt-3" label={f.wishes.label} optional={f.fields.optional} rows={2} value={String(s.formData.wishesNextYear || '')} onChange={(v) => fd({ wishesNextYear: v })} />
+            {by('fd:wishesNextYear')}
+            {prev && <LastYear label={`${prevTag}: ${t.form.lastYear.wishes}`} text={prevFd.wishesNextYear} />}
+          </Section>
+
+          <Section n={6} title={r.sections.feedback} hint={labels.feedbackIntro} testid="sec-feedback">
+            <div className="grid gap-3">
+              {(['feedbackQ1', 'feedbackQ2', 'feedbackQ3', 'feedbackQ4', 'feedbackQ5', 'feedbackQ6'] as const).map((q) => (
+                <div key={q}><Field label={labels[q]} rows={2} value={String(s.formData[q] ?? '')} onChange={(v) => fd({ [q]: v })} />{by('fd:' + q)}</div>
+              ))}
+              <div>
+                <WlbScale label={labels.feedbackQ7} value={Number(s.formData.feedbackQ7) || 0} onChange={(n) => fd({ feedbackQ7: n })} />
+                {by('fd:feedbackQ7')}
+              </div>
+            </div>
+          </Section>
+          </StepFlow>
+          {commentAt && <CommentsDialog threads={comments.threads} anchor={commentAt === 'all' ? null : commentAt} appraisalId={ctx.appraisalId} employeeId={employeeId} onClose={() => setCommentAt(null)} />}
+          <InternalNote appraisalId={ctx.appraisalId} employeeId={String(ctx.employee.id || '')} saved={!!ctx.existing} />
+        </div>
+
+        <aside className="hidden lg:sticky lg:top-6 lg:block lg:self-start">{result}<FlowOutline /></aside>
+      </div>
+      </ReadOnlyContext.Provider>
+
+      <FormBar readOnly={readOnly ? { note: locked ? f.read.locked : f.read.note, onEdit: locked ? undefined : () => setUnlocked(true) } : undefined} dirty={dirty} saving={saving} savedText={savedAt ? t.selfForm.savedDraft(savedAt) : undefined} onDraft={() => (ctx.existing?.status === 'completed' ? setAsk('reopen') : save('draft'))} onComplete={() => setAsk(check.blockedTotal !== null ? 'blocked' : 'complete')} onClose={() => leaveForm(dirty, teamHref, (h) => router.push(h))} />
+
+      {ask === 'blocked' && <Confirm title={f.check.blockedTitle} text={f.check.blockedText(check.blockedTotal ?? 0)} note={f.check.blockedNote} okLabel={f.check.understood} cancelLabel={f.check.keep} onOk={() => setAsk(null)} onCancel={() => setAsk(null)} />}
+      {ask === 'complete' && (() => { const gaps = gapTexts(check, f.check); return <Confirm title={f.check.title(f.reviewName)} text={gaps.length ? f.check.open : undefined} items={gaps} okLabel={gaps.length ? f.check.anyway : f.complete} cancelLabel={f.check.keep} onOk={() => save('completed')} onCancel={() => setAsk(null)} /> })()}
+      {ask === 'reopen' && <Confirm danger title={f.reopen.title} text={f.reopen.text} okLabel={f.reopen.ok} onOk={() => save('draft')} onCancel={() => setAsk(null)} />}
+      {reasonFor && (
+        <Modal title={f.reason.title} onClose={() => setReasonFor(null)}>
+          <p className="text-sm text-ink-60">{f.reason.text}</p>
+          <label htmlFor="change-reason" className="dlg-label mt-3">{f.reason.label}</label>
+          <textarea id="change-reason" rows={3} className="dlg-input w-full" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <DialogButtons okLabel={f.reason.ok} okDisabled={!cleanReason(reason)} onOk={() => save(reasonFor, cleanReason(reason)!)} onCancel={() => setReasonFor(null)} />
+        </Modal>
+      )}
+      {conflict && <Confirm danger title={f.conflict.title} text={f.conflict.text(conflict.by, conflict.at)} okLabel={f.conflict.ok} cancelLabel={f.conflict.cancel} onOk={() => save(conflict.status, conflict.why, true)} onCancel={() => setConflict(null)} />}
+      {draftInfo && (
+        <Modal title={f.draftInfo.title} onClose={() => setDraftInfo(false)}>
+          <div data-testid="draft-info">
+            <p className="text-sm text-ink">{f.draftInfo.review(who)}</p>
+            <p className="mt-2 text-sm text-ink-60">{f.draftInfo.reviewHow}</p>
+            <div className="mt-5 flex justify-end"><Button variant="primary" onClick={() => setDraftInfo(false)}>{f.draftInfo.ok}</Button></div>
+          </div>
+        </Modal>
+      )}
+      {restoreAsk && <Confirm title={f.versions.askTitle(day(restoreAsk.savedAt))} text={f.versions.askText} note={dirty ? f.versions.askUnsaved : undefined} okLabel={f.versions.ok} onOk={() => restore(restoreAsk)} onCancel={() => setRestoreAsk(null)} />}
+      {ask === 'replace' && <Confirm title={r.take.replaceTitle} text={r.take.replaceText} okLabel={r.take.replaceOk} onOk={takeGoals} onCancel={() => setAsk(null)} />}
+    </>
+  )
+}
+
+export function ReviewFormScreen() {
+  const load = useFormContext('review')
+  if (load.status === 'loading') return <div aria-busy="true" className="space-y-3"><Skeleton className="h-10 w-1/2" /><Skeleton className="h-40 w-full" /><Skeleton className="h-64 w-full" /></div>
+  if (load.status !== 'ready') return <FormNotice kind={load.status} />
+  return <KiProvider copilot names={[String(load.ctx.employee.name || ''), load.ctx.managerName]}><Form key={load.stamp} ctx={load.ctx} /></KiProvider>
+}

@@ -302,6 +302,7 @@ In „Mein Bereich“ steht der Abschnitt „Mein Konto“.
 - In der Selbstreflexion steht die eigene, abgeschickte Selbstreflexion des Vorjahres zum Nachlesen an den Feldern:
   Ziele mit Erreichung, Stufe und Kommentar je Kompetenz, Stärken, Entwicklungsfelder, Karriere, Wünsche, Feedback.
 - Ein Schalter „Vorjahr einblenden“ blendet alles aus. Er erscheint nur, wenn es eine Vorjahres-Unterlage gibt.
+  Seit 07.12.2026 je Abschnitt und beim Öffnen aus, siehe „Vorjahr und Selbstreflexion je Abschnitt“ unten.
 - Gilt für Mitarbeiter mit Konto, über den Einladungs-Link und für Konten ohne Mitarbeiter-Eintrag.
 - Nur Anzeige. Kein neues Feld, keine neue Sammlung, nichts wird übernommen oder geschrieben.
 
@@ -996,3 +997,44 @@ in der App nicht mehr; E-Mails werden weiterhin nicht verschickt.
   Namen bei Bernd, Protokoll; HR beendet und „Teilen mit allen beenden“; Server lehnt falsche und unberechtigte Meldungen
   ab; Layout Seitenleiste, 390 und 320 px, axe). Angepasst mit Begründung (neuer Menütext):
   `tests/web/team-aktionen.spec.mjs`, `tests/web/akte.spec.mjs`.
+
+## Vorjahr und Selbstreflexion je Abschnitt ein- und ausblenden (07.12.2026, Wunsch des Auftraggebers, nur Anzeige)
+
+Meldung vom 07.12.2026: Im Beurteilungsbogen ließ sich das Vorjahr nur oben im Dokument ein- und ausblenden. Ist alles
+eingeblendet, ist es zu viel auf einmal; blendet man es aus, muss man für jeden Blick wieder ganz nach oben. Gleiches in
+der Selbstreflexion.
+
+- Jeder Abschnitt hat oben rechts im Kasten eigene Knöpfe (`data-testid="section-tools"`, Knöpfe `hint-prev` und
+  `hint-self`, `aria-pressed`, Name mit Abschnitt, z. B. „Vorjahr 2025: Kompetenzen“):
+  - Beurteilung: „Vorjahr 2025“ (Beurteilung des Vorjahres) in Kompetenzen, Stärken und Entwicklung, Karriere;
+    „Selbstreflexion“ (Angaben aus der Selbstreflexion) in Ziele, Kompetenzen (Kommentare), Stärken und Entwicklung,
+    Karriere (Wunsch zum Übernehmen).
+  - Selbstreflexion: „Vorjahr 2025“ (eigene Selbstreflexion des Vorjahres) in Ziele, Kompetenzen, Stärken, Karriere und
+    Feedback.
+  - Ein Knopf erscheint nur, wenn es in diesem Abschnitt etwas zu zeigen gibt.
+  - Am Handy im Ablauf „Schritt für Schritt“ stehen die Knöpfe als eigene Zeile über dem Inhalt (mindestens 44 px hoch).
+    Im Druck erscheinen sie nicht.
+- Beim Öffnen ist alles ausgeblendet. Der Schalter oben bleibt und blendet alle Abschnitte auf einmal ein oder aus; er
+  steht auf „an“, wenn in allen Abschnitten mit Inhalt eingeblendet ist. In der Beurteilung kommt ein zweiter Schalter
+  „Selbstreflexion im Bogen einblenden“ dazu. Die Leiste „Selbstreflexion danebenlegen“ bleibt unverändert.
+- Immer sichtbar: die Selbsteinschätzung an der Stufenwahl und der Hinweis bei großer Abweichung (wie bisher) sowie die
+  vereinbarten Entwicklungsziele aus der Zielvereinbarung (in der Beurteilung hingen sie bisher am Vorjahres-Schalter;
+  sie gehören aber zum laufenden Jahr).
+- Ein Knopf erscheint nur für Inhalte, die der Bogen auch zeigt. Bei den Kompetenzen zählen dieselben Kennungen wie in
+  der Anzeige: Eine Vorjahres-Selbstreflexion aus dem Link der bisherigen App mit Werten unter `c1` bis `c5` zeigt der Bogen
+  nicht an (wie bisher), deshalb gibt es dort auch keinen leeren Knopf. Ohne etwas zum Zeigen erscheint auch der
+  Kasten mit den Schaltern oben nicht.
+- Rundgang der Beurteilung: Der Schritt „Aus der Selbstreflexion“ (zeigte auf die beim Öffnen nun ausgeblendeten
+  Ziele aus der Selbstreflexion) heißt jetzt „Je Abschnitt einblenden“ und zeigt auf die Knöpfe im ersten Abschnitt mit
+  Hinweisen. Beim Überfahren sagt jeder Knopf „In diesem Abschnitt einblenden“ bzw. „ausblenden“.
+- Nur Anzeige: Die Wahl gilt für den geöffneten Bogen und wird nirgends gespeichert (kein neues Feld, keine neue Sammlung,
+  kein neuer Browser-Schlüssel). Der Bogen gilt durch Ein- und Ausblenden nicht als geändert. Kein Schalter, da es
+  eine Verbesserung der Bedienung auf Wunsch des Auftraggebers ist; vorhandene Daten und Speichern sind unberührt.
+- Code: `Section` mit `tools` in `web/src/features/forms/parts.tsx`, `HintToggle` und `useSectionHints` in
+  `web/src/features/forms/LastYear.tsx`, eingebunden in `ReviewForm.tsx` und `SelfForm.tsx`, Texte `lastYear.section`,
+  `selfPeek.section`, `selfPeek.toggleAll` in de, it, en. Tests: `tests/web/bogen-hilfen.spec.mjs` (Knöpfe nur mit
+  Inhalt, je Abschnitt getrennt, Tastatur, Schalter oben für alle, nichts gespeichert, Druck, Handy Schritt für Schritt,
+  axe) und `tests/web/selbst.spec.mjs` (Selbstreflexion je Abschnitt). Angepasst mit Begründung (Hinweise beim Öffnen
+  aus): `beurteilung.spec.mjs`, `bogen-hilfen.spec.mjs`, `bogen-details.spec.mjs`, `link.spec.mjs`, `selbst.spec.mjs`;
+  `rundgang-alle.spec.mjs` (der Rundgang der Beurteilung zeigt jetzt eine Stelle mehr, weil die Knöpfe je Abschnitt
+  immer da sind, die Ziele aus der Selbstreflexion beim Öffnen aber nicht).

@@ -211,13 +211,20 @@ test('Server: Mitteilungen nur über Teilen, das wirklich so in der Datenbank st
 test('Glocke im Layout: Seitenleiste mit ungekürztem „Suchen“, am Handy (320 px) ohne Querscrollen und Liste im Bild', async ({ page, guard }) => {
   await bellOn(page);
   await page.setViewportSize({ width: 1280, height: 900 });
+  // nur eine Glocke zur Zeit: eine Anfrage beim Laden, nicht eine je Glocke
+  const gets = [];
+  page.on('request', (r) => { if (r.method() === 'GET' && r.url().includes('/api/mitteilungen')) gets.push(r.url()); });
   await login(page, USERS.managerA);
   await expect(bell(page)).toBeVisible({ timeout: 15000 });
+  await page.waitForTimeout(1000);
+  expect(gets.length).toBe(1);
+  await expect(page.getByTestId('bell')).toHaveCount(1);
   const search = page.getByTestId('search-open').filter({ visible: true });
   expect(await search.getByText('Suchen', { exact: true }).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 800 });
     await expect(bell(page)).toBeVisible();
+    await expect(page.getByTestId('bell')).toHaveCount(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width} px`).toBe(0);
     await bell(page).click();
     await expect(panel(page)).toBeVisible();

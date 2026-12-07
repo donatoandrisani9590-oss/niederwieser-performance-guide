@@ -34,6 +34,8 @@ const noSubscribe = () => () => {}
 // Breite wie Tailwind „lg“: 64rem folgt der Schriftgröße des Browsers. Mit festen 1024px schloss die Schublade bei
 // größerer Schrift zwischen 1024px und lg sofort wieder und ließ sich nicht öffnen (Prüfung 07.12.2026).
 const WIDE = '(min-width: 64rem)'
+const subscribeWide = (cb: () => void) => { const m = window.matchMedia(WIDE); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb) }
+const isWide = () => window.matchMedia(WIDE).matches
 
 // Unter-Navigation der HR-Unterseiten (U08): ein eigenes nav neben der Hauptnavigation, damit deren Linkliste gleich
 // bleibt. Gruppenbeschriftungen sind keine Überschriften (die Gliederung der Seite bleibt unberührt). Die Seitenleiste
@@ -166,6 +168,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [offline, setOffline] = useState(false)
   // Leseprobe: sagen, dass nichts gespeichert wird; eine gesperrte Aktion meldet sich einmal klar, egal wo sie ausgelöst wurde
   const readOnly = useSyncExternalStore(noSubscribe, isReadOnly, () => false)
+  // Nur eine Glocke zur Zeit: am Laptop in der Seitenleiste, darunter in der Kopfzeile. Zwei Glocken fragten den Server
+  // doppelt und merkten sich das Öffnen getrennt (die andere zeigte Gelesenes wieder als neu; Prüfung 07.12.2026).
+  const wide = useSyncExternalStore(subscribeWide, isWide, () => false)
   useEffect(() => {
     const onBlocked = (ev: PromiseRejectionEvent) => { if ((ev.reason as { code?: string } | null)?.code === 'nw/read-only') { ev.preventDefault(); useUiStore.getState().showToast(t.common.readOnly.blocked, 'info') } }
     window.addEventListener('unhandledrejection', onBlocked)
@@ -180,11 +185,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Wird das Fenster breit, gibt es die Schublade nicht mehr: schließen, sonst bliebe die Seite gesperrt
   useEffect(() => {
     if (!open) return
-    const wide = window.matchMedia(WIDE)
-    const sync = () => { if (wide.matches) setOpen(false) }
+    const mq = window.matchMedia(WIDE)
+    const sync = () => { if (mq.matches) setOpen(false) }
     sync()
-    wide.addEventListener('change', sync)
-    return () => wide.removeEventListener('change', sync)
+    mq.addEventListener('change', sync)
+    return () => mq.removeEventListener('change', sync)
   }, [open])
 
   const entries = entriesFor(t, roles, { salary, goals: goalsBoard })
@@ -229,7 +234,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const nav = (inDrawer: boolean) => (
     <SideScroll watch={[pathname, ...entries.map((e) => e.href)].join(' ')}>
     {/* Suche und Sprachwahl oben in einer Zeile: sofort sichtbar, ohne zusätzliche Höhe */}
-    <div className="mb-3 flex items-center gap-2"><CommandSearch />{!inDrawer && <Bell />}<LangSwitch /></div>
+    <div className="mb-3 flex items-center gap-2"><CommandSearch />{!inDrawer && wide && <Bell />}<LangSwitch /></div>
     <nav aria-label={t.nav.label} data-tour="nav" className="flex flex-col gap-0.5">
       {entries.map((e) => {
         const on = active?.href === e.href
@@ -296,7 +301,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </button>
         <span className="min-w-0 flex-1 truncate text-sm font-semibold text-nw-blue">{active?.label || t.app.name}</span>
         <CommandSearch compact />
-        <Bell compact />
+        {!wide && <Bell compact />}
         <LangSwitch />
         {!IS_LIVE && <Tag tone="warn">{t.app.testData}</Tag>}{IS_LIVE && readOnly && <Tag tone="warn">{t.common.readOnly.tag}</Tag>}
       </header>

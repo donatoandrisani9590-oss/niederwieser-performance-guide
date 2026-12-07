@@ -248,20 +248,27 @@ Wird mit jedem Commit ergänzt.
 | U08 | 5c8e445 | HR-Unterseiten als Unter-Navigation in der Seitenleiste. Live seit 04.12.2026. |
 | U07b | ac44a80, 18c8044 | Frist der Selbstreflexion erst 2 Tage vor dem Gesprächstermin. Live seit 04.12.2026. |
 | U08b | 17a573a, 4aea360 | Aktiver Unterpunkt beim Öffnen sichtbar. Live seit 04.12.2026. |
-| U24 | eae9854 | Barrierefreiheit: Navigation, Trefferzahl, Sortierköpfe, Kürzel-Hinweis. Vorschau. |
-| U07c | 477635e | Ab 01.02. abgelaufene Beurteilungsfrist auch bei offener Selbstreflexion. Vorschau. |
-| U23 | eb68eed | GPS auf dem Bildschirm überall mit zwei Nachkommastellen. Vorschau. |
-| U20 | 10e5922 | Filterzeilen gleich hoch, am Handy 44 px. Vorschau. |
-| U02 | 8858af4 | Team-Liste behält Jahr und Filter auf dem Rückweg. Vorschau. |
-| U10 | bbc6210 | „Jetzt dran“ öffnet die passend gefilterte Team-Liste. Vorschau. |
-| U06 | cdf37d8 | Akte: Kopf nennt Stand und nächsten Schritt. Vorschau. |
-| U11 | 440f685 | Gespräch direkt in der Spalte „Gespräch“ planen oder vermerken. Vorschau. |
-| U21 | a46eb55 | Akte: Aktionen im Kopf, Stand ohne Neuladen aktuell. Vorschau. |
-| U12 | af8b773 | HR sieht überfällige Schritte je Führungskraft. Vorschau. |
-| U16 | b8dc957 | Bögen: offene Abschnitte in Schrittleiste und Inhalt. Vorschau. |
-| U18a–c | 760984f, a8d8eb8, 315cba3 | Zeile bleibt markiert, Hinweis auf weitere Spalten, Namensspalte bleibt stehen. Vorschau. |
-| U19 | 2109424 | Rückfrage beim Verlassen bietet „Speichern und schließen“. Vorschau. |
-| N2a–c | f219991, 649bfb4, 8740704 | Nachbesserungen aus der Prüfung von Welle 2. Vorschau. |
-| U25 | 47c906e | Unter dem GPS steht die Einordnung (Stufe und Bedeutung), nur Bildschirm. Wunsch vom 04.12.2026. Vorschau. |
-| U26 | c733eb6 | Angefangene Selbstreflexion heißt in Team, Akte und Suche „Begonnen“. Wunsch vom 05.12.2026. Vorschau. |
-| N3, N3b | c6a58c9, 3beb548 | Meldung nur bei offener Rückfrage, Baustein für die GPS-Einordnung, Zielgrößen in den Karten, Kommentare. Vorschau. |
+| U24 | eae9854 | Barrierefreiheit: Navigation, Trefferzahl, Sortierköpfe, Kürzel-Hinweis. Live seit 07.12.2026. |
+| U07c | 477635e | Ab 01.02. abgelaufene Beurteilungsfrist auch bei offener Selbstreflexion. Live seit 07.12.2026. |
+| U23 | eb68eed | GPS auf dem Bildschirm überall mit zwei Nachkommastellen. Live seit 07.12.2026. |
+| U20 | 10e5922 | Filterzeilen gleich hoch, am Handy 44 px. Live seit 07.12.2026. |
+| U02 | 8858af4 | Team-Liste behält Jahr und Filter auf dem Rückweg. Live seit 07.12.2026. |
+| U10 | bbc6210 | „Jetzt dran“ öffnet die passend gefilterte Team-Liste. Live seit 07.12.2026. |
+| U06 | cdf37d8 | Akte: Kopf nennt Stand und nächsten Schritt. Live seit 07.12.2026. |
+| U11 | 440f685 | Gespräch direkt in der Spalte „Gespräch“ planen oder vermerken. Live seit 07.12.2026. |
+| U21 | a46eb55 | Akte: Aktionen im Kopf, Stand ohne Neuladen aktuell. Live seit 07.12.2026. |
+| U12 | af8b773 | HR sieht überfällige Schritte je Führungskraft. Live seit 07.12.2026. |
+| U16 | b8dc957 | Bögen: offene Abschnitte in Schrittleiste und Inhalt. Live seit 07.12.2026. |
+| U18a–c | 760984f, a8d8eb8, 315cba3 | Zeile bleibt markiert, Hinweis auf weitere Spalten, Namensspalte bleibt stehen. Live seit 07.12.2026. |
+| U19 | 2109424 | Rückfrage beim Verlassen bietet „Speichern und schließen“. Live seit 07.12.2026. |
+| N2a–c | f219991, 649bfb4, 8740704 | Nachbesserungen aus der Prüfung von Welle 2. Live seit 07.12.2026. |
+| U25 | 47c906e | Unter dem GPS steht die Einordnung (Stufe und Bedeutung), nur Bildschirm. Wunsch vom 04.12.2026. Live seit 07.12.2026. |
+| U26 | c733eb6 | Angefangene Selbstreflexion heißt in Team, Akte und Suche „Begonnen“. Wunsch vom 05.12.2026. Live seit 07.12.2026. |
+| N3, N3b | c6a58c9, 3beb548 | Meldung nur bei offener Rückfrage, Baustein für die GPS-Einordnung, Zielgrößen in den Karten, Kommentare. Live seit 07.12.2026. |
+| U32 | b8f4911 | GPS-Einordnung im Bogen folgt der verbindlichen Note (ungerundet, wie HR und Druck). Entscheidung vom 07.12.2026. Live seit 07.12.2026. |
+| U27 | bbfc095 | Angefangene Selbstreflexion heißt auch im Beurteilungsbogen und in der Lese-Ansicht „Begonnen“. Live seit 07.12.2026. |
+| U28 | b988405 | Suche: „Name entwurf“ findet die begonnene Selbstreflexion weiter. Live seit 07.12.2026. |
+| U30 | f8189af | Akte und Suche: begonnene Selbstreflexion führt Führungskräfte nicht mehr in die Sperre. Live seit 07.12.2026. |
+| U29 | df39468 | Team und Akte: Tippflächen auch am Handy quer (bis 767 px) 44 px hoch. Live seit 07.12.2026. |
+| U31 | 7b856b1 | Italienisch sagt überall „autovalutazione“. Live seit 07.12.2026. |
+| N4, N4b | 82447d6, d72a9c7 | Nachbesserungen nach der Gesamtprüfung: Plakette und Druckkopf, HR-Liste, eine Lese-Regel, Hinweis „öffnet die Akte“, eigene Vorschau bleibt „Entwurf“. Live seit 07.12.2026. |

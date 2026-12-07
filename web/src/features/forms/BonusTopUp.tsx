@@ -4,7 +4,7 @@ import { locale, useTexts } from '@/i18n'
 import { Icon } from '@/ui/components/Icon'
 import { topUpDigits, topUpHigh, topUpKeyGuard, topUpMissingReason, topUpOf, topUpReasonOf, withTopUp } from '@/domain/bonusTopUp'
 import { useUiStore } from '@/state/uiStore'
-import { useGrow, useReadOnly } from './parts'
+import { PrintText, printSwap, useGrow, useReadOnly } from './parts'
 
 // Sonderaufstockung zum Bonus (Wunsch des Auftraggebers vom 07.12.2026): ein freiwilliger Zusatzbetrag für besonderes
 // Engagement, unabhängig von den Zielen. Steht unter der Bonus-Berechnung, die selbst Zeichen für Zeichen bleibt, wie sie
@@ -29,7 +29,8 @@ export function BonusTopUp({ fd, onChange, planned, goalTotal, editable, showMis
   const amountId = useId(), reasonId = useId(), hintId = useId(), errId = useId()
   const skip = useRef({ n: 0 })
   const [touched, setTouched] = useState(false)
-  // UX U1: misst wie die Felder im Bogen auch nach einem Schrittwechsel neu; ausgeblendet bleibt die Mindesthöhe
+  // UX U1: misst wie die Felder im Bogen auch nach einem Schrittwechsel oder einer neuen Breite neu; ausgeblendet bleibt
+  // die Mindesthöhe. Im Druck steht die Begründung ganz (PrintText).
   const grow = useGrow()
 
   const can = editable && !ro
@@ -64,7 +65,8 @@ export function BonusTopUp({ fd, onChange, planned, goalTotal, editable, showMis
               <textarea ref={grow} id={reasonId} data-testid="bonus-topup-reason" rows={2} value={reason} placeholder={t.topUpReasonPh}
                 aria-invalid={flagMissing || undefined} aria-describedby={flagMissing ? errId : undefined}
                 onBlur={() => setTouched(true)} onChange={(e) => onChange({ bonusTopUpReason: e.target.value })}
-                className="dlg-input w-full resize-none overflow-hidden" />
+                className={`dlg-input w-full resize-none overflow-hidden${printSwap(reason)}`} />
+              <PrintText value={reason} />
               {flagMissing && <p id={errId} role="status" data-testid="bonus-topup-missing" className="mt-1 flex items-start gap-1.5 text-xs text-danger"><Icon name="info" size={14} className="mt-px shrink-0" />{t.topUpMissing}</p>}
             </div>
           )}

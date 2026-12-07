@@ -1,7 +1,7 @@
 'use client'
 import { smartTips } from '@/domain/smart'
 import { locale } from '@/i18n'
-import { createContext, useContext, useEffect, useId, useState, useSyncExternalStore, type ReactNode, useLayoutEffect, useRef } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useState, useSyncExternalStore, type ReactNode, useLayoutEffect, useRef } from 'react'
 import { create } from 'zustand'
 import { Segmented } from '@/ui/components/Tabs'
 import { useRouter } from 'next/navigation'
@@ -261,14 +261,43 @@ function fitHeight(el: HTMLTextAreaElement | null) {
 /**
  * UX U1: Ref für ein mitwachsendes Textfeld. Es misst nach jedem Rendern neu und abonniert dafür Schritt und Ansicht des
  * geführten Ablaufs: Nach jedem Wechsel (das Feld wird sichtbar) misst es, auch wenn der Bogen den Schritt nicht abonniert.
+ * Ändert sich nur die Breite des Felds, ohne dass der Bogen neu zeichnet (Selbstreflexion daneben, Tablet gedreht und
+ * damit Seitenspalte da), misst es ebenfalls neu.
  */
 export function useGrow() {
-  const ref = useRef<HTMLTextAreaElement>(null)
+  const ref = useRef<HTMLTextAreaElement | null>(null)
   useFlowMode((s) => s.step)
   useFlowMode((s) => s.mode)
   useLayoutEffect(() => fitHeight(ref.current))
-  return ref
+  return useCallback((el: HTMLTextAreaElement | null) => {
+    ref.current = el
+    if (!el || typeof ResizeObserver === 'undefined') return
+    // Nur bei anderer Breite, damit die eigene Höhenänderung keine Schleife auslöst. Gemessen wird im nächsten Bild:
+    // Eine Höhenänderung mitten im Durchlauf des Beobachters meldet der Browser sonst als Fehler.
+    let width = -1, frame = 0
+    const ro = new ResizeObserver(([entry]) => {
+      const w = Math.round(entry.contentRect.width)
+      if (w === width) return
+      width = w
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => fitHeight(el))
+    })
+    ro.observe(el)
+    return () => { ro.disconnect(); cancelAnimationFrame(frame); ref.current = null }
+  }, [])
 }
+
+/**
+ * UX U1: Druckfassung eines mitwachsenden Textfelds. Im Druck des Bogens (auch Abschnitte, die im geführten Ablauf
+ * ausgeblendet sind, und auf schmalerem Papier) steht der Text als Absatz in Feldoptik, damit nichts abgeschnitten ist.
+ * Am Bildschirm unsichtbar. Ein leeres Feld druckt weiter als leeres Feld in seiner Mindesthöhe.
+ */
+export function PrintText({ value }: { value: string }) {
+  if (!value.trim()) return null
+  return <p aria-hidden className="dlg-input hidden h-auto whitespace-pre-wrap break-words py-2 print:block">{value}</p>
+}
+/** UX U1: Das Textfeld selbst weicht im Druck der Druckfassung, sobald es Text enthält. */
+export const printSwap = (value: string) => (value.trim() ? ' print:hidden' : '')
 
 export function Field({ label, optional, value, onChange, type = 'text', placeholder, className, inputMode, rows, min, max, foldable }: {
   label: string; optional?: string; value: string | number; onChange: (v: string) => void
@@ -298,7 +327,7 @@ export function Field({ label, optional, value, onChange, type = 'text', placeho
     <div className={rows ? `group relative ${className ?? ''}` : className}>
       <label htmlFor={id} className={rows ? 'dlg-label pr-7' : 'dlg-label'}>{label}{optional && <span className="ml-1 font-normal text-ink-60">{optional}</span>}</label>
       {rows
-        ? <><textarea ref={grow} id={id} rows={rows} autoFocus={foldable && opened} value={value} placeholder={placeholder} readOnly={ro} onChange={(e) => onChange(e.target.value)} className="dlg-input w-full resize-none overflow-hidden" />{!ro && <KiWrite value={String(value ?? '')} onApply={onChange} />}</>
+        ? <><textarea ref={grow} id={id} rows={rows} autoFocus={foldable && opened} value={value} placeholder={placeholder} readOnly={ro} onChange={(e) => onChange(e.target.value)} className={`dlg-input w-full resize-none overflow-hidden${printSwap(String(value ?? ''))}`} /><PrintText value={String(value ?? '')} />{!ro && <KiWrite value={String(value ?? '')} onApply={onChange} />}</>
         : <input id={id} type={type} inputMode={inputMode} min={min} max={max} value={value} placeholder={placeholder} readOnly={ro} onChange={(e) => onChange(e.target.value)} className="dlg-input w-full" />}
     </div>
   )

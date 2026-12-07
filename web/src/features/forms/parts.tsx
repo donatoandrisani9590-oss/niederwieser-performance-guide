@@ -60,11 +60,45 @@ export const useReadOnly = () => useContext(ReadOnlyContext)
 const PHONE = '(max-width: 639px)'
 const subscribePhone = (cb: () => void) => { const m = window.matchMedia(PHONE); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb) }
 export const usePhone = () => useSyncExternalStore(subscribePhone, () => window.matchMedia(PHONE).matches, () => false)
+const calmMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+/** UX U2: Überschrift eines Abschnitts fokussieren, ohne dass der Browser selbst rollt. */
+const focusHeading = (sec: HTMLElement) => sec.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true })
+/** UX U2: Wie weit feste Leisten oben die Seite verdecken (Kopfzeile am Handy und Tablet, Kopf des Ablaufs am Handy). */
+function coveredTop() {
+  let cover = 0
+  for (const el of document.querySelectorAll<HTMLElement>('header, #step-flow')) {
+    const css = getComputedStyle(el)
+    if ((css.position === 'sticky' || css.position === 'fixed') && el.offsetHeight) cover = Math.max(cover, (parseFloat(css.top) || 0) + el.offsetHeight)
+  }
+  return cover
+}
+/**
+ * UX U2: Nach einem Schrittwechsel beginnt der neue Schritt oben. Gerollt wird erst im nächsten Bild, wenn der neue
+ * Abschnitt gezeichnet ist (vorher stimmen die Maße nicht), und so, dass sein Kopf nicht unter den festen Leisten liegt.
+ * Ist der Kopf des Ablaufs nicht fest (Rechner, Tablet), bleibt er mit Schritten und Zähler im Blick, solange der
+ * Abschnittskopf dann noch im oberen Drittel steht. Danach steht der Fokus auf der Überschrift. Reduzierte Bewegung:
+ * ohne weiches Rollen.
+ */
+function showStep(n: number) {
+  requestAnimationFrame(() => {
+    const sec = document.getElementById(`flow-sec-${n}`)
+    if (!sec) return
+    const gap = 16, cover = coveredTop(), top = sec.getBoundingClientRect().top
+    let by = top - cover - gap
+    const bar = document.getElementById('step-flow')
+    if (bar && getComputedStyle(bar).position !== 'sticky') {
+      const barTop = bar.getBoundingClientRect().top
+      if (top - barTop <= (window.innerHeight - cover) / 3) by = barTop - cover - gap
+    }
+    focusHeading(sec)
+    window.scrollTo({ top: Math.max(0, window.scrollY + by), behavior: calmMotion() ? 'auto' : 'smooth' })
+  })
+}
 /** Stand des geführten Ablaufs für Teile außerhalb des Ablaufs (Fußleiste, Ergebnis). */
 export function useFlow() {
   const { mode, step, count, setStep } = useFlowMode()
   const current = Math.min(Math.max(1, step), Math.max(1, count))
-  const go = (n: number) => { setStep(n); document.getElementById('step-flow')?.scrollIntoView({ block: 'start' }) }
+  const go = (n: number) => { setStep(n); showStep(n) }
   return { mode, current, count, stepping: mode === 'steps' && count > 0, last: current >= count, go }
 }
 
@@ -194,8 +228,11 @@ export function FlowOutline() {
   const active = mode === 'steps' ? current : seen
   const jump = (n: number) => {
     if (mode === 'steps') return go(n)
-    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    document.getElementById(`flow-sec-${n}`)?.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
+    const sec = document.getElementById(`flow-sec-${n}`)
+    if (!sec) return
+    // UX U2: rollen wie bisher, zusätzlich geht der Fokus auf die Überschrift des Abschnitts
+    focusHeading(sec)
+    sec.scrollIntoView({ block: 'start', behavior: calmMotion() ? 'auto' : 'smooth' })
   }
   return (
     <nav aria-label={t.outline} data-testid="flow-outline" className="no-print mt-4 hidden rounded-lg border border-line bg-white p-2 lg:block">
@@ -236,7 +273,8 @@ export function Section({ n, title, hint, children, testid, tools }: { n: number
         <div data-testid={testid}>
           <div className={slim ? 'sr-only print:not-sr-only' : 'flex flex-wrap items-start gap-x-3 gap-y-2 border-b border-line px-4 py-3'}>
             <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-nw-blue-06 text-sm font-semibold tnum text-nw-blue">{n}</span>
-            <div className="min-w-0 flex-1 basis-48"><h2 className="text-base font-semibold text-nw-blue">{title}</h2>{hint && <p className="mt-0.5 text-sm text-ink-60">{hint}</p>}</div>
+            {/* UX U2: per Programm fokussierbar (Ziel nach einem Schrittwechsel), nicht per Tab erreichbar */}
+            <div className="min-w-0 flex-1 basis-48"><h2 tabIndex={-1} className="text-base font-semibold text-nw-blue focus:outline-none">{title}</h2>{hint && <p className="mt-0.5 text-sm text-ink-60">{hint}</p>}</div>
             {tools && !slim && <div className="no-print ml-auto flex flex-wrap justify-end gap-1.5" data-testid="section-tools">{tools}</div>}
           </div>
           {slim && hint && <p aria-hidden className="border-b border-line px-4 py-3 text-sm text-ink-60">{hint}</p>}

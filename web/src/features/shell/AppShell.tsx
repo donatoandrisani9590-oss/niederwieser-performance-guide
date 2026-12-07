@@ -31,6 +31,9 @@ import { KiNavEntry, KiPanel } from '@/features/ki/Ki'
 // Hülle der App: Seitenleiste (Marke · Navigation · Konto), Wegweiser, Inhalt.
 // Am Handy eine schmale Kopfzeile, das Menü öffnet als Schublade.
 const noSubscribe = () => () => {}
+// Breite wie Tailwind „lg“: 64rem folgt der Schriftgröße des Browsers. Mit festen 1024px schloss die Schublade bei
+// größerer Schrift zwischen 1024px und lg sofort wieder und ließ sich nicht öffnen (Prüfung 07.12.2026).
+const WIDE = '(min-width: 64rem)'
 
 // Unter-Navigation der HR-Unterseiten (U08): ein eigenes nav neben der Hauptnavigation, damit deren Linkliste gleich
 // bleibt. Gruppenbeschriftungen sind keine Überschriften (die Gliederung der Seite bleibt unberührt). Die Seitenleiste
@@ -177,7 +180,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Wird das Fenster breit, gibt es die Schublade nicht mehr: schließen, sonst bliebe die Seite gesperrt
   useEffect(() => {
     if (!open) return
-    const wide = window.matchMedia('(min-width: 1024px)')
+    const wide = window.matchMedia(WIDE)
     const sync = () => { if (wide.matches) setOpen(false) }
     sync()
     wide.addEventListener('change', sync)

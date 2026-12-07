@@ -156,7 +156,9 @@ export function personActions(member: { id: string; name?: unknown }, years: Fil
   for (const y of years.slice(0, 3)) {
     const s = y.status
     if (!(s.reviewPdf && !s.reviewDigital)) add(t.review(y.year), t.state(y.review, 'review') + (y.gps !== null ? ' · ' + t.gps(y.gps) : ''), form('beurteilung', y.year, s.reviewDigital?.id), 'bewertung gps review valutazione')
-    if (s.selfDigital) add(t.self(y.year), t.state(y.self, 'self'), `/team/selbst?m=${id}&jahr=${y.year}`, 'selbsteinschätzung self autovalutazione')
+    // U28: Eine begonnene Selbstreflexion hieß bis U26 „Entwurf“; die alte Eingabe trifft weiter, in allen drei Sprachen.
+    // „Begonnen“ (it „Iniziata“, en „Started“) trifft über den Zusatz.
+    if (s.selfDigital) add(t.self(y.year), t.state(y.self, 'self'), `/team/selbst?m=${id}&jahr=${y.year}`, 'selbsteinschätzung self autovalutazione' + (y.self === 'draft' ? ' entwurf bozza draft' : ''))
     if (!(s.goalsPdf && !s.goalsDigital)) add(t.goals(y.nextYear), t.state(y.goalsNext, 'goals'), form('ziele', y.nextYear, s.goalsDigital?.id), 'ziele goals obiettivi')
     if (s.goalsForReview && !s.goalsForReview.isPdfUpload) add(t.goals(y.year), t.state(y.goalsThis, 'goals'), form('ziele', y.year, s.goalsForReview.id), 'ziele goals obiettivi')
     if (y.year === currentYear && s.goalsForReview) add(t.progress, '', `/team/zwischenstand?m=${id}`, 'check-in stand maßnahmen ampel')

@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { countKinds, groupResults, matchRanges, prepare, rankAll, searchItems, type SearchItem } from './search.ts'
+import { countKinds, groupResults, matchRanges, personActions, prepare, rankAll, searchItems, type ActionTexts, type SearchItem } from './search.ts'
+import { personFile } from './personFile.ts'
+import { currentCycleYear } from './placement.ts'
 
 const items: SearchItem[] = [
   { kind: 'page', label: 'Mein Team', hint: 'Stand je Mitarbeiter', href: '/team' },
@@ -82,4 +84,34 @@ test('Suche: Füllwörter, Wortformen, Anfangsbuchstaben; Gruppen und Zählung j
   assert.deepEqual(groupResults(ranked, 'action').map((g) => [g.kind, g.items.length]), [['action', 2]])
   // die Gruppe mit dem besten Treffer zuerst
   assert.deepEqual(groupResults(rankAll(prepare(list), 'kal'), 'all').map((g) => g.kind), ['page', 'term'])
+})
+
+// U28: Eine begonnene Selbstreflexion heißt seit U26 „Begonnen“. Wer wie früher „entwurf“ (bozza, draft) tippt, findet sie weiter.
+test('Suche: begonnene Selbstreflexion trifft „entwurf“, „bozza“, „draft“ und „begonnen“; abgeschickte oder fehlende nicht', () => {
+  const cur = currentCycleYear()
+  const texts: ActionTexts = {
+    review: (y) => `Beurteilung ${y}`, self: (y) => `Selbstreflexion ${y}`, goals: (y) => `Zielvereinbarung ${y}`, progress: 'Zwischenstand',
+    state: (c, kind) => (c === 'done' ? (kind === 'self' ? 'Eingereicht' : 'Abgeschlossen') : c === 'pdf' ? 'Als PDF' : c === 'draft' ? (kind === 'self' ? 'Begonnen' : 'Entwurf') : 'Offen'),
+    gps: (n) => `GPS ${n}`,
+  }
+  const doc = (id: string, employeeId: string, type: string, status: string) => ({ id, type, status, period: cur, employeeId, userId: 'A', createdAt: `${cur}-11-01T10:00:00.000Z`, updatedAt: `${cur}-11-02T10:00:00.000Z` })
+  const people = [{ id: 'd', name: 'David Muster', userId: 'A' }, { id: 'c', name: 'Clara Beispiel', userId: 'A' }, { id: 'e', name: 'Emil Ohne', userId: 'A' }]
+  const docs = [doc('s-d', 'd', 'self_assessment', 'draft'), doc('r-d', 'd', 'review', 'draft'), doc('s-c', 'c', 'self_assessment', 'completed')]
+  const list = people.flatMap((m) => personActions(m, personFile(m, docs), texts, cur))
+  const h = (q: string) => searchItems(list, q, 20).map((i) => i.href)
+  const selfD = `/team/selbst?m=d&jahr=${cur}`, selfC = `/team/selbst?m=c&jahr=${cur}`, reviewD = `/team/beurteilung?m=d&jahr=${cur}&id=r-d`
+  // begonnen: die alte Eingabe in allen drei Sprachen und der neue Zusatz „Begonnen“
+  assert.deepEqual(h('david entwurf'), [reviewD, selfD]) // die Beurteilung im Entwurf trifft wie bisher über ihren Zusatz
+  assert.deepEqual(h('david bozza'), [selfD])
+  assert.deepEqual(h('david draft'), [selfD])
+  assert.deepEqual(h('david begonnen'), [selfD])
+  assert.deepEqual(h('entwurf selbstreflexion david'), [selfD])
+  // abgeschickt: keine Draft-Suchwörter, Suchwörter wie vorher
+  assert.deepEqual(h('clara entwurf'), [])
+  assert.deepEqual(h('clara draft'), [])
+  assert.deepEqual(h('clara selbstreflexion'), [selfC])
+  assert.equal(list.find((i) => i.href === selfC)?.keywords, 'selbsteinschätzung self autovalutazione')
+  // fehlt die Selbstreflexion, gibt es keinen Eintrag dafür
+  assert.equal(list.some((i) => i.href.startsWith('/team/selbst?m=e')), false)
+  assert.deepEqual(h('emil entwurf'), [])
 })

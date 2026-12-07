@@ -143,6 +143,30 @@ test('Unterlagen in der Suche: angefangene Selbstreflexion „Begonnen“, Beurt
   expect(guard.errors).toEqual([]);
 });
 
+// U28: Wer wie vor U26 „entwurf“ tippt, findet die begonnene Selbstreflexion weiter; „begonnen“ trifft ebenso.
+// Eine abgeschickte Selbstreflexion bekommt diese Suchwörter nicht.
+test('Unterlagen in der Suche: „david entwurf“ und „david begonnen“ finden die begonnene Selbstreflexion', async ({ page, guard }) => {
+  await login(page, USERS.managerA);
+  await openByKey(page);
+  const input = page.getByRole('dialog', { name: 'Suchen' }).getByRole('combobox');
+  const davidSelf = results(page).filter({ hasText: `David Muster · Selbstreflexion ${YEAR}` });
+  await input.fill('david entwurf');
+  await expect(davidSelf).toHaveCount(1);
+  await expect(davidSelf).toContainText('Begonnen');
+  // die Beurteilung im Entwurf trifft wie bisher
+  await expect(results(page).filter({ hasText: `David Muster · Beurteilung ${YEAR}` })).toContainText('Entwurf');
+  expect(await axe(page)).toEqual([]);
+  await input.fill('david begonnen');
+  await expect(davidSelf).toHaveCount(1);
+  // Claras Selbstreflexion ist abgeschickt: „entwurf“ trifft sie nicht, „selbstreflexion“ weiter
+  await input.fill('clara entwurf');
+  await expect(results(page).filter({ hasText: 'David' })).toHaveCount(0); // die Liste zeigt die neue Eingabe
+  await expect(results(page).filter({ hasText: `Clara Beispiel · Selbstreflexion ${YEAR}` })).toHaveCount(0);
+  await input.fill(`clara selbstreflexion ${YEAR}`);
+  await expect(results(page).filter({ hasText: `Clara Beispiel · Selbstreflexion ${YEAR}` })).toHaveCount(1);
+  expect(guard.errors).toEqual([]);
+});
+
 test('Gruppen, Eingrenzen nach Art, Füllwörter, Mehrzahl, Anfangsbuchstaben; Pfeiltasten laufen im Kreis', async ({ page, guard }) => {
   await login(page, USERS.managerA);
   await openByKey(page);

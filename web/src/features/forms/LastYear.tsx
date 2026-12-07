@@ -5,14 +5,16 @@ import { Icon } from '@/ui/components/Icon'
 
 // „Vorjahr“: zeigt direkt am Feld, was im Jahr davor an derselben Stelle stand. Nur zum Lesen, ruhig gesetzt,
 // lange Texte zunächst gekürzt. Ohne Inhalt erscheint nichts.
-export function LastYear({ label, text, children, testid }: { label: string; text?: unknown; children?: ReactNode; testid?: string }) {
+// UX U5: Eingeblendete Hinweise (Vorjahr, Selbstreflexion) stehen nicht im Druck, wie im PDF, das nur den Bogen zeigt.
+// print: für Kästen, die immer dastehen und nicht an den Schaltern hängen (vereinbarte Entwicklungsziele); sie bleiben im Druck.
+export function LastYear({ label, text, children, testid, print = false }: { label: string; text?: unknown; children?: ReactNode; testid?: string; print?: boolean }) {
   const t = useTexts().form.lastYear
   const [all, setAll] = useState(false)
   const value = String(text ?? '').trim()
   if (!value && !children) return null
   const long = value.length > 220 || value.split('\n').length > 3
   return (
-    <div data-testid={testid || 'last-year'} className="mt-1.5 flex items-start gap-2 rounded-lg border border-line-2 bg-panel/70 px-3 py-2 text-sm text-ink-60">
+    <div data-testid={testid || 'last-year'} className={`${print ? '' : 'no-print '}mt-1.5 flex items-start gap-2 rounded-lg border border-line-2 bg-panel/70 px-3 py-2 text-sm text-ink-60`}>
       <Icon name="history" size={14} className="mt-0.5 shrink-0 text-nw-blue" />
       <div className="min-w-0 flex-1">
         <div className="text-xs font-semibold text-nw-blue">{label}</div>

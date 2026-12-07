@@ -177,6 +177,11 @@ test('Vorjahr in der Selbstreflexion: eigene Eingaben des Vorjahres an den Felde
   await expect(page.getByTestId('last-feedback')).toHaveCount(2);
   await expect(page.getByTestId('last-feedback').first()).toContainText('Gute Einarbeitung');
   expect(await axe(page)).toEqual([]);
+  // UX U5: die eingeblendeten Vorjahres-Hinweise stehen nicht im Druck (wie in der Beurteilung)
+  await page.emulateMedia({ media: 'print' });
+  for (const el of [page.getByTestId('last-goals'), fach.getByTestId('last-comp'), page.getByTestId('last-career-checks'), page.getByTestId('last-feedback').first()]) await expect(el).toBeHidden();
+  await page.emulateMedia({ media: 'screen' });
+  await expect(page.getByTestId('last-goals')).toBeVisible();
 
   // abschalten blendet alles aus; der eigene Bogen bleibt unberührt und gilt nicht als geändert
   await page.getByTestId('context-bar').getByText(`Vorjahr ${PREV_YEAR} einblenden`).click();

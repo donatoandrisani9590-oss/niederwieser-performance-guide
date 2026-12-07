@@ -49,6 +49,7 @@ import { wlbAnswer } from '@/domain/wlb'
 
 // Abschnitte mit Hinweisen aus dem Vorjahr oder der Selbstreflexion (2 Ziele, 3 Kompetenzen, 4 Stärken, 5 Karriere,
 // 6 Feedback). UX U5: In Abschnitt 6 gibt es nur die Selbstreflexion, keinen Knopf „Vorjahr“ (hasPrev kennt 6 nicht).
+// UX U5: Keiner dieser Hinweise steht im Druck (no-print in LastYear, an self-goals, self-rating, self-wish und an den Hüllen).
 const HINT_SECTIONS = [2, 3, 4, 5, 6]
 // UX U5: Feedback-Fragen mit Freitext; dieselben formData-Schlüssel in Beurteilung und Selbstreflexion
 const FEEDBACK_QS = ['feedbackQ1', 'feedbackQ2', 'feedbackQ3', 'feedbackQ4', 'feedbackQ5', 'feedbackQ6'] as const
@@ -340,7 +341,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
             <CompetencyRating group={key} compId={c.id} name={names[i]} anchors={labels.anchors[c.id as keyof typeof labels.anchors]} value={c.rating} onChange={(n) => rate(key, i, { rating: n })}
               pickerLabel={r.rating(names[i])} self={self} last={last} lastLabel={t.form.lastYear.marker} />
             {self > 0 && selfNote && selfAt(3) && (
-              <p className="mt-2 inline-flex flex-wrap items-center gap-2 text-sm text-ink-60" data-testid="self-rating">
+              <p className="no-print mt-2 inline-flex flex-wrap items-center gap-2 text-sm text-ink-60" data-testid="self-rating">
                 <span className="font-medium text-ink">{r.self.label}:</span><span className="min-w-0">„{selfNote}“</span>
               </p>
             )}
@@ -464,7 +465,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
             )}
             <GoalsEditor goals={s.goals} onChange={(goals) => change({ goals })} withAchievement note={(g) => <>{by('goal:' + String(g.id))}{String(g.name || '').trim() ? <div>{cm('goal:' + String(g.id), f.comments.anchors.goal(String(g.name)), f.comments.anchors.percent(String(g.achievement ?? '-')))}</div> : null}</>} />
             {selfGoals.length > 0 && selfAt(2) && (
-              <div className="mt-3 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2 text-sm" data-testid="self-goals">
+              <div className="no-print mt-3 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2 text-sm" data-testid="self-goals">
                 <div className="text-xs font-semibold text-nw-blue">{t.form.selfPeek.goalsInline}</div>
                 <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-ink">{selfGoals.map((g, i) => <li key={i}>{String(g.name)}: <span className="font-semibold tnum">{String(g.achievement ?? 0)} %</span></li>)}</ul>
               </div>
@@ -534,15 +535,15 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
             <h3 className="mb-1 mt-5 text-sm font-semibold text-nw-blue">{r.measure.title}</h3>
             <p className="mb-3 text-sm text-ink-60">{labels.devIntro}</p>
             {selfAt(4) && [String(selfFd.development1 || '').trim(), String(selfFd.development2 || '').trim()].filter(Boolean).length > 0 && (
-              <div className="mb-3"><LastYear label={`${t.form.selfPeek.strengthsInline}: ${t.form.selfPeek.development}`} text={[String(selfFd.development1 || '').trim(), String(selfFd.development2 || '').trim()].filter(Boolean).join('\n')} testid="self-development" /></div>
+              <div className="no-print mb-3"><LastYear label={`${t.form.selfPeek.strengthsInline}: ${t.form.selfPeek.development}`} text={[String(selfFd.development1 || '').trim(), String(selfFd.development2 || '').trim()].filter(Boolean).join('\n')} testid="self-development" /></div>
             )}
             {agreedDev.length > 0 && (
-              <div className="mb-3"><LastYear label={t.form.lastYear.devGoals(year)} testid="agreed-dev">
+              <div className="mb-3"><LastYear label={t.form.lastYear.devGoals(year)} testid="agreed-dev" print>
                 <ul className="mt-1 grid gap-1 text-ink">{agreedDev.map((d, i) => <li key={i}><span className="font-medium">{String(d.name)}</span>{String(d.target || '').trim() && <span className="text-ink-60"> · {String(d.target)}</span>}{day(d.deadline) && <span className="text-ink-60"> · {t.form.lastYear.until(day(d.deadline))}</span>}</li>)}</ul>
               </LastYear></div>
             )}
             {prevAt(4) && prevMeasures.length > 0 && (
-              <div className="mb-3"><LastYear label={`${prevTag}: ${t.form.lastYear.measures}`} testid="last-measures">
+              <div className="no-print mb-3"><LastYear label={`${prevTag}: ${t.form.lastYear.measures}`} testid="last-measures">
                 <ul className="mt-1 grid gap-1 text-ink">{prevMeasures.map((m) => <li key={m.key} className="flex flex-wrap items-center gap-x-2 gap-y-0.5"><span className="font-medium">{m.measure}</span>{m.responsible && <span className="text-ink-60">· {m.responsible}</span>}{day(m.deadline) && <span className="text-ink-60">· {t.form.lastYear.until(day(m.deadline))}</span>}<Chip tone={m.info.state === 'done' ? 'ok' : m.info.state === 'dropped' ? 'neutral' : m.info.state === 'in_progress' ? 'brand' : 'warn'}>{t.progress.states[m.info.state]}</Chip></li>)}</ul>
               </LastYear></div>
             )}
@@ -584,7 +585,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
               </LastYear>
             )}
             {hasSelf[5] && selfAt(5) && (
-              <div className="mt-3 flex flex-wrap items-start justify-between gap-2 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2 text-sm" data-testid="self-wish">
+              <div className="no-print mt-3 flex flex-wrap items-start justify-between gap-2 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2 text-sm" data-testid="self-wish">
                 <span className="min-w-0 text-ink"><span className="font-medium">{f.wishes.fromSelf}:</span> <span className="whitespace-pre-wrap">{selfWish}</span></span>
                 <Button size="sm" onClick={() => fd({ wishesNextYear: selfWish })}>{f.wishes.take}</Button>
               </div>
@@ -596,17 +597,17 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
 
           <Section n={6} title={r.sections.feedback} hint={labels.feedbackIntro} testid="sec-feedback" tools={tools(6, r.sections.feedback)}>
             <div className="grid gap-3">
-              {/* UX U5: unter jeder Frage die Antwort aus der Selbstreflexion, nur Anzeige (nichts wird übernommen), nicht im Druck */}
+              {/* UX U5: unter jeder Frage die Antwort aus der Selbstreflexion, nur Anzeige (nichts wird übernommen), nicht im Druck (LastYear) */}
               {FEEDBACK_QS.map((q) => (
                 <div key={q} data-q={q}>
                   <Field label={labels[q]} rows={2} value={String(s.formData[q] ?? '')} onChange={(v) => fd({ [q]: v })} />{by('fd:' + q)}
-                  {selfAt(6) && !!textOf(selfFd[q]) && <div className="no-print"><LastYear label={t.form.selfPeek.feedbackInline} text={selfFd[q]} testid="self-feedback" /></div>}
+                  {selfAt(6) && !!textOf(selfFd[q]) && <LastYear label={t.form.selfPeek.feedbackInline} text={selfFd[q]} testid="self-feedback" />}
                 </div>
               ))}
               <div data-q="feedbackQ7">
                 <WlbScale label={labels.feedbackQ7} value={Number(s.formData.feedbackQ7) || 0} onChange={(n) => fd({ feedbackQ7: n })} />
                 {by('fd:feedbackQ7')}
-                {selfAt(6) && selfWlb && <div className="no-print"><LastYear label={t.form.selfPeek.feedbackInline} text={selfWlb} testid="self-wlb" /></div>}
+                {selfAt(6) && selfWlb && <LastYear label={t.form.selfPeek.feedbackInline} text={selfWlb} testid="self-wlb" />}
               </div>
             </div>
           </Section>

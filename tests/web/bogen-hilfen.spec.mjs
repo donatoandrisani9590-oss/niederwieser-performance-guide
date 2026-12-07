@@ -174,10 +174,19 @@ test('Hinweise je Abschnitt: Knöpfe nur, wo es etwas gibt; je Abschnitt ein- un
   // nur Anzeige: der Bogen gilt nicht als geändert, gespeichert wird nichts
   await expect(page.getByTestId('form-dirty')).toHaveCount(0);
   expect(await axe(page)).toEqual([]);
-  // im Druck stehen die Knöpfe nicht
+  // UX U5: im Druck stehen weder die Knöpfe noch die eingeblendeten Hinweise (Vorjahr und Selbstreflexion), wie im PDF
+  await bar.getByText(`Vorjahr ${PREV_YEAR} einblenden`).click();
+  await sec('sec-career').getByTestId('hint-self').click();
+  await expect(prevAll).toBeChecked();
+  await expect(selfAll).toBeChecked();
+  const hints = [page.getByTestId('self-goals'), fach.getByTestId('self-rating'), sec('sec-strengths').getByTestId('self-strength').first(),
+    page.getByTestId('self-wish'), fach.getByTestId('last-comp'), sec('sec-strengths').getByTestId('last-year').first(), sec('sec-career').getByTestId('last-career')];
+  for (const el of hints) await expect(el).toBeVisible();
   await page.emulateMedia({ media: 'print' });
   await expect(sec('sec-comps').getByTestId('section-tools')).toBeHidden();
+  for (const el of hints) await expect(el).toBeHidden();
   await page.emulateMedia({ media: 'screen' });
+  await expect(page.getByTestId('form-dirty')).toHaveCount(0);
   expect(await snapshot()).toBe(before);
   expect(guard.errors).toEqual([]);
 });
@@ -249,6 +258,10 @@ test('Vereinbarte Entwicklungsziele stehen in der Beurteilung immer da, unabhän
   await expect(fach.getByTestId('level-legend')).toContainText('Vorjahr: 4');
   await expect(page.getByTestId('last-comp')).toHaveCount(0);
   await expect(agreed).toBeVisible();
+  // UX U5: Die vereinbarten Entwicklungsziele hängen an keinem Schalter und bleiben deshalb auch im Druck
+  await page.emulateMedia({ media: 'print' });
+  await expect(agreed).toBeVisible();
+  await page.emulateMedia({ media: 'screen' });
   await prevAll.click();
   await expect(page.getByTestId('last-mark')).toHaveCount(0);
   await expect(agreed).toContainText('Führung');

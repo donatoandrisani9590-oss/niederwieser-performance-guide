@@ -331,7 +331,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
             <Toggle checked={s.noGoals} onChange={(v) => change(v ? { noGoals: true, goals: [] } : { noGoals: false, goals: [{ id: Date.now(), name: '', weight: 60, achievement: 0 }, { id: Date.now() + 1, name: '', weight: 40, achievement: 0 }] })} label={sf.noGoals} />
             {!s.noGoals && <div className="mt-4"><GoalsEditor goals={s.goals} onChange={(goals) => change({ goals })} withAchievement /></div>}
             {prevAt(2) && prevGoals.length > 0 && (
-              <div className="mt-3"><LastYear label={`${prevTag}: ${f.selfPeek.goals}`} testid="last-goals">
+              <div className="no-print mt-3"><LastYear label={`${prevTag}: ${f.selfPeek.goals}`} testid="last-goals">
                 <ul className="mt-1 grid gap-1 text-ink">{prevGoals.map((g, i) => <li key={i}><span className="font-medium">{String(g.name)}</span><span className="text-ink-60 tnum"> · {f.selfPeek.achieved} {Number(g.achievement) || 0} %</span></li>)}</ul>
               </LastYear></div>
             )}
@@ -353,7 +353,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
               <div><Field label={labels.strengthsProfessional} rows={3} value={s.formData.strengths1} onChange={(v) => fd({ strengths1: v })} />{prevAt(4) && <LastYear label={prevTag} text={prevFd.strengths1} />}</div>
               <div><Field label={labels.strengthsPersonal} rows={3} value={s.formData.strengths2} onChange={(v) => fd({ strengths2: v })} />{prevAt(4) && <LastYear label={prevTag} text={prevFd.strengths2} />}</div>
               {(ctx.devGoals || []).length > 0 && (
-                <LastYear label={f.lastYear.devGoals(year)} testid="agreed-dev">
+                <LastYear label={f.lastYear.devGoals(year)} testid="agreed-dev" print>
                   <ul className="mt-1 grid gap-1 text-ink">{(ctx.devGoals || []).map((d, i) => <li key={i}><span className="font-medium">{d.name}</span>{d.target && <span className="text-ink-60"> · {d.target}</span>}</li>)}</ul>
                 </LastYear>
               )}

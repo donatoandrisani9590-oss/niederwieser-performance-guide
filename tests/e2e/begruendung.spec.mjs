@@ -112,6 +112,22 @@ test('Begründung abgebrochen: Die Änderung bleibt ungespeichert, beim Verlasse
   expect(content(await getDoc(DOC))).toBe(content(before));
 });
 
+test('Begründung zu kurz: nichts gespeichert, die Änderung bleibt ungespeichert, beim Verlassen fragt die App nach', async ({ page }) => {
+  // Zweiter Abbruch-Weg (Befund der Prüfung vom 07.12.2026): weniger als 10 Zeichen gelten wie Abbrechen
+  const before = await getDoc(DOC);
+  await login(page, USERS.hr, { changeReason: true });
+  const dlg = dialogs(page);
+  dlg.reason = 'zu kurz';
+  await hrOpensReview(page);
+  await changeSomething(page, 'Geänderter Kommentar von HR');
+  await complete(page);
+  await expect(page.getByText(/mindestens 10 Zeichen angeben/).first()).toBeVisible();
+  await nav(page).getByText('HR Dashboard', { exact: true }).click();
+  await expect.poll(() => dlg.asked.join(' ')).toContain('Formular verlassen?');
+  await page.waitForTimeout(800);
+  expect(content(await getDoc(DOC))).toBe(content(before));
+});
+
 test('Keine Begründung nötig: HR speichert ohne inhaltliche Änderung; die Führungskraft ändert ihre eigene Beurteilung', async ({ page }) => {
   await login(page, USERS.hr, { changeReason: true });
   const dlg = dialogs(page);

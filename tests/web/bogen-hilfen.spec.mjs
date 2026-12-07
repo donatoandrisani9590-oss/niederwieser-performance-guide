@@ -242,10 +242,43 @@ test('Vereinbarte Entwicklungsziele stehen in der Beurteilung immer da, unabhän
   await expect(page.getByTestId('sec-strengths').getByTestId('hint-prev')).toHaveCount(0); // im Vorjahr keine Stärken eingetragen
   const prevAll = page.getByTestId('context-bar').getByText(`Vorjahr ${PREV_YEAR} einblenden`);
   await prevAll.click();
-  await expect(page.locator('[data-comp="fach"]').getByTestId('last-comp')).toBeVisible();
+  // UX U4 (Test umgestellt): Davids Vorjahr hat Stufen, aber keine Begründungen. Die Stufe steht deshalb nur als Marke an den
+  // Stufenknöpfen und in der Legende; den grauen Kasten mit derselben Stufe noch einmal gibt es nicht mehr.
+  const fach = page.locator('[data-comp="fach"]');
+  await expect(fach.getByRole('button', { name: /: 4$/ }).getByTestId('last-mark')).toBeVisible();
+  await expect(fach.getByTestId('level-legend')).toContainText('Vorjahr: 4');
+  await expect(page.getByTestId('last-comp')).toHaveCount(0);
   await expect(agreed).toBeVisible();
   await prevAll.click();
-  await expect(page.getByTestId('last-comp')).toHaveCount(0);
+  await expect(page.getByTestId('last-mark')).toHaveCount(0);
   await expect(agreed).toContainText('Führung');
+  expect(guard.errors).toEqual([]);
+});
+
+// UX U4: Die Vorjahresstufe steht an jeder Kompetenz als Marke an den Stufenknöpfen. Den grauen Kasten darunter gibt es nur,
+// wenn im Vorjahr eine Begründung eingetragen war (wie in der Selbstreflexion); sonst stünde dort nur dieselbe Stufe noch einmal.
+test('Vorjahr bei den Kompetenzen: die Marke an jeder Kompetenz, der Kasten nur mit Begründung aus dem Vorjahr', async ({ page, guard }) => {
+  // komm: im Vorjahr nur Leerzeichen als Begründung, das zählt wie keine
+  const prev = await readDoc('teamAppraisals/ap-clara-review-prev');
+  await patchDoc('teamAppraisals/ap-clara-review-prev', { coreComments: { ...prev.coreComments, komm: '   ' } });
+  const before = await snapshot();
+  await openReview(page);
+  const comp = (id) => page.getByTestId('comp-core').locator(`[data-comp="${id}"]`);
+  await expect(page.getByTestId('last-mark')).toHaveCount(0);
+  await page.getByTestId('sec-comps').getByTestId('hint-prev').click();
+  // mit Begründung: Marke an der Stufe des Vorjahres und Kasten mit dem Text
+  await expect(comp('fach').getByRole('button', { name: /: 4$/ }).getByTestId('last-mark')).toBeVisible();
+  await expect(comp('fach').getByTestId('last-comp')).toContainText(`Beurteilung ${PREV_YEAR}: Stufe 4`);
+  await expect(comp('fach').getByTestId('last-comp')).toContainText('Kennt die Warengruppen sehr gut');
+  // ohne Begründung: Marke und Legende, kein Kasten
+  for (const [id, level] of [['komm', 3], ['prob', 4], ['adapt', 3], ['orga', 5]]) {
+    await expect(comp(id).getByRole('button', { name: new RegExp(`: ${level}$`) }).getByTestId('last-mark')).toBeVisible();
+    await expect(comp(id).getByTestId('last-mark')).toHaveCount(1);
+    await expect(comp(id).getByTestId('level-legend')).toContainText(`Vorjahr: ${level}`);
+    await expect(comp(id).getByTestId('last-comp')).toHaveCount(0);
+  }
+  await expect(page.getByTestId('last-comp')).toHaveCount(1);
+  expect(await axe(page)).toEqual([]);
+  expect(await snapshot()).toBe(before);
   expect(guard.errors).toEqual([]);
 });

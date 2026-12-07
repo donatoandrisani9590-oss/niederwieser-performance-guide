@@ -335,7 +335,9 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
               </p>
             )}
             {self > 0 && Math.abs(c.rating - self) >= 2 && <p className="mt-1 text-xs text-warn" data-testid="deviation">{f.deviation(Math.abs(c.rating - self))}</p>}
-            {last > 0 && <LastYear label={`${prevTag}: ${t.form.lastYear.level(last)}`} text={lastNote} testid="last-comp">{!lastNote && <span className="sr-only">{names[i]}</span>}</LastYear>}
+            {/* UX U4: Die Vorjahresstufe steht schon als Marke an den Stufenknöpfen und in der Legende. Den Kasten gibt es nur mit
+                einer Begründung aus dem Vorjahr, wie in der Selbstreflexion. */}
+            {last > 0 && lastNote && <LastYear label={`${prevTag}: ${t.form.lastYear.level(last)}`} text={lastNote} testid="last-comp" />}
             <Field foldable className="mt-2" label={r.comment} optional={f.fields.optional} rows={2} value={c.comment} onChange={(v) => rate(key, i, { comment: v })} />
             {by(`${key}:${c.id}`, `${key}Note:${c.id}`)}
             <div>{cm(`${key}:${c.id}`, names[i], c.rating ? f.comments.anchors.level(c.rating) : '', true)}</div>

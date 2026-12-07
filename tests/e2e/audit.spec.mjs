@@ -254,6 +254,37 @@ test('Zielbogen: nach „Alle übernehmen“ fragt der Wechsel nach, gespeichert
   expect(await claraGoals()).toBe(before);
 });
 
+// Löschen und Hinzufügen eines Entwicklungsziels (Lücke aus der Prüfung vom 07.12.2026): ein neuer Zielbogen
+// beginnt mit einer leeren Entwicklungsziel-Zeile
+const devGoalRows = (page) => page.locator('tr', { has: page.getByPlaceholder('z.B. Projektmanagement-Zertifizierung...') });
+
+test('Zielbogen: nach Löschen eines Entwicklungsziels fragt der Wechsel nach, gespeichert wird nichts', async ({ page }) => {
+  const before = await claraGoals();
+  await openClaraGoals(page);
+  await expect(devGoalRows(page)).toHaveCount(1);
+  const log = []; dismissDialogs(page, log);
+  await devGoalRows(page).first().getByRole('button', { name: 'Löschen' }).click();
+  await expect(devGoalRows(page)).toHaveCount(0);
+  await nav(page).getByText('Kompetenzen', { exact: true }).click();
+  await expect.poll(() => log.join(' ')).toContain('Formular verlassen?');
+  await expect(page.getByRole('button', { name: /Entwurf speichern/ }).first()).toBeVisible(); // geblieben
+  await page.waitForTimeout(800);
+  expect(await claraGoals()).toBe(before);
+});
+
+test('Zielbogen: nach „Entwicklungsziel hinzufügen“ fragt der Wechsel nach, gespeichert wird nichts', async ({ page }) => {
+  const before = await claraGoals();
+  await openClaraGoals(page);
+  const log = []; dismissDialogs(page, log);
+  await page.getByRole('button', { name: 'Entwicklungsziel hinzufügen' }).click();
+  await expect(devGoalRows(page)).toHaveCount(2);
+  await nav(page).getByText('Kompetenzen', { exact: true }).click();
+  await expect.poll(() => log.join(' ')).toContain('Formular verlassen?');
+  await expect(page.getByRole('button', { name: /Entwurf speichern/ }).first()).toBeVisible(); // geblieben
+  await page.waitForTimeout(800);
+  expect(await claraGoals()).toBe(before);
+});
+
 test('Mitarbeiter-Link: „Zurück“ fragt bei ungespeicherter Eingabe nach', async ({ page }) => {
   await openApp(page, '?accessCode=CODE-tm-emil');
   await page.getByRole('button', { name: /Selbstreflexion starten/ }).click();

@@ -1136,3 +1136,56 @@ Betrag unbemerkt in der Unterlage steht.
 Tests: `web/src/domain/bonusTopUp.test.ts` (Eingabe wie die bisherige App, Summe, Score gleich, alte Unterlagen,
 Zurückholen, Protokoll), `tests/web/sonderbonus.spec.mjs` (ohne und mit Schalter, Sperre beim Abschließen, Entwurf,
 Protokoll, lesende Anzeige, PDF, bisherige App lässt die Felder stehen, Handy).
+
+## UX der Bereiche, Welle 1: U1 bis U5 (07.12.2026, Auftrag des Auftraggebers, nur Anzeige)
+
+Auftrag: „ok die UX müssen wir in den Bereichen noch weiter verbessern“. Liste und Begründung: `UX-BEREICHE.md`.
+Alle fünf Punkte ändern nur die Darstellung. Kein neues Feld, keine neue Sammlung, kein neuer Browser-Schlüssel;
+Speichern, Rollen, Adressen und Berechnungen (GPS, WAS, WIE, Bonus) sind unberührt, `index.html` auch. Kein Schalter,
+weil es Verbesserungen der Bedienung auf Wunsch des Auftraggebers sind.
+
+- **U1, Textfelder zeigen im geführten Ablauf den ganzen Text.** Ursache: Ein mitwachsendes Feld hat seine Höhe auch
+  dann gemessen, wenn sein Schritt ausgeblendet war (Maße 0, das Feld wurde zum Streifen), und die Beurteilung zeichnet
+  beim Schrittwechsel nicht neu. Neu: `useGrow` in `parts.tsx` überspringt ausgeblendete Felder, misst nach jedem Wechsel
+  von Schritt und Ansicht und, über einen ResizeObserver, wenn sich nur die Breite ändert (Selbstreflexion danebengelegt,
+  Tablet gedreht). Im Druck des Bogens steht Text als Absatz in Feldoptik (`PrintText`), damit auch auf schmalerem Papier
+  und aus ausgeblendeten Schritten nichts abgeschnitten ist. Gilt für alle Textfelder (`Field`) und die Begründung der
+  Sonderaufstockung.
+- **U2, nach einem Schrittwechsel beginnt der neue Schritt oben.** `useFlow().go` rollt im nächsten Bild an den Anfang
+  des neuen Abschnitts, so dass sein Kopf nicht unter festen Leisten liegt; der Fokus geht auf die Überschrift
+  (`tabIndex=-1`, nicht per Tab erreichbar). Gilt für Weiter/Zurück, Schrittleiste, „Alle Schritte“ und die
+  Inhaltsleiste, in beiden Bögen. Mit reduzierter Bewegung ohne weiches Rollen. Am Rechner und Tablet bleibt die Leiste
+  mit den Schritten im Blick, solange der Abschnitt dann noch im oberen Drittel beginnt.
+- **U3, der Ergebnis-Kasten steht im geführten Ablauf erst unter „Feedback“.** Beurteilung unter 1024 px im Ablauf
+  „Schritt für Schritt“: in den Schritten 1 bis 5 kein Kasten, in Schritt 6 unter „Feedback“. Ohne geführten Ablauf
+  steht er wie bisher nach den Kompetenzen, am Rechner in der Seitenleiste; im Druck genau einmal. Vorbereitet:
+  `RESULT_STEPS` in `ReviewForm.tsx`, falls er zusätzlich in Schritt 2 und 3 stehen soll (Entscheidung offen).
+- **U4, die Vorjahresstufe steht bei den Kompetenzen nur noch einmal.** Der graue Kasten unter einer Kompetenz
+  erscheint nur noch, wenn es im Vorjahr eine Begründung gab; Marke an den Stufenknöpfen und Legende „Vorjahr: N“
+  bleiben. Nebenbei behoben: Beide Apps speichern die Führungswerte immer mit, auch bei einer Beurteilung ohne Führung.
+  Die Beurteilung zeigte diese Werte bisher als Vorjahresstufe an; jetzt nur, wenn das Vorjahr mit Führung beurteilt
+  wurde (dieselbe Prüfung wie die PDF-Ansicht). Gespeichertes bleibt, wie es ist.
+- **U5, die Antworten aus der Selbstreflexion stehen an den Feedback-Fragen.** Abschnitt 6 der Beurteilung hat den
+  Knopf „Selbstreflexion“ (beim Öffnen aus), wenn die verknüpfte Selbstreflexion dort Antworten hat. Ist er an, steht
+  unter jeder Frage die Antwort, bei Frage 7 die gewählte Stufe mit Beschreibung. Nur Anzeige, nichts wird übernommen.
+  Neuer Text `selfPeek.feedbackInline` in de, it, en.
+
+**Geändert beim Drucken (bewusst, zur Kenntnis):** Was die Knöpfe „Vorjahr“ und „Selbstreflexion“ einblenden, druckt
+der Bogen mit Strg+P nicht mehr mit, auch wenn es am Bildschirm eingeblendet ist. Vorher kamen eingeblendete Hinweise
+mit aufs Papier. So zeigt der Druck wie das PDF nur den Bogen. Die vereinbarten Entwicklungsziele aus der
+Zielvereinbarung hängen an keinem Knopf und bleiben im Druck.
+
+**Grenzen:** Das Tablet zwischen 640 und 1023 px hat für U2 keinen eigenen Test (gleiche Rechnung wie am Handy).
+Die Selbstreflexion blendet das Ergebnis wie bisher nur am Handy bis zum letzten Schritt aus, am Tablet steht es unter
+dem Abschnitt. Der Test „Rechner: Inhaltsverzeichnis springt zum Abschnitt“ (`bogen-fuehrung.spec.mjs`) ist als
+erster Test eines frischen Laufs gelegentlich zu langsam, auch ohne diese Änderungen.
+
+**Offene Entscheidungen:** U3 Ergebnis zusätzlich in Schritt 2 und 3; U4 Stufe auch im Kastentitel weglassen, wenn es
+eine Begründung gibt („Beurteilung 2025: Stufe 4“); U5 Knopf „Übernehmen“ je Frage (nur auf ausdrücklichen Wunsch).
+
+**Code und Tests:** `web/src/features/forms/parts.tsx` (`useGrow`, `PrintText`, `showStep`), `ReviewForm.tsx`,
+`SelfForm.tsx`, `LastYear.tsx` (`no-print`, Option `print`), `LevelGuide.tsx` (`data-testid="last-mark"`),
+`BonusTopUp.tsx`. Neue Tests: `tests/web/textfeld-hoehe.spec.mjs` (7, Handy, Rechner, Lesemodus, Ansicht wechseln,
+Selbstreflexion daneben, Druck), `schritt-oben.spec.mjs`, `ergebnis-ablauf.spec.mjs`, `feedback-selbst.spec.mjs`;
+erweitert: `bogen-hilfen.spec.mjs` (U4, Vorjahr ohne Führung, Druck), `selbst.spec.mjs` (Druck). Jeder neue Test war
+vor der Änderung rot.

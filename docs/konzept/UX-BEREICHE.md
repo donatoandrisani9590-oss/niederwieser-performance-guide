@@ -10,6 +10,9 @@ Drei Punkte habe ich bei der Prüfung auf Vollständigkeit neu gefunden: U8, U11
 
 ## Welle 1: schnell und sicher (Nutzen hoch, Aufwand S/M, Risiko gering)
 
+**Umgesetzt am 07.12.2026 (U1 bis U5),** jeder Punkt mit eigenem Test, unabhängiger Prüfung und Nachbesserung.
+Einzelheiten, Grenzen und offene Entscheidungen stehen in `NEXT-APP-STAND.md` im Abschnitt „UX der Bereiche, Welle 1“.
+
 | Nr. | Was wird besser | Wo | Nutzen | Aufwand | Risiko |
 |---|---|---|---|---|---|
 | U1 | Textfelder zeigen im geführten Ablauf wieder den ganzen Text | Beurteilung · „Schritt für Schritt“ (Handy, Tablet, Rechner) | hoch | S | gering |

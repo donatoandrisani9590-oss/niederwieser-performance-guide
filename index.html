@@ -6903,6 +6903,7 @@
                                         deadline: d.deadline || '',
                                         category: 'skill'
                                     }));
+                                    hasUnsavedChanges.current = true; // Übernahme per Klick löst kein input/change aus
                                     setDevGoals(prev => [...prev.filter(g => g.name), ...newDevGoals]);
                                 }
                             }
@@ -6924,6 +6925,7 @@
                                         deadline: d.deadline || '',
                                         category: 'skill'
                                     };
+                                    hasUnsavedChanges.current = true; // Übernahme per Klick löst kein input/change aus
                                     setDevGoals(prev => [...prev.filter(g => g.name), newGoal]);
                                 }
                             },
@@ -7047,7 +7049,7 @@
                                     ),
                                     e('td', { className: "p-2 border text-center no-print align-top" }, 
                                         e('button', { 
-                                            onClick: () => setDevGoals(devGoals.filter(g => g.id !== item.id)), 
+                                            onClick: () => removeItem(devGoals, setDevGoals, item.id), 
                                             className: "text-nw-grey hover:text-danger" 
                                         }, e(Trash2, { size: 14, role: 'img', 'aria-label': getText(lang, 'Löschen', 'Elimina', 'Delete') }))
                                     )
@@ -7065,7 +7067,7 @@
                                         (lang === 'de' ? 'Entwicklung ' : 'Dev ') + (idx + 1)
                                     ),
                                     e('button', { 
-                                        onClick: () => setDevGoals(devGoals.filter(g => g.id !== item.id)),
+                                        onClick: () => removeItem(devGoals, setDevGoals, item.id),
                                         className: 'text-ink-60 hover:text-danger'
                                     }, e(Trash2, { size: 16, role: 'img', 'aria-label': getText(lang, 'Löschen', 'Elimina', 'Delete') }))
                                 ),
@@ -7122,7 +7124,7 @@
                     ),
                     
                     e('button', { 
-                        onClick: () => setDevGoals([...devGoals, { id: Date.now(), name: '', target: '', deadline: '', category: 'skill' }]), 
+                        onClick: () => addItem(devGoals, setDevGoals, { name: '', target: '', deadline: '', category: 'skill' }), 
                         className: "no-print mt-3 text-xs flex items-center gap-1 text-nw-blue hover:text-nw-blue coarse:py-2.5" 
                     }, e(PlusCircle, {size:14}), lang === 'de' ? 'Entwicklungsziel hinzufügen' : lang === 'it' ? 'Aggiungi obiettivo sviluppo' : 'Add development goal')
                 ),

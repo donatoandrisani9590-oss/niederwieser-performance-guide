@@ -217,6 +217,43 @@ test('Bogen: nach „Übernehmen“ der Laufbahn-Auswahl fragt der Wechsel nach,
   expect(JSON.stringify((await getDoc('teamAppraisals/ap-clara-review')).fields)).toBe(before);
 });
 
+// Zielbogen (Befund der Prüfung vom 07.12.2026): Maßnahmen aus der Beurteilung per Klick übernehmen ist eine
+// ungespeicherte Änderung, auch ohne Tastatureingabe. Clara hat noch keine Zielvereinbarung, ihre Beurteilung nennt eine Maßnahme.
+const claraGoals = async () => (await listDocs('teamAppraisals')).filter((d) => field(d, 'employeeId') === 'tm-clara' && field(d, 'type') === 'goals').length;
+async function openClaraGoals(page) {
+  await loginTeam(page, USERS.managerA);
+  await memberRow(page, 'Clara Beispiel').getByRole('button', { name: 'Erstellen', exact: true }).first().click();
+  await expect(page.getByRole('button', { name: /Entwurf speichern/ }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /Schulung SAP MM/ })).toBeVisible();
+}
+
+test('Zielbogen: nach „+ Maßnahme“ aus der Beurteilung fragt der Wechsel nach, gespeichert wird nichts', async ({ page }) => {
+  const before = await claraGoals();
+  await openClaraGoals(page);
+  const log = []; dismissDialogs(page, log);
+  await page.getByRole('button', { name: /Schulung SAP MM/ }).click();
+  await nav(page).getByText('Kompetenzen', { exact: true }).click();
+  await expect.poll(() => log.join(' ')).toContain('Formular verlassen?');
+  await expect(page.getByRole('button', { name: /Entwurf speichern/ }).first()).toBeVisible(); // geblieben
+  await page.waitForTimeout(800);
+  expect(await claraGoals()).toBe(before);
+});
+
+test('Zielbogen: nach „Alle übernehmen“ fragt der Wechsel nach, gespeichert wird nichts', async ({ page }) => {
+  const before = await claraGoals();
+  await openClaraGoals(page);
+  // Rückfrage „Alle … übernehmen?“ bestätigen, jede andere Rückfrage (Verlassen) abbrechen
+  const log = []; page.removeAllListeners('dialog');
+  page.on('dialog', (d) => { log.push(d.message()); (/als neue Entwicklungsziele übernehmen/.test(d.message()) ? d.accept() : d.dismiss()).catch(() => {}); });
+  await page.getByRole('button', { name: 'Alle übernehmen', exact: true }).click();
+  await expect.poll(() => log.join(' ')).toContain('als neue Entwicklungsziele übernehmen');
+  await nav(page).getByText('Kompetenzen', { exact: true }).click();
+  await expect.poll(() => log.join(' ')).toContain('Formular verlassen?');
+  await expect(page.getByRole('button', { name: /Entwurf speichern/ }).first()).toBeVisible(); // geblieben
+  await page.waitForTimeout(800);
+  expect(await claraGoals()).toBe(before);
+});
+
 test('Mitarbeiter-Link: „Zurück“ fragt bei ungespeicherter Eingabe nach', async ({ page }) => {
   await openApp(page, '?accessCode=CODE-tm-emil');
   await page.getByRole('button', { name: /Selbstreflexion starten/ }).click();

@@ -231,3 +231,25 @@ test('Glocke im Layout: Seitenleiste mit ungekürztem „Suchen“, am Handy (32
   }
   expect(guard.errors).toEqual([]);
 });
+
+test('Glocke in der Schublade (Tablet, 800 px): nur in der Kopfzeile, „Suchen“ in der Schublade ungekürzt', async ({ page, guard }) => {
+  await bellOn(page);
+  await page.setViewportSize({ width: 800, height: 900 });
+  await login(page, USERS.managerA);
+  await expect(bell(page)).toHaveCount(1, { timeout: 15000 });
+  await page.getByRole('button', { name: 'Menü öffnen' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Hauptnavigation' });
+  await expect(drawer).toBeVisible();
+  // in der Schublade keine zweite Glocke: ihr Fenster ginge dort nicht auf
+  await expect(drawer.getByTestId('bell')).toHaveCount(0);
+  const search = drawer.getByTestId('search-open');
+  await expect(search).toBeVisible();
+  expect(await search.getByText('Suchen', { exact: true }).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect(await axe(page)).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(drawer).toHaveCount(0);
+  // die Glocke in der Kopfzeile öffnet ihr Fenster wie bisher
+  await bell(page).click();
+  await expect(panel(page)).toBeVisible();
+  expect(guard.errors).toEqual([]);
+});

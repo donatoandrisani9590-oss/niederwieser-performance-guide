@@ -221,10 +221,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Suche, Hauptnavigation und HR-Unter-Navigation rollen in einem eigenen Bereich (U08): Wird die Leiste höher als das
   // Fenster (Laptop, Schublade am Handy), bleibt der Konto-Block mit KI, Rundgang und Abmelden unten sichtbar. Der
   // aktuelle Eintrag wird beim Öffnen ins Bild geholt (U08b, SideScroll).
-  const nav = (
+  // inDrawer: In der Schublade (Handy, Tablet) fehlt die Glocke, sie steht dort schon in der Kopfzeile. Ihr Fenster
+  // ginge in der schmalen Schublade nicht auf, und die Suche behält ihre volle Breite.
+  const nav = (inDrawer: boolean) => (
     <SideScroll watch={[pathname, ...entries.map((e) => e.href)].join(' ')}>
     {/* Suche und Sprachwahl oben in einer Zeile: sofort sichtbar, ohne zusätzliche Höhe */}
-    <div className="mb-3 flex items-center gap-2"><CommandSearch /><Bell /><LangSwitch /></div>
+    <div className="mb-3 flex items-center gap-2"><CommandSearch />{!inDrawer && <Bell />}<LangSwitch /></div>
     <nav aria-label={t.nav.label} data-tour="nav" className="flex flex-col gap-0.5">
       {entries.map((e) => {
         const on = active?.href === e.href
@@ -272,7 +274,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     </div>
   )
 
-  const side = <div className="flex h-full flex-col gap-5 rounded-xl border border-line bg-white p-3 shadow-card">{brand}{nav}{account}</div>
+  const side = (inDrawer: boolean) => <div className="flex h-full flex-col gap-5 rounded-xl border border-line bg-white p-3 shadow-card">{brand}{nav(inDrawer)}{account}</div>
 
   return (
     <div className="flex min-h-full flex-col lg:flex-row">
@@ -301,13 +303,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Drawer.Overlay className="fixed inset-0 z-30 bg-ink/30 lg:hidden" />
           <Drawer.Content aria-describedby={undefined} className="fixed inset-y-0 left-0 z-30 w-[min(300px,86%)] p-2 outline-none lg:hidden">
             <Drawer.Title className="sr-only">{t.nav.label}</Drawer.Title>
-            {side}
+            {side(true)}
           </Drawer.Content>
         </Drawer.Portal>
       </Drawer.Root>
 
       {/* Desktop: Seitenleiste im Fluss */}
-      <aside className="no-print sticky top-0 hidden h-screen w-[264px] shrink-0 p-3 pr-0 lg:block">{side}</aside>
+      <aside className="no-print sticky top-0 hidden h-screen w-[264px] shrink-0 p-3 pr-0 lg:block">{side(false)}</aside>
 
       <main id="nw-main" tabIndex={-1} className={`min-w-0 flex-1 px-4 pt-5 focus:outline-none md:px-8 lg:pb-16 lg:pt-7 ${inForm ? 'pb-0' : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]'}`}>
         <div className="w-full animate-fade-in">

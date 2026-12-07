@@ -1,5 +1,9 @@
 rules_version = '2';
-// Stufe 1 (23.11.2026) – EINGESPIELT am 23.11.2026 (Firebase-Konsole, durch den Auftraggeber).
+// Stufe 1b – NOCH NICHT EINGESPIELT (Stand 24.11.2026). Eingespielt ist seit 23.11.2026 die Fassung in
+// tests/rules/eingespielt-2026-11-23.rules. Stufe 1b ergänzt (Premium-UX, PR #6): HR-Rechte nur für die Adresse aus
+// HR_ADMIN_EMAILS; Mitarbeiter ändern nur durch den bisherigen Besitzer, HR oder – nur Termin/Gesprächs-Haken – die
+// eingeladene Führungskraft; Vermerk „eingetragen von“ gegen Fälschung abgesichert.
+// Reihenfolge: erst die App (main) live, dann diese Regeln einspielen.
 // Grundlage: die aktuell eingespielten Regeln (tests/rules/aktuell.rules). Alles, was heute funktioniert, funktioniert
 // weiter (alle E2E-Tests laufen unter diesen Regeln). Neu:
 //  1. HR-Admin-Liste enthält auch die HR-Adresse der App (HR_ADMIN_EMAILS in index.html).
@@ -63,6 +67,16 @@ service cloud.firestore {
                  'goalMeetingDone', 'goalMeetingDoneAt', 'goalMeetingDoneByName',
                  'meetingsByYear']);
       }
+      // Berichtslinien ändern sich: Die eingeladene Führungskraft darf sich selbst austragen. Erlaubt ist genau das:
+      // nur die Teilen-Liste ändert sich, und der neue Stand ist der alte ohne die eigene Adresse.
+      function sharedManagerLeaves() {
+        return isAccount() && request.auth.token.email != null &&
+               resource.data.sharedWith is list &&
+               request.auth.token.email.lower() in resource.data.sharedWith &&
+               request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sharedWith']) &&
+               request.resource.data.sharedWith is list &&
+               request.resource.data.sharedWith == resource.data.sharedWith.removeAll([request.auth.token.email.lower()]);
+      }
       // Vermerk „eingetragen von“: Der Name kommt aus der App. Damit niemand einen fremden Namen einträgt, muss ein
       // geänderter Vermerk leer sein oder dem Namen im Anmelde-Token entsprechen. Hat das Token (noch) keinen Namen,
       // etwa direkt nach der Registrierung, bleibt der Eintrag erlaubt, sonst würde das Speichern scheitern.
@@ -92,7 +106,7 @@ service cloud.firestore {
                (isAccount() && (!('userId' in resource.data) || resource.data.userId == null));
       }
       allow update: if isAuthenticated() &&
-        (isHRAdmin() || (byNamesOk() && ((ownsOrAdoptsOrphan() && request.resource.data.userId == request.auth.uid) || sharedManagerSetsMeeting())));
+        (isHRAdmin() || (byNamesOk() && ((ownsOrAdoptsOrphan() && request.resource.data.userId == request.auth.uid) || sharedManagerSetsMeeting())) || sharedManagerLeaves());
       allow delete: if isAuthenticated() &&
         (resource.data.userId == request.auth.uid || isHRAdmin());
     }
@@ -149,6 +163,37 @@ service cloud.firestore {
         allow read, delete: if isHRAdmin();
         allow update: if false;
       }
+    }
+
+    // Interne Notiz zur Beurteilung (neue App): nur die verfassende Person und HR. Die beurteilte Person liest sie nie,
+    // auch nicht nach dem Teilen der Beurteilung. Kennung der Unterlage: <Beurteilung>_<Kennung der verfassenden Person>.
+    match /managerNotes/{noteId} {
+      allow read: if isAccount() && (resource == null || resource.data.userId == request.auth.uid || isHRAdmin());
+      allow create: if isAccount() && request.resource.data.userId == request.auth.uid;
+      allow update: if isAccount() && resource.data.userId == request.auth.uid && request.resource.data.userId == resource.data.userId;
+      allow delete: if false;
+    }
+
+    // Abgeschlossene Beurteilungsjahre (neue App): alle Konten lesen, nur HR schließt ab oder öffnet wieder.
+    match /cycleLocks/{year} {
+      allow read: if isAccount();
+      allow create, update: if isHRAdmin();
+      allow delete: if false;
+    }
+
+    // Wer hat was eingetragen (neue Sammlung, neue App): Vermerke je Feld der Beurteilung. Lesen und schreiben nur
+    // die Führungskraft des Mitarbeiters, eine eingeladene Führungskraft und HR; die beurteilte Person nie.
+    match /appraisalAuthors/{appraisalId} {
+      function leads(employeeId) {
+        return isHRAdmin() ||
+          get(/databases/$(database)/documents/teamMembers/$(employeeId)).data.userId == request.auth.uid ||
+          (request.auth.token.email != null &&
+           request.auth.token.email.lower() in get(/databases/$(database)/documents/teamMembers/$(employeeId)).data.get('sharedWith', []));
+      }
+      allow read: if isAccount() && (resource == null || leads(resource.data.employeeId));
+      allow create: if isAccount() && request.resource.data.employeeId is string && leads(request.resource.data.employeeId);
+      allow update: if isAccount() && leads(resource.data.employeeId) && request.resource.data.employeeId == resource.data.employeeId;
+      allow delete: if false;
     }
 
     match /appraisals/{appraisalId} {

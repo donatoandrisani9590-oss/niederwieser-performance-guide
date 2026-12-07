@@ -1,0 +1,339 @@
+rules_version = '2';
+// Stufe 2b – VORSCHLAG, NOCH NICHT EINGESPIELT (Stand 02.12.2026). Baut auf Stufe 2 (tests/rules/vorschlag-2.rules) auf.
+// ERST EINSPIELEN, WENN DIE BISHERIGE APP ABGELÖST IST (Ablösung Stufe 3) und die Zugangs-Links nachgezogen sind:
+// Die bisherige App löst den Mitarbeiter-Link über eine Suche in der Mitarbeiterliste auf; das ist hier nicht mehr erlaubt.
+// Neu gegenüber Stufe 2:
+//  1. Die Mitarbeiterliste (teamMembers) ist nicht mehr für jede Anmeldung lesbar. Einen Eintrag liest: seine
+//     Führungskraft, eine eingeladene Führungskraft, die Person selbst (eigene Adresse), HR, Personen mit Einladung
+//     zur Gehaltsrunde, und die Sitzung eines Mitarbeiter-Links genau für ihren Eintrag.
+//  2. Der Mitarbeiter-Link liest und schreibt nur noch die Selbstreflexion SEINES Eintrags (und liest dessen
+//     vereinbarte Ziele). Welcher Eintrag das ist, steht in linkSessions/<Sitzung> und wird gegen accessLinks/<Code> geprüft.
+// Es wird keine vorhandene Unterlage und kein vorhandener Eintrag verändert.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    // Angemeldet mit eigenem Konto (nicht anonym über den Mitarbeiter-Link)
+    function hasPasswordLogin() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+    function emailKey() {
+      return request.auth.token.email.lower().replace('[^a-z0-9]', '_');
+    }
+    function companyEmail() {
+      return request.auth.token.email.lower().matches('.*@niederwiesergroup[.]com');
+    }
+    function allowedException() {
+      return exists(/databases/$(database)/documents/allowedAccounts/$(emailKey()));
+    }
+    // Stufe 1c: bestätigte E-Mail-Adresse UND (Firmen-Domain ODER von HR freigegebene Ausnahme)
+    function isAccount() {
+      return hasPasswordLogin() &&
+             request.auth.token.email != null &&
+             request.auth.token.email_verified == true &&
+             (companyEmail() || allowedException());
+    }
+    function isUser(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+    function isHRAdmin() {
+      return isAccount() &&
+             request.auth.token.email != null &&
+             // Nur die Adresse, die auch die App als HR kennt (HR_ADMIN_EMAILS in index.html). Vorher standen hier
+             // zwei weitere Adressen: Gibt es für eine davon kein Konto, könnte sich jemand damit registrieren und
+             // hätte in den Regeln HR-Rechte (die Adresse muss nicht bestätigt sein). Wer weitere HR-Konten braucht,
+             // trägt sie hier UND in der App ein und stellt sicher, dass das Konto dem richtigen Menschen gehört.
+             request.auth.token.email.lower() in [
+               'd.andrisani@niederwiesergroup.com'
+             ];
+    }
+    // Schlüssel wie in der App: E-Mail klein, alles außer a-z/0-9 durch _ ersetzt
+    function accessKey() {
+      return request.auth.token.email.lower().replace('[^a-z0-9]', '_');
+    }
+    function hasSalaryAccess() {
+      return isHRAdmin() || (isAccount() && request.auth.token.email != null &&
+        exists(/databases/$(database)/documents/salaryReviewAccess/$(accessKey())));
+      // (bewusst ohne Prüfung von accessSalary: die App lädt die Daten für jede eingeladene Person und filtert selbst;
+      //  strenger geht es erst, wenn die App das Laden davon abhängig macht)
+    }
+    function isSelfDoc(data) {
+      return data.get('type', '') in ['self', 'self_assessment', 'self-reflection', 'self_assessment_standalone', 'self_pdf'];
+    }
+
+    match /teamMembers/{memberId} {
+      // Stufe 2b: lesen nur, wer zum Eintrag gehört (siehe Kopf der Datei)
+      function linkedHere() {
+        return exists(/databases/$(database)/documents/linkSessions/$(request.auth.uid)) &&
+               get(/databases/$(database)/documents/linkSessions/$(request.auth.uid)).data.memberId == memberId;
+      }
+      // Jede Zeile für sich (statt einer langen Oder-Kette): So passt jede Abfrage der App genau zu einer Zeile,
+      // und ein fehlendes Feld in einem Eintrag stört die anderen Zeilen nicht.
+      allow get, list: if isHRAdmin() || hasSalaryAccess();
+      allow get: if isAccount() && resource == null;
+      allow get, list: if isAccount() && resource.data.userId == request.auth.uid;
+      allow get, list: if isAccount() && request.auth.token.email.lower() in resource.data.sharedWith;
+      allow get, list: if isAccount() && resource.data.email == request.auth.token.email.lower();
+      allow get: if isAuthenticated() && linkedHere();
+      // Geteilte Mitarbeiter (sharedWith): die eingeladene Führungskraft darf nur Termin und Gesprächs-Haken
+      // eintragen, samt Vermerk, wer es war. Stammdaten, Besitzer und die Teilen-Liste bleiben dem Besitzer und HR.
+      function sharedManagerSetsMeeting() {
+        return isAccount() && request.auth.token.email != null &&
+               resource.data.sharedWith is list &&
+               request.auth.token.email.lower() in resource.data.sharedWith &&
+               request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                 'scheduledAt', 'scheduledSource', 'scheduledByName',
+                 'meetingDone', 'meetingDoneAt', 'meetingDoneByName',
+                 'goalMeetingDone', 'goalMeetingDoneAt', 'goalMeetingDoneByName',
+                 'meetingsByYear']);
+      }
+      // Berichtslinien ändern sich: Die eingeladene Führungskraft darf sich selbst austragen. Erlaubt ist genau das:
+      // nur die Teilen-Liste ändert sich, und der neue Stand ist der alte ohne die eigene Adresse.
+      function sharedManagerLeaves() {
+        return isAccount() && request.auth.token.email != null &&
+               resource.data.sharedWith is list &&
+               request.auth.token.email.lower() in resource.data.sharedWith &&
+               request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sharedWith']) &&
+               request.resource.data.sharedWith is list &&
+               request.resource.data.sharedWith == resource.data.sharedWith.removeAll([request.auth.token.email.lower()]);
+      }
+      // Vermerk „eingetragen von“: Der Name kommt aus der App. Damit niemand einen fremden Namen einträgt, muss ein
+      // geänderter Vermerk leer sein oder dem Namen im Anmelde-Token entsprechen. Hat das Token (noch) keinen Namen,
+      // etwa direkt nach der Registrierung, bleibt der Eintrag erlaubt, sonst würde das Speichern scheitern.
+      function byNameOk(key) {
+        return !request.resource.data.diff(resource.data).affectedKeys().hasAny([key]) ||
+               request.resource.data[key] == null ||
+               !('name' in request.auth.token) ||
+               request.resource.data[key] == request.auth.token.name;
+      }
+      // Wer das Datum ändert, muss auch den Vermerk auf sich selbst setzen (sonst bliebe ein fremder Name stehen)
+      function scheduleNoteFresh() {
+        return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['scheduledAt']) ||
+               request.resource.data.scheduledAt == null ||
+               !('name' in request.auth.token) ||
+               (('scheduledByName' in request.resource.data) && request.resource.data.scheduledByName == request.auth.token.name);
+      }
+      function byNamesOk() {
+        return byNameOk('scheduledByName') && byNameOk('meetingDoneByName') && byNameOk('goalMeetingDoneByName') && scheduleNoteFresh();
+      }
+      allow create: if isAuthenticated() &&
+        (request.resource.data.userId == request.auth.uid || isHRAdmin());
+      // Besitzer bleibt Besitzer: Ändern darf, wem der Mitarbeiter schon gehört (oder ein Konto bei einem Altbestand
+      // ohne Besitzer). Vorher reichte es, sich im neuen Stand selbst als Besitzer einzutragen: Damit konnte jedes
+      // angemeldete Konto, auch eine anonyme Sitzung über den Mitarbeiter-Link, fremde Mitarbeiter übernehmen.
+      function ownsOrAdoptsOrphan() {
+        return (('userId' in resource.data) && resource.data.userId == request.auth.uid) ||
+               (isAccount() && (!('userId' in resource.data) || resource.data.userId == null));
+      }
+      allow update: if isAuthenticated() &&
+        (isHRAdmin() || (byNamesOk() && ((ownsOrAdoptsOrphan() && request.resource.data.userId == request.auth.uid) || sharedManagerSetsMeeting())) || sharedManagerLeaves());
+      allow delete: if isAuthenticated() &&
+        (resource.data.userId == request.auth.uid || isHRAdmin());
+    }
+
+    match /teamAppraisals/{appraisalId} {
+      // Mitarbeiter-Link (Stufe 2b): Die Sitzung hat sich mit ihrem Code für genau einen Eintrag angemeldet
+      function linkOwns(data) {
+        return request.auth != null &&
+               exists(/databases/$(database)/documents/linkSessions/$(request.auth.uid)) &&
+               data.get('employeeId', null) == get(/databases/$(database)/documents/linkSessions/$(request.auth.uid)).data.memberId;
+      }
+      function myMail() {
+        return request.auth.token.email.lower();
+      }
+      // Der Mitarbeiter-Eintrag zur Unterlage (für die Zuordnung zur Führungskraft und zur betroffenen Person)
+      function memberOf(data) {
+        return get(/databases/$(database)/documents/teamMembers/$(data.employeeId)).data;
+      }
+      function hasMember(data) {
+        return data.get('employeeId', null) is string && data.employeeId != '' &&
+               exists(/databases/$(database)/documents/teamMembers/$(data.employeeId));
+      }
+      // Führungskraft: Besitzer der Unterlage, oder der Mitarbeiter gehört ihr bzw. ist mit ihr geteilt
+      function manages(data) {
+        return data.get('userId', null) == request.auth.uid ||
+               data.get('managerId', null) == request.auth.uid ||
+               (hasMember(data) && (memberOf(data).get('userId', null) == request.auth.uid ||
+                 (memberOf(data).get('sharedWith', []) is list && myMail() in memberOf(data).get('sharedWith', []))));
+      }
+      // Betroffene Person: eigene Unterlage (selbst angelegt, an die eigene Adresse gerichtet oder am eigenen Eintrag)
+      function isSubject(data) {
+        return data.get('createdByUid', null) == request.auth.uid ||
+               data.get('employeeEmail', null) == myMail() ||
+               (hasMember(data) && memberOf(data).get('email', null) == myMail());
+      }
+      // Was die betroffene Person von ihren Unterlagen sieht: Selbstreflexion, Ziele, freigegebene Beurteilung
+      function visibleToSubject(data) {
+        return isSelfDoc(data) || data.get('type', '') in ['goals', 'goal', 'goals_pdf'] || data.get('sharedWithEmployee', false) == true;
+      }
+      // Selbstreflexion, die auf die Übernahme durch die genannte Führungskraft wartet
+      function pendingForMe(data) {
+        return data.get('pendingForEmail', null) == myMail();
+      }
+      // Unternehmensweite Sicht: HR und Personen mit Einladung (Gehaltsrunde, Ziel-Dashboard), wie bisher in der App
+      function companyWide() {
+        return isHRAdmin() || hasSalaryAccess();
+      }
+      function accountMayRead(data) {
+        // selbst angelegte Unterlagen (Selbstreflexion ohne Mitarbeiter-Eintrag) liest das Konto vollständig
+        return companyWide() || manages(data) || pendingForMe(data) || data.get('createdByUid', null) == request.auth.uid ||
+               (isSubject(data) && visibleToSubject(data));
+      }
+      // Kenntnisnahme der freigegebenen Beurteilung durch die betroffene Person
+      function acknowledges() {
+        return isSubject(resource.data) && resource.data.get('sharedWithEmployee', false) == true &&
+               request.resource.data.diff(resource.data).affectedKeys().hasOnly(['employeeAcknowledgedAt', 'employeeAcknowledgedBy']);
+      }
+      // Wer die neue Fassung führen darf (verhindert, dass jemand eine Unterlage einem fremden Team unterschiebt)
+      function mayWrite(data) {
+        return isHRAdmin() || manages(data) || pendingForMe(data) || (isSubject(data) && isSelfDoc(data));
+      }
+      // Vor dem Anlegen sehen beide Apps nach, ob es die Unterlage schon gibt: Das Nachsehen bei einer noch nicht
+      // vorhandenen Kennung ist erlaubt (verrät nur, dass es sie nicht gibt).
+      allow get: if isAccount() && resource == null;
+      allow read: if (isAccount() && accountMayRead(resource.data)) ||
+                     (linkOwns(resource.data) && (isSelfDoc(resource.data) || (resource.data.get('type', '') in ['goals', 'goal'] && resource.data.get('status', '') == 'completed')));
+      // Mitarbeiter-Link: nur die Selbstreflexion des eigenen Eintrags anlegen und ändern, nie löschen
+      allow create: if (isAccount() && mayWrite(request.resource.data)) || (linkOwns(request.resource.data) && isSelfDoc(request.resource.data));
+      allow update: if (isAccount() && ((mayWrite(resource.data) && mayWrite(request.resource.data)) || acknowledges())) ||
+                       (linkOwns(resource.data) && linkOwns(request.resource.data) && isSelfDoc(resource.data) && isSelfDoc(request.resource.data));
+      allow delete: if isAccount() && (isHRAdmin() || manages(resource.data));
+    }
+
+    match /salaryReviewData/{docId} {
+      allow read, create, update, delete: if hasSalaryAccess();
+    }
+
+    match /salaryReviewAccess/{docId} {
+      allow read: if isAccount();
+      allow create, update, delete: if isHRAdmin();
+    }
+
+    match /salaryReviewHistory/{docId} {
+      allow read, create: if hasSalaryAccess();
+      allow update, delete: if false;
+    }
+
+    // Ausnahmen von der Firmen-Domain: legt nur HR an; jede Person liest nur ihren eigenen Eintrag
+    match /allowedAccounts/{key} {
+      allow read: if isHRAdmin() || (hasPasswordLogin() && request.auth.token.email != null && key == emailKey());
+      allow create, update, delete: if isHRAdmin();
+    }
+
+    // Schalter für die App (z. B. requireVerifiedEmail)
+    match /appConfig/{docId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isHRAdmin();
+    }
+
+    match /registeredUsers/{userId} {
+      allow read: if isAccount() || isUser(userId);
+      // Eigener Eintrag: anlegen und ändern, aber die Sperrfelder nicht anfassen
+      allow create: if isUser(userId) && request.resource.data.get('disabled', false) != true;
+      allow update: if (isUser(userId) &&
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['disabled', 'disabledAt', 'disabledBy', 'enabledAt', 'enabledBy']))
+        || (isHRAdmin() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fullName', 'fullNameChangedAt', 'fullNameChangedBy', 'disabled', 'disabledAt', 'disabledBy', 'enabledAt', 'enabledBy']));
+      allow delete: if false;
+    }
+
+    // Protokoll: nur anhängen, nur im eigenen Namen; lesen nur HR; nie ändern oder löschen
+    match /auditLog/{entryId} {
+      allow create: if isAccount() && request.resource.data.byUid == request.auth.uid;
+      allow read: if isHRAdmin();
+      allow update, delete: if false;
+    }
+
+    // Papierkorb: ablegen durch die entfernende Person, lesen/wiederherstellen/endgültig löschen durch HR
+    match /trash/{trashId} {
+      allow create: if isAccount() && request.resource.data.deletedByUid == request.auth.uid;
+      allow update: if (isAccount() && resource.data.deletedByUid == request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])) || isHRAdmin();
+      allow read, delete: if isHRAdmin();
+      match /items/{itemId} {
+        allow create: if isAccount() &&
+          get(/databases/$(database)/documents/trash/$(trashId)).data.deletedByUid == request.auth.uid;
+        allow read, delete: if isHRAdmin();
+        allow update: if false;
+      }
+    }
+
+    // Interne Notiz zur Beurteilung (neue App): nur die verfassende Person und HR. Die beurteilte Person liest sie nie,
+    // auch nicht nach dem Teilen der Beurteilung. Kennung der Unterlage: <Beurteilung>_<Kennung der verfassenden Person>.
+    match /managerNotes/{noteId} {
+      allow read: if isAccount() && (resource == null || resource.data.userId == request.auth.uid || isHRAdmin());
+      allow create: if isAccount() && request.resource.data.userId == request.auth.uid;
+      allow update: if isAccount() && resource.data.userId == request.auth.uid && request.resource.data.userId == resource.data.userId;
+      allow delete: if false;
+    }
+
+    // Kommentare zur Beurteilung (neue App): Führungskräfte, die die Person führen (eigene oder mit ihnen geteilte), und HR.
+    // Die beurteilte Person liest sie nie. Verknüpfung (Beurteilung, Person, Stelle, Verfasser) ist nach dem Anlegen fest;
+    // gelöscht wird nie.
+    match /reviewComments/{commentId} {
+      function leads(employeeId) {
+        let m = get(/databases/$(database)/documents/teamMembers/$(employeeId)).data;
+        return isHRAdmin() || m.userId == request.auth.uid ||
+               (request.auth.token.email != null && request.auth.token.email.lower() in m.get('sharedWith', []));
+      }
+      allow read: if isAccount() && (resource == null || leads(resource.data.employeeId));
+      allow create: if isAccount() && leads(request.resource.data.employeeId) && request.resource.data.createdByUid == request.auth.uid;
+      allow update: if isAccount() && leads(resource.data.employeeId)
+                    && request.resource.data.appraisalId == resource.data.appraisalId
+                    && request.resource.data.employeeId == resource.data.employeeId
+                    && request.resource.data.anchor == resource.data.anchor
+                    && request.resource.data.createdByUid == resource.data.createdByUid
+                    && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false;
+    }
+
+    // Abgeschlossene Beurteilungsjahre (neue App): alle Konten lesen, nur HR schließt ab oder öffnet wieder.
+    match /cycleLocks/{year} {
+      allow read: if isAccount();
+      allow create, update: if isHRAdmin();
+      allow delete: if false;
+    }
+
+    // Zugangs-Links (neue Sammlung, neue App): je Zugangscode ein Dokument, das auf den Mitarbeiter-Eintrag zeigt.
+    // Lesen nur einzeln mit bekanntem Code (keine Liste); anlegen darf die Führungskraft des Eintrags oder HR,
+    // und nur passend zum Code, der am Eintrag steht.
+    match /accessLinks/{code} {
+      allow get: if isAuthenticated();
+      allow list: if isHRAdmin();
+      allow create: if isAccount() && request.resource.data.memberId is string &&
+        get(/databases/$(database)/documents/teamMembers/$(request.resource.data.memberId)).data.accessCode == code &&
+        (isHRAdmin() || get(/databases/$(database)/documents/teamMembers/$(request.resource.data.memberId)).data.userId == request.auth.uid);
+      allow update: if false;
+      allow delete: if isHRAdmin();
+    }
+
+    // Sitzung eines Mitarbeiter-Links (neue Sammlung): Die Sitzung nennt Code und Eintrag; die Regel prüft, dass beide
+    // zusammengehören. Stufe 2b stützt darauf, was diese Sitzung lesen und schreiben darf.
+    match /linkSessions/{uid} {
+      allow read, delete: if isUser(uid);
+      allow create, update: if isUser(uid) && request.resource.data.code is string && request.resource.data.memberId is string &&
+        get(/databases/$(database)/documents/accessLinks/$(request.resource.data.code)).data.memberId == request.resource.data.memberId;
+    }
+
+    // Wer hat was eingetragen (neue Sammlung, neue App): Vermerke je Feld der Beurteilung. Lesen und schreiben nur
+    // die Führungskraft des Mitarbeiters, eine eingeladene Führungskraft und HR; die beurteilte Person nie.
+    match /appraisalAuthors/{appraisalId} {
+      function leads(employeeId) {
+        return isHRAdmin() ||
+          get(/databases/$(database)/documents/teamMembers/$(employeeId)).data.userId == request.auth.uid ||
+          (request.auth.token.email != null &&
+           request.auth.token.email.lower() in get(/databases/$(database)/documents/teamMembers/$(employeeId)).data.get('sharedWith', []));
+      }
+      allow read: if isAccount() && (resource == null || leads(resource.data.employeeId));
+      allow create: if isAccount() && request.resource.data.employeeId is string && leads(request.resource.data.employeeId);
+      allow update: if isAccount() && leads(resource.data.employeeId) && request.resource.data.employeeId == resource.data.employeeId;
+      allow delete: if false;
+    }
+
+    match /appraisals/{appraisalId} {
+      allow read, write: if isAccount();
+    }
+  }
+}

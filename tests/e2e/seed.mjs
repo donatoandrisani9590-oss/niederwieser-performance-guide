@@ -6,8 +6,8 @@ const FS = `http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/(default)/doc
 const AUTH = 'http://127.0.0.1:9099';
 
 export const USERS = {
-  managerA: { email: 'fk.anna@test.local', password: 'Test-1234', name: 'Anna Testleiterin' },
-  managerB: { email: 'fk.bernd@test.local', password: 'Test-1234', name: 'Bernd Testmann' },
+  managerA: { email: 'test.fk.anna@niederwiesergroup.com', password: 'Test-1234', name: 'Anna Testleiterin' },
+  managerB: { email: 'test.fk.bernd@niederwiesergroup.com', password: 'Test-1234', name: 'Bernd Testmann' },
   hr: { email: 'd.andrisani@niederwiesergroup.com', password: 'Test-1234', name: 'HR Test' }, // = HR_ADMIN_EMAILS
 };
 
@@ -46,10 +46,24 @@ export async function resetEmulators() {
   return cfg;
 }
 
-async function createUser({ email, password, name }) {
+// Testkonten (nur im Emulator): Firmen-Domain und bestätigte E-Mail-Adresse, wie es die App seit der Freigabe vom
+// 28.11.2026 für neue Konten verlangt. verified: false legt ein unbestätigtes Konto an (Bestandskonto vor der Umstellung).
+export async function createUser({ email, password, name, verified = true }) {
   const r = await http('POST', `${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-api-key`,
     { email, password, displayName: name, returnSecureToken: true }, { Authorization: '' });
+  if (verified) await http('POST', `${AUTH}/identitytoolkit.googleapis.com/v1/accounts:update?key=fake-api-key`, { localId: r.localId, emailVerified: true });
   return r.localId;
+}
+
+// Bestätigt die E-Mail-Adresse eines Kontos über den Link, den der Auth-Emulator statt einer echten E-Mail bereithält.
+export async function confirmEmail(email) {
+  for (let i = 0; i < 40; i++) {
+    const r = await http('GET', `${AUTH}/emulator/v1/projects/demo-nw-test/oobCodes`);
+    const code = (r.oobCodes || []).filter((c) => c.email === email && c.requestType === 'VERIFY_EMAIL').pop();
+    if (code) { await http('POST', `${AUTH}/identitytoolkit.googleapis.com/v1/accounts:update?key=fake-api-key`, { oobCode: code.oobCode }, { Authorization: '' }); return true; }
+    await new Promise((r2) => setTimeout(r2, 250));
+  }
+  throw new Error('Kein Bestätigungs-Link für ' + email);
 }
 
 export async function setDoc(path, data) {
@@ -97,6 +111,9 @@ export async function seed() {
   await member('tm-emil', uidA, USERS.managerA.email, 'Emil Probe', 'Techniker');
   await member('tm-frieda', uidB, USERS.managerB.email, 'Frieda Geteilt', 'Controllerin', { sharedWith: [USERS.managerA.email] });
 
+  // Zugangs-Links (neue Sammlung, neue App): je Zugangscode ein Dokument, das auf den Eintrag zeigt
+  for (const [code, memberId] of [[ACCESS_CODE, 'tm-clara'], ['CODE-tm-david', 'tm-david'], ['CODE-tm-emil', 'tm-emil'], ['CODE-tm-frieda', 'tm-frieda']]) await setDoc(`accessLinks/${code}`, { memberId, createdAt: iso('2025-02-01') });
+
   const base = (id, emp, owner, type, status, extra) => setDoc(`teamAppraisals/${id}`, {
     id, type, status, period: YEAR, employeeId: emp.id, employeeName: emp.name, employeePosition: emp.position,
     position: emp.position, userId: owner, managerId: owner, managerName: 'Testleitung', createdAt: iso(`${YEAR}-11-01`),
@@ -119,6 +136,8 @@ export async function seed() {
   await base('ap-clara-self', clara, uidA, 'self_assessment', 'completed', {
     isSelfAssessment: true, selfCoreScores: CORE, selfCoreComments: { fach: 'Ich kenne mich gut aus' }, selfLeaderScores: null,
     selfLeaderComments: null, pendingForEmail: null, pendingStatus: null, submittedAt: iso(`${YEAR}-11-10`),
+    goals: [{ id: 1, name: 'Lieferantenbasis erweitern', weight: 100, achievement: 105 }],
+    formData: { employee: clara.name, strengths1: 'Verhandeln unter Zeitdruck', development1: 'Englisch in Verhandlungen', wishesNextYear: 'Mehr Verantwortung im Einkauf' },
   });
   await base('ap-david-draft', david, uidA, 'review', 'draft', {
     isManager: true, includeLeadership: true, noGoalsMode: false, isAutoSave: true,
@@ -156,7 +175,9 @@ export async function seed() {
     goals: [{ id: 1, name: 'Rahmenverträge neu verhandeln', weight: 100, achievement: 95 }],
     coreScores: CORE, wasScore: 95, wieCoreScore: 3.4, gpsScore: 3.2, finalGPS: 3.2,
     createdAt: iso(`${PREV_YEAR}-11-01`), updatedAt: iso(`${PREV_YEAR}-11-20`),
-    formData: { employee: clara.name, position: clara.position, manager: 'Anna Testleiterin', date: `${PREV_YEAR}-11-20` }, versionHistory: [],
+    coreComments: { fach: 'Kennt die Warengruppen sehr gut' }, careerChecks: [false, true],
+    devPlan: [{ id: 1, measure: 'Verhandlungstraining', responsible: 'Anna Testleiterin', deadline: `${YEAR}-06-30` }],
+    formData: { employee: clara.name, position: clara.position, manager: 'Anna Testleiterin', date: `${PREV_YEAR}-11-20`, strengths1: 'Marktkenntnis', wishesNextYear: 'Projektleitung übernehmen' }, versionHistory: [],
   });
   // David: Selbstreflexion ausgefüllt, aber nie abgeschickt (Entwurf per Auto-Save) – Fall aus den Echtdaten
   await base('ap-david-self-draft', david, uidA, 'self_assessment', 'draft', {
@@ -174,7 +195,7 @@ export async function seed() {
     budget: 10000, lastModifiedAt: iso('2025-12-01'), lastModifiedBy: USERS.hr.email,
     employees: [{ id: 1, name: 'Clara Beispiel', position: 'Sachbearbeiterin Einkauf', baseSalary: 42000, currentBonus: 1000, newBonus: 1200, increasePercent: 3, gpsScore: 3.9 }],
   });
-  await setDoc('salaryReviewAccess/fk_anna_test_local', { // Schlüssel wie in der App: E-Mail, Sonderzeichen → _
+  await setDoc('salaryReviewAccess/test_fk_anna_niederwiesergroup_com', { // Schlüssel wie in der App: E-Mail, Sonderzeichen → _
     email: USERS.managerA.email, role: 'manager', accessSalary: false, accessGoals: true, teamMemberIds: ['tm-clara', 'tm-david'],
     grantedAt: iso('2025-12-01'), grantedBy: USERS.hr.email,
   });

@@ -305,7 +305,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
         <div className="text-center">
           <div className="eyebrow">GPS</div>
           <div className="mt-1 text-[44px] font-semibold leading-none tracking-[-.02em] tnum text-nw-blue">{rated ? <FlowNumber value={scores.gps} testid="review-gps" /> : <span data-testid="review-gps-empty" aria-label={f.flow.resultEmpty}>–</span>}</div>
-          {/* Einordnung der angezeigten Zahl in die fünf Ergebnis-Bänder (wie in Wissen › Die fünf Stufen); nur Anzeige */}
+          {/* Einordnung des GPS nach der verbindlichen Note in die fünf Ergebnis-Bänder (wie in Wissen › Die fünf Stufen, U32); nur Anzeige */}
           {rated && <ResultBand gps={scores.gps} testid="review-gps-band" className="mt-2" />}
         </div>
         {rated && (<dl className="mt-4 space-y-2 border-t border-line pt-3 text-sm">

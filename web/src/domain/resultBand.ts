@@ -1,20 +1,18 @@
 // Einordnung eines GPS in die fünf Ergebnis-Bänder (U25, Wunsch des Auftraggebers vom 04.12.2026). Nur Anzeige:
-// Unter der GPS-Zahl im Bogen und in der Lese-Ansicht steht dezent, wo man liegt (z. B. 2,70 → Stufe 3). Bänder und
-// Grenzen kommen unverändert aus RESULT_BANDS (wie in Wissen › Die fünf Stufen); gerechnet und gespeichert wird nichts.
-import { RESULT_BANDS } from './gps.ts'
-import { gpsShown } from './gpsText.ts'
+// Unter der GPS-Zahl im Bogen und in der Lese-Ansicht steht dezent, wo man liegt (z. B. 2,70 → Stufe 3). Gerechnet
+// und gespeichert wird nichts.
+import { gpsToGrade } from './analytics.ts'
 
 export type ResultLevel = 1 | 2 | 3 | 4 | 5
 
-// Grundlage ist die angezeigte Zahl mit derselben Rundung wie die Anzeige (gpsShown aus gpsText, N3; FlowNumber und
-// die Lese-Ansicht formatieren noch selbst, mit derselben Formel): Zahlenformat des Browsers mit genau zwei Nachkommastellen. Die Sprache ändert nur das Trennzeichen, nicht die Rundung. Bewusst nicht
-// toFixed: Das rundet z. B. 1,505 auf 1,50, die Anzeige zeigt aber 1,51. So laufen Zahl und Einordnung nie auseinander.
+// Grundlage ist die verbindliche Note (U32, Entscheidung des Auftraggebers vom 07.12.2026): gpsToGrade aus analytics,
+// ungerundet und lückenlos mit den Schwellen 4,51 / 3,51 / 2,51 / 1,51. So ordnen auch die HR-Einzelauswahl und der
+// Druck der bisherigen App ein (gpsToNote). Bewusst nicht die auf zwei Stellen gerundete Anzeige: Im seltenen Bereich
+// x,505 bis x,5099 zeigt die Zahl schon den nächsten Hundertstel-Wert, die Einordnung folgt aber dem ungerundeten
+// Wert, z. B. „1,51 · Stufe 1“ bei 1,505. Die Bänder sind dieselben wie in RESULT_BANDS (Wissen › Die fünf Stufen).
 
-/** Band des angezeigten GPS (auf zwei Stellen gerundet). Ohne Bewertung (0, negativ, keine Zahl) gibt es keine Einordnung. */
+/** Band des GPS nach der verbindlichen Note (gpsToGrade). Ohne Bewertung (0, negativ, keine Zahl, unendlich) gibt es keine Einordnung. */
 export function resultBand(gps: number): { level: ResultLevel } | null {
-  if (typeof gps !== 'number' || !Number.isFinite(gps)) return null
-  const r = gpsShown(gps)
-  if (!(r > 0)) return null
-  const band = RESULT_BANDS.find((b) => r >= b.min && r <= b.max)
-  return band ? { level: band.level } : null
+  if (typeof gps !== 'number' || !Number.isFinite(gps) || !(gps > 0)) return null
+  return { level: gpsToGrade(gps) }
 }

@@ -146,6 +146,29 @@ test('Die Führungskraft liest die Selbstreflexion eines Mitarbeiters; es wird n
   expect(await snapshot()).toBe(before);
 });
 
+// U32 (Entscheidung Auftraggeber 07.12.2026): Die Einordnung unter dem GPS folgt der verbindlichen Note (wie HR-Einzelauswahl
+// und Druck der bisherigen App), nicht der gerundeten Anzeige. Im seltenen Bereich x,505 bis x,5099 steht deshalb „1,51“
+// mit „Stufe 1“; ab 1,51 ist es Stufe 2. Gerechnet und gespeichert wird nichts.
+test('Einordnung folgt der verbindlichen Note: GPS 1,505 steht als 1,51 da und bleibt Stufe 1, 1,51 ist Stufe 2 (U32)', async ({ page, guard }) => {
+  // synthetisch gesetzt wie beim Abschicken
+  await patchDoc('teamAppraisals/ap-clara-self', { finalGPS: 1.505 });
+  const before = await snapshot();
+  await openTeam(page, USERS.managerA);
+  await row(page, 'tm-clara').locator('[data-col="self"]').getByRole('link').click();
+  await expect(page).toHaveURL(new RegExp(`/team/selbst\\?m=tm-clara&jahr=${YEAR}$`));
+  const reader = page.getByTestId('doc-reader');
+  await expect(reader.getByTestId('reader-gps')).toHaveText('1,51');
+  await expect(reader.getByTestId('reader-gps-band')).toHaveText('Stufe 1 · Erfüllt die Erwartungen nicht');
+  expect(await axe(page)).toEqual([]);
+  expect(await snapshot()).toBe(before);
+
+  await patchDoc('teamAppraisals/ap-clara-self', { finalGPS: 1.51 });
+  await page.reload();
+  await expect(reader.getByTestId('reader-gps')).toHaveText('1,51');
+  await expect(reader.getByTestId('reader-gps-band')).toHaveText('Stufe 2 · Verbesserungsbedarf');
+  expect(guard.errors).toEqual([]);
+});
+
 // U26 (Wunsch Auftraggeber 05.12.2026): Hat der Mitarbeiter die Selbstreflexion angefangen, aber nicht abgeschickt, steht
 // dort „Begonnen“ statt „Entwurf“ (das Wort für die eigenen Bögen der Führungskraft). Ton und Symbol bleiben, Vorleser
 // hören „noch nicht abgeschickt“, der Tooltip sagt dasselbe. Nur Wortlaut: Filter, Zähler und Daten bleiben, wie sie sind.

@@ -403,7 +403,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
               <div className="text-center">
                 <div className="eyebrow">GPS</div>
                 <div className="mt-1 text-[44px] font-semibold leading-none tracking-[-.02em] tnum text-nw-blue">{rated ? <FlowNumber value={scores.gps} testid="self-gps" /> : <span data-testid="self-gps-empty" aria-label={f.flow.resultEmpty}>–</span>}</div>
-                {/* Einordnung der angezeigten Zahl in die fünf Ergebnis-Bänder (wie in Wissen › Die fünf Stufen); nur Anzeige */}
+                {/* Einordnung des GPS nach der verbindlichen Note in die fünf Ergebnis-Bänder (wie in Wissen › Die fünf Stufen, U32); nur Anzeige */}
                 {rated && <ResultBand gps={scores.gps} testid="self-gps-band" className="mt-2" />}
               </div>
               {rated && (

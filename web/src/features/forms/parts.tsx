@@ -248,6 +248,28 @@ export function Section({ n, title, hint, children, testid, tools }: { n: number
   )
 }
 
+/**
+ * UX U1: Mitwachsendes Textfeld an seinen Inhalt anpassen. Ein ausgeblendetes Feld (anderer Schritt im geführten Ablauf)
+ * hat keine Maße und wird übersprungen: Es bekommt keine Höhe von 0, die Mindesthöhe aus rows bleibt.
+ */
+function fitHeight(el: HTMLTextAreaElement | null) {
+  if (!el || el.getClientRects().length === 0) return
+  el.style.height = 'auto'
+  el.style.height = `${el.scrollHeight + (el.offsetHeight - el.clientHeight)}px`
+}
+
+/**
+ * UX U1: Ref für ein mitwachsendes Textfeld. Es misst nach jedem Rendern neu und abonniert dafür Schritt und Ansicht des
+ * geführten Ablaufs: Nach jedem Wechsel (das Feld wird sichtbar) misst es, auch wenn der Bogen den Schritt nicht abonniert.
+ */
+export function useGrow() {
+  const ref = useRef<HTMLTextAreaElement>(null)
+  useFlowMode((s) => s.step)
+  useFlowMode((s) => s.mode)
+  useLayoutEffect(() => fitHeight(ref.current))
+  return ref
+}
+
 export function Field({ label, optional, value, onChange, type = 'text', placeholder, className, inputMode, rows, min, max, foldable }: {
   label: string; optional?: string; value: string | number; onChange: (v: string) => void
   type?: 'text' | 'date' | 'number'; placeholder?: string; className?: string; inputMode?: 'decimal' | 'numeric'; rows?: number; min?: number; max?: number
@@ -259,13 +281,7 @@ export function Field({ label, optional, value, onChange, type = 'text', placeho
   const phone = usePhone()
   // Mehrzeilige Felder wachsen mit dem Text (kein Rollbalken im Feld, kein Ziehen am Rand): Die Höhe folgt dem Inhalt,
   // die vorgegebene Zeilenzahl bleibt die Mindesthöhe. Reine Darstellung; der Wert bleibt, wie er ist.
-  const grow = useRef<HTMLTextAreaElement>(null)
-  useLayoutEffect(() => {
-    const el = grow.current
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${el.scrollHeight + (el.offsetHeight - el.clientHeight)}px`
-  })
+  const grow = useGrow()
   const [opened, setOpened] = useState(false)
   const ro = useReadOnly()
   if (ro && foldable && !String(value ?? '').trim()) return null

@@ -1,10 +1,10 @@
 'use client'
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { locale, useTexts } from '@/i18n'
 import { Icon } from '@/ui/components/Icon'
 import { topUpDigits, topUpHigh, topUpKeyGuard, topUpMissingReason, topUpOf, topUpReasonOf, withTopUp } from '@/domain/bonusTopUp'
 import { useUiStore } from '@/state/uiStore'
-import { useReadOnly } from './parts'
+import { useGrow, useReadOnly } from './parts'
 
 // Sonderaufstockung zum Bonus (Wunsch des Auftraggebers vom 07.12.2026): ein freiwilliger Zusatzbetrag für besonderes
 // Engagement, unabhängig von den Zielen. Steht unter der Bonus-Berechnung, die selbst Zeichen für Zeichen bleibt, wie sie
@@ -29,13 +29,8 @@ export function BonusTopUp({ fd, onChange, planned, goalTotal, editable, showMis
   const amountId = useId(), reasonId = useId(), hintId = useId(), errId = useId()
   const skip = useRef({ n: 0 })
   const [touched, setTouched] = useState(false)
-  const grow = useRef<HTMLTextAreaElement>(null)
-  useLayoutEffect(() => {
-    const el = grow.current
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${el.scrollHeight + (el.offsetHeight - el.clientHeight)}px`
-  })
+  // UX U1: misst wie die Felder im Bogen auch nach einem Schrittwechsel neu; ausgeblendet bleibt die Mindesthöhe
+  const grow = useGrow()
 
   const can = editable && !ro
   const topUp = topUpOf(fd)

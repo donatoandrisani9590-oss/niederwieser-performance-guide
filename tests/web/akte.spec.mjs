@@ -131,6 +131,11 @@ test('Akte: fremdes Team gesperrt; HR sieht jede Person; am Handy ohne Querlauf'
   await expect(page.getByTestId('file-year-' + YEAR)).toBeVisible({ timeout: 15000 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(await axe(page)).toEqual([]);
+  // U29: Links in den Jahreszeilen sind am Handy 44 px hohe Tippflächen, am Rechner bleiben sie einfache Textlinks
+  const open = page.getByTestId('file-year-' + YEAR).getByTestId('file-review').getByRole('link', { name: 'Öffnen', exact: true });
+  expect(Math.round((await open.boundingBox()).height)).toBeGreaterThanOrEqual(44);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  expect(Math.round((await open.boundingBox()).height)).toBeLessThan(44);
 });
 
 // U06: Der Kopf der Akte nennt den Stand des laufenden Jahres mit dem nächsten Schritt (dieselbe Regel und dieselben

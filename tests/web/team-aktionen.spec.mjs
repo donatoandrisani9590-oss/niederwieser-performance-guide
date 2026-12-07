@@ -205,6 +205,62 @@ test('Handy: Gesprächs-Plakette und nächster Schritt sind 44 px hohe Tippfläc
   expect(guard.errors).toEqual([]);
 });
 
+// U29: Die Karten stehen bis 767 px (auch Handy quer). Dort ist jede Tippfläche der Karte mindestens 44 px hoch, auch der
+// Name und „Geteilt mit …“; „Aktionen“ steht mittig auf der Höhe des Namens. Die Tabelle am Rechner bleibt, wie sie war.
+test('Handy quer: bis 767 px sind alle Tippflächen der Karte 44 px hoch, auch Name und „Geteilt mit“; am Rechner unverändert', async ({ page, guard }) => {
+  await patchDoc('teamMembers/tm-david', { sharedWith: [USERS.managerB.email] }); // synthetisch: David ist mit Bernd geteilt
+  await openTeam(page, USERS.managerA);
+  const height = async (loc) => { await expect(loc).toBeVisible(); return Math.round((await loc.boundingBox()).height); };
+  const minHeight = (loc) => loc.evaluate((el) => getComputedStyle(el).minHeight);
+  const mid = (b) => b.y + b.height / 2;
+  const targets = (scope) => [
+    scope('tm-clara').getByRole('link', { name: /^Selbstreflexion: Clara Beispiel/ }),
+    scope('tm-clara').getByRole('link', { name: /^Beurteilung: Clara Beispiel/ }),
+    scope('tm-clara').getByRole('link', { name: /^Ziele für .*: Clara Beispiel/ }),
+    scope('tm-emil').getByTestId('next-early'),
+    scope('tm-david').getByTestId('next-step'),
+    scope('tm-frieda').getByTestId('next-meeting'),
+    scope('tm-david').getByRole('button', { name: /^Gespräch: David Muster/ }),
+    scope('tm-david').getByTestId('person-link'),
+    scope('tm-david').getByTestId('shared-with'),
+  ];
+
+  // Rechner (1280 px): keine 44-px-Mindesthöhe in der Tabelle; Plaketten-Link, Name und „Geteilt mit“ bleiben niedriger
+  await page.setViewportSize({ width: 1280, height: 900 });
+  for (const target of targets((id) => row(page, id))) { await expect(target).toBeVisible(); expect(await minHeight(target)).not.toBe('44px'); }
+  expect(await height(row(page, 'tm-david').getByRole('link', { name: /^Beurteilung: David Muster/ }))).toBeLessThan(44);
+  expect(await height(row(page, 'tm-david').getByTestId('person-link'))).toBeLessThan(44);
+  expect(await height(row(page, 'tm-david').getByTestId('shared-with'))).toBeLessThan(44);
+
+  // Handy quer (700 px) und hochkant (390 px): jede Tippfläche der Karte mindestens 44 px hoch, Kopfzeile bündig
+  const card = (id) => page.getByTestId('team-cards').locator(`li[data-member="${id}"]`);
+  for (const width of [700, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page.getByTestId('team-table')).toBeHidden();
+    for (const target of targets(card)) expect(await height(target), `${width} px`).toBeGreaterThanOrEqual(44);
+    for (const id of ['tm-clara', 'tm-david']) {
+      const name = await card(id).getByTestId('person-link').boundingBox();
+      const actions = await card(id).getByRole('button', { name: /^Aktionen für / }).boundingBox();
+      expect(Math.abs(mid(name) - mid(actions)), `${width} px`).toBeLessThanOrEqual(1);
+    }
+    // „Geteilt mit“ überlappt weder den Namen noch die Zeilen darunter
+    const nameBox = await card('tm-david').getByTestId('person-link').boundingBox();
+    const sharedBox = await card('tm-david').getByTestId('shared-with').boundingBox();
+    expect(sharedBox.y).toBeGreaterThanOrEqual(nameBox.y + nameBox.height);
+    expect((await card('tm-david').locator('dl').boundingBox()).y).toBeGreaterThanOrEqual(sharedBox.y + sharedBox.height);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    expect(await axe(page)).toEqual([]);
+  }
+  // Die größeren Flächen führen weiter dorthin, wohin sie vorher führten
+  await card('tm-david').getByTestId('shared-with').click();
+  await expect(page.getByRole('dialog', { name: 'David Muster ist geteilt mit' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await card('tm-david').getByTestId('person-link').click();
+  await expect(page).toHaveURL(/\/team\/akte\?m=tm-david$/);
+  expect(guard.errors).toEqual([]);
+});
+
 test('E-Mail ergänzen und Beurteilung freigeben: die Person sieht genau die freigegebene Fassung; zurücknehmen blendet sie aus', async ({ page }) => {
   await patchDoc('teamMembers/tm-clara', { email: '' });
   await openTeam(page, USERS.managerA);

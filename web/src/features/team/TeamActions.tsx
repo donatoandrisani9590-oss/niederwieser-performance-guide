@@ -408,8 +408,9 @@ export function BulkInvite({ people }: { people: TeamMember[] }) {
   )
 }
 
-/** In der Team-Übersicht: mit wem ein eigener Mitarbeiter geteilt ist. Ein Klick zeigt die Liste; dort lässt sich jede Person wieder entfernen. */
-export function SharedWith({ m }: { m: TeamMember }) {
+/** In der Team-Übersicht: mit wem ein eigener Mitarbeiter geteilt ist. Ein Klick zeigt die Liste; dort lässt sich jede Person wieder entfernen.
+ *  className ergänzt nur an der Aufrufstelle (U29: in den Team-Karten eine Tippfläche von 44 px Höhe). */
+export function SharedWith({ m, className }: { m: TeamMember; className?: string }) {
   const t = useTexts()
   const a = t.teamActions
   const [open, setOpen] = useState(false)
@@ -424,7 +425,7 @@ export function SharedWith({ m }: { m: TeamMember }) {
   return (
     <>
       <button type="button" data-testid="shared-with" title={t.team.sharedWithList(list.join(', '))} aria-label={a.sharedOpen(String(m.name || ''), list.length)} onClick={() => setOpen(true)}
-        className="mt-0.5 flex max-w-full items-start gap-1 text-left text-xs font-normal text-ink-60 underline-offset-2 transition-colors duration-150 hover:text-nw-blue hover:underline">
+        className={`mt-0.5 flex max-w-full items-start gap-1 text-left text-xs font-normal text-ink-60 underline-offset-2 transition-colors duration-150 hover:text-nw-blue hover:underline ${className ?? ''}`}>
         <Icon name="users" size={12} className="mt-0.5 shrink-0" /><span>{t.team.sharedWithNames(names, list.length - Math.min(list.length, 3))}</span>
       </button>
       {open && (

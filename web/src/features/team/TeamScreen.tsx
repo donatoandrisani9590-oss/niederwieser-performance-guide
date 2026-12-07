@@ -79,8 +79,9 @@ const meetingText = (s: MemberStatus, t: Texts['team']) => {
 // Ein Stand, der in einen Bogen führt: Plakette und daneben das Wort für die Aktion mit Pfeil. So ist auf den ersten
 // Blick klar, was sich anklicken lässt (vorher war nur die Plakette selbst der Link). Am Handy (N2b, N3) ist jeder
 // solche Link wie die Knöpfe eine Tippfläche von mindestens 44 px Höhe, die Plakette steht darin mittig; am Rechner
-// bleibt er so hoch wie die Plakette.
-const linkCls = 'group inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg max-sm:min-h-11'
+// bleibt er so hoch wie die Plakette. U29: „Handy“ heißt hier alles, was die Karten zeigt (unter md, also bis 767 px,
+// auch Handy quer); die Tabelle erscheint erst ab md, dort greift max-md nie.
+const linkCls = 'group inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg max-md:min-h-11'
 // Je Person gibt es genau einen Hauptschritt: den Knopf in „Nächster Schritt“. Die Wörter in den Spalten sind
 // Nebenwege und deshalb zurückhaltend (grau, normale Stärke). Führt eine Spalte zum selben Bogen wie der Hauptschritt,
 // entfällt ihr Wort ganz; die Plakette bleibt anklickbar.
@@ -98,12 +99,14 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
   const name = (
     <>
       <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-        {/* Der Name führt in die Akte; ohne Namen bleibt der Strich reiner Text (ein Link „–“ hätte keinen brauchbaren Namen) */}
-        {m.name ? <PersonLink id={m.id}>{m.name}</PersonLink> : <span className="font-semibold text-ink">–</span>}
+        {/* Der Name führt in die Akte; ohne Namen bleibt der Strich reiner Text (ein Link „–“ hätte keinen brauchbaren Namen).
+            U29: In den Karten (unter md) ist der Name wie die übrigen Links eine Tippfläche von 44 px Höhe; die Tabelle
+            (erst ab md) und die HR-Listen behalten die Zielgröße von PersonLink */}
+        {m.name ? <PersonLink id={m.id} className="max-md:min-h-11">{m.name}</PersonLink> : <span className="font-semibold text-ink">–</span>}
         {m.shared && <Tag tone="brand" title={[t.sharedHint, m.ownerEmail ? t.sharedOwner(String(m.ownerEmail)) : ''].filter(Boolean).join(' ')}>{t.shared}</Tag>}
       </span>
       {m.position && <span className="block text-xs font-normal text-ink-60">{m.position}</span>}
-      {!m.shared && sharedList.length > 0 && <SharedWith m={m} />}
+      {!m.shared && sharedList.length > 0 && <SharedWith m={m} className="max-md:min-h-11 max-md:items-center" />}
     </>
   )
   // Beurteilung: öffnet die digitale Fassung oder beginnt eine neue (ein PDF wird nicht im Bogen geöffnet)
@@ -126,8 +129,8 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
   const goalsCell: ReactNode = s.goalsPdf && !s.goalsDigital ? <DocChip doc={s.goals} done={t.state.goalsDone} t={t} />
     : <Link href={goalsHref} aria-label={goalsLabel} className={linkCls}><DocChip doc={s.goalsDigital} done={t.state.goalsDone} t={t} />{!goalsIsNext && <Act label={actFor(s.goalsDigital, t)} />}</Link>
   const nextHref = target.href
-  // Am Handy (N2b) wie die Knöpfe mindestens 44 px hoch, am Rechner unverändert
-  const stepBtn = 'inline-flex min-h-8 items-center gap-1 rounded-lg border border-nw-blue bg-white px-3 py-1 text-sm font-medium text-nw-blue transition-colors duration-150 hover:bg-nw-blue-06 max-sm:min-h-11'
+  // In den Karten (N2b, U29: unter md) wie die Knöpfe mindestens 44 px hoch, in der Tabelle unverändert
+  const stepBtn = 'inline-flex min-h-8 items-center gap-1 rounded-lg border border-nw-blue bg-white px-3 py-1 text-sm font-medium text-nw-blue transition-colors duration-150 hover:bg-nw-blue-06 max-md:min-h-11'
   // Fehlt noch die Selbstreflexion, kann die Führungskraft trotzdem schon mit der Beurteilung anfangen: Das steht dabei
   const early = target.early
   // Frist des nächsten Schritts (U07): immer außerhalb der Links, nur im laufenden Geschäftsjahr, bei „erledigt“ nichts.
@@ -159,7 +162,7 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
       ? (
         <span className="grid justify-items-start gap-0.5">
           <span className="text-ink">{next}</span>
-          <Link href={early.href} data-testid="next-early" title={t.early.hint} className="inline-flex items-center gap-1 text-xs font-medium text-nw-blue underline-offset-2 hover:underline max-sm:min-h-11">{early.resume ? t.early.resume : t.early.start}<Icon name="arrow-right" size={12} /></Link>
+          <Link href={early.href} data-testid="next-early" title={t.early.hint} className="inline-flex items-center gap-1 text-xs font-medium text-nw-blue underline-offset-2 hover:underline max-md:min-h-11">{early.resume ? t.early.resume : t.early.start}<Icon name="arrow-right" size={12} /></Link>
           {due}
         </span>
       )
@@ -373,7 +376,9 @@ export function TeamScreen() {
           {cells.map((c) => (
             <li key={c.id} data-member={c.id} onClickCapture={rememberOnLink(c.id)}
               className={`rounded-card border border-line px-4 py-3.5 shadow-card has-[[aria-expanded=true]]:bg-nw-blue-06 ${flash?.id === c.id ? `transition-colors duration-300 motion-reduce:transition-none ${flash.on ? 'bg-nw-blue-06' : 'bg-white'}` : 'bg-white'}`}>
-              <div className="flex items-start justify-between gap-2"><div className="min-w-0 text-sm">{c.name}</div><div className="-mr-2 -mt-1 shrink-0">{c.actions}</div></div>
+              {/* U29: Der Name ist hier eine 44 px hohe Tippfläche; „Aktionen“ steht mittig auf seiner Höhe (unter sm ist der
+                  Knopf selbst 44 px hoch, darüber 28 px und rückt deshalb 8 px nach unten), damit die Kopfzeile nicht springt */}
+              <div className="flex items-start justify-between gap-2"><div className="min-w-0 text-sm">{c.name}</div><div className="-mr-2 shrink-0 sm:mt-2">{c.actions}</div></div>
               <dl className="mt-3 space-y-2 text-sm">
                 {([[t.cols.self, c.self], [t.cols.review, c.review], [t.cols.meeting, c.meeting], [t.cols.goals(nextYear), c.goals]] as const).map(([label, value]) => (
                   <div key={label} className="flex items-center justify-between gap-3"><dt className="text-ink-60">{label}</dt><dd>{value}</dd></div>

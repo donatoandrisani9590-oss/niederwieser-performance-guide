@@ -27,6 +27,9 @@ import { useTeamHref } from '@/state/teamNav'
 const TONE: Record<CellState, Tone> = { open: 'neutral', draft: 'warn', done: 'ok', pdf: 'ok' }
 const LIGHT = { green: 'ok', amber: 'warn', red: 'danger' } as const
 const linkCls = 'font-medium text-nw-blue underline-offset-2 hover:underline'
+// U29: Links in den Jahreszeilen („Öffnen“, „Beginnen“, Zwischenstand) sind am Handy (unter sm, wie die Knöpfe) eine
+// Tippfläche von mindestens 44 px Höhe; am Rechner bleiben sie einfache Textlinks wie bisher
+const rowLinkCls = `${linkCls} max-sm:inline-flex max-sm:min-h-11 max-sm:items-center`
 
 export function PersonFileScreen() {
   const all = useTexts()
@@ -94,31 +97,31 @@ export function PersonFileScreen() {
           </div>
           <div role="list">
             <Row label={t.rows.goals(y.year)} chip={state(y.goalsThis, all.team.state.goalsDone)} testid="file-goals">
-              {s.goalsForReview && !s.goalsForReview.isPdfUpload && <Link href={form('ziele', y.year, s.goalsForReview.id)} className={linkCls}>{t.open}</Link>}
+              {s.goalsForReview && !s.goalsForReview.isPdfUpload && <Link href={form('ziele', y.year, s.goalsForReview.id)} className={rowLinkCls}>{t.open}</Link>}
               {y.goals.length > 0 && (
                 <ul className="mt-1.5 space-y-1">
                   {y.goals.map((g) => <li key={g.id} className="flex flex-wrap items-center gap-2"><span className="whitespace-pre-line break-words text-ink">{g.name}</span><span className="tnum">{g.weight} %</span>{g.last && <Chip tone={LIGHT[g.last.light]}>{all.progress.lights[g.last.light]}</Chip>}{g.pct !== null && <span className="tnum">{all.progress.pct(g.pct)}</span>}</li>)}
                 </ul>
               )}
-              {s.goalsForReview && <p className="mt-1.5"><Link href={`/team/zwischenstand?m=${id}`} className={linkCls}>{all.progress.open}</Link></p>}
+              {s.goalsForReview && <p className="mt-1.5"><Link href={`/team/zwischenstand?m=${id}`} className={rowLinkCls}>{all.progress.open}</Link></p>}
             </Row>
             <Row label={all.team.cols.self} chip={state(y.self, all.team.state.selfDone, true)} testid="file-self">
               {/* U30: „Öffnen“ nur, wenn der Leser den Inhalt zeigt (abgeschickt, oder HR); sonst endete der Link in der Sperre */}
-              {selfReadable(s.selfDigital, isHr) && <Link href={`/team/selbst?m=${id}&jahr=${y.year}`} className={linkCls}>{t.open}</Link>}
+              {selfReadable(s.selfDigital, isHr) && <Link href={`/team/selbst?m=${id}&jahr=${y.year}`} className={rowLinkCls}>{t.open}</Link>}
               {s.self && <span className="ml-2">{day(s.self.submittedAt || s.self.updatedAt || s.self.createdAt)}</span>}
             </Row>
             <Row label={all.team.cols.review} chip={state(y.review, all.team.state.reviewDone)} testid="file-review">
-              {s.reviewPdf && !s.reviewDigital ? null : <Link href={form('beurteilung', y.year, s.reviewDigital?.id)} className={linkCls}>{s.reviewDigital ? t.open : t.start}</Link>}
+              {s.reviewPdf && !s.reviewDigital ? null : <Link href={form('beurteilung', y.year, s.reviewDigital?.id)} className={rowLinkCls}>{s.reviewDigital ? t.open : t.start}</Link>}
               <ul className="mt-1.5 space-y-0.5">
                 {s.meetingDone && <li>{t.meeting(day(s.meetingDoneAt))}</li>}
                 {/* Geplanter Termin im laufenden Jahr (U21), wie die Plakette in der Team-Liste */}
                 {y.year === cur && !s.meetingDone && s.scheduledAt && <li>{all.team.state.planned(day(s.scheduledAt))}</li>}
                 {y.shared && <li>{t.shared}{y.acknowledgedAt ? ' · ' + t.acknowledged(day(y.acknowledgedAt)) : ''}</li>}
-                {y.followUpsDue > 0 && <li><Link href={`/team/zwischenstand?m=${id}`} className={linkCls}>{all.progress.followUps(y.followUpsDue)}</Link></li>}
+                {y.followUpsDue > 0 && <li><Link href={`/team/zwischenstand?m=${id}`} className={rowLinkCls}>{all.progress.followUps(y.followUpsDue)}</Link></li>}
               </ul>
             </Row>
             <Row label={t.rows.goals(y.nextYear)} chip={state(y.goalsNext, all.team.state.goalsDone)} testid="file-goals-next">
-              {s.goalsPdf && !s.goalsDigital ? null : <Link href={form('ziele', y.nextYear, s.goalsDigital?.id)} className={linkCls}>{s.goalsDigital ? t.open : t.start}</Link>}
+              {s.goalsPdf && !s.goalsDigital ? null : <Link href={form('ziele', y.nextYear, s.goalsDigital?.id)} className={rowLinkCls}>{s.goalsDigital ? t.open : t.start}</Link>}
               {s.goalMeetingDone && <span className="ml-2">{t.goalMeeting(day(s.goalMeetingDoneAt))}</span>}
             </Row>
           </div>

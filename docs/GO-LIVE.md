@@ -47,14 +47,16 @@ verhindert, dass ein angemeldetes Konto über direkte Anfragen fremde Unterlagen
 
 ## 4. Prüfergebnisse
 
-Ausgerollt am 03.12.2026 morgens, mit Freigabe des Auftraggebers.
+Ausgerollt am 03.12.2026 morgens, mit Freigabe des Auftraggebers. Zuletzt neu ausgerollt am 07.12.2026 mit Freigabe
+des Auftraggebers (Stand von PR #7, dazu die Glocke).
 
 | Was | Stand |
 |---|---|
-| Live-Adresse | `https://nw-performance-next.vercel.app`, Stand `cb2f3a6` (Branch `claude/go-live`), Deployment `dpl_9FKbvADtibzquQ1StH83bq3fuqdb` |
-| Lesende Prüfung nach dem Ausrollen | Anmeldeseite antwortet (200), neue Anmeldeseite, Schutz-Header gesetzt. Keine Anmeldung, keine Eingabe. |
-| Vorheriger Stand (für den Rückfall) | `2ad8e14`, Deployment `dpl_6UJKHoozLf9MYtPsx3jnXUV9fEfs` |
-| Browser-Tests | 150 von 150 bestanden, Einzelheiten in `docs/TESTMATRIX.md` |
+| Live-Adresse | `https://nw-performance-next.vercel.app`, Stand `75d3586` (Branch `claude/gifted-planck-ttiz4v`), Deployment `dpl_GJbocNG9rcaBG6wpb6JcjaTtMSxx` (07.12.2026); zuvor `cb2f3a6`, Deployment `dpl_9FKbvADtibzquQ1StH83bq3fuqdb` (03.12.2026) |
+| Schalter in Produktion | `NEXT_PUBLIC_NW_BACKEND=live`, `NEXT_PUBLIC_NW_WRITE=on`, seit 07.12.2026 auch `NEXT_PUBLIC_NW_GLOCKE=on` (Glocke) |
+| Lesende Prüfung nach dem Ausrollen | 07.12.2026: Glocke einmal sichtbar bei 1440 und 390 px, Abruf der Mitteilungen 200, ohne Anmeldung 401, Adressen erreichbar, keine Konsolenfehler. Nur lesend, nichts geändert. |
+| Vorheriger Stand (für den Rückfall) | `d72a9c7`, Deployment `dpl_4disME2bqXMo52nKCqwvyzPPaPgc` |
+| Browser-Tests | Stand `75d3586`: 262 bestanden, 2 bewusst übersprungen, 0 rot; `npm run check` grün (227 Einheitentests). Stand 03.12.2026 in `docs/TESTMATRIX.md` |
 | Schutzbereich, Platz-Prüfung | unverändert, bestanden |
 
 Neu gegenüber dem vorherigen Stand: Rundgang, neue Anmeldeseite, Suche, Mein Konto, Vorjahr in der
@@ -65,7 +67,8 @@ Selbstreflexion, Schutz-Header, geprüfte PDF-Anzeige, zwei behobene Fehler in �
 | Lage | Schritt | Wirkung |
 |---|---|---|
 | Neue App zeigt einen Fehler, Daten sind in Ordnung | Allen die Adresse der bisherigen App nennen (SharePoint-Link zurückstellen) | Arbeit geht in der bisherigen App weiter, dieselben Daten |
-| Neuer Stand der neuen App macht Probleme | Vercel → Projekt `nw-performance-next` → Deployments → vorherigen Eintrag „Production“ (Stand `2ad8e14`) → drei Punkte → „Promote“ bzw. „Rollback“ | vorheriger Stand ist in etwa einer Minute wieder live |
+| Neuer Stand der neuen App macht Probleme | Vercel → Projekt `nw-performance-next` → Deployments → vorherigen Eintrag „Production“ (Stand `d72a9c7`) → drei Punkte → „Promote“ bzw. „Rollback“ | vorheriger Stand ist in etwa einer Minute wieder live |
+| Glocke soll aus | Vercel → Settings → Environment Variables → `NEXT_PUBLIC_NW_GLOCKE` löschen → Redeploy | keine Glocke, keine Mitteilungen; Teilen und Beenden funktionieren weiter |
 | Neue App soll nichts mehr schreiben | Vercel → Settings → Environment Variables → `NEXT_PUBLIC_NW_WRITE` löschen → Redeploy | neue App ist Leseprobe, jede Schreibaktion gesperrt |
 | Neue Regeln sperren jemanden aus | Firebase → Firestore → Regeln → aufgehobenen alten Text einfügen → Veröffentlichen | alter Zustand, Daten unberührt |
 | Daten sind beschädigt | Firestore-Import aus dem Export (Nr. 1) | Stand vom Export |

@@ -980,6 +980,10 @@ in der App nicht mehr; E-Mails werden weiterhin nicht verschickt.
 - Schalter `NEXT_PUBLIC_NW_GLOCKE=on`, standardmäßig aus (im Teststand zusätzlich der Browser-Schlüssel `nw_web_glocke`,
   nur ohne echte Daten). Ohne Schalter: keine Glocke, keine Mitteilungen, kein Protokolleintrag durch den Server; Teilen
   und Beenden funktionieren wie vorher (nur die Texte sind neu). In der Leseprobe immer aus.
+  **In Produktion an seit 07.12.2026** (Freigabe des Auftraggebers; Vercel-Variable für Production gesetzt, neu gebaut
+  mit Stand 75d3586, danach geprüft: Glocke einmal sichtbar bei 1440 und 390 px, Abruf 200, ohne Anmeldung 401, keine
+  Konsolenfehler). Zurücknehmen: Variable entfernen und neu bauen. Kein zusätzlicher Datenbank-Index nötig, die
+  Abfragen nutzen nur einzelne Felder.
 - Grenzen: Je Person werden höchstens 300 gespeicherte Mitteilungen gelesen; ältere als 60 Tage erscheinen nicht mehr,
   bleiben aber gespeichert. Teilen in der bisherigen App erzeugt keine Mitteilung (dort nur Fehlerbehebungen).
 - Code: `web/src/domain/notices.ts` (Einträge, Reihenfolge, Links; Test `notices.test.ts`), `web/src/server/noticeRules.ts`

@@ -41,13 +41,17 @@ import { TableScroll } from '@/ui/components/TableScroll'
 import { useUiStore } from '@/state/uiStore'
 import { useTeamHref } from '@/state/teamNav'
 import { DocReader } from '@/features/reader/DocReader'
-import { PdfButton, AuthorNote, Confirm, Field, FormBar, FormNotice, GoalsEditor, WlbScale, ResultHint, FlowOutline, Section, StatusChip, gapTexts, leaveForm, useDirtyGuard, useLeaveSave, StepFlow, ReadOnlyContext, revealField } from './parts'
+import { PdfButton, AuthorNote, Confirm, Field, FormBar, FormNotice, GoalsEditor, WlbScale, ResultHint, FlowOutline, Section, StatusChip, gapTexts, leaveForm, useDirtyGuard, useFlow, useLeaveSave, StepFlow, ReadOnlyContext, revealField } from './parts'
 import { useFormContext } from './useFormContext'
 import { KiOpen, KiProvider, useKiForm } from '@/features/ki/Ki'
 import { isSelfSubmitted, selfReadable } from '@/domain/selfDoc'
 
 // Abschnitte mit Hinweisen aus dem Vorjahr oder der Selbstreflexion (2 Ziele, 3 Kompetenzen, 4 Stärken, 5 Karriere)
 const HINT_SECTIONS = [2, 3, 4, 5]
+// UX U3: Schritte, in denen das Ergebnis im geführten Ablauf unter 1024 px steht, jeweils unter dem Abschnitt. Wie in der
+// Selbstreflexion nur am Ende (Feedback). Soll es auch in Schritt 2 und 3 stehen (offen beim Auftraggeber), genügt es,
+// 2 und 3 hier zu ergänzen.
+const RESULT_STEPS = [6]
 import { changedKeys, contributors, nextAuthors, type FieldAuthors } from '@/domain/authors'
 import { loadAuthors, saveAuthors } from '@/data/authors'
 import { isReadOnly } from '@/data/write'
@@ -341,6 +345,15 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     </ol>
   )
 
+  // UX U3: Unter 1024 px steht das Ergebnis ohne geführten Ablauf nach den Kompetenzen, im Druck immer dort. Im Ablauf nur
+  // in den Schritten aus RESULT_STEPS: bis Schritt 3 an derselben Stelle (die Abschnitte dazwischen sind ausgeblendet, es
+  // steht also unter dem Abschnitt), ab Schritt 4 nach dem letzten Abschnitt. Ab 1024 px steht es in der Seitenleiste.
+  // Geprüft wird die gewählte Ansicht (wie bei den Abschnitten), nicht flow.stepping: Das gilt erst, wenn der Ablauf seine
+  // Schritte gezählt hat, und ließe den Kasten beim Öffnen kurz aufblitzen.
+  const flow = useFlow(), stepping = flow.mode === 'steps'
+  const resultStep = stepping && RESULT_STEPS.includes(flow.current)
+  const resultMid = !stepping || (resultStep && flow.current <= 3)
+  const resultEnd = resultStep && flow.current > 3
   // Ergebnis erst zeigen, wenn ein Ziel oder eine Kompetenz eingeschätzt ist (vorher wäre es der Rechenwert leerer Felder)
   const rated = s.goals.some((g) => String(g.name || '').trim() && Number(g.achievement) > 0) || [...s.core, ...(s.isLeader ? s.lead : [])].some((c) => Number(c.rating) !== 3 || String(c.comment || '').trim() !== '')
   const result = (
@@ -486,7 +499,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
             </div>
           </Section>
 
-          <div className="mb-5 lg:hidden">{result}</div>
+          {/* UX U3: im Druck wie bisher hier (max-lg: ein breit gedrucktes Blatt zeigt es wie bisher in der Seitenleiste) */}
+          <div className={`mb-5 lg:hidden ${resultMid ? '' : 'hidden max-lg:print:block'}`}>{result}</div>
 
           <Section n={4} title={r.sections.strengths} testid="sec-strengths" tools={tools(4, r.sections.strengths)}>
             <div className="grid gap-3">
@@ -579,6 +593,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
               </div>
             </div>
           </Section>
+          {/* UX U3: im geführten Ablauf unter dem Abschnitt (Schritte ab 4, siehe RESULT_STEPS); gedruckt wird die Stelle oben */}
+          {resultEnd && <div className="no-print mb-5 lg:hidden">{result}</div>}
           </StepFlow>
           {commentAt && <CommentsDialog threads={comments.threads} anchor={commentAt === 'all' ? null : commentAt} appraisalId={ctx.appraisalId} employeeId={employeeId} onClose={() => setCommentAt(null)} />}
           <InternalNote appraisalId={ctx.appraisalId} employeeId={String(ctx.employee.id || '')} saved={!!ctx.existing} />

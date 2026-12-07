@@ -211,18 +211,23 @@ Jahresrunde mit echten Eingaben. Diese Punkte kommen erst auf Wunsch des Auftrag
 
 - **GPS-Stellenzahl**: entschieden am 04.12.2026, auf dem Bildschirm überall zwei Nachkommastellen (U23). CSV, Druck und
   KI-Texte bleiben unverändert.
-- **Offen (Stand 05.12.2026)**, jeweils nur Anzeige, nichts davon ist umgesetzt:
-  - Im Beurteilungsbogen heißt die angefangene Selbstreflexion noch „Entwurf, noch nicht abgeschickt“, in Team, Akte
-    und Suche seit U26 „Begonnen“. Angleichen?
-  - Suche: „Name entwurf“ findet die angefangene Selbstreflexion seit U26 nicht mehr, „Name begonnen“ schon. Das alte
-    Stichwort zusätzlich treffen lassen?
-  - Team-Karten: 44 px große Tippflächen gelten unter 640 px; zwischen 640 und 767 px (Handy quer) sind sie kleiner,
-    aber über dem AA-Mindestmaß. Auf die ganze Kartenbreite ausdehnen?
-  - Akte und Suche bieten der Führungskraft „Öffnen“ für eine nur begonnene Selbstreflexion an, die sie noch nicht lesen
-    darf (die Team-Liste nicht). Dort ebenfalls erst nach dem Abschicken verlinken?
-  - Italienisch: „Autovalutazione“ und „Autoriflessione“ stehen nebeneinander. Einen Begriff festlegen?
-  - GPS-Einordnung: Bei Werten wie 1,505 bis 1,5099 folgt die Einordnung im Bogen der angezeigten Zahl (1,51), die
-    HR-Auswertung und die Kalibrierung dem ungerundeten Wert. Die Berechnung ist geschützt und unverändert.
+- **Sechs Rückfragen vom 05.12.2026**: beantwortet am 07.12.2026 („Bitte vollständig umsetzen“), umgesetzt als U27 bis
+  U32, jeweils nur Anzeige:
+  - U27: Auch im Beurteilungsbogen, daneben und beim Lesen heißt die angefangene Selbstreflexion „Begonnen“.
+  - U28: „Name entwurf“ (bozza, draft) findet die angefangene Selbstreflexion weiter, „Name begonnen“ auch.
+  - U29: Tippflächen der Team-Karten bis 767 px (Handy quer) 44 px hoch, Name und „Geteilt mit“ eingeschlossen; Links
+    in den Jahreszeilen der Akte am Handy ebenso.
+  - U30: Akte und Suche verlinken eine nur begonnene Selbstreflexion für Führungskräfte nicht mehr in den Leser (dort
+    stünde nur die Sperre). Der Suchtreffer führt in die Akte und sagt das dazu. HR liest den Zwischenstand wie bisher.
+  - U31: Italienisch heißt die Selbstreflexion überall „autovalutazione“ (wie überwiegend in der bisherigen App). Die
+    bisherige App und Server-Texte sind unverändert.
+  - U32: Die Einordnung unter dem GPS folgt der verbindlichen Note (wie HR-Einzelauswahl und Druck der bisherigen App).
+    Ein GPS von 1,505 steht als „1,51 · Stufe 1“ da. Die Berechnung selbst ist geschützt und unverändert.
+- **Hinweis zur verbindlichen Note (07.12.2026, nicht geändert)**: Beide Apps vergleichen den ungerundeten GPS mit den
+  Schwellen 1,51 / 2,51 / 3,51 / 4,51. Durch die Rechengenauigkeit des Rechners kann ein rechnerisch genau x,51
+  betragender GPS knapp darunter liegen (z. B. 1,5099999999999998) und damit eine Stufe tiefer eingeordnet werden. Bei
+  zwei Zielen und fünf Kompetenzen ohne Führung sind das 6 von 311.850 möglichen Kombinationen. Die Berechnung ist
+  geschützt; eine Änderung nur nach Entscheidung des Auftraggebers.
 
 ## Stand der Umsetzung
 

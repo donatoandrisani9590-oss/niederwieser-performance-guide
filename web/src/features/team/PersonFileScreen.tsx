@@ -108,7 +108,8 @@ export function PersonFileScreen() {
             <Row label={all.team.cols.self} chip={state(y.self, all.team.state.selfDone, true)} testid="file-self">
               {/* U30: „Öffnen“ nur, wenn der Leser den Inhalt zeigt (abgeschickt, oder HR); sonst endete der Link in der Sperre */}
               {selfReadable(s.selfDigital, isHr) && <Link href={`/team/selbst?m=${id}&jahr=${y.year}`} className={rowLinkCls}>{t.open}</Link>}
-              {s.self && <span className="ml-2">{day(s.self.submittedAt || s.self.updatedAt || s.self.createdAt)}</span>}
+              {/* N4: Fehlt „Öffnen“, steht das Datum bündig wie die Zeilen darüber und darunter */}
+              {s.self && <span className={selfReadable(s.selfDigital, isHr) ? 'ml-2' : undefined}>{day(s.self.submittedAt || s.self.updatedAt || s.self.createdAt)}</span>}
             </Row>
             <Row label={all.team.cols.review} chip={state(y.review, all.team.state.reviewDone)} testid="file-review">
               {s.reviewPdf && !s.reviewDigital ? null : <Link href={form('beurteilung', y.year, s.reviewDigital?.id)} className={rowLinkCls}>{s.reviewDigital ? t.open : t.start}</Link>}

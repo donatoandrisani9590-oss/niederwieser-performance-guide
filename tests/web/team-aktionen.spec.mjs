@@ -205,9 +205,10 @@ test('Handy: Gesprächs-Plakette und nächster Schritt sind 44 px hohe Tippfläc
   expect(guard.errors).toEqual([]);
 });
 
-// U29: Die Karten stehen bis 767 px (auch Handy quer). Dort ist jede Tippfläche der Karte mindestens 44 px hoch, auch der
-// Name und „Geteilt mit …“; „Aktionen“ steht mittig auf der Höhe des Namens. Die Tabelle am Rechner bleibt, wie sie war.
-test('Handy quer: bis 767 px sind alle Tippflächen der Karte 44 px hoch, auch Name und „Geteilt mit“; am Rechner unverändert', async ({ page, guard }) => {
+// U29: Die Karten stehen bis 767 px (auch Handy quer). Dort sind die Links und Knöpfe der Stände, der Name und „Geteilt
+// mit …“ mindestens 44 px hoch; „Aktionen“ steht mittig auf der Höhe des Namens (der Knopf selbst ist erst unter 640 px
+// 44 px hoch, darüber wie am Rechner). Die Tabelle am Rechner bleibt, wie sie war.
+test('Handy quer: bis 767 px sind die Stände der Karte, Name und „Geteilt mit“ 44 px hoch; am Rechner unverändert', async ({ page, guard }) => {
   await patchDoc('teamMembers/tm-david', { sharedWith: [USERS.managerB.email] }); // synthetisch: David ist mit Bernd geteilt
   await openTeam(page, USERS.managerA);
   const height = async (loc) => { await expect(loc).toBeVisible(); return Math.round((await loc.boundingBox()).height); };
@@ -232,7 +233,7 @@ test('Handy quer: bis 767 px sind alle Tippflächen der Karte 44 px hoch, auch N
   expect(await height(row(page, 'tm-david').getByTestId('person-link'))).toBeLessThan(44);
   expect(await height(row(page, 'tm-david').getByTestId('shared-with'))).toBeLessThan(44);
 
-  // Handy quer (700 px) und hochkant (390 px): jede Tippfläche der Karte mindestens 44 px hoch, Kopfzeile bündig
+  // Handy quer (700 px) und hochkant (390 px): diese Tippflächen der Karte mindestens 44 px hoch, Kopfzeile bündig
   const card = (id) => page.getByTestId('team-cards').locator(`li[data-member="${id}"]`);
   for (const width of [700, 390]) {
     await page.setViewportSize({ width, height: 900 });

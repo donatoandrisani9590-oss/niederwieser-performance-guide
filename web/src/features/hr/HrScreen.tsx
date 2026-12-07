@@ -270,7 +270,7 @@ export function HrScreen() {
                           <tr key={r.doc.id} data-doc={r.doc.id} data-row-hover className="group/row border-b border-line transition-colors duration-150 last:border-0 hover:bg-nw-blue-06/60">
                             <th scope="row" className="px-4 py-2.5 text-left font-medium text-ink">{r.employee && known.has(String(r.doc.employeeId || '')) ? <PersonLink id={String(r.doc.employeeId)}>{r.employee}</PersonLink> : (r.employee || '–')}</th>
                             <td className="px-3 py-2.5">{to ? <Link href={to} aria-label={h.docs.open(label, r.employee)} className="font-medium text-nw-blue underline-offset-2 hover:underline">{label}</Link> : label}</td>
-                            <td className="px-3 py-2.5">{r.doc.status === 'draft' ? <Chip tone="warn" icon="pencil">{t.form.status.draft}</Chip> : <Chip tone="ok" icon="check">{r.kind === 'pdf' ? t.team.state.pdf : t.form.status.completed}</Chip>}</td>
+                            <td className="px-3 py-2.5">{r.doc.status === 'draft' ? <Chip tone="warn" icon="pencil">{r.kind === 'self' ? t.team.state.selfDraft : t.form.status.draft}</Chip> : <Chip tone="ok" icon="check">{r.kind === 'pdf' ? t.team.state.pdf : r.kind === 'self' ? t.team.state.selfDone : t.form.status.completed}</Chip>}</td>
                             <td className="px-3 py-2.5 text-right font-semibold tnum text-nw-blue">{r.gps === null ? '' : gpsText(r.gps, locale())}</td>
                             <td className="px-3 py-2.5 text-ink-60">{r.manager}</td>
                             <td className="px-4 py-2.5 tnum text-ink-60">{day(r.doc.updatedAt || r.doc.createdAt)}</td>

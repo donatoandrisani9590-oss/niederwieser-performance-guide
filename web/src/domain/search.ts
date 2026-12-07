@@ -145,6 +145,8 @@ export function matchRanges(label: string, query: string): [number, number][] {
 export interface ActionTexts {
   review: (y: string) => string; self: (y: string) => string; goals: (y: string) => string; progress: string
   state: (s: CellState, kind: 'review' | 'self' | 'goals') => string; gps: (n: number) => string
+  /** N4: Zusatz, wenn ein Eintrag in die Akte statt in die Unterlage führt („öffnet die Akte“) */
+  toFile: string
 }
 /** Unterlagen einer Person als direkte Sprungziele („Clara Beispiel · Beurteilung 2026“). Höchstens die drei jüngsten Jahre.
  *  `isHr`: sucht HR? Nur HR liest eine begonnene Selbstreflexion (U30). */
@@ -164,7 +166,8 @@ export function personActions(member: { id: string; name?: unknown }, years: Fil
     // „Begonnen“ (it „Iniziata“, en „Started“) trifft über den Zusatz.
     // U30: Den Inhalt einer begonnenen Selbstreflexion zeigt der Leser nur HR (selfReadable). Alle anderen führt der
     // Eintrag in die Akte der Person, wo der Stand „Begonnen“ steht, statt in die Sperre.
-    if (s.selfDigital) add(t.self(y.year), t.state(y.self, 'self'), selfReadable(s.selfDigital, isHr) ? `/team/selbst?m=${id}&jahr=${y.year}` : `/team/akte?m=${id}`, 'selbsteinschätzung self autovalutazione' + (y.self === 'draft' ? ' entwurf bozza draft' : ''))
+    // N4: Führt der Eintrag in die Akte, sagt der Zusatz das (sichtbar und für Vorleser), damit das Ziel vorhersehbar ist.
+    if (s.selfDigital) { const readable = selfReadable(s.selfDigital, isHr); add(t.self(y.year), t.state(y.self, 'self') + (readable ? '' : ' · ' + t.toFile), readable ? `/team/selbst?m=${id}&jahr=${y.year}` : `/team/akte?m=${id}`, 'selbsteinschätzung self autovalutazione' + (y.self === 'draft' ? ' entwurf bozza draft' : '')) }
     if (!(s.goalsPdf && !s.goalsDigital)) add(t.goals(y.nextYear), t.state(y.goalsNext, 'goals'), form('ziele', y.nextYear, s.goalsDigital?.id), 'ziele goals obiettivi')
     if (s.goalsForReview && !s.goalsForReview.isPdfUpload) add(t.goals(y.year), t.state(y.goalsThis, 'goals'), form('ziele', y.year, s.goalsForReview.id), 'ziele goals obiettivi')
     if (y.year === currentYear && s.goalsForReview) add(t.progress, '', `/team/zwischenstand?m=${id}`, 'check-in stand maßnahmen ampel')

@@ -64,6 +64,9 @@ export function DocReader({ doc, kind, year, title, onBack, extra }: { doc: Appr
   const devGoals = list<Record<string, unknown>>(doc.devGoals).filter((d) => d && str(d.name))
   const career = list<boolean>(doc.careerChecks).map((on, i) => (on ? labels.careerOptions[i] : null)).filter((x): x is string => !!x)
 
+  // N4: Eine angefangene Selbstreflexion heißt „Begonnen“ wie in Team, Akte, Suche und Bögen (U26/U27); Beurteilung und
+  // Zielvereinbarung im Entwurf heißen weiter „Entwurf“. Nur der angezeigte Text, der Stand bleibt draft.
+  const draftLabel = kind === 'self' ? t.team.state.selfDraft : f.status.draft
   // Druck: Kopf mit den Stammangaben; der Dateiname des PDFs nennt Art, Jahr und Person (für die Ablage in der Personalakte)
   const p = r.paper
   const person = str(doc.employeeName) || str(fd.employee)
@@ -71,7 +74,7 @@ export function DocReader({ doc, kind, year, title, onBack, extra }: { doc: Appr
   const meta: [string, string][] = [
     [p.employee, person], [p.position, str(doc.position || doc.employeePosition || fd.position)],
     [f.fields.manager, str(fd.manager || doc.managerName)], [p.year, year],
-    [p.date, day(fd.date)], [p.status, doc.status === 'draft' ? f.status.draft : doc.status === 'completed' ? f.status.completed : ''],
+    [p.date, day(fd.date)], [p.status, doc.status === 'draft' ? draftLabel : doc.status === 'completed' ? f.status.completed : ''],
   ]
   const print = () => printAs([docTitle, person].filter(Boolean).join(' – '), () => useUiStore.getState().showToast(p.failed, 'error'))
 
@@ -115,7 +118,7 @@ export function DocReader({ doc, kind, year, title, onBack, extra }: { doc: Appr
           {str(fd.manager || doc.managerName) && <><span aria-hidden>·</span><span>{f.fields.manager}: {str(fd.manager || doc.managerName)}</span></>}
           {day(fd.date) && <><span aria-hidden>·</span><span>{day(fd.date)}</span></>}
         </>}
-        actions={doc.status === 'draft' ? <Chip tone="warn" icon="pencil">{f.status.draft}</Chip> : undefined} />
+        actions={doc.status === 'draft' ? <Chip tone="warn" icon="pencil">{draftLabel}</Chip> : undefined} />
       {extra}
 
       {gps > 0 && (

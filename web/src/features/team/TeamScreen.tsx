@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { isSelfSubmitted } from '@/domain/selfDoc'
+import { isSelfSubmitted, selfReadable } from '@/domain/selfDoc'
 import { Icon } from '@/ui/components/Icon'
 import { useAuth } from '@/features/auth/auth'
 import { useTeam, type TeamMember } from '@/data/team'
@@ -90,7 +90,7 @@ const actFor = (doc: AppraisalDoc | undefined, t: Texts['team']) => (!doc ? t.ac
 // Adressen der Bögen und Ziel des nächsten Schritts stehen seit U06 in domain/teamView (formHref, nextTarget), damit die
 // Akte dieselben Ziele nutzt.
 
-function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: MemberStatus; year: string; t: Texts['team']; shareLabel: string; docs: AppraisalDoc[] }) {
+function rowCells({ m, s, year, t, shareLabel, docs, isHr }: { m: TeamMember; s: MemberStatus; year: string; t: Texts['team']; shareLabel: string; docs: AppraisalDoc[]; isHr: boolean }) {
   const gps = storedGps(s.review)
   const target = nextTarget(m.id, year, s)
   const step = target.step
@@ -181,9 +181,9 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
             {due}
           </span>
         )
-  // Selbstreflexion: die digitale Fassung lässt sich lesen
-  // (ein Entwurf bleibt verborgen, bis der Mitarbeiter abschickt)
-  const selfCell: ReactNode = s.selfDigital && isSelfSubmitted(s.selfDigital)
+  // Selbstreflexion: die digitale Fassung lässt sich lesen (ein Entwurf bleibt verborgen, bis der Mitarbeiter abschickt).
+  // N4: dieselbe Regel wie Leser, Akte und Suche (selfReadable): HR liest auch den Zwischenstand, ohne den Hinweis.
+  const selfCell: ReactNode = s.selfDigital && selfReadable(s.selfDigital, isHr)
     ? <Link href={`/team/selbst?m=${encodeURIComponent(m.id)}&jahr=${year}`} aria-label={`${t.cols.self}: ${m.name || ''} – ${t.act.read}`} className={linkCls}><DocChip doc={s.selfDigital} done={t.state.selfDone} t={t} isSelf /><Act label={t.act.read} /></Link>
     : <span title={s.selfDigital ? t.selfDraftHidden : undefined}><DocChip doc={s.self} done={t.state.selfDone} t={t} isSelf /></span>
   return { name, self: selfCell, review, meeting: meetingCell, goals: goalsCell, next: nextEl, actions: <RowActions m={m} s={s} year={year} docs={docs} /> }
@@ -192,7 +192,8 @@ function rowCells({ m, s, year, t, shareLabel, docs }: { m: TeamMember; s: Membe
 export function TeamScreen() {
   const all = useTexts()
   const t = all.team
-  const { user } = useAuth()
+  const { user, roles } = useAuth()
+  const isHr = roles.includes('hr')
   const { members, appraisals, loading, error } = useTeam(user?.uid, user?.email)
   // Jahr und Filter stehen in der Adresse (U02: optionale Parameter jahr und filter, Standardwerte stehen nicht drin).
   // Die Suche bleibt bewusst nur im Arbeitsspeicher: keine Namen in Verlauf, geteilten Links oder Server-Logs.
@@ -290,7 +291,7 @@ export function TeamScreen() {
     // Nach Filter und Suche sortiert, vor den Zellen: Tabelle und Karten stehen in derselben Reihenfolge
     const shown = sortTeamRows(rows.filter((r) => (filter === 'all' || filterOf(r.s) === filter) && (!q || `${r.m.name || ''} ${r.m.position || ''}`.toLowerCase().includes(q))), sort)
     const count = (k: TeamFilter) => (k === 'all' ? rows.length : rows.filter((r) => filterOf(r.s) === k).length)
-    const cells = shown.map((r) => ({ id: r.m.id, ...rowCells({ ...r, year, t, shareLabel: all.teamActions.sharedChip, docs: appraisals.filter((a) => a.employeeId === r.m.id) }) }))
+    const cells = shown.map((r) => ({ id: r.m.id, ...rowCells({ ...r, year, t, shareLabel: all.teamActions.sharedChip, docs: appraisals.filter((a) => a.employeeId === r.m.id), isHr }) }))
     // Erster Klick auf eine andere Spalte sortiert aufsteigend (beim nächsten Schritt: frühester offener zuerst), danach Wechsel
     const toggleSort = (by: TeamSort['by']) => setSort({ by, dir: sort.by === by && sort.dir === 'asc' ? 'desc' : 'asc' })
     // Leere Auswahl zurücksetzen. Der Knopf verschwindet danach (U05): Fokus ins Suchfeld, ohne Suchfeld (kleines Team) auf „Alle“

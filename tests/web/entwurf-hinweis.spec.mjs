@@ -53,7 +53,40 @@ test('HR: Im Beurteilungsbogen, daneben und beim Lesen heißt die angefangene Se
   await expect(page.locator('main')).toContainText('Entwurf-Kommentar', { timeout: 15000 });
   await expect(page.locator('main')).toContainText('Begonnen, noch nicht abgeschickt.');
   await expect(page.locator('main')).not.toContainText('Entwurf: noch nicht abgeschickt');
+  // N4: Auch die Plakette im Kopf und der Stand im Druckkopf sagen „Begonnen“, nicht „Entwurf“
+  const reader = page.getByTestId('doc-reader');
+  // (der Druckkopf ist am Bildschirm verborgen und trägt denselben Text, daher nur das Sichtbare zählen)
+  await expect(reader.getByText('Begonnen', { exact: true }).filter({ visible: true })).toHaveCount(1);
+  await expect(reader.getByText('Entwurf', { exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('paper-meta')).toContainText('Begonnen');
+  await expect(page.getByTestId('paper-meta')).not.toContainText('Entwurf');
   // nur Anzeige: Die Selbstreflexion bleibt unverändert ein Entwurf des Mitarbeiters
+  expect((await readDoc('teamAppraisals/ap-david-self-draft')).status).toBe('draft');
+  expect(guard.errors).toEqual([]);
+});
+
+// N4: Die Team-Liste folgt derselben Regel wie Leser, Akte und Suche: HR liest auch die begonnene Selbstreflexion, also
+// führt der Stand für HR in den Leser (ohne den Hinweis, der nur für Führungskräfte stimmt). Für sie bleibt er gesperrt.
+test('Team-Liste: HR öffnet die begonnene Selbstreflexion im Leser, die Führungskraft sieht nur den Stand (N4)', async ({ page, guard }) => {
+  await patchDoc('teamMembers/tm-david', { sharedWith: [USERS.hr.email] }); // synthetisch: David ist mit HR geteilt
+  await login(page, USERS.hr);
+  await page.goto('/team');
+  const link = row(page, 'tm-david').getByRole('link', { name: /^Selbstreflexion: David Muster/ });
+  await expect(link).toBeVisible({ timeout: 15000 });
+  await expect(link).toContainText('Begonnen');
+  await expect(row(page, 'tm-david').locator(`[title="Die Selbstreflexion wurde begonnen, aber noch nicht abgeschickt. Den Inhalt siehst du, sobald sie abgeschickt wurde."]`)).toHaveCount(0);
+  expect(await axe(page)).toEqual([]);
+  await link.click();
+  await expect(page).toHaveURL(new RegExp(`/team/selbst\\?m=tm-david&jahr=${YEAR}$`));
+  await expect(page.locator('main')).toContainText('Entwurf-Kommentar', { timeout: 15000 });
+  await page.getByRole('button', { name: 'Abmelden' }).click();
+  await expect(page).toHaveURL(/\/anmelden$/);
+  // Führungskraft: kein Link, der Hinweis erklärt warum
+  await login(page, USERS.managerA);
+  await page.goto('/team');
+  await expect(row(page, 'tm-david')).toBeVisible({ timeout: 15000 });
+  await expect(row(page, 'tm-david').getByRole('link', { name: /^Selbstreflexion: David Muster/ })).toHaveCount(0);
+  await expect(row(page, 'tm-david').locator(`[title="Die Selbstreflexion wurde begonnen, aber noch nicht abgeschickt. Den Inhalt siehst du, sobald sie abgeschickt wurde."]`)).toHaveCount(1);
   expect((await readDoc('teamAppraisals/ap-david-self-draft')).status).toBe('draft');
   expect(guard.errors).toEqual([]);
 });

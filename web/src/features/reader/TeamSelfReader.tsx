@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@/features/auth/auth'
 import { managesMember } from '@/domain/roles'
-import { isSelfSubmitted } from '@/domain/selfDoc'
+import { selfReadable } from '@/domain/selfDoc'
 import { fetchMember } from '@/data/documents'
 import { fetchMemberDocs } from '@/data/memberDocs'
 import { memberStatus, type AppraisalDoc, type MemberDoc } from '@/domain/placement'
@@ -40,7 +40,7 @@ export function TeamSelfReader() {
   }, [key, m, year, user, isHr])
   if (state.key !== key) return <div aria-busy="true" className="space-y-3"><Skeleton className="h-10 w-1/2" /><Skeleton className="h-56 w-full" /></div>
   // Entwurf: Die Führungskraft sieht nur, dass es ihn gibt. Den Inhalt liest sie nach dem Abschicken (HR sieht alles).
-  if (state.doc && !isHr && !isSelfSubmitted(state.doc)) {
+  if (state.doc && !selfReadable(state.doc, isHr)) {
     return <Pane><div data-testid="form-notice"><EmptyState icon="lock" title={<span className="font-semibold text-ink">{t.team.selfDraftHidden}</span>} action={<Button onClick={() => router.push(teamHref)}>{t.form.wrong.back}</Button>} /></div></Pane>
   }
   if (!state.doc) {

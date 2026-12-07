@@ -92,7 +92,7 @@ test('Suche: begonnene Selbstreflexion trifft „entwurf“, „bozza“, „dra
   const texts: ActionTexts = {
     review: (y) => `Beurteilung ${y}`, self: (y) => `Selbstreflexion ${y}`, goals: (y) => `Zielvereinbarung ${y}`, progress: 'Zwischenstand',
     state: (c, kind) => (c === 'done' ? (kind === 'self' ? 'Eingereicht' : 'Abgeschlossen') : c === 'pdf' ? 'Als PDF' : c === 'draft' ? (kind === 'self' ? 'Begonnen' : 'Entwurf') : 'Offen'),
-    gps: (n) => `GPS ${n}`,
+    gps: (n) => `GPS ${n}`, toFile: 'öffnet die Akte',
   }
   const doc = (id: string, employeeId: string, type: string, status: string) => ({ id, type, status, period: cur, employeeId, userId: 'A', createdAt: `${cur}-11-01T10:00:00.000Z`, updatedAt: `${cur}-11-02T10:00:00.000Z` })
   const people = [{ id: 'd', name: 'David Muster', userId: 'A' }, { id: 'c', name: 'Clara Beispiel', userId: 'A' }, { id: 'e', name: 'Emil Ohne', userId: 'A' }]
@@ -124,7 +124,7 @@ test('Suche: begonnene Selbstreflexion führt die Führungskraft in die Akte, HR
   const texts: ActionTexts = {
     review: (y) => `Beurteilung ${y}`, self: (y) => `Selbstreflexion ${y}`, goals: (y) => `Zielvereinbarung ${y}`, progress: 'Zwischenstand',
     state: (c, kind) => (c === 'done' ? (kind === 'self' ? 'Eingereicht' : 'Abgeschlossen') : c === 'pdf' ? 'Als PDF' : c === 'draft' ? (kind === 'self' ? 'Begonnen' : 'Entwurf') : 'Offen'),
-    gps: (n) => `GPS ${n}`,
+    gps: (n) => `GPS ${n}`, toFile: 'öffnet die Akte',
   }
   const doc = (id: string, employeeId: string, type: string, status: string, year = cur) => ({ id, type, status, period: year, employeeId, userId: 'A', createdAt: `${year}-11-01T10:00:00.000Z`, updatedAt: `${year}-11-02T10:00:00.000Z` })
   const people = [{ id: 'd', name: 'David Muster', userId: 'A' }, { id: 'c', name: 'Clara Beispiel', userId: 'A' }]
@@ -133,7 +133,8 @@ test('Suche: begonnene Selbstreflexion führt die Führungskraft in die Akte, HR
   const lead = run(false), hr = run(true)
   const selfOf = (list: SearchItem[], label: string) => list.filter((i) => i.label === label)
   // Führungskraft: Davids begonnene Selbstreflexion bleibt ein Eintrag mit „Begonnen“, das Ziel ist seine Akte
-  assert.deepEqual(selfOf(lead, `David Muster · Selbstreflexion ${cur}`).map((i) => [i.href, i.hint]), [['/team/akte?m=d', 'Begonnen']])
+  // N4: Der Zusatz sagt, dass der Eintrag in die Akte führt
+  assert.deepEqual(selfOf(lead, `David Muster · Selbstreflexion ${cur}`).map((i) => [i.href, i.hint]), [['/team/akte?m=d', 'Begonnen · öffnet die Akte']])
   assert.equal(lead.some((i) => i.href.startsWith('/team/selbst?m=d')), false)
   // die Suchwörter aus U28 bleiben und treffen weiter
   const hl = (q: string) => searchItems(lead, q, 20).filter((i) => i.label.includes('Selbstreflexion')).map((i) => i.href)
@@ -143,9 +144,29 @@ test('Suche: begonnene Selbstreflexion führt die Führungskraft in die Akte, HR
   assert.deepEqual(selfOf(lead, `Clara Beispiel · Selbstreflexion ${prev}`).map((i) => i.href), [`/team/selbst?m=c&jahr=${prev}`])
   // HR: auch die begonnene führt in den Leser (HR sieht dort den Zwischenstand)
   assert.deepEqual(selfOf(hr, `David Muster · Selbstreflexion ${cur}`).map((i) => [i.href, i.hint]), [[`/team/selbst?m=d&jahr=${cur}`, 'Begonnen']])
-  // sonst ist alles gleich: dieselben Einträge mit denselben Bezeichnungen, Zusätzen und Suchwörtern
-  assert.deepEqual(lead.map((i) => [i.label, i.hint, i.keywords]), hr.map((i) => [i.label, i.hint, i.keywords]))
+  // sonst ist alles gleich: dieselben Einträge mit denselben Bezeichnungen und Suchwörtern; nur Davids Zusatz nennt die Akte
+  assert.deepEqual(lead.map((i) => [i.label, i.keywords]), hr.map((i) => [i.label, i.keywords]))
+  assert.deepEqual(lead.filter((i) => i.hint !== hr.find((x) => x.label === i.label)?.hint).map((i) => i.label), [`David Muster · Selbstreflexion ${cur}`])
   // Zwei begonnene Selbstreflexionen in zwei Jahren führen beide in die Akte und bleiben beide stehen
   const two = personActions(people[0], personFile(people[0], [doc('s-d', 'd', 'self_assessment', 'draft'), doc('s-d0', 'd', 'self_assessment', 'draft', prev)]), texts, cur, false)
   assert.deepEqual(two.filter((i) => i.label.includes('Selbstreflexion')).map((i) => [i.label, i.href]), [[`David Muster · Selbstreflexion ${cur}`, '/team/akte?m=d'], [`David Muster · Selbstreflexion ${prev}`, '/team/akte?m=d']])
+})
+
+// U28: „Begonnen“ heißt auf Italienisch „Iniziata“, auf Englisch „Started“; beides trifft über den Zusatz der jeweiligen Sprache
+test('Suche: begonnene Selbstreflexion trifft „iniziata“ (it) und „started“ (en) über den Zusatz', () => {
+  const cur = currentCycleYear()
+  const doc = (id: string, employeeId: string, type: string, status: string) => ({ id, type, status, period: cur, employeeId, userId: 'A', createdAt: `${cur}-11-01T10:00:00.000Z`, updatedAt: `${cur}-11-02T10:00:00.000Z` })
+  const people = [{ id: 'd', name: 'David Muster', userId: 'A' }, { id: 'c', name: 'Clara Beispiel', userId: 'A' }]
+  const docs = [doc('s-d', 'd', 'self_assessment', 'draft'), doc('s-c', 'c', 'self_assessment', 'completed')]
+  for (const [lang, started, done, word] of [['it', 'Iniziata', 'Inviata', 'iniziata'], ['en', 'Started', 'Submitted', 'started']] as const) {
+    const texts: ActionTexts = {
+      review: (y) => `R ${y}`, self: (y) => `S ${y}`, goals: (y) => `G ${y}`, progress: 'P',
+      state: (c, kind) => (c === 'done' ? (kind === 'self' ? done : 'X') : c === 'draft' ? (kind === 'self' ? started : 'Y') : 'Z'),
+      gps: (n) => `GPS ${n}`, toFile: 'F',
+    }
+    const list = people.flatMap((m) => personActions(m, personFile(m, docs), texts, cur, true))
+    const h = (q: string) => searchItems(list, q, 20).map((i) => i.href)
+    assert.deepEqual(h(`david ${word}`), [`/team/selbst?m=d&jahr=${cur}`], lang)
+    assert.deepEqual(h(`clara ${word}`), [], lang)
+  }
 })

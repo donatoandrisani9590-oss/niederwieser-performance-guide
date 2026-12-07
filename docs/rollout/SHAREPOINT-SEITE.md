@@ -62,7 +62,7 @@ bis zu drei Spalten sauber; alternativ eigene Sprachseiten, das ist mehr Pflege)
 
 - DE: **Performance Review bei Niederwieser.** Ziele, Selbstreflexion, Beurteilung und Entwicklungsgespräch an einem
   Ort. Knopf: „Performance Manager öffnen“
-- IT: **Performance Review in Niederwieser.** Obiettivi, autoriflessione, valutazione e colloquio di sviluppo in un
+- IT: **Performance Review in Niederwieser.** Obiettivi, autovalutazione, valutazione e colloquio di sviluppo in un
   unico posto. Pulsante: «Apri il Performance Manager»
 - EN: **Performance Review at Niederwieser.** Goals, self-reflection, appraisal and development dialogue in one
   place. Button: "Open the Performance Manager"
@@ -80,7 +80,7 @@ bis zu drei Spalten sauber; alternativ eigene Sprachseiten, das ist mehr Pflege)
 - DE: Neue Adresse, neue Oberfläche, dieselben Daten. Ein kurzer Rundgang erklärt jede Seite. Suche mit Strg K.
   Selbstreflexion mit eingeblendetem Vorjahr. Alles in Deutsch, Italienisch und Englisch.
 - IT: Nuovo indirizzo, nuova interfaccia, stessi dati. Una breve guida spiega ogni pagina. Ricerca con Ctrl K.
-  Autoriflessione con l'anno precedente a confronto. Tutto in tedesco, italiano e inglese.
+  Autovalutazione con l'anno precedente a confronto. Tutto in tedesco, italiano e inglese.
 - EN: New address, new interface, same data. A short tour explains every page. Search with Ctrl K.
   Self-reflection with last year shown alongside. Everything in German, Italian and English.
 

@@ -154,8 +154,9 @@ export function otherSelfVersions(history: unknown, current: Record<string, unkn
 
 export const isSelfSubmitted = (doc: AppraisalDoc | null | undefined) => !!doc && (doc.status === 'completed' || doc.status === 'submitted_self')
 
-/** U30: Zeigt der Leser (TeamSelfReader) den Inhalt? Dieselbe Regel wie dort: abgeschickt, oder HR sieht auch den
- *  Zwischenstand. Nur dann führen Akte und Suche in den Leser; sonst endete der Link in der Sperre. */
+/** U30: Zeigt der Leser (TeamSelfReader) den Inhalt? Abgeschickt, oder HR sieht auch den Zwischenstand. Nur dann führen
+ *  Team-Liste, Akte und Suche in den Leser; sonst endete der Link in der Sperre. N4: die eine Regel für Leser,
+ *  Beurteilungsbogen (hideDraft), Team-Liste, Akte und Suche. */
 export const selfReadable = (doc: AppraisalDoc | null | undefined, isHr: boolean) => !!doc && (isHr || isSelfSubmitted(doc))
 
 /** Die Selbstreflexion des laufenden Jahres, an der weitergearbeitet wird: die zuletzt bearbeitete. */

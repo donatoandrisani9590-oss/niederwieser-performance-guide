@@ -181,6 +181,7 @@ test('Unterlagen in der Suche: begonnene Selbstreflexion führt die Führungskra
   await expect(davidSelf).toHaveCount(1);
   await input.fill(`david selbstreflexion ${YEAR}`);
   await expect(davidSelf).toContainText('Begonnen');
+  await expect(davidSelf).toContainText('öffnet die Akte'); // N4: Der Zusatz sagt, wohin der Eintrag führt
   expect(await axe(page)).toEqual([]);
   await davidSelf.click();
   await expect(page).toHaveURL(/\/team\/akte\?m=tm-david$/);
@@ -200,6 +201,7 @@ test('Unterlagen in der Suche: begonnene Selbstreflexion führt die Führungskra
   await openByKey(page);
   await input.fill(`david selbstreflexion ${YEAR}`);
   await expect(davidSelf).toContainText('Begonnen');
+  await expect(davidSelf).not.toContainText('öffnet die Akte');
   await davidSelf.click();
   await expect(page).toHaveURL(new RegExp(`/team/selbst\\?m=tm-david&jahr=${YEAR}$`));
   await expect(page.getByTestId('doc-reader')).toContainText('Entwurf-Kommentar', { timeout: 15000 });

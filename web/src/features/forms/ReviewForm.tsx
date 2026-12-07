@@ -41,7 +41,7 @@ import { DocReader } from '@/features/reader/DocReader'
 import { PdfButton, AuthorNote, Confirm, Field, FormBar, FormNotice, GoalsEditor, WlbScale, ResultHint, FlowOutline, Section, StatusChip, gapTexts, leaveForm, useDirtyGuard, useLeaveSave, StepFlow, ReadOnlyContext } from './parts'
 import { useFormContext } from './useFormContext'
 import { KiOpen, KiProvider, useKiForm } from '@/features/ki/Ki'
-import { isSelfSubmitted } from '@/domain/selfDoc'
+import { isSelfSubmitted, selfReadable } from '@/domain/selfDoc'
 import { changedKeys, contributors, nextAuthors, type FieldAuthors } from '@/domain/authors'
 import { loadAuthors, saveAuthors } from '@/data/authors'
 import { isReadOnly } from '@/data/write'
@@ -96,7 +96,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     fetchMemberDocs(initial.employee.id).then((docs) => {
       if (!alive) return
       const st = memberStatus(initial.employee, year, docs)
-      const hideDraft = !!st.selfDigital && !isSelfSubmitted(st.selfDigital) && !roles.includes('hr')
+      const hideDraft = !!st.selfDigital && !selfReadable(st.selfDigital, roles.includes('hr'))
       setLinked({ agreement: st.goalsForReview, self: hideDraft ? undefined : st.selfDigital, selfDraft: hideDraft ? st.selfDigital : undefined, prev: [memberStatus(initial.employee, String(Number(year) - 1), docs).reviewDigital].find((d) => d?.status === 'completed') })
       // Ziele der Vereinbarung einmalig vorbelegen: bei einer neuen Beurteilung und bei einem Entwurf, in dem noch kein
       // einziges Ziel steht (zum Beispiel vor der Zielvereinbarung begonnen). Stehen schon Ziele im Bogen oder ist die

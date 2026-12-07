@@ -30,6 +30,10 @@ test('HR: Stand je Führungskraft und Unterlagen des Jahres, Suche und Filter, �
   expect(all).toBeGreaterThan(4);
   await expect(page.getByTestId('hr-docs').locator('tr[data-doc="ap-clara-review"]')).toContainText('3,90');
   await expect(page.getByTestId('hr-docs').locator('tr[data-doc="ap-david-draft"]')).toContainText('Entwurf');
+  // N4: Die Selbstreflexion heißt auch hier „Begonnen“ bzw. „Eingereicht“ wie in Team, Akte und Suche; Beurteilungen bleiben „Entwurf“
+  await expect(page.getByTestId('hr-docs').locator('tr[data-doc="ap-david-self-draft"]')).toContainText('Begonnen');
+  await expect(page.getByTestId('hr-docs').locator('tr[data-doc="ap-david-self-draft"]')).not.toContainText('Entwurf');
+  await expect(page.getByTestId('hr-docs').locator('tr[data-doc="ap-clara-self"]')).toContainText('Eingereicht');
   // Davids im Januar geführte Vorjahres-Beurteilung steht nicht im laufenden Jahr
   await expect(page.getByTestId('hr-docs').locator('tr[data-doc="ap-david-review-legacy"]')).toHaveCount(0);
   await expect(page.getByTestId('list-shown')).toHaveCount(0); // ohne Filter nennt der Kopf nur die Zahl

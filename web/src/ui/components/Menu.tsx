@@ -96,8 +96,17 @@ function useDisclosure(align: 'left' | 'right') {
     const h = panel.offsetHeight
     const below = r.bottom + 4 + h <= window.innerHeight - 8
     const next: CSSProperties = { position: 'fixed', top: below ? r.bottom + 4 : Math.max(8, r.top - h - 4) }
-    if (align === 'right') next.right = Math.max(8, document.documentElement.clientWidth - r.right)
-    else next.left = Math.max(8, r.left)
+    // Waagrecht im Fenster halten: Ist das Panel breiter als der Platz neben dem Auslöser (Glocke in der Kopfzeile am
+    // Handy), rückt es so weit, dass links und rechts 8 px bleiben. Passt es, bleibt alles wie bisher.
+    const cw = document.documentElement.clientWidth
+    const w = panel.offsetWidth
+    if (align === 'right') {
+      const right = Math.max(8, cw - r.right)
+      next.right = cw - right - w < 8 ? Math.max(8, cw - w - 8) : right
+    } else {
+      const left = Math.max(8, r.left)
+      next.left = left + w > cw - 8 ? Math.max(8, cw - w - 8) : left
+    }
     setStyle(next)
   }, [phase, align])
 

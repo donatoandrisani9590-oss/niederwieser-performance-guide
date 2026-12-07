@@ -228,11 +228,12 @@ export function CommandSearch({ compact = false }: { compact?: boolean }) {
   }, [compact])
   // Seitenleiste: Innenabstand und Lücke wie bei der Sprachwahl daneben, so passt „Suchen“ ungekürzt neben das Kürzel.
   // Das Kürzel ist für Screenreader ausgeblendet (sie hören aria-keyshortcuts) und fehlt auf Touch-Geräten.
+  // Bleiben im Feld weniger als 6rem (Glocke daneben), weicht das Kürzel in den Tooltip aus, damit „Suchen“ ganz bleibt.
   return (
     <>
       {compact
         ? <button type="button" onClick={() => setOpen(true)} aria-label={s.title} className="grid h-10 w-10 place-items-center rounded-lg text-ink-60 hover:bg-nw-grey-40/60 hover:text-ink"><Icon name="search" size={18} /></button>
-        : <button type="button" onClick={() => setOpen(true)} data-testid="search-open" title={`${s.title} (${keyHint})`} aria-keyshortcuts="Control+K Meta+K" className="flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-line bg-white px-2 text-left text-sm text-ink-60 transition-colors duration-150 hover:border-nw-blue-25 hover:text-ink"><Icon name="search" size={16} className="shrink-0" /><span className="min-w-0 flex-1 truncate">{s.title}</span><kbd aria-hidden="true" className="shrink-0 rounded-sm border border-line px-1 font-sans text-2xs text-ink-60 pointer-coarse:hidden">{keyHint}</kbd></button>}
+        : <button type="button" onClick={() => setOpen(true)} data-testid="search-open" title={`${s.title} (${keyHint})`} aria-keyshortcuts="Control+K Meta+K" className="@container flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-line bg-white px-2 text-left text-sm text-ink-60 transition-colors duration-150 hover:border-nw-blue-25 hover:text-ink"><Icon name="search" size={16} className="shrink-0" /><span className="min-w-0 flex-1 truncate">{s.title}</span><kbd aria-hidden="true" className="shrink-0 rounded-sm border border-line px-1 font-sans text-2xs text-ink-60 pointer-coarse:hidden @max-[6rem]:hidden">{keyHint}</kbd></button>}
       {open && <SearchDialog key={gen} onClose={() => setOpen(false)} />}
     </>
   )

@@ -938,6 +938,9 @@ in der App nicht mehr; E-Mails werden weiterhin nicht verschickt.
   Liste `bell-panel`). Sie zeigt die letzten 60 Tage; was seit dem letzten Öffnen dazukam, steht unter „Neu seit deinem
   letzten Besuch“, der Rest unter „Früher“. Ohne gespeicherten Besuch gilt als neu, was in den letzten 7 Tagen kam.
   Neu geladen wird alle 2 Minuten (nur bei sichtbarem Fenster) und beim Zurückkehren ins Fenster.
+  - Platz: Neben der Glocke bleiben im Suchfeld weniger als 6rem; dann weicht das Kürzel „Strg K“ in den Tooltip aus,
+    damit „Suchen“ ganz bleibt (ohne Glocke unverändert sichtbar). Menüs und Popover bleiben waagrecht im Fenster
+    (`ui/components/Menu.tsx`): Am Handy rückt die Liste der Glocke so weit, dass links und rechts 8 px bleiben.
   - Führungskräfte: abgegebene Selbstreflexionen eigener und geteilter Mitarbeiter (abgeleitet aus `teamAppraisals`,
     Zeitpunkt `submittedAt`, sonst `createdAt`; Link in den Leser mit Jahr).
   - Mitarbeitende mit bestätigter Adresse: die eigene Beurteilung wurde freigegeben (`sharedWithEmployee`,

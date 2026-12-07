@@ -664,6 +664,12 @@ test('Bestehendes Konto ohne Firmen-Adresse: Sperrseite mit Erklärung statt Tea
   await expect(gate).toBeVisible({ timeout: 15000 });
   await expect(gate).toContainText('Dieses Konto ist nicht freigeschaltet');
   await expect(gate).toContainText('privat@example.org');
+  // Satz korrigiert (Freigabe des Auftraggebers vom 07.12.2026): In der App kann HR ein Konto ohne Firmen-Adresse
+  // nicht freigeben. Eine Ausnahme gibt es nur über einen Eintrag in allowedAccounts (legt HR in der Firebase-Konsole
+  // an), und die wirkt erst ab Regel-Stufe 1c. Der Weg steht einmal im Absatz davor, der zweite Absatz beruhigt nur noch.
+  await expect(gate).toContainText('Bitte melde dich mit deiner Firmen-Adresse an oder wende dich an HR.');
+  await expect(gate).toContainText('Deine Daten sind nicht verloren.');
+  await expect(gate).not.toContainText('Sobald HR dein Konto freigibt');
   await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toHaveCount(0);
   await gate.getByRole('button', { name: 'Abmelden' }).click();
   await expect(page.getByTestId('account-gate-domain')).toHaveCount(0);

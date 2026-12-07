@@ -46,6 +46,6 @@ export function TeamSelfReader() {
   if (!state.doc) {
     return <Pane><div data-testid="form-notice"><EmptyState icon="info" title={<span className="font-semibold text-ink">{state.denied ? t.progress.denied : state.error ? t.form.wrong.error : t.reader.noSelf}</span>} action={<Button onClick={() => router.push(teamHref)}>{t.form.wrong.back}</Button>} /></div></Pane>
   }
-  return <DocReader doc={state.doc} kind="self" year={year} title={t.reader.selfOf(String(state.member?.name || ''), year)} onBack={() => router.push(teamHref)}
+  return <DocReader doc={state.doc} kind="self" year={year} title={t.reader.selfOf(String(state.member?.name || ''), year)} onBack={() => router.push(teamHref)} draftLabel={t.team.state.selfDraft}
     extra={state.doc.status === 'draft' ? <p className="mb-4 text-sm text-ink-60">{t.reader.draftNote}</p> : undefined} />
 }

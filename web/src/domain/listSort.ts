@@ -43,8 +43,9 @@ export function nextSort<T, K extends string>(sort: ListSort<K>, by: K, cols: Re
 /** Zeitpunkt aus einem gespeicherten Datum (ISO-Text); nicht lesbar heißt leer (die Zelle zeigt dann auch nichts). */
 const time = (raw: unknown): number | null => { const n = Date.parse(String(raw || '')); return Number.isNaN(n) ? null : n }
 
-// HR-Unterlagen: alle Datenspalten. Art in der festen Reihenfolge der Auswahl (KINDS), Stand so, wie die Zelle ihn
-// zeigt: Entwurf, Abgeschlossen, Als PDF. Nur Anzeige; die Statuslogik bleibt unberührt.
+// HR-Unterlagen: alle Datenspalten. Art in der festen Reihenfolge der Auswahl (KINDS), Stand in der Reihenfolge der
+// Zelle: Entwurf (bei der Selbstreflexion „Begonnen“), Abgeschlossen („Eingereicht“), Als PDF. Nur Anzeige; die
+// Statuslogik bleibt unberührt.
 export type DocSortKey = 'employee' | 'kind' | 'status' | 'gps' | 'manager' | 'updated'
 const KIND_ORDER: DocKind[] = ['review', 'goals', 'self', 'pdf']
 export const docStatusRank = (r: DocRow) => (r.doc.status === 'draft' ? 0 : r.kind === 'pdf' ? 2 : 1)

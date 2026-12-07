@@ -184,7 +184,7 @@ function rowCells({ m, s, year, t, shareLabel, docs, isHr }: { m: TeamMember; s:
   // Selbstreflexion: die digitale Fassung lässt sich lesen (ein Entwurf bleibt verborgen, bis der Mitarbeiter abschickt).
   // N4: dieselbe Regel wie Leser, Akte und Suche (selfReadable): HR liest auch den Zwischenstand, ohne den Hinweis.
   const selfCell: ReactNode = s.selfDigital && selfReadable(s.selfDigital, isHr)
-    ? <Link href={`/team/selbst?m=${encodeURIComponent(m.id)}&jahr=${year}`} aria-label={`${t.cols.self}: ${m.name || ''} – ${t.act.read}`} className={linkCls}><DocChip doc={s.selfDigital} done={t.state.selfDone} t={t} isSelf /><Act label={t.act.read} /></Link>
+    ? <Link href={`/team/selbst?m=${encodeURIComponent(m.id)}&jahr=${year}`} aria-label={`${t.cols.self}: ${m.name || ''}${isSelfSubmitted(s.selfDigital) ? '' : ` – ${t.state.selfDraft}, ${t.state.selfDraftSr}`} – ${t.act.read}`} className={linkCls}><DocChip doc={s.selfDigital} done={t.state.selfDone} t={t} isSelf /><Act label={t.act.read} /></Link>
     : <span title={s.selfDigital ? t.selfDraftHidden : undefined}><DocChip doc={s.self} done={t.state.selfDone} t={t} isSelf /></span>
   return { name, self: selfCell, review, meeting: meetingCell, goals: goalsCell, next: nextEl, actions: <RowActions m={m} s={s} year={year} docs={docs} /> }
 }

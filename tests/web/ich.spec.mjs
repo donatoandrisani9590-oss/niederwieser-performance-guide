@@ -194,3 +194,19 @@ test('Ansehen: Zielvereinbarung lesen; freigegebene Beurteilung lesen und „Gel
   expect([typeof after.employeeAcknowledgedAt, after.employeeAcknowledgedBy, after.formData.strengths1, after.gpsScore]).toEqual(['string', DAVID.email, 'SPÄTERER ARBEITSSTAND', live.gpsScore]);
   expect(guard.errors).toEqual([]);
 });
+
+// N4: In der eigenen Vorschau (PDF) heißt die angefangene Selbstreflexion weiter „Entwurf“ wie im eigenen Bogen und in
+// Mein Bereich; „Begonnen“ ist das Wort für Führungskraft und HR.
+test('Eigene Selbstreflexion als PDF ansehen: Plakette und Druckkopf sagen „Entwurf“ (N4)', async ({ page, guard }) => {
+  await account(DAVID);
+  await login(page, DAVID);
+  await page.goto('/ich/selbstreflexion');
+  await expect(page.getByTestId('sec-about')).toBeVisible({ timeout: 20000 });
+  await page.getByTestId('form-pdf').click();
+  const reader = page.getByTestId('doc-reader');
+  await expect(reader).toBeVisible({ timeout: 15000 });
+  await expect(reader.getByText('Entwurf', { exact: true }).filter({ visible: true })).toHaveCount(1);
+  await expect(reader.getByText('Begonnen', { exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('paper-meta')).toContainText('Entwurf');
+  expect(guard.errors).toEqual([]);
+});

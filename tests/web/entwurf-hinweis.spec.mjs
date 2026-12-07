@@ -74,6 +74,7 @@ test('Team-Liste: HR öffnet die begonnene Selbstreflexion im Leser, die Führun
   const link = row(page, 'tm-david').getByRole('link', { name: /^Selbstreflexion: David Muster/ });
   await expect(link).toBeVisible({ timeout: 15000 });
   await expect(link).toContainText('Begonnen');
+  await expect(link).toHaveAccessibleName('Selbstreflexion: David Muster – Begonnen, noch nicht abgeschickt – Lesen'); // Vorleser hören den Stand
   await expect(row(page, 'tm-david').locator(`[title="Die Selbstreflexion wurde begonnen, aber noch nicht abgeschickt. Den Inhalt siehst du, sobald sie abgeschickt wurde."]`)).toHaveCount(0);
   expect(await axe(page)).toEqual([]);
   await link.click();

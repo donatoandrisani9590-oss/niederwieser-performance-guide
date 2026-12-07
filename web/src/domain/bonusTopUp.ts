@@ -52,13 +52,19 @@ export function topUpHigh(fd: Fd, planned: number): boolean {
 }
 
 /**
- * Beim Zurückholen einer früheren Fassung: Trägt die Fassung die Aufstockung nicht (sie ist älter), bleibt der aktuelle
- * Stand. Die Aufstockung hängt nicht an den Zielen; so verschwindet ein gespeicherter Betrag nie still aus dem Bogen,
- * während er in der Datenbank stehen bliebe (gespeichert wird mit merge).
+ * Beim Zurückholen einer früheren Fassung. Betrag und Begründung gehören zusammen:
+ * - Trägt die Fassung keinen der beiden Schlüssel (sie ist älter), bleibt der aktuelle Stand. Die Aufstockung hängt
+ *   nicht an den Zielen; so verschwindet ein gespeicherter Betrag nie still aus dem Bogen, während er in der Datenbank
+ *   stehen bliebe (gespeichert wird mit merge).
+ * - Trägt sie einen davon, kommt das Paar der Fassung zurück. Fehlt dort der andere Schlüssel (z. B. ein Entwurf mit
+ *   Betrag, aber noch ohne Begründung), wird er geleert statt aus dem aktuellen Stand übernommen; sonst entstünde ein
+ *   Paar aus altem Betrag und neuerer Begründung, das es so nie gab. Geleert heißt '' (merge lässt fehlende Schlüssel stehen).
  */
 export function keepTopUp(versionFd: Fd, currentFd: Fd): Record<string, unknown> {
+  const v = versionFd || {}, c = currentFd || {}
+  const carries = TOPUP_KEYS.some((k) => v[k] !== undefined)
   const out: Record<string, unknown> = {}
-  for (const k of TOPUP_KEYS) if ((versionFd || {})[k] === undefined && (currentFd || {})[k] !== undefined) out[k] = (currentFd || {})[k]
+  for (const k of TOPUP_KEYS) if (v[k] === undefined && c[k] !== undefined) out[k] = carries ? '' : c[k]
   return out
 }
 

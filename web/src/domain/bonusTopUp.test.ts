@@ -129,6 +129,11 @@ test('Frühere Fassung zurückholen: trägt sie keine Aufstockung, bleibt die ak
   const versionWithTopUp = { ...olderVersion, formData: { strengths1: 'alt', bonusTopUp: '200', bonusTopUpReason: 'Früherer Grund hier' } }
   const back2 = reviewStateFromVersion(ctx(doc), current, versionWithTopUp)
   assert.deepEqual([back2.formData.bonusTopUp, back2.formData.bonusTopUpReason], ['200', 'Früherer Grund hier'])
+  // Fassung mit Betrag, aber noch ohne Begründung (Entwurf): kein Paar aus altem Betrag und neuerer Begründung
+  assert.deepEqual(keepTopUp({ bonusTopUp: '500' }, { bonusTopUp: '800', bonusTopUpReason: 'Messe allein betreut' }), { bonusTopUpReason: '' })
+  const doc800: AppraisalDoc = { ...doc, formData: { strengths1: 'neu', bonusTopUp: '800', bonusTopUpReason: 'Messe allein betreut' } }
+  const back3 = reviewStateFromVersion(ctx(doc800), reviewStateFrom(ctx(doc800), NOW), { ...olderVersion, formData: { strengths1: 'alt', bonusTopUp: '500' } })
+  assert.deepEqual([back3.formData.bonusTopUp, back3.formData.bonusTopUpReason, topUpMissingReason(back3.formData as Record<string, unknown>)], ['500', '', true])
 })
 
 test('Protokoll: nur bei geändertem Betrag oder geänderter Begründung, nicht beim bloßen Speichern', () => {

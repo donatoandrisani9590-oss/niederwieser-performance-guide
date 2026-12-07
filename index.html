@@ -6903,6 +6903,7 @@
                                         deadline: d.deadline || '',
                                         category: 'skill'
                                     }));
+                                    hasUnsavedChanges.current = true; // Übernahme per Klick löst kein input/change aus
                                     setDevGoals(prev => [...prev.filter(g => g.name), ...newDevGoals]);
                                 }
                             }
@@ -6924,6 +6925,7 @@
                                         deadline: d.deadline || '',
                                         category: 'skill'
                                     };
+                                    hasUnsavedChanges.current = true; // Übernahme per Klick löst kein input/change aus
                                     setDevGoals(prev => [...prev.filter(g => g.name), newGoal]);
                                 }
                             },
@@ -7047,7 +7049,7 @@
                                     ),
                                     e('td', { className: "p-2 border text-center no-print align-top" }, 
                                         e('button', { 
-                                            onClick: () => setDevGoals(devGoals.filter(g => g.id !== item.id)), 
+                                            onClick: () => removeItem(devGoals, setDevGoals, item.id), 
                                             className: "text-nw-grey hover:text-danger" 
                                         }, e(Trash2, { size: 14, role: 'img', 'aria-label': getText(lang, 'Löschen', 'Elimina', 'Delete') }))
                                     )
@@ -7065,7 +7067,7 @@
                                         (lang === 'de' ? 'Entwicklung ' : 'Dev ') + (idx + 1)
                                     ),
                                     e('button', { 
-                                        onClick: () => setDevGoals(devGoals.filter(g => g.id !== item.id)),
+                                        onClick: () => removeItem(devGoals, setDevGoals, item.id),
                                         className: 'text-ink-60 hover:text-danger'
                                     }, e(Trash2, { size: 16, role: 'img', 'aria-label': getText(lang, 'Löschen', 'Elimina', 'Delete') }))
                                 ),
@@ -7122,7 +7124,7 @@
                     ),
                     
                     e('button', { 
-                        onClick: () => setDevGoals([...devGoals, { id: Date.now(), name: '', target: '', deadline: '', category: 'skill' }]), 
+                        onClick: () => addItem(devGoals, setDevGoals, { name: '', target: '', deadline: '', category: 'skill' }), 
                         className: "no-print mt-3 text-xs flex items-center gap-1 text-nw-blue hover:text-nw-blue coarse:py-2.5" 
                     }, e(PlusCircle, {size:14}), lang === 'de' ? 'Entwicklungsziel hinzufügen' : lang === 'it' ? 'Aggiungi obiettivo sviluppo' : 'Add development goal')
                 ),
@@ -7738,11 +7740,12 @@
                       'The reason is stored with your name and the previous state in the version history. Manager and HR can see it, the employee cannot.'),
                     label: getText(lang, 'Begründung (mindestens 10 Zeichen)', 'Motivazione (almeno 10 caratteri)', 'Reason (at least 10 characters)'),
                     okLabel: getText(lang, 'Mit Begründung speichern', 'Salva con motivazione', 'Save with reason') });
-                  if (nwInput === null) { setIsSaving(false); return; }
+                  // nicht gespeichert: Die Eingaben bleiben ungespeichert, Verlassen fragt wieder nach
+                  if (nwInput === null) { hasUnsavedChanges.current = true; setIsSaving(false); return; }
                   nwChangeReason = String(nwInput).trim().replace(/\s+/g, ' ');
                   if (nwChangeReason.length < 10) {
                     showToast(getText(lang, 'Bitte eine Begründung mit mindestens 10 Zeichen angeben – nichts gespeichert.', 'Indica una motivazione di almeno 10 caratteri – nulla salvato.', 'Please give a reason of at least 10 characters – nothing saved.'), 'warning');
-                    setIsSaving(false); return;
+                    hasUnsavedChanges.current = true; setIsSaving(false); return;
                   }
                 }
               }
@@ -7869,6 +7872,7 @@
             
             // Funktion: Version wiederherstellen (wird aus Modal aufgerufen)
             const restoreVersion = (version) => {
+              hasUnsavedChanges.current = true;
               // Goals wiederherstellen
               if (version.goals && Array.isArray(version.goals)) {
                 setGoals(version.goals);
@@ -9669,6 +9673,7 @@
                               achievement: g.achievement || 0,
                               comment: g.comment || ''
                             }));
+                            hasUnsavedChanges.current = true;
                             setGoals(selfGoals);
                             
                             // Erfolgsmeldung
@@ -10203,7 +10208,7 @@
                           e('button', { 
                             type: 'button',
                             className: 'inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap border font-medium leading-none transition-[color,background-color,border-color,opacity,transform] duration-fast hover:scale-[1.02] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100 disabled:active:scale-100 bg-nw-blue text-white hover:bg-nw-blue-90 border-transparent h-7 px-2.5 text-xs gap-1.5 rounded-ctl coarse:h-9',
-                            onClick: () => setCareerChecks([...linkedSelfAssessment.careerChecks])
+                            onClick: () => { hasUnsavedChanges.current = true; setCareerChecks([...linkedSelfAssessment.careerChecks]); }
                           }, e(Copy, { size: 12 }), lang === 'de' ? 'Übernehmen' : lang === 'it' ? 'Riprendi' : 'Copy')
                         ),
                         e('div', { className: 'flex flex-wrap gap-2' },
@@ -31344,7 +31349,7 @@ const renderDashboard = () => {
                   : React.createElement(React.Fragment, null,
                       React.createElement('h2', { className: 'text-lg font-semibold text-nw-blue' }, T('Dieses Konto ist nicht freigeschaltet', 'Questo account non è abilitato', 'This account is not enabled')),
                       React.createElement('p', { className: 'mt-2 text-sm text-ink-60' }, T(`Der Performance Manager ist für Konten mit einer @${NW_ALLOWED_EMAIL_DOMAINS[0]}-Adresse freigegeben. Du bist mit ${nwGate.email} angemeldet. Bitte melde dich mit deiner Firmen-Adresse an oder wende dich an HR.`, `Il Performance Manager è abilitato per account con indirizzo @${NW_ALLOWED_EMAIL_DOMAINS[0]}. Hai effettuato l'accesso con ${nwGate.email}. Accedi con il tuo indirizzo aziendale o rivolgiti a HR.`, `The Performance Manager is enabled for accounts with an @${NW_ALLOWED_EMAIL_DOMAINS[0]} address. You are signed in as ${nwGate.email}. Please sign in with your company address or contact HR.`)),
-                      React.createElement('p', { className: 'mt-2 text-sm text-ink-60' }, T('Deine Daten sind nicht verloren. Sobald HR dein Konto freigibt, findest du alles unverändert wieder.', 'I tuoi dati non sono persi. Appena HR abilita il tuo account, ritrovi tutto invariato.', 'Your data is not lost. As soon as HR enables your account, you will find everything unchanged.')),
+                      React.createElement('p', { className: 'mt-2 text-sm text-ink-60' }, T('Deine Daten sind nicht verloren.', 'I tuoi dati non sono persi.', 'Your data is not lost.')),
                       React.createElement('div', { className: 'mt-6 flex flex-col gap-2' },
                         React.createElement(NwButton, { variant: 'primary', size: 'lg', onClick: handleLogout }, T('Abmelden', 'Esci', 'Sign out'))))));
           }

@@ -1,7 +1,7 @@
 // Audit 28.11.2026: feste Tests zu den behobenen Befunden (siehe docs/audit/AUDITBERICHT.md).
 // Nur Emulator und Testdaten.
 import { test, expect, openApp, manualDialogs } from './fixtures.mjs';
-import { seed, USERS, YEAR, PREV_YEAR, getDoc, setDoc, listDocs, createUser, confirmEmail } from './seed.mjs';
+import { seed, USERS, YEAR, PREV_YEAR, getDoc, setDoc, patchFields, listDocs, createUser, confirmEmail } from './seed.mjs';
 
 const field = (doc, name) => { const v = doc && doc.fields && doc.fields[name]; return v ? Object.values(v)[0] : undefined; };
 const memberRow = (page, name) => page.getByRole('row').filter({ hasText: name });
@@ -159,6 +159,130 @@ test('Seitenleiste: ungespeicherter Bogen fragt vor dem Wechsel, gespeicherter n
   // „Zurück“ springt nicht in den Bogen zurück, sondern zur Team-Übersicht
   await page.getByRole('navigation', { name: 'Seitennavigation' }).getByRole('button', { name: 'Zurück' }).click();
   await expect(page.getByText('4 Mitarbeiter')).toBeVisible();
+});
+
+test('Bogen: nach „Ziele übernehmen“ aus der Selbstreflexion fragt der Wechsel nach, die Unterlage bleibt unverändert', async ({ page }) => {
+  // Übernommene Ziele sind eine ungespeicherte Änderung, auch ohne Tastatureingabe (Nachbesserung zu PR 32)
+  await loginTeam(page, USERS.managerA);
+  const before = JSON.stringify((await getDoc('teamAppraisals/ap-clara-review')).fields);
+  await memberRow(page, 'Clara Beispiel').getByRole('button', { name: 'Öffnen', exact: true }).first().click();
+  // Rückfrage „Ziele ersetzen“ bestätigen, jede andere Rückfrage (Verlassen) abbrechen
+  const log = []; page.removeAllListeners('dialog');
+  page.on('dialog', (d) => { log.push(d.message()); (/ERSETZT/.test(d.message()) ? d.accept() : d.dismiss()).catch(() => {}); });
+  const banner = page.locator('[data-no-print="true"]').filter({ hasText: 'Ziele aus Selbstreflexion verfügbar' });
+  await banner.getByRole('button', { name: 'Ziele übernehmen', exact: true }).click();
+  await expect(page.getByText('1 Ziele aus Selbstreflexion übernommen')).toBeVisible();
+  await nav(page).getByText('Kompetenzen', { exact: true }).click();
+  await expect.poll(() => log.join(' ')).toContain('Formular verlassen?');
+  await expect(page.getByRole('button', { name: /Entwurf speichern/ }).first()).toBeVisible(); // geblieben
+  await page.waitForTimeout(800);
+  expect(JSON.stringify((await getDoc('teamAppraisals/ap-clara-review')).fields)).toBe(before);
+});
+
+test('Bogen: nach „Version wiederherstellen“ fragt der Wechsel nach, die Unterlage bleibt unverändert', async ({ page }) => {
+  // Eine wiederhergestellte Version ist eine ungespeicherte Änderung (Nachbesserung zu PR 32, zweiter Weg)
+  await patchFields('teamAppraisals/ap-clara-review', { versionHistory: [{
+    savedAt: `${YEAR}-11-01T09:00:00.000Z`, gpsScore: 3.1, wasScore: 90, wieCoreScore: 3.2,
+    goals: [{ id: 1, name: 'Lieferantenbasis erweitern (alt)', weight: 100, achievement: 90 }],
+    coreScores: { fach: 3 }, formData: { strengths1: 'Alte Fassung' },
+  }] });
+  const before = JSON.stringify((await getDoc('teamAppraisals/ap-clara-review')).fields);
+  await loginTeam(page, USERS.managerA);
+  await memberRow(page, 'Clara Beispiel').getByRole('button', { name: 'Öffnen', exact: true }).first().click();
+  const log = []; dismissDialogs(page, log);
+  await page.getByRole('button', { name: 'Versionen anzeigen', exact: true }).click();
+  await page.getByText('Vorschau', { exact: true }).first().click();
+  await page.getByRole('button', { name: 'Diese Version jetzt wiederherstellen' }).click();
+  await expect(page.getByText('Version wiederhergestellt!', { exact: false }).first()).toBeVisible();
+  await nav(page).getByText('Kompetenzen', { exact: true }).click();
+  await expect.poll(() => log.join(' ')).toContain('Formular verlassen?');
+  await expect(page.getByRole('button', { name: /Entwurf speichern/ }).first()).toBeVisible(); // geblieben
+  await page.waitForTimeout(800);
+  expect(JSON.stringify((await getDoc('teamAppraisals/ap-clara-review')).fields)).toBe(before);
+});
+
+test('Bogen: nach „Übernehmen“ der Laufbahn-Auswahl fragt der Wechsel nach, die Unterlage bleibt unverändert', async ({ page }) => {
+  // Die übernommene Auswahl der Mitarbeiterin ist eine ungespeicherte Änderung (Nachbesserung zu PR 32, dritter Weg)
+  await patchFields('teamAppraisals/ap-clara-self', { careerChecks: [true, false, false] });
+  const before = JSON.stringify((await getDoc('teamAppraisals/ap-clara-review')).fields);
+  await loginTeam(page, USERS.managerA);
+  await memberRow(page, 'Clara Beispiel').getByRole('button', { name: 'Öffnen', exact: true }).first().click();
+  const log = []; dismissDialogs(page, log);
+  const box = page.locator('[data-no-print="true"]').filter({ hasText: 'Auswahl des Mitarbeiters:' }).last();
+  await box.getByRole('button', { name: 'Übernehmen', exact: true }).click();
+  await nav(page).getByText('Kompetenzen', { exact: true }).click();
+  await expect.poll(() => log.join(' ')).toContain('Formular verlassen?');
+  await expect(page.getByRole('button', { name: /Entwurf speichern/ }).first()).toBeVisible(); // geblieben
+  await page.waitForTimeout(800);
+  expect(JSON.stringify((await getDoc('teamAppraisals/ap-clara-review')).fields)).toBe(before);
+});
+
+// Zielbogen (Befund der Prüfung vom 07.12.2026): Maßnahmen aus der Beurteilung per Klick übernehmen ist eine
+// ungespeicherte Änderung, auch ohne Tastatureingabe. Clara hat noch keine Zielvereinbarung, ihre Beurteilung nennt eine Maßnahme.
+const claraGoals = async () => (await listDocs('teamAppraisals')).filter((d) => field(d, 'employeeId') === 'tm-clara' && field(d, 'type') === 'goals').length;
+async function openClaraGoals(page) {
+  await loginTeam(page, USERS.managerA);
+  await memberRow(page, 'Clara Beispiel').getByRole('button', { name: 'Erstellen', exact: true }).first().click();
+  await expect(page.getByRole('button', { name: /Entwurf speichern/ }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /Schulung SAP MM/ })).toBeVisible();
+}
+
+test('Zielbogen: nach „+ Maßnahme“ aus der Beurteilung fragt der Wechsel nach, gespeichert wird nichts', async ({ page }) => {
+  const before = await claraGoals();
+  await openClaraGoals(page);
+  const log = []; dismissDialogs(page, log);
+  await page.getByRole('button', { name: /Schulung SAP MM/ }).click();
+  await nav(page).getByText('Kompetenzen', { exact: true }).click();
+  await expect.poll(() => log.join(' ')).toContain('Formular verlassen?');
+  await expect(page.getByRole('button', { name: /Entwurf speichern/ }).first()).toBeVisible(); // geblieben
+  await page.waitForTimeout(800);
+  expect(await claraGoals()).toBe(before);
+});
+
+test('Zielbogen: nach „Alle übernehmen“ fragt der Wechsel nach, gespeichert wird nichts', async ({ page }) => {
+  const before = await claraGoals();
+  await openClaraGoals(page);
+  // Rückfrage „Alle … übernehmen?“ bestätigen, jede andere Rückfrage (Verlassen) abbrechen
+  const log = []; page.removeAllListeners('dialog');
+  page.on('dialog', (d) => { log.push(d.message()); (/als neue Entwicklungsziele übernehmen/.test(d.message()) ? d.accept() : d.dismiss()).catch(() => {}); });
+  await page.getByRole('button', { name: 'Alle übernehmen', exact: true }).click();
+  await expect.poll(() => log.join(' ')).toContain('als neue Entwicklungsziele übernehmen');
+  await nav(page).getByText('Kompetenzen', { exact: true }).click();
+  await expect.poll(() => log.join(' ')).toContain('Formular verlassen?');
+  await expect(page.getByRole('button', { name: /Entwurf speichern/ }).first()).toBeVisible(); // geblieben
+  await page.waitForTimeout(800);
+  expect(await claraGoals()).toBe(before);
+});
+
+// Löschen und Hinzufügen eines Entwicklungsziels (Lücke aus der Prüfung vom 07.12.2026): ein neuer Zielbogen
+// beginnt mit einer leeren Entwicklungsziel-Zeile
+const devGoalRows = (page) => page.locator('tr', { has: page.getByPlaceholder('z.B. Projektmanagement-Zertifizierung...') });
+
+test('Zielbogen: nach Löschen eines Entwicklungsziels fragt der Wechsel nach, gespeichert wird nichts', async ({ page }) => {
+  const before = await claraGoals();
+  await openClaraGoals(page);
+  await expect(devGoalRows(page)).toHaveCount(1);
+  const log = []; dismissDialogs(page, log);
+  await devGoalRows(page).first().getByRole('button', { name: 'Löschen' }).click();
+  await expect(devGoalRows(page)).toHaveCount(0);
+  await nav(page).getByText('Kompetenzen', { exact: true }).click();
+  await expect.poll(() => log.join(' ')).toContain('Formular verlassen?');
+  await expect(page.getByRole('button', { name: /Entwurf speichern/ }).first()).toBeVisible(); // geblieben
+  await page.waitForTimeout(800);
+  expect(await claraGoals()).toBe(before);
+});
+
+test('Zielbogen: nach „Entwicklungsziel hinzufügen“ fragt der Wechsel nach, gespeichert wird nichts', async ({ page }) => {
+  const before = await claraGoals();
+  await openClaraGoals(page);
+  const log = []; dismissDialogs(page, log);
+  await page.getByRole('button', { name: 'Entwicklungsziel hinzufügen' }).click();
+  await expect(devGoalRows(page)).toHaveCount(2);
+  await nav(page).getByText('Kompetenzen', { exact: true }).click();
+  await expect.poll(() => log.join(' ')).toContain('Formular verlassen?');
+  await expect(page.getByRole('button', { name: /Entwurf speichern/ }).first()).toBeVisible(); // geblieben
+  await page.waitForTimeout(800);
+  expect(await claraGoals()).toBe(before);
 });
 
 test('Mitarbeiter-Link: „Zurück“ fragt bei ungespeicherter Eingabe nach', async ({ page }) => {
@@ -608,6 +732,12 @@ test('Bestehendes Konto ohne Firmen-Adresse: Sperrseite mit Erklärung statt Tea
   await expect(gate).toBeVisible({ timeout: 15000 });
   await expect(gate).toContainText('Dieses Konto ist nicht freigeschaltet');
   await expect(gate).toContainText('privat@example.org');
+  // Satz korrigiert (Freigabe des Auftraggebers vom 07.12.2026): In der App kann HR ein Konto ohne Firmen-Adresse
+  // nicht freigeben. Eine Ausnahme gibt es nur über einen Eintrag in allowedAccounts (legt HR in der Firebase-Konsole
+  // an), und die wirkt erst ab Regel-Stufe 1c. Der Weg steht einmal im Absatz davor, der zweite Absatz beruhigt nur noch.
+  await expect(gate).toContainText('Bitte melde dich mit deiner Firmen-Adresse an oder wende dich an HR.');
+  await expect(gate).toContainText('Deine Daten sind nicht verloren.');
+  await expect(gate).not.toContainText('Sobald HR dein Konto freigibt');
   await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toHaveCount(0);
   await gate.getByRole('button', { name: 'Abmelden' }).click();
   await expect(page.getByTestId('account-gate-domain')).toHaveCount(0);

@@ -277,8 +277,11 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
 
   // Was es je Abschnitt zu zeigen gibt: Nur dort erscheint ein Knopf, und nur diese Abschnitte zählen für den Schalter oben
   const textOf = (v: unknown) => String(v ?? '').trim()
+  // UX U4: Führungswerte des Vorjahres gelten nur, wenn das Vorjahr mit Führung beurteilt wurde. Beide Apps speichern
+  // leaderScores auch ohne Führung (Standardwert 3); die Lese-Ansicht (DocReader) prüft es genauso.
+  const prevLead = (d?: AppraisalDoc) => !!(d?.includeLeadership || d?.isManager)
   // Vorjahr an den Kompetenzen: dieselben Kennungen wie in der Anzeige (dort erscheint der Kommentar nur mit Stufe)
-  const prevCompIn = (key: 'core' | 'lead') => !!prevDoc && s[key].some((c) => Number(map(key === 'core' ? prevDoc.coreScores : prevDoc.leaderScores)[c.id]) > 0)
+  const prevCompIn = (key: 'core' | 'lead') => !!prevDoc && (key === 'core' || prevLead(prevDoc)) && s[key].some((c) => Number(map(key === 'core' ? prevDoc.coreScores : prevDoc.leaderScores)[c.id]) > 0)
   const selfNoteIn = (key: 'core' | 'lead') => s[key].some((c) => Number(selfScores(key === 'core' ? 'selfCoreScores' : 'selfLeaderScores')[c.id]) > 0 && !!textOf(selfComments(key === 'core' ? 'selfCoreComments' : 'selfLeaderComments')[c.id]))
   const hasPrev: Record<number, boolean> = {
     3: prevCompIn('core') || (s.isLeader && prevCompIn('lead')),
@@ -322,7 +325,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       {s[key].map((c, i) => {
         const self = Number(selfScores(key === 'core' ? 'selfCoreScores' : 'selfLeaderScores')[c.id]) || 0
         const selfNote = String(selfComments(key === 'core' ? 'selfCoreComments' : 'selfLeaderComments')[c.id] || '').trim()
-        const prev = prevAt(3)
+        const prev = key === 'core' || prevLead(prevAt(3)) ? prevAt(3) : undefined
         const last = prev ? Number(map(key === 'core' ? prev.coreScores : prev.leaderScores)[c.id]) || 0 : 0
         const lastNote = prev ? String(map(key === 'core' ? prev.coreComments : prev.leaderComments)[c.id] || '').trim() : ''
         return (

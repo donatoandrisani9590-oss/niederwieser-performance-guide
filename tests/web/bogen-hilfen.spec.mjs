@@ -282,3 +282,51 @@ test('Vorjahr bei den Kompetenzen: die Marke an jeder Kompetenz, der Kasten nur 
   expect(await snapshot()).toBe(before);
   expect(guard.errors).toEqual([]);
 });
+
+// UX U4 (Nachbesserung): Beide Apps speichern leaderScores immer mit allen fünf Werten, auch ohne Führung (Standardwert 3).
+// War das Vorjahr ohne Führung beurteilt, gibt es dort keine Vorjahresstufe an den Führungskompetenzen und dafür auch keinen
+// Knopf „Vorjahr“ in Abschnitt 3. So liest es auch die Lese-Ansicht.
+test('Vorjahr ohne Führung: keine Vorjahresstufe an den Führungskompetenzen, auch wenn Werte gespeichert sind', async ({ page, guard }) => {
+  await patchDoc('teamAppraisals/ap-clara-review', { includeLeadership: true });
+  await patchDoc('teamAppraisals/ap-clara-review-prev', { includeLeadership: false, isManager: false,
+    leaderScores: { lead: 4, strat: 3, decide: 4, exec: 3, stake: 4 }, leaderComments: { lead: 'Führt die Gruppe ruhig', strat: '', decide: '', exec: '', stake: '' } });
+  let before = await snapshot();
+  await openReview(page);
+  const core = page.getByTestId('comp-core'), lead = page.getByTestId('comp-lead');
+  await expect(lead).toBeVisible();
+  await page.getByTestId('sec-comps').getByTestId('hint-prev').click();
+  // Kernkompetenzen mit Marke, Führungskompetenzen ohne Marke, ohne Kasten und ohne „Vorjahr“ in der Legende
+  await expect(core.getByTestId('last-mark')).toHaveCount(5);
+  await expect(lead.locator('[data-comp]')).toHaveCount(5);
+  await expect(lead.getByTestId('last-mark')).toHaveCount(0);
+  await expect(lead.getByTestId('last-comp')).toHaveCount(0);
+  await expect(lead).not.toContainText('Vorjahr');
+  await expect(lead).not.toContainText('Führt die Gruppe ruhig');
+  expect(await snapshot()).toBe(before);
+
+  // Ohne Kernkompetenzen im Vorjahr bleibt in Abschnitt 3 nichts zu zeigen: kein Knopf, nur wegen der Führungswerte
+  await patchDoc('teamAppraisals/ap-clara-review-prev', { coreScores: {}, coreComments: {} });
+  before = await snapshot();
+  await page.reload();
+  await expect(page.getByTestId('context-bar')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId('comp-lead')).toBeVisible();
+  await expect(page.getByTestId('sec-comps').getByTestId('hint-prev')).toHaveCount(0);
+  await expect(page.getByTestId('last-mark')).toHaveCount(0);
+  expect(await snapshot()).toBe(before);
+
+  // Gegenprobe: Mit Führung im Vorjahr stehen Stufe und Begründung an den Führungskompetenzen
+  await patchDoc('teamAppraisals/ap-clara-review-prev', { includeLeadership: true });
+  before = await snapshot();
+  await page.reload();
+  await expect(page.getByTestId('context-bar')).toBeVisible({ timeout: 15000 });
+  await page.getByTestId('sec-comps').getByTestId('hint-prev').click();
+  const comp = (id) => page.getByTestId('comp-lead').locator(`[data-comp="${id}"]`);
+  await expect(page.getByTestId('comp-lead').getByTestId('last-mark')).toHaveCount(5);
+  await expect(comp('lead').getByRole('button', { name: /: 4$/ }).getByTestId('last-mark')).toBeVisible();
+  await expect(comp('lead').getByTestId('last-comp')).toContainText('Führt die Gruppe ruhig');
+  await expect(comp('strat').getByTestId('level-legend')).toContainText('Vorjahr: 3');
+  await expect(page.getByTestId('comp-core').getByTestId('last-mark')).toHaveCount(0);
+  expect(await axe(page)).toEqual([]);
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});

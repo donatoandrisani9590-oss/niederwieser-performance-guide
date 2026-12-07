@@ -7738,11 +7738,12 @@
                       'The reason is stored with your name and the previous state in the version history. Manager and HR can see it, the employee cannot.'),
                     label: getText(lang, 'Begründung (mindestens 10 Zeichen)', 'Motivazione (almeno 10 caratteri)', 'Reason (at least 10 characters)'),
                     okLabel: getText(lang, 'Mit Begründung speichern', 'Salva con motivazione', 'Save with reason') });
-                  if (nwInput === null) { setIsSaving(false); return; }
+                  // nicht gespeichert: Die Eingaben bleiben ungespeichert, Verlassen fragt wieder nach
+                  if (nwInput === null) { hasUnsavedChanges.current = true; setIsSaving(false); return; }
                   nwChangeReason = String(nwInput).trim().replace(/\s+/g, ' ');
                   if (nwChangeReason.length < 10) {
                     showToast(getText(lang, 'Bitte eine Begründung mit mindestens 10 Zeichen angeben – nichts gespeichert.', 'Indica una motivazione di almeno 10 caratteri – nulla salvato.', 'Please give a reason of at least 10 characters – nothing saved.'), 'warning');
-                    setIsSaving(false); return;
+                    hasUnsavedChanges.current = true; setIsSaving(false); return;
                   }
                 }
               }
@@ -7869,6 +7870,7 @@
             
             // Funktion: Version wiederherstellen (wird aus Modal aufgerufen)
             const restoreVersion = (version) => {
+              hasUnsavedChanges.current = true;
               // Goals wiederherstellen
               if (version.goals && Array.isArray(version.goals)) {
                 setGoals(version.goals);
@@ -9669,6 +9671,7 @@
                               achievement: g.achievement || 0,
                               comment: g.comment || ''
                             }));
+                            hasUnsavedChanges.current = true;
                             setGoals(selfGoals);
                             
                             // Erfolgsmeldung
@@ -10203,7 +10206,7 @@
                           e('button', { 
                             type: 'button',
                             className: 'inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap border font-medium leading-none transition-[color,background-color,border-color,opacity,transform] duration-fast hover:scale-[1.02] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:scale-100 disabled:active:scale-100 bg-nw-blue text-white hover:bg-nw-blue-90 border-transparent h-7 px-2.5 text-xs gap-1.5 rounded-ctl coarse:h-9',
-                            onClick: () => setCareerChecks([...linkedSelfAssessment.careerChecks])
+                            onClick: () => { hasUnsavedChanges.current = true; setCareerChecks([...linkedSelfAssessment.careerChecks]); }
                           }, e(Copy, { size: 12 }), lang === 'de' ? 'Übernehmen' : lang === 'it' ? 'Riprendi' : 'Copy')
                         ),
                         e('div', { className: 'flex flex-wrap gap-2' },

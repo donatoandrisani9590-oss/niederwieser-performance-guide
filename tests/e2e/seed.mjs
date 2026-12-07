@@ -71,6 +71,13 @@ export async function setDoc(path, data) {
   return http('PATCH', `${FS}/${coll}/${id}`, { fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, toValue(v)])) });
 }
 
+// Nur die genannten Felder ändern, alle anderen Felder der Unterlage bleiben (updateMask)
+export async function patchFields(path, data) {
+  const [coll, id] = path.split('/');
+  const mask = Object.keys(data).map((k) => 'updateMask.fieldPaths=' + encodeURIComponent(k)).join('&');
+  return http('PATCH', `${FS}/${coll}/${id}?${mask}`, { fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, toValue(v)])) });
+}
+
 export async function getDoc(path) {
   const res = await fetch(`${FS}/${path}`, { headers: { Authorization: 'Bearer owner' } });
   if (res.status === 404) return null;

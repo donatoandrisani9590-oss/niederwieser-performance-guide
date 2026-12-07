@@ -52,9 +52,10 @@ export function BonusTopUp({ fd, onChange, planned, goalTotal, editable, showMis
       <h3 className="mb-2 text-sm font-semibold text-nw-blue">{t.topUpTitle}</h3>
       {can ? (
         <>
-          <label htmlFor={amountId} className="dlg-label">{t.topUp}<span className="ml-1 font-normal text-ink-60">{texts.form.fields.optional}</span></label>
+          <label htmlFor={amountId} className="dlg-label">{t.topUp}{' '}<span className="font-normal text-ink-60">{texts.form.fields.optional}</span></label>
           <div className="flex items-center gap-2">
             <input id={amountId} data-testid="bonus-topup-amount" type="text" inputMode="numeric" autoComplete="off" placeholder="0" value={String(fd.bonusTopUp ?? '')} aria-describedby={hintId}
+              onFocus={() => { skip.current.n = 0 }} onBlur={() => { skip.current.n = 0 }}
               onKeyDown={(e) => { if (topUpKeyGuard(e.key, skip.current)) { e.preventDefault(); if (e.key === ',') useUiStore.getState().showToast(t.wholeEuros, 'info') } }}
               onChange={(e) => onChange({ bonusTopUp: topUpDigits(e.target.value) })}
               className="dlg-input w-40 text-right tnum" />
@@ -64,18 +65,18 @@ export function BonusTopUp({ fd, onChange, planned, goalTotal, editable, showMis
           {high && <p role="status" data-testid="bonus-topup-high" className="mt-1 flex items-start gap-1.5 text-xs text-warn"><Icon name="info" size={14} className="mt-px shrink-0" />{t.topUpHigh}</p>}
           {(topUp > 0 || reason.trim() !== '') && (
             <div className="mt-3">
-              <label htmlFor={reasonId} className="dlg-label">{t.topUpReason}{topUp > 0 && <span className="ml-1 font-normal text-ink-60">{t.required}</span>}</label>
+              <label htmlFor={reasonId} className="dlg-label">{t.topUpReason}{topUp > 0 && <>{' '}<span className="font-normal text-ink-60">{t.required}</span></>}</label>
               <textarea ref={grow} id={reasonId} data-testid="bonus-topup-reason" rows={2} value={reason} placeholder={t.topUpReasonPh}
                 aria-invalid={flagMissing || undefined} aria-describedby={flagMissing ? errId : undefined}
                 onBlur={() => setTouched(true)} onChange={(e) => onChange({ bonusTopUpReason: e.target.value })}
                 className="dlg-input w-full resize-none overflow-hidden" />
-              {flagMissing && <p id={errId} data-testid="bonus-topup-missing" className="mt-1 flex items-start gap-1.5 text-xs text-danger"><Icon name="info" size={14} className="mt-px shrink-0" />{t.topUpMissing}</p>}
+              {flagMissing && <p id={errId} role="status" data-testid="bonus-topup-missing" className="mt-1 flex items-start gap-1.5 text-xs text-danger"><Icon name="info" size={14} className="mt-px shrink-0" />{t.topUpMissing}</p>}
             </div>
           )}
         </>
       ) : (
         <>
-          <p className="text-sm text-ink-60">{t.topUp}: <span className="font-semibold tnum text-ink" data-testid="bonus-topup-value">{eur(topUp)}</span></p>
+          <p className="text-sm text-ink-60">{t.amount}: <span className="font-semibold tnum text-ink" data-testid="bonus-topup-value">{eur(topUp)}</span></p>
           {reason.trim() && <div className="mt-2"><div className="text-xs font-medium text-ink-60">{t.topUpReason}</div><p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-ink">{reason}</p></div>}
           <p className="mt-1 text-xs text-ink-60">{t.topUpHint}</p>
         </>

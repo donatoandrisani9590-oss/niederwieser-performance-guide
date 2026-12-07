@@ -7,6 +7,7 @@ import { collection, doc, getDoc } from 'firebase/firestore'
 import { firebase } from './firebase'
 import { displayNameOf, scheduleFromForm, withSaveMeta } from '@/domain/documents'
 import type { AppraisalDoc, MemberDoc } from '@/domain/placement'
+import { topUpChange } from '@/domain/bonusTopUp'
 
 export async function fetchMember(id: string): Promise<MemberDoc | null> {
   const snap = await getDoc(doc(firebase().db, 'teamMembers', id))
@@ -49,6 +50,14 @@ export async function saveDocument(built: AppraisalDoc, user: { uid: string; ema
   const was = stored?.status === 'completed', is = saved.status === 'completed'
   const action = is && !was ? 'appraisal_completed' : was && !is ? 'appraisal_reopened' : was && is && !opts.hrReason ? 'appraisal_changed_after_completion' : ''
   if (action) void audit(user, { action, target: saved.id, employeeId: saved.employeeId || '', employeeName: String(saved.employeeName || (saved.formData as Record<string, unknown> | undefined)?.employee || ''), docType: saved.type || 'review', year: String(saved.period || '') })
+  // Sonderaufstockung geändert: verglichen wird mit dem Stand direkt vor dem Schreiben (auch nach „Trotzdem speichern“)
+  // und mit dem, was nach dem merge in der Unterlage steht. Eigener Eintrag, weil eine reine Änderung der Aufstockung
+  // keinen Eintrag im Versionsverlauf erzeugt.
+  if (saved.type === 'review') {
+    const before = stored?.formData as Record<string, unknown> | undefined
+    const tc = topUpChange(before, { ...(before || {}), ...((saved.formData as Record<string, unknown> | undefined) || {}) })
+    if (tc) void logTopUpChange(user, saved, tc)
+  }
 
   // Termin nachziehen: Ein Fehler hier macht das Speichern der Unterlage nicht ungeschehen
   if (saved.employeeId) {
@@ -70,10 +79,11 @@ export async function acknowledgeReview(id: string, email: string): Promise<stri
 
 /**
  * Protokoll: Sonderaufstockung eingetragen, geändert oder entfernt (neue Aktion bonus_topup_changed, 07.12.2026).
- * Eine reine Änderung der Aufstockung erzeugt keinen Eintrag im Versionsverlauf (dessen Regeln bleiben wie in der
- * bisherigen App); nachvollziehbar wird sie über diesen Eintrag. Lesen dürfen nur HR. Fehler stören das Speichern nicht.
+ * Aufgerufen von saveDocument. Eine reine Änderung der Aufstockung erzeugt keinen Eintrag im Versionsverlauf (dessen
+ * Regeln bleiben wie in der bisherigen App); nachvollziehbar wird sie über diesen Eintrag. Lesen dürfen nur HR.
+ * Fehler stören das Speichern nicht.
  */
-export async function logTopUpChange(user: { uid: string; email?: string | null }, saved: AppraisalDoc, change: { from: number; to: number; reason: string }) {
+async function logTopUpChange(user: { uid: string; email?: string | null }, saved: AppraisalDoc, change: { from: number; to: number; reason: string }) {
   await audit(user, { action: 'bonus_topup_changed', target: saved.id, employeeId: saved.employeeId || '', employeeName: String(saved.employeeName || (saved.formData as Record<string, unknown> | undefined)?.employee || ''), docType: 'review', year: String(saved.period || ''), from: `${change.from} €`, to: `${change.to} €`, reason: change.reason })
 }
 

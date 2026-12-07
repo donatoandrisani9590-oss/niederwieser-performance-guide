@@ -35,6 +35,8 @@ test('Mit Schalter: eintragen, Summe in eigener Zeile, GPS unverändert; Abschli
   const box = page.getByTestId('bonus-topup');
   await expect(box).toBeVisible();
   const before = await gps(page).textContent();
+  const goalsMark = page.getByTestId('flow-outline').getByRole('listitem').nth(1).getByTestId('open-mark');
+  await expect(goalsMark).toHaveCount(0);
 
   // ganze Euro wie beim geplanten Bonus der bisherigen App: das Komma und die Cent danach werden nicht angenommen
   const amount = box.getByLabel(/Sonderaufstockung in €/);
@@ -46,6 +48,7 @@ test('Mit Schalter: eintragen, Summe in eigener Zeile, GPS unverändert; Abschli
   await expect(page.getByTestId('bonus-topup-high')).toBeVisible(); // nur ein Hinweis, keine Sperre
   await amount.fill('500');
   await expect(page.getByTestId('bonus-topup-high')).toHaveCount(0);
+  await expect(goalsMark).toBeVisible(); // Begründung fehlt: Schritt „Ziele“ ist offen, wie bei der anderen Sperre
 
   await expect(page.getByTestId('bonus-total')).toHaveText('Tatsächliche Auszahlung: 4.800 € (96 %)'); // bisherige Zeile unverändert
   await expect(box).toContainText('Auszahlung laut Zielen');
@@ -53,6 +56,7 @@ test('Mit Schalter: eintragen, Summe in eigener Zeile, GPS unverändert; Abschli
   await expect(gps(page)).toHaveText(String(before)); // der Score bleibt
   await expect(box.getByLabel(/Begründung/)).toBeVisible();
   await expect(box.getByLabel(/Begründung/)).toHaveAttribute('placeholder', 'Wofür gibt es den Zusatzbetrag?');
+  await expect(box.getByLabel('Begründung (Pflicht, mindestens 10 Zeichen)')).toBeVisible(); // Regel steht vorab am Feld
   expect(await axe(page)).toEqual([]);
 
   // Abschließen ohne Begründung: gesperrt, „Verstanden“ führt zum Feld
@@ -78,6 +82,7 @@ test('Mit Schalter: eintragen, Summe in eigener Zeile, GPS unverändert; Abschli
   // mit Begründung: Abschließen geht; Score und Bonus bleiben, die Aufstockung steht daneben
   await box.getByLabel(/Begründung/).fill('Messe allein betreut und zwei Kunden gewonnen');
   await expect(page.getByTestId('bonus-topup-missing')).toHaveCount(0);
+  await expect(goalsMark).toHaveCount(0);
   await page.getByRole('button', { name: 'Abschließen' }).click();
   await page.getByRole('dialog').getByRole('button', { name: /abschließen/i }).click();
   await expect(page).toHaveURL(/\/team$/);
@@ -139,4 +144,56 @@ test('Handy: Eingabe und Summe passen auf den schmalen Bildschirm', async ({ pag
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(390);
   expect(await axe(page)).toEqual([]);
+});
+
+test('Trotzdem speichern: Das Protokoll vergleicht mit dem Stand direkt vor dem Speichern', async ({ page }) => {
+  await on(page);
+  const id = 'teamAppraisals/ap-david-draft';
+  const doc = await readDoc(id);
+  await patchDoc(id, { formData: { ...doc.formData, plannedBonus: '5000', bonusTopUp: '500', bonusTopUpReason: 'Messe allein betreut' } });
+  await login(page, USERS.managerA);
+  await page.goto(`/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`);
+  const amount = page.getByTestId('bonus-topup').getByLabel(/Sonderaufstockung in €/);
+  await expect(amount).toHaveValue('500', { timeout: 15000 });
+  // in einem anderen Fenster setzt jemand 800 € (ohne Protokoll, wie eine Änderung, die hier nicht zu sehen war)
+  const mid = await readDoc(id);
+  await patchDoc(id, { formData: { ...mid.formData, bonusTopUp: '800', bonusTopUpReason: 'Zweiter Grund genug' }, lastEditedAt: new Date().toISOString(), lastEditedBy: 'hr.test@niederwiesergroup.com' });
+  await amount.fill('600');
+  await page.getByRole('button', { name: 'Entwurf speichern' }).first().click();
+  await page.getByRole('dialog', { name: 'Inzwischen geändert' }).getByRole('button', { name: 'Trotzdem speichern' }).click();
+  await expect.poll(async () => (await readDoc(id)).formData.bonusTopUp, { timeout: 10000 }).toBe('600');
+  await expect.poll(async () => (await topUpLog()).length, { timeout: 10000 }).toBe(1);
+  expect((await topUpLog()).map((e) => [e.target, e.from, e.to, e.reason])).toEqual([['ap-david-draft', '800 €', '600 €', 'Messe allein betreut']]);
+});
+
+test('Kasten bleibt beim Neutippen ohne geplanten Bonus; PDF-Ansicht zeigt die Aufstockung auch ohne benannte Ziele', async ({ page }) => {
+  await on(page);
+  const id = 'teamAppraisals/ap-david-draft';
+  const doc = await readDoc(id);
+  await patchDoc(id, { goals: [{ id: 1, name: '', weight: 100, achievement: 0 }], formData: { ...doc.formData, bonusTopUp: '400', bonusTopUpReason: 'Einspringen im Lager' } });
+  await login(page, USERS.managerA);
+  await page.goto(`/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`);
+  const box = page.getByTestId('bonus-topup');
+  const amount = box.getByLabel(/Sonderaufstockung in €/);
+  await expect(amount).toHaveValue('400', { timeout: 15000 });
+  await amount.fill('');
+  await expect(amount).toBeVisible(); // ohne geplanten Bonus verschwand der Kasten früher mitten in der Eingabe
+  await expect(box.getByLabel(/Begründung/)).toHaveValue('Einspringen im Lager');
+  await amount.pressSequentially('300');
+  await expect(amount).toHaveValue('300');
+  await page.getByRole('button', { name: 'Entwurf speichern' }).first().click();
+  await expect.poll(async () => (await readDoc(id)).formData.bonusTopUp, { timeout: 10000 }).toBe('300');
+  expect((await readDoc(id)).formData.bonusTopUpReason).toBe('Einspringen im Lager');
+
+  // PDF-Ansicht ohne benanntes Ziel: an einer abgeschlossenen Beurteilung (ein Entwurf ohne Ziele übernähme beim Öffnen
+  // die Ziele aus der Zielvereinbarung)
+  const cid = 'teamAppraisals/ap-clara-review';
+  const clara = await readDoc(cid);
+  await patchDoc(cid, { goals: [{ id: 1, name: '', weight: 100, achievement: 0 }], formData: { ...clara.formData, bonusTopUp: '300', bonusTopUpReason: 'Einspringen im Lager' } });
+  await openClara(page);
+  await expect(page.getByTestId('form-dirty')).toHaveCount(0);
+  await page.getByTestId('form-pdf').click();
+  await expect(page.getByTestId('reader-topup')).toContainText('Sonderaufstockung: 300 €');
+  await expect(page.getByTestId('reader-topup')).toContainText('Einspringen im Lager');
+  await expect(page.getByTestId('reader-goals')).toHaveCount(0); // kein benanntes Ziel, kein Block „Ziele“
 });

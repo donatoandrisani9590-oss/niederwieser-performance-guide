@@ -52,6 +52,12 @@ export function DocReader({ doc, kind, year, title, onBack, extra, draftLabel, s
   const rated = kind !== 'goals'
   const bonus = parseFloat(str(fd.plannedBonus)) || 0
   const topUp = showTopUp && kind === 'review' ? topUpOf(fd) : 0
+  const topUpBox = (
+    <div data-testid="reader-topup">
+      <p className="text-sm text-ink-60">{r.topUp}: <span className="font-semibold tnum text-ink">{topUp.toLocaleString(locale())} €</span></p>
+      <Text label={r.topUpReason} value={topUpReasonOf(fd)} />
+    </div>
+  )
 
   // Kompetenzen: Beurteilung aus coreScores, Selbstreflexion aus selfCoreScores (ältere Fassungen) oder der Liste
   const scores = (ids: readonly string[], sc: unknown, co: unknown, listKey: 'coreList' | 'leadList', names: string[]) => {
@@ -168,14 +174,11 @@ export function DocReader({ doc, kind, year, title, onBack, extra, draftLabel, s
             </table>
           </TableScroll>
           {bonus > 0 && <p className="mt-3 text-sm text-ink-60">{r.bonus}: <span className="font-semibold tnum text-ink">{Math.round(bonus).toLocaleString(locale())} €</span></p>}
-          {topUp > 0 && (
-            <div className="mt-3 border-t border-line pt-3" data-testid="reader-topup">
-              <p className="text-sm text-ink-60">{r.topUp}: <span className="font-semibold tnum text-ink">{topUp.toLocaleString(locale())} €</span></p>
-              <Text label={r.topUpReason} value={topUpReasonOf(fd)} />
-            </div>
-          )}
+          {topUp > 0 && <div className="mt-3 border-t border-line pt-3">{topUpBox}</div>}
         </Block>
       )}
+      {/* Ohne benannte Ziele fehlt der Block „Ziele“; die Aufstockung steht dann für sich */}
+      {goals.length === 0 && topUp > 0 && <Block title={r.topUp}>{topUpBox}</Block>}
 
       {core.length > 0 && <Block title={t.gps.core}>{comps(core)}</Block>}
       {lead.length > 0 && <Block title={t.gps.lead2}>{comps(lead)}</Block>}

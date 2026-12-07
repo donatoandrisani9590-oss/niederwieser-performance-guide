@@ -1,6 +1,7 @@
 // Neue App: Zugang mit Initialpasswort. HR erzeugt das Passwort (neues Konto und vorhandenes Konto); die Person
 // muss bei der ersten Anmeldung ein eigenes festlegen und kommt erst danach in die App.
 import { test, expect, seed, USERS, nav, login, readDoc } from './helpers.mjs';
+import { listDocs, setDoc } from '../e2e/seed.mjs';
 
 test.beforeEach(async () => { await seed(); });
 const NEW = 'test.neu.zugang@niederwiesergroup.com';
@@ -124,5 +125,42 @@ test('Benutzerliste: HR vergibt einem Konto direkt ein neues Passwort, selbst fe
   await signIn(page, USERS.managerA.email, USERS.managerA.password);
   await expect(page.locator('#login-error')).toBeVisible({ timeout: 15000 });
   await signIn(page, USERS.managerA.email, 'Sommer-2026x');
+  await expect(page.getByTestId('password-gate')).toBeVisible({ timeout: 15000 });
+});
+
+test('Neues Passwort (Prüfung 07.12.): während des Setzens sind „Abbrechen“ und Strg K gesperrt, der Fokus steht danach auf „Kopieren“, ohne Namen grüßt die Mail neutral', async ({ page }) => {
+  // Konto-Eintrag wie aus der bisherigen App, ohne Namen: Gruß „Hallo,“ statt des Teils vor dem @
+  for (const d of await listDocs('registeredUsers')) {
+    const path = 'registeredUsers/' + d.name.split('/').pop();
+    const u = await readDoc(path);
+    if (u.email === USERS.managerB.email) await setDoc(path, { email: u.email, uid: u.uid, createdAt: u.createdAt });
+  }
+  const row = page.getByTestId('users-table').locator(`tr[data-user="${USERS.managerB.email}"]`);
+  await login(page, USERS.hr);
+  await page.goto('/hr/benutzer');
+  await expect(row).toBeVisible({ timeout: 15000 });
+  await row.getByRole('button', { name: /^Aktionen für/ }).click();
+  await page.getByRole('menuitem', { name: 'Neues Passwort vergeben' }).filter({ visible: true }).click();
+  const box = page.getByRole('dialog', { name: /^Neues Passwort für/ });
+  // die Antwort des Servers wird zurückgehalten: In dieser Zeit sind „Abbrechen“ und die Suche (Strg K) gesperrt
+  let release;
+  const held = new Promise((r) => { release = r; });
+  await page.route('**/api/konten/zugang', async (route) => { await held; await route.continue(); });
+  await box.getByRole('button', { name: 'Passwort setzen' }).click();
+  await expect(box.getByRole('button', { name: 'Abbrechen' })).toBeDisabled();
+  await page.keyboard.press('Control+k');
+  await page.waitForTimeout(300);
+  await expect(page.getByRole('dialog', { name: 'Suchen' })).toHaveCount(0);
+  await expect(box).toBeVisible();
+  release();
+  await expect(page.getByTestId('initial-password')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Kopieren', exact: true })).toBeFocused();
+  await expect(page.getByTestId('access-mail')).toHaveValue(/\n\nHallo,\n/);
+  await page.unroute('**/api/konten/zugang');
+  // das angezeigte Passwort gilt
+  const pw = await page.getByTestId('initial-password').innerText();
+  await page.getByRole('dialog').getByRole('button', { name: 'Schließen' }).last().click();
+  await logout(page);
+  await signIn(page, USERS.managerB.email, pw);
   await expect(page.getByTestId('password-gate')).toBeVisible({ timeout: 15000 });
 });

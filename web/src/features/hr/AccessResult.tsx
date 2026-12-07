@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { accessMailText, type MailLang } from '@/domain/accessMail'
 import { useLang, useTexts } from '@/i18n'
 import { Button } from '@/ui/components/Button'
@@ -15,8 +15,12 @@ export function AccessResult({ email, name, password, created, note }: { email: 
   const mail = accessMailText(lang, { name, email, password, url, created })
   const text = `${mail.subject}\n\n${mail.body}`
   const copy = (value: string, what: 'pw' | 'mail') => { void navigator.clipboard?.writeText(value).then(() => setCopied(what)).catch(() => {}) }
+  // Beim Erscheinen steht der Fokus auf „Kopieren“: Der Knopf, der das Ergebnis ausgelöst hat, ist dann weg, und ohne
+  // dies landete der Fokus auf der Seite (Tastatur, Screenreader; Prüfung 07.12.2026)
+  const root = useRef<HTMLDivElement>(null)
+  useEffect(() => { root.current?.querySelector<HTMLButtonElement>('button')?.focus() }, [])
   return (
-    <div data-testid="initial-result">
+    <div data-testid="initial-result" ref={root}>
       <p className="text-sm text-ink">{note}</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <code className="tnum rounded-lg border border-line bg-nw-blue-06 px-3 py-2 text-base font-semibold text-ink" data-testid="initial-password">{password}</code>

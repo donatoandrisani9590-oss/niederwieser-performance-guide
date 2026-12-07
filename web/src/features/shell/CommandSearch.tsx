@@ -215,6 +215,8 @@ export function CommandSearch({ compact = false }: { compact?: boolean }) {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== 'k') return
       e.preventDefault()
+      // Ein Dialog arbeitet gerade (z. B. neues Passwort): keine Suche darüber, kein Seitenwechsel mittendrin
+      if (document.querySelector('[role="dialog"][data-busy="true"]')) return
       // Die Seitenleiste kann zweimal im Baum stehen (fest und als Schublade): nur ein Dialog je Tastendruck
       if (e.timeStamp === lastKey) return
       lastKey = e.timeStamp

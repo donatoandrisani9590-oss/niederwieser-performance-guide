@@ -147,6 +147,9 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        // Solange der Dialog arbeitet, öffnet auch Strg K keine Suche darüber (sonst könnte ein Seitenwechsel ihn
+        // aushängen, während der Server noch schreibt; Prüfung 07.12.2026)
+        data-busy={busy ? 'true' : undefined}
         tabIndex={-1}
         onKeyDown={onPanelKeyDown}
         className={`max-h-[90dvh] w-full ${closing ? 'animate-pop-out' : 'animate-pop-in'} overflow-auto overscroll-contain rounded-xl bg-white p-5 shadow-float outline-none max-sm:rounded-b-none max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))] ${
@@ -186,6 +189,7 @@ export function DialogButtons({
   onOk,
   onCancel,
   cancelLabel,
+  cancelDisabled,
   danger,
   extra,
 }: {
@@ -194,6 +198,8 @@ export function DialogButtons({
   onOk: () => void
   onCancel: () => void
   cancelLabel?: string
+  // Solange der Server arbeitet: „Abbrechen“ sichtbar gesperrt wie Escape und X (Modal busy)
+  cancelDisabled?: boolean
   // Destruktive Bestätigung: roter Primärknopf
   danger?: boolean
   // Weitere Aktion links neben Abbrechen (z. B. „Vertretung entfernen")
@@ -205,7 +211,7 @@ export function DialogButtons({
   return (
     <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
       {extra && <div className="mr-auto">{extra}</div>}
-      <Button className="max-sm:flex-1" variant="ghost" onClick={onCancel}>
+      <Button className="max-sm:flex-1" variant="ghost" onClick={onCancel} disabled={cancelDisabled}>
         {cancelLabel ?? t.common.cancel}
       </Button>
       <Button className="max-sm:flex-1" variant={danger ? 'danger-primary' : 'primary'} onClick={onOk} disabled={okDisabled}>

@@ -152,7 +152,8 @@ export function UsersScreen() {
             )}
           </Pane>
         )}
-      {pwRow && <NewPasswordDialog email={String(pwRow.u.email || '').toLowerCase()} name={pwRow.u.noEntry === true ? '' : pwRow.name} onClose={() => setPwRow(null)} />}
+      {/* Nur ein hinterlegter Name, nie der Teil der Adresse vor dem @ (sonst „Hallo m.muster,“ in der Mail) */}
+      {pwRow && <NewPasswordDialog email={String(pwRow.u.email || '').toLowerCase()} name={pwRow.u.noEntry === true ? '' : String(pwRow.u.fullName || pwRow.u.name || '').trim()} onClose={() => setPwRow(null)} />}
       {confirm && (
         <Modal title={h.verify.title(confirm.length)} onClose={() => setConfirm(null)} busy={busy}>
           <div data-testid="verify-dialog">

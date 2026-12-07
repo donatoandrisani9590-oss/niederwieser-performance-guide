@@ -39,7 +39,7 @@ export function InitialAccess({ ownEmail }: { ownEmail: string }) {
       {ask && (
         <Modal title={h.askTitle(mail)} onClose={() => setAsk(false)} busy={busy}>
           <p className="text-sm text-ink">{h.askText}</p>
-          <DialogButtons okLabel={h.go} okDisabled={busy} onOk={run} onCancel={() => setAsk(false)} />
+          <DialogButtons okLabel={h.go} okDisabled={busy} onOk={run} onCancel={() => setAsk(false)} cancelDisabled={busy} />
         </Modal>
       )}
       {result && (

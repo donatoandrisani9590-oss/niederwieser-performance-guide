@@ -913,9 +913,16 @@ Adressen (dieselbe Prüfung wie auf dem Server) und nur, wenn der Server-Teil be
   Anmeldung ein eigenes Passwort festlegen. Das Passwort und der Mail-Text werden nirgends gespeichert.
 - Vorhandene Felder und Unterlagen bleiben unverändert. Kein Schalter: Die Funktion erweitert das vorhandene
   Initialpasswort um einen kürzeren Weg und war dringend gewünscht.
+- Nach den unabhängigen Prüfungen (07.12.2026) behoben: Solange der Server arbeitet, sind „Abbrechen“, Escape, das X
+  und die Suche (Strg K) gesperrt (vorher wurde das Passwort trotzdem gesetzt, aber nie angezeigt). Ist das Passwort da,
+  steht der Fokus auf „Kopieren“ (`AccessResult`). Mail-Text und Server bekommen nur einen hinterlegten Namen
+  (`fullName` oder `name`), nie den Teil der Adresse vor dem @; ohne Namen grüßt die Mail mit „Hallo,“. Dasselbe
+  Sperren gilt für „Zugang mit Initialpasswort“. Baustein: `DialogButtons` hat dafür `cancelDisabled`, ein arbeitender
+  Dialog trägt `data-busy`.
 - Code: `web/src/domain/passwords.ts` (Regel, Test `passwords.test.ts`), `web/src/domain/accessMail.ts` (Mail-Text, Test
   `accessMail.test.ts`), `web/src/features/hr/NewPassword.tsx`, `web/src/features/hr/AccessResult.tsx`, Menüpunkt in
   `UsersScreen.tsx`, Route `web/src/app/api/konten/zugang/route.ts`. Neue Texte `hr.users.newPw` und
   `hr.users.initialPw.mail*` in de, it, en. Test: `tests/web/initialpasswort.spec.mjs` (Menüpunkt fehlt am eigenen Konto,
-  Regeln im Dialog, selbst festgelegtes Passwort, Mail-Text auf Italienisch, altes Passwort gilt nicht mehr, Sperrseite).
+  Regeln im Dialog, selbst festgelegtes Passwort, Mail-Text auf Italienisch, altes Passwort gilt nicht mehr, Sperrseite,
+  gesperrtes „Abbrechen“ und Strg K während des Setzens, Fokus auf „Kopieren“, neutraler Gruß ohne Namen).
   `tests/web/adresse-bestaetigen.spec.mjs` erwartet den neuen Menüpunkt bei Konten ohne Listeneintrag.

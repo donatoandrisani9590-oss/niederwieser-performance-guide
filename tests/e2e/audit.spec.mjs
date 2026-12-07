@@ -1,7 +1,7 @@
 // Audit 28.11.2026: feste Tests zu den behobenen Befunden (siehe docs/audit/AUDITBERICHT.md).
 // Nur Emulator und Testdaten.
 import { test, expect, openApp, manualDialogs } from './fixtures.mjs';
-import { seed, USERS, YEAR, PREV_YEAR, getDoc, setDoc, listDocs, createUser, confirmEmail } from './seed.mjs';
+import { seed, USERS, YEAR, PREV_YEAR, getDoc, setDoc, patchFields, listDocs, createUser, confirmEmail } from './seed.mjs';
 
 const field = (doc, name) => { const v = doc && doc.fields && doc.fields[name]; return v ? Object.values(v)[0] : undefined; };
 const memberRow = (page, name) => page.getByRole('row').filter({ hasText: name });
@@ -159,6 +159,62 @@ test('Seitenleiste: ungespeicherter Bogen fragt vor dem Wechsel, gespeicherter n
   // „Zurück“ springt nicht in den Bogen zurück, sondern zur Team-Übersicht
   await page.getByRole('navigation', { name: 'Seitennavigation' }).getByRole('button', { name: 'Zurück' }).click();
   await expect(page.getByText('4 Mitarbeiter')).toBeVisible();
+});
+
+test('Bogen: nach „Ziele übernehmen“ aus der Selbstreflexion fragt der Wechsel nach, die Unterlage bleibt unverändert', async ({ page }) => {
+  // Übernommene Ziele sind eine ungespeicherte Änderung, auch ohne Tastatureingabe (Nachbesserung zu PR 32)
+  await loginTeam(page, USERS.managerA);
+  const before = JSON.stringify((await getDoc('teamAppraisals/ap-clara-review')).fields);
+  await memberRow(page, 'Clara Beispiel').getByRole('button', { name: 'Öffnen', exact: true }).first().click();
+  // Rückfrage „Ziele ersetzen“ bestätigen, jede andere Rückfrage (Verlassen) abbrechen
+  const log = []; page.removeAllListeners('dialog');
+  page.on('dialog', (d) => { log.push(d.message()); (/ERSETZT/.test(d.message()) ? d.accept() : d.dismiss()).catch(() => {}); });
+  const banner = page.locator('[data-no-print="true"]').filter({ hasText: 'Ziele aus Selbstreflexion verfügbar' });
+  await banner.getByRole('button', { name: 'Ziele übernehmen', exact: true }).click();
+  await expect(page.getByText('1 Ziele aus Selbstreflexion übernommen')).toBeVisible();
+  await nav(page).getByText('Kompetenzen', { exact: true }).click();
+  await expect.poll(() => log.join(' ')).toContain('Formular verlassen?');
+  await expect(page.getByRole('button', { name: /Entwurf speichern/ }).first()).toBeVisible(); // geblieben
+  await page.waitForTimeout(800);
+  expect(JSON.stringify((await getDoc('teamAppraisals/ap-clara-review')).fields)).toBe(before);
+});
+
+test('Bogen: nach „Version wiederherstellen“ fragt der Wechsel nach, die Unterlage bleibt unverändert', async ({ page }) => {
+  // Eine wiederhergestellte Version ist eine ungespeicherte Änderung (Nachbesserung zu PR 32, zweiter Weg)
+  await patchFields('teamAppraisals/ap-clara-review', { versionHistory: [{
+    savedAt: `${YEAR}-11-01T09:00:00.000Z`, gpsScore: 3.1, wasScore: 90, wieCoreScore: 3.2,
+    goals: [{ id: 1, name: 'Lieferantenbasis erweitern (alt)', weight: 100, achievement: 90 }],
+    coreScores: { fach: 3 }, formData: { strengths1: 'Alte Fassung' },
+  }] });
+  const before = JSON.stringify((await getDoc('teamAppraisals/ap-clara-review')).fields);
+  await loginTeam(page, USERS.managerA);
+  await memberRow(page, 'Clara Beispiel').getByRole('button', { name: 'Öffnen', exact: true }).first().click();
+  const log = []; dismissDialogs(page, log);
+  await page.getByRole('button', { name: 'Versionen anzeigen', exact: true }).click();
+  await page.getByText('Vorschau', { exact: true }).first().click();
+  await page.getByRole('button', { name: 'Diese Version jetzt wiederherstellen' }).click();
+  await expect(page.getByText('Version wiederhergestellt!', { exact: false }).first()).toBeVisible();
+  await nav(page).getByText('Kompetenzen', { exact: true }).click();
+  await expect.poll(() => log.join(' ')).toContain('Formular verlassen?');
+  await expect(page.getByRole('button', { name: /Entwurf speichern/ }).first()).toBeVisible(); // geblieben
+  await page.waitForTimeout(800);
+  expect(JSON.stringify((await getDoc('teamAppraisals/ap-clara-review')).fields)).toBe(before);
+});
+
+test('Bogen: nach „Übernehmen“ der Laufbahn-Auswahl fragt der Wechsel nach, die Unterlage bleibt unverändert', async ({ page }) => {
+  // Die übernommene Auswahl der Mitarbeiterin ist eine ungespeicherte Änderung (Nachbesserung zu PR 32, dritter Weg)
+  await patchFields('teamAppraisals/ap-clara-self', { careerChecks: [true, false, false] });
+  const before = JSON.stringify((await getDoc('teamAppraisals/ap-clara-review')).fields);
+  await loginTeam(page, USERS.managerA);
+  await memberRow(page, 'Clara Beispiel').getByRole('button', { name: 'Öffnen', exact: true }).first().click();
+  const log = []; dismissDialogs(page, log);
+  const box = page.locator('[data-no-print="true"]').filter({ hasText: 'Auswahl des Mitarbeiters:' }).last();
+  await box.getByRole('button', { name: 'Übernehmen', exact: true }).click();
+  await nav(page).getByText('Kompetenzen', { exact: true }).click();
+  await expect.poll(() => log.join(' ')).toContain('Formular verlassen?');
+  await expect(page.getByRole('button', { name: /Entwurf speichern/ }).first()).toBeVisible(); // geblieben
+  await page.waitForTimeout(800);
+  expect(JSON.stringify((await getDoc('teamAppraisals/ap-clara-review')).fields)).toBe(before);
 });
 
 test('Mitarbeiter-Link: „Zurück“ fragt bei ungespeicherter Eingabe nach', async ({ page }) => {

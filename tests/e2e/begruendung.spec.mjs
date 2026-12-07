@@ -98,6 +98,20 @@ test('HR ändert eine abgeschlossene Beurteilung: ohne Begründung wird nichts g
   await expect(page.getByTestId('version-reason').first()).toContainText(USERS.hr.email);
 });
 
+test('Begründung abgebrochen: Die Änderung bleibt ungespeichert, beim Verlassen fragt die App nach', async ({ page }) => {
+  const before = await getDoc(DOC);
+  await login(page, USERS.hr, { changeReason: true });
+  const dlg = dialogs(page);
+  await hrOpensReview(page);
+  await changeSomething(page, 'Geänderter Kommentar von HR');
+  await complete(page);
+  await expect.poll(() => dlg.reasonAsked()).toBe(1);
+  await nav(page).getByText('HR Dashboard', { exact: true }).click();
+  await expect.poll(() => dlg.asked.join(' ')).toContain('Formular verlassen?');
+  await page.waitForTimeout(800);
+  expect(content(await getDoc(DOC))).toBe(content(before));
+});
+
 test('Keine Begründung nötig: HR speichert ohne inhaltliche Änderung; die Führungskraft ändert ihre eigene Beurteilung', async ({ page }) => {
   await login(page, USERS.hr, { changeReason: true });
   const dlg = dialogs(page);

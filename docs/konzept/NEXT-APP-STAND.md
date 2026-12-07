@@ -1038,3 +1038,86 @@ der Selbstreflexion.
   aus): `beurteilung.spec.mjs`, `bogen-hilfen.spec.mjs`, `bogen-details.spec.mjs`, `link.spec.mjs`, `selbst.spec.mjs`;
   `rundgang-alle.spec.mjs` (der Rundgang der Beurteilung zeigt jetzt eine Stelle mehr, weil die Knöpfe je Abschnitt
   immer da sind, die Ziele aus der Selbstreflexion beim Öffnen aber nicht).
+
+## Sonderaufstockung zum Bonus (07.12.2026, Wunsch des Auftraggebers, hinter Schalter)
+
+Vorgesetzte können zur errechneten Bonus-Auszahlung einen freiwilligen Zusatzbetrag für besonderes Engagement eintragen,
+mit Begründung. Der Betrag hat keine Verbindung zu den Zielen: Er kommt zur „Auszahlung laut Zielen“ hinzu und ergibt
+einen neuen Auszahlungswert. GPS, WAS, WIE und die Zielerreichung bleiben unverändert.
+
+**Neue Felder (Ergänzung nach „Datenmodell erweitern“, nur Beurteilungen, `type: 'review'`):**
+
+| Was | Wo | Wer schreibt |
+|---|---|---|
+| `formData.bonusTopUp`: ganze Euro als Ziffern-Text (z. B. `"500"`), dasselbe Format wie `plannedBonus` in der bisherigen App; leer oder fehlend heißt „keine Aufstockung“ | `teamAppraisals/<id>.formData` | Führungskraft, geteilte Führungskraft oder HR im Beurteilungsbogen der neuen App (gleiche Schreibrechte wie für den übrigen Bogen) |
+| `formData.bonusTopUpReason`: Text | `teamAppraisals/<id>.formData` | wie oben |
+| Neue Protokoll-Aktion `bonus_topup_changed` (vorher, nachher, Begründung) | `auditLog` (vorhandene Sammlung, neue Einträge) | die speichernde Person; lesen nur HR |
+| `fd:bonusTopUp`, `fd:bonusTopUpReason` im Vermerk „eingetragen von“ | `appraisalAuthors` (vorhandene Sammlung) | wie oben; wirkt erst mit den Regeln ab Stufe 2 |
+
+- Kein gespeicherter Gesamtbetrag. Er wird immer aus Auszahlung laut Zielen plus Aufstockung angezeigt, damit er nach
+  einer Änderung der Ziele nicht veraltet. Die Altfelder `totalBonus` und `totalPayout` (PROTECTED.md) werden nicht
+  angefasst und nicht wiederverwendet, `plannedBonus` ebenso wenig.
+- Warum in `formData`: Beide Apps speichern bestehende Unterlagen mit `merge`; die bisherige App schickt `formData` nie
+  leer, die Schlüssel bleiben also beim Speichern dort stehen (Test `sonderbonus.spec.mjs`). Sie stehen in jeder Version
+  des Verlaufs, eine HR-Änderung an einer abgeschlossenen Beurteilung verlangt wie bei jedem anderen Feld eine
+  Begründung, und die KI-Hilfe lässt sie weg (Schlüssel mit „bonus“ im Namen gehen nie an die KI).
+- Alte Unterlagen: Der Bogen übernimmt die Schlüssel nur, wenn sie gespeichert sind. Eine Unterlage ohne Aufstockung
+  bekommt beim erneuten Speichern keine neuen Schlüssel (Unit-Test). Eine frühere Fassung ohne Aufstockung
+  zurückzuholen, lässt die aktuelle Aufstockung stehen; sie hängt nicht an den Zielen.
+
+**Bedienung (Abschnitt „Ziele“, unter der Bonus-Berechnung):**
+
+- Die Bonus-Berechnung selbst bleibt Zeichen für Zeichen, wie sie ist, auch die Zeile „Tatsächliche Auszahlung“.
+- Darunter ein eigener Kasten „Sonderaufstockung“: Betrag in ganzen Euro (Komma und Cent werden wie beim geplanten
+  Bonus der bisherigen App nicht angenommen, höchstens sechs Stellen), Hinweis „unabhängig von den Zielen, ändert weder
+  Zielerreichung noch GPS“. Ab einem Betrag über 0 erscheint die Begründung als Pflichtfeld.
+- Bei einem Betrag stehen drei Zeilen untereinander: Auszahlung laut Zielen, Sonderaufstockung, Auszahlung inkl.
+  Sonderaufstockung.
+- Begründung: Pflicht bei einem Betrag über 0, mindestens 10 Zeichen (wie bei Begründungen für HR-Änderungen). Ohne sie
+  ist „Abschließen“ gesperrt; „Verstanden“ führt direkt zum Feld, auch im geführten Ablauf am Handy. Als Entwurf
+  speichern geht immer.
+- Liegt die Aufstockung über dem geplanten Bonus, erscheint ein Hinweis zum Prüfen, aber keine Sperre.
+- Eingabe nur, wo es eine Bonus-Berechnung gibt (geplanter Bonus und Ziele) oder schon ein Betrag steht.
+- Abgeschlossen, Jahr gesperrt, Leseprobe: wie beim übrigen Bogen (nur lesen, Speichern gesperrt).
+- PDF der Führungskraft (Lese-Ansicht aus dem Bogen): Betrag und Begründung im Block „Ziele“.
+- Keine KI-Formulierungshilfe an der Begründung, kein Kommentar-Anker.
+
+**Schalter:** `NEXT_PUBLIC_NW_SONDERBONUS=on` gibt die Eingabe frei, standardmäßig aus. Im Teststand zusätzlich der
+Browser-Schlüssel `nw_web_sonderbonus` (nur ohne echte Daten). Der Wert wird beim Bauen eingesetzt, Einschalten heißt
+neu veröffentlichen. Ohne Schalter zeigt der Bogen einen schon gespeicherten Betrag trotzdem an, nur lesend, damit kein
+Betrag unbemerkt in der Unterlage steht.
+
+**Bewusst offen (Entscheidung des Auftraggebers):**
+
+1. Sieht die beurteilte Person Aufstockung und Begründung? Heute sieht sie nur den geplanten Bonus, keine Auszahlung.
+   Deshalb zeigt „Mein Bereich“ die Aufstockung nicht. Technisch steht sie in der Unterlage und damit auch in der
+   freigegebenen Fassung; wer die Unterlage lesen darf, kann sie lesen. Echte Vertraulichkeit ginge nur über eine eigene
+   Sammlung mit neuer Regel (wie die interne Notiz).
+2. Obergrenze: derzeit keine, nur der Hinweis über dem geplanten Bonus (Konstante `TOPUP_WARN_SHARE`).
+3. Freigabe durch HR: derzeit keine. Nachvollziehbar über Protokoll und Vermerk.
+4. HR-Export (CSV) und Gehaltsrunde enthalten die Aufstockung nicht. Eine neue CSV-Spalte änderte ein geschütztes
+   Format; möglich wäre ein eigener, zusätzlicher Export.
+5. Kürzungen sind nicht vorgesehen, nur Beträge ab 0.
+
+**Grenzen:**
+
+- Die bisherige App kennt die Felder nicht. Sie zeigt im Bogen und im PDF die „Tatsächliche Auszahlung“ ohne
+  Aufstockung und kann sie nicht bearbeiten; sie lässt sie beim Speichern aber stehen.
+- „Backup laden und wiederherstellen“ der bisherigen App und der Papierkorb ersetzen die ganze Unterlage. Eine
+  Aufstockung, die in der Sicherung fehlt, ist danach weg (wie bei den anderen neuen Feldern).
+- Eine reine Änderung der Aufstockung erzeugt keinen Eintrag im Versionsverlauf (dessen Regeln bleiben wie in der
+  bisherigen App: GPS, Ziele oder Kompetenzen). Nachvollziehbar wird sie über den Protokolleintrag.
+- Würde in der bisherigen App der Schalter „Begründung für HR-Änderungen“ (`changeReason`, derzeit aus) eingeschaltet,
+  fragte sie bei Beurteilungen mit Aufstockung nach einer Begründung, obwohl nichts geändert wurde (sie vergleicht
+  `formData` mit ihrem eigenen Bogen-Zustand ohne die neuen Schlüssel).
+- Nebenbefund, nicht Teil dieses Auftrags: Der geplante Bonus wird in der neuen App ungefiltert gespeichert und mit
+  `parseFloat` gelesen („1.500“ ergibt 1,5 €); die bisherige App filtert auf Ziffern. Für die Aufstockung gilt schon der
+  Filter der bisherigen App. Eine Angleichung beim geplanten Bonus wäre eine Änderung der Validierung (Rückfrage).
+
+**Code und Tests:** `web/src/domain/bonusTopUp.ts` (Rechnung, Eingabe, Prüfung; `bonusPayout` in `gps.ts` unverändert),
+`web/src/data/bonusTopUp.ts` (Schalter), `web/src/features/forms/BonusTopUp.tsx` (Kasten), Ergänzungen in
+`domain/documents.ts` (Laden, Zurückholen), `data/documents.ts` (Protokoll), `domain/authors.ts`, `domain/auditView.ts`,
+`features/reader/DocReader.tsx` (`showTopUp`, nur aus dem Bogen), `ReviewForm.tsx`, Texte de/it/en.
+Tests: `web/src/domain/bonusTopUp.test.ts` (Eingabe wie die bisherige App, Summe, Score gleich, alte Unterlagen,
+Zurückholen, Protokoll), `tests/web/sonderbonus.spec.mjs` (ohne und mit Schalter, Sperre beim Abschließen, Entwurf,
+Protokoll, lesende Anzeige, PDF, bisherige App lässt die Felder stehen, Handy).

@@ -5,13 +5,14 @@ export const AUDIT_ACTIONS = [
   'appraisal_trashed', 'appraisal_restored', 'appraisal_restored_from_backup', 'trash_purged', 'user_disabled', 'user_enabled', 'user_renamed', 'own_name_changed', 'own_password_changed', 'user_exported', 'user_deleted', 'email_confirmed_by_hr',
   'password_reset_sent', 'account_created', 'account_found', 'account_invited', 'year_closed', 'year_reopened',
   'appraisal_completed', 'appraisal_reopened', 'appraisal_changed_after_completion', 'member_added', 'meeting_done', 'meeting_undone',
+  'member_shared', 'member_unshared',
 ] as const
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]
 export type AuditGroup = 'docs' | 'people' | 'accounts' | 'other'
 const GROUP: Record<AuditAction, AuditGroup> = {
   review_changed_by_hr: 'docs', share_with_employee: 'docs', unshare_with_employee: 'docs', appraisal_trashed: 'docs', appraisal_restored: 'docs', appraisal_restored_from_backup: 'docs', trash_purged: 'docs', year_closed: 'docs', year_reopened: 'docs',
   appraisal_completed: 'docs', appraisal_reopened: 'docs', appraisal_changed_after_completion: 'docs', member_added: 'people', meeting_done: 'people', meeting_undone: 'people',
-  member_reassigned: 'people', member_email_added: 'people', member_trashed: 'people', member_restored: 'people',
+  member_reassigned: 'people', member_email_added: 'people', member_trashed: 'people', member_restored: 'people', member_shared: 'people', member_unshared: 'people',
   user_disabled: 'accounts', user_enabled: 'accounts', user_renamed: 'accounts', own_name_changed: 'accounts', own_password_changed: 'accounts', user_exported: 'accounts', user_deleted: 'accounts', email_confirmed_by_hr: 'accounts', password_reset_sent: 'accounts', account_created: 'accounts', account_found: 'accounts', account_invited: 'accounts',
 }
 export interface AuditRow { id: string; at: string; by: string; action: string; known: boolean; group: AuditGroup; target: string; detail: string }
@@ -26,7 +27,7 @@ export function auditRows(entries: Record<string, unknown>[]): AuditRow[] {
     return {
       id: str(e.id), at: str(e.at), by: str(e.by), action, known, group: known ? GROUP[action as AuditAction] : ('other' as AuditGroup),
       target: str(e.targetEmail) || str(e.memberName) || str(e.employeeName) || str(e.target) || str(e.employeeId),
-      detail: [what, str(e.reason), change].filter(Boolean).join(' · '),
+      detail: [what, str(e.reason), change, str(e.emails)].filter(Boolean).join(' · '),
     }
   }).sort((a, b) => b.at.localeCompare(a.at))
 }

@@ -8,6 +8,7 @@ import { writeAccessLink } from './accessLinks'
 import { displayNameOf } from '@/domain/documents'
 import { docNameUpdate, masterUpdate, mergeDocUpdate, mergePlan, type MasterChange, type MasterInput, hrShareUpdate, reassignUpdate, type Person, shareWithManagerUpdate, trashHead, unshareManagerUpdate, emailUpdate, meetingUpdate, newAccessCode, newMemberDoc, scheduleClear, scheduleUpdate, shareUpdate } from '@/domain/memberActions'
 import type { AppraisalDoc, MemberDoc } from '@/domain/placement'
+import { reportShare } from './notices'
 
 type Who = { uid: string; email?: string | null; displayName?: string | null }
 const member = (id: string) => doc(firebase().db, 'teamMembers', id)
@@ -43,6 +44,7 @@ export async function shareWithManager(m: MemberDoc, email: string, user: Who): 
   const update = shareWithManagerUpdate(m, email, user.email, user.uid)
   if (!update) return false
   await updateDoc(member(m.id), update)
+  reportShare('share_started', m.id, [email.toLowerCase()])
   return true
 }
 /** HR: Mitarbeiter mit weiteren Führungskräften teilen. Schreibt nur die Teilen-Liste. Gibt die neu eingetragenen Adressen zurück. */
@@ -53,14 +55,27 @@ export async function hrShareMember(m: MemberDoc, emails: string[], ownerEmail: 
   await updateDoc(member(m.id), update)
   const added = update.sharedWith.slice(before)
   await audit(user, { action: 'member_shared_by_hr', target: 'teamMembers/' + m.id, employeeId: m.id, memberName: String(m.name || ''), sharedWith: added })
+  reportShare('share_started', m.id, added)
   return added
 }
 /** HR: Teilen mit einer Führungskraft beenden (nur die Teilen-Liste). */
 export async function hrUnshareMember(m: MemberDoc, email: string, user: Who) {
   await updateDoc(member(m.id), unshareManagerUpdate(m, email))
   await audit(user, { action: 'member_unshared_by_hr', target: 'teamMembers/' + m.id, employeeId: m.id, memberName: String(m.name || ''), sharedWith: [email.toLowerCase()] })
+  reportShare('share_ended', m.id, [email.toLowerCase()])
 }
-export const unshareManager = (m: MemberDoc, email: string) => updateDoc(member(m.id), unshareManagerUpdate(m, email))
+/** Teilen mit einer Adresse beenden: durch den Besitzer oder durch die Person selbst („Teilen mit mir beenden“). */
+export async function unshareManager(m: MemberDoc, email: string) {
+  await updateDoc(member(m.id), unshareManagerUpdate(m, email))
+  reportShare('share_ended', m.id, [email.toLowerCase()])
+}
+/** Besitzer: Teilen mit allen auf einmal beenden (Auftrag vom 07.12.2026). Nur die Teilen-Liste ändert sich. */
+export async function unshareAll(m: MemberDoc) {
+  const list = (Array.isArray(m.sharedWith) ? m.sharedWith : []).map((e) => String(e).toLowerCase()).filter(Boolean)
+  if (list.length === 0) return
+  await updateDoc(member(m.id), { sharedWith: [] })
+  reportShare('share_ended', m.id, list)
+}
 
 /**
  * Mitarbeiter entfernen: erst vollständig in den Papierkorb, dann löschen (HR kann wiederherstellen).

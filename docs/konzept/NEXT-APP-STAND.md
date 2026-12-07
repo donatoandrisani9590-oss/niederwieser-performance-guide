@@ -926,3 +926,56 @@ Adressen (dieselbe Prüfung wie auf dem Server) und nur, wenn der Server-Teil be
   Regeln im Dialog, selbst festgelegtes Passwort, Mail-Text auf Italienisch, altes Passwort gilt nicht mehr, Sperrseite,
   gesperrtes „Abbrechen“ und Strg K während des Setzens, Fokus auf „Kopieren“, neutraler Gruß ohne Namen).
   `tests/web/adresse-bestaetigen.spec.mjs` erwartet den neuen Menüpunkt bei Konten ohne Listeneintrag.
+
+## Glocke „Neu seit deinem letzten Besuch“ und Teilen beenden mit Mitteilung (07.12.2026, Auftrag des Auftraggebers)
+
+Auftrag vom 07.12.2026: eine Glocke mit allem, was seit der letzten Anmeldung neu ist (für Führungskräfte und
+Mitarbeitende), und Teilen beenden in allen Richtungen mit Mitteilung „beendet von Vorname Nachname“. Die Entscheidung
+vom 30.11.2026 („keine Benachrichtigungen“, `docs/audit/NUTZER-SIMULATION-2026-12-01.md`) gilt damit für Mitteilungen
+in der App nicht mehr; E-Mails werden weiterhin nicht verschickt.
+
+- Glocke in der Seitenleiste neben „Suchen“ und am Handy in der Kopfzeile (`data-testid="bell"`, Zähler `bell-count`,
+  Liste `bell-panel`). Sie zeigt die letzten 60 Tage; was seit dem letzten Öffnen dazukam, steht unter „Neu seit deinem
+  letzten Besuch“, der Rest unter „Früher“. Ohne gespeicherten Besuch gilt als neu, was in den letzten 7 Tagen kam.
+  Neu geladen wird alle 2 Minuten (nur bei sichtbarem Fenster) und beim Zurückkehren ins Fenster.
+  - Führungskräfte: abgegebene Selbstreflexionen eigener und geteilter Mitarbeiter (abgeleitet aus `teamAppraisals`,
+    Zeitpunkt `submittedAt`, sonst `createdAt`; Link in den Leser mit Jahr).
+  - Mitarbeitende mit bestätigter Adresse: die eigene Beurteilung wurde freigegeben (`sharedWithEmployee`,
+    `sharedWithEmployeeAt`; Link nach „Mein Bereich“).
+  - Alle: Teilen begonnen und beendet, mit dem Namen der Person, die gehandelt hat. Ist die Person nicht mehr im
+    eigenen Team, bleibt der Eintrag ohne Link.
+- Teilen beenden in allen Richtungen:
+  - die geteilte Führungskraft: Menüeintrag „Teilen mit mir beenden“ (vorher „Aus meiner Ansicht entfernen“; Funktion
+    unverändert, nur die eigene Adresse verlässt `sharedWith`, erlaubt durch die vorhandene Regel `sharedManagerLeaves()`);
+  - die zuständige Führungskraft: wie bisher je Adresse; neu „Teilen mit allen beenden“ in der Liste „… ist geteilt mit“
+    (schreibt `sharedWith: []`, dieselbe Regel wie das Beenden je Adresse);
+  - HR: wie bisher in „Teams der Führungskräfte“ und „Berichtslinien“.
+  - Die Mitteilung geht an jede betroffene Adresse und an die zuständige Führungskraft, nie an die handelnde Person.
+- Neue Sammlungen (nur der Server liest und schreibt sie; ohne Firestore-Regel bleiben sie für den Browser gesperrt,
+  es ist also keine Regel einzuspielen):
+  - `notifications/<auto>`: `{ to, kind ('share_started' | 'share_ended'), role ('added' | 'removed' | 'owner'), memberId,
+    memberName, byEmail, byName, others, othersNames, at }`. Wer schreibt: die Route `POST /api/mitteilungen` im Namen der
+    handelnden Person, nachdem die App `sharedWith` geschrieben hat. Der Server prüft vorher, dass die Datenbank den
+    gemeldeten Stand schon zeigt (sonst 409) und dass die Person das darf (HR, zuständige Führungskraft, beim Beenden auch
+    die geteilte Führungskraft für ihre eigene Adresse; sonst 403). Namen kommen aus `registeredUsers.fullName`.
+  - `notificationState/<uid>`: `{ seenAt, email }`. Wer schreibt: dieselbe Route beim Öffnen der Glocke.
+- Neue Aktionen im bestehenden `auditLog`: `member_shared` und `member_unshared` mit dem Textfeld `emails`, geschrieben
+  vom Server, wenn eine Führungskraft teilt oder beendet (HR schreibt wie bisher `member_shared_by_hr` und
+  `member_unshared_by_hr` in der App). Das Protokoll zeigt sie unter „Personen“.
+- Vorhandene Felder und Unterlagen: unverändert. `sharedWith` wird mit denselben Funktionen geschrieben wie vorher; die
+  Glocke liest Unterlagen nur (Feldauswahl), sie schreibt nichts daran.
+- Schalter `NEXT_PUBLIC_NW_GLOCKE=on`, standardmäßig aus (im Teststand zusätzlich der Browser-Schlüssel `nw_web_glocke`,
+  nur ohne echte Daten). Ohne Schalter: keine Glocke, keine Mitteilungen, kein Protokolleintrag durch den Server; Teilen
+  und Beenden funktionieren wie vorher (nur die Texte sind neu). In der Leseprobe immer aus.
+- Grenzen: Je Person werden höchstens 300 gespeicherte Mitteilungen gelesen; ältere als 60 Tage erscheinen nicht mehr,
+  bleiben aber gespeichert. Teilen in der bisherigen App erzeugt keine Mitteilung (dort nur Fehlerbehebungen).
+- Code: `web/src/domain/notices.ts` (Einträge, Reihenfolge, Links; Test `notices.test.ts`), `web/src/server/noticeRules.ts`
+  (wer darf, wer bekommt; Test `noticeRules.test.ts`), Route `web/src/app/api/mitteilungen/route.ts`, Lesehilfen
+  `readDoc` und `queryDocs` in `web/src/server/google.ts`, Browser-Teil `web/src/data/notices.ts`, Meldung beim Teilen in
+  `web/src/data/members.ts`, Glocke `web/src/features/shell/Bell.tsx` (eingebunden in `AppShell.tsx`), „Teilen mit
+  allen beenden“ in `TeamActions.tsx`, Protokoll-Texte in `domain/auditView.ts`, Texte `bell` und `team.actions` in de,
+  it, en. Tests: `tests/web/glocke.spec.mjs` (ohne Schalter nichts; neue Selbstreflexion mit Zähler, Besuch gemerkt,
+  „Früher“, Link mit Jahr; Teilen und Beenden durch Besitzerin und durch die geteilte Führungskraft, Mitteilungen mit
+  Namen bei Bernd, Protokoll; HR beendet und „Teilen mit allen beenden“; Server lehnt falsche und unberechtigte Meldungen
+  ab; Layout Seitenleiste, 390 und 320 px, axe). Angepasst mit Begründung (neuer Menütext):
+  `tests/web/team-aktionen.spec.mjs`, `tests/web/akte.spec.mjs`.

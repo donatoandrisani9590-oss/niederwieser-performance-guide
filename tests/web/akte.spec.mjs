@@ -394,10 +394,11 @@ test('Akte-Aktionen: HR in fremder Akte ohne Menü; geteilte Person ohne Freigab
   const menu = page.getByRole('menu');
   await expect(menu.getByText(`Gespräch ${YEAR}`, { exact: true })).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: /Beurteilung freigeben|Freigabe zurücknehmen/ })).toHaveCount(0);
-  await expect(menu.getByRole('menuitem', { name: /teilen|Mitarbeiter entfernen/i })).toHaveCount(0);
+  // Text angepasst am 07.12.2026 (Auftrag des Auftraggebers): „Teilen mit mir beenden“ statt „Aus meiner Ansicht entfernen“
+  await expect(menu.getByRole('menuitem', { name: /^(?!Teilen mit mir beenden$).*(teilen|Mitarbeiter entfernen)/i })).toHaveCount(0);
   await expect(menu.getByRole('menuitem', { name: 'Akte', exact: true })).toHaveCount(0);
-  await menu.getByRole('menuitem', { name: 'Aus meiner Ansicht entfernen', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Entfernen', exact: true }).click();
+  await menu.getByRole('menuitem', { name: 'Teilen mit mir beenden', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Teilen beenden', exact: true }).click();
   // statt „gehört nicht zu deinem Team“ geht es zurück in die Team-Liste
   await expect(page).toHaveURL(/\/team$/);
   await expect(page.getByTestId('team-table').filter({ visible: true }).locator('tr[data-member="tm-clara"]')).toBeVisible({ timeout: 15000 });

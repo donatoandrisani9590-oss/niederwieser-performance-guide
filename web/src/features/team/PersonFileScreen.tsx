@@ -75,7 +75,7 @@ export function PersonFileScreen() {
   // Aktionen im Kopf (U21): dieselben wie in der Team-Liste, mit denselben Rechten. Nur wer die Person selbst führt
   // (eigenes Team oder mit mir geteilt, Eigentum geht vor); HR in fremden Teams sieht kein Menü. Das Jahr ist immer das
   // laufende (wie die Team-Liste ohne eigene Wahl), frühere Jahre bleiben hier nur lesbar. Nach einer Änderung lädt die
-  // Akte still neu; nach „Entfernen“ oder „Aus meiner Ansicht entfernen“ geht es zurück in die Team-Liste.
+  // Akte still neu; nach „Entfernen“ oder „Teilen mit mir beenden“ geht es zurück in die Team-Liste.
   const actor = fileActor(member, user)
   const changed = (kind?: 'removed' | 'left') => { if (kind) router.replace(teamHref); else load.reload() }
   const menu = actor ? <div className="max-sm:ml-auto"><RowActions m={{ ...member, shared: load.shared }} s={curStatus} year={cur} docs={docs} inFile onChanged={changed} /></div> : null

@@ -407,8 +407,10 @@ test('Mit einer zweiten Führungskraft teilen und das Teilen beenden; die geteil
   await row(page, 'tm-frieda').getByRole('button', { name: 'Aktionen für Frieda Geteilt' }).click();
   await expect(page.getByRole('menuitem', { name: 'Termin planen' })).toBeVisible();
   // geändert am 29.11.2026 (Vorgabe des Auftraggebers): Austragen ist möglich, teilen und entfernen weiterhin nicht
-  await expect(page.getByRole('menuitem', { name: 'Aus meiner Ansicht entfernen' })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: /teilen|Mitarbeiter entfernen/i })).toHaveCount(0);
+  // Text angepasst am 07.12.2026 (Auftrag des Auftraggebers): „Teilen mit mir beenden“ statt „Aus meiner Ansicht entfernen“;
+  // dieser Eintrag ist der einzige mit „teilen“, den die geteilte Führungskraft sehen darf
+  await expect(page.getByRole('menuitem', { name: 'Teilen mit mir beenden' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: /^(?!Teilen mit mir beenden$).*(teilen|Mitarbeiter entfernen)/i })).toHaveCount(0);
   await page.keyboard.press('Escape');
   // Anna beendet das Teilen von Emil wieder und teilt erneut
   await menu(page, 'tm-emil', 'Emil Probe', 'Mit Führungskraft teilen');
@@ -428,8 +430,8 @@ test('Mit einer zweiten Führungskraft teilen und das Teilen beenden; die geteil
 
   // Bernd trägt sich selbst aus: nur seine Adresse verlässt die Teilen-Liste, sonst ändert sich nichts
   const before = await readDoc('teamMembers/tm-emil');
-  await menu(page, 'tm-emil', 'Emil Probe', 'Aus meiner Ansicht entfernen');
-  await page.getByRole('dialog').getByRole('button', { name: 'Entfernen', exact: true }).click();
+  await menu(page, 'tm-emil', 'Emil Probe', 'Teilen mit mir beenden');
+  await page.getByRole('dialog').getByRole('button', { name: 'Teilen beenden', exact: true }).click();
   await expect(page.getByTestId('team-table').locator('tbody tr')).toHaveCount(1);
   await expect.poll(async () => (await readDoc('teamMembers/tm-emil')).sharedWith).toEqual([]);
   expect(await readDoc('teamMembers/tm-emil')).toEqual({ ...before, sharedWith: [] });

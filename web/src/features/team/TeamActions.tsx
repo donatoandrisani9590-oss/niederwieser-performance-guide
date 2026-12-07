@@ -3,7 +3,7 @@ import { useId, useState, type ReactElement } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/features/auth/auth'
 import type { TeamMember } from '@/data/team'
-import { addMember, clearSchedule, removeMember, saveMemberEmail, setMeeting, setSchedule, shareReview, shareWithManager, unshareManager } from '@/data/members'
+import { addMember, clearSchedule, removeMember, saveMemberEmail, setMeeting, setSchedule, shareReview, shareWithManager, unshareAll, unshareManager } from '@/data/members'
 import { deletePdf, pdfViewUrl, uploadPdf } from '@/data/pdf'
 import { isEmail, mailName, nameConfirmed } from '@/domain/memberActions'
 import { checkPdfFile, pdfPeriod, type PdfKind } from '@/domain/pdf'
@@ -422,6 +422,10 @@ export function SharedWith({ m, className }: { m: TeamMember; className?: string
     setBusy(true)
     try { await unshareManager(m, mail); toast(a.shareMgrStopped(mail)); if (list.length <= 1) setOpen(false) } catch { toast(a.failed, 'error') } finally { setBusy(false) }
   }
+  const stopAll = async () => {
+    setBusy(true)
+    try { await unshareAll(m); toast(a.sharedAllDone(String(m.name || ''))); setOpen(false) } catch { toast(a.failed, 'error') } finally { setBusy(false) }
+  }
   return (
     <>
       <button type="button" data-testid="shared-with" title={t.team.sharedWithList(list.join(', '))} aria-label={a.sharedOpen(String(m.name || ''), list.length)} onClick={() => setOpen(true)}
@@ -439,7 +443,10 @@ export function SharedWith({ m, className }: { m: TeamMember; className?: string
               </li>
             ))}
           </ul>
-          <div className="mt-5 flex justify-end"><Button variant="primary" onClick={() => setOpen(false)}>{a.pdfClose}</Button></div>
+          <div className="mt-5 flex flex-wrap justify-end gap-2">
+            {list.length > 1 && <Button icon="user-minus" disabled={busy} data-testid="shared-stop-all" onClick={stopAll}>{a.sharedRemoveAll}</Button>}
+            <Button variant="primary" onClick={() => setOpen(false)}>{a.pdfClose}</Button>
+          </div>
         </Modal>
       )}
     </>

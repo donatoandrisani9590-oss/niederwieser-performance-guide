@@ -9,6 +9,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useAuth } from '@/features/auth/auth'
 import { LangSwitch } from '@/features/common/LangSwitch'
 import { CommandSearch } from './CommandSearch'
+import { Bell } from './Bell'
 import { SIGN_OUT, useFormGuard } from '@/features/forms/guard'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { Button } from '@/ui/components/Button'
@@ -223,7 +224,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const nav = (
     <SideScroll watch={[pathname, ...entries.map((e) => e.href)].join(' ')}>
     {/* Suche und Sprachwahl oben in einer Zeile: sofort sichtbar, ohne zusätzliche Höhe */}
-    <div className="mb-3 flex items-center gap-2"><CommandSearch /><LangSwitch /></div>
+    <div className="mb-3 flex items-center gap-2"><CommandSearch /><Bell /><LangSwitch /></div>
     <nav aria-label={t.nav.label} data-tour="nav" className="flex flex-col gap-0.5">
       {entries.map((e) => {
         const on = active?.href === e.href
@@ -290,6 +291,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </button>
         <span className="min-w-0 flex-1 truncate text-sm font-semibold text-nw-blue">{active?.label || t.app.name}</span>
         <CommandSearch compact />
+        <Bell compact />
         <LangSwitch />
         {!IS_LIVE && <Tag tone="warn">{t.app.testData}</Tag>}{IS_LIVE && readOnly && <Tag tone="warn">{t.common.readOnly.tag}</Tag>}
       </header>

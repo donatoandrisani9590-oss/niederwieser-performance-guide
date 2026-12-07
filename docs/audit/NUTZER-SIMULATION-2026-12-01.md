@@ -117,6 +117,8 @@ Nicht vorhanden, weil die App ein Performance Manager ist und kein volles Person
 Abwesenheit und Urlaub, Onboarding und Offboarding, Verträge, Kostenstellen, Gesellschaften und Standorte als
 Rechteebene, Lohn-Export, Recruiting, Benachrichtigungen und E-Mail-Versand (bewusst entschieden am 30.11.2026),
 getrennte Rollen für Systemverwaltung und Lohnbüro.
+Nachtrag 07.12.2026: Mitteilungen in der App (Glocke) beauftragt und gebaut, siehe `docs/konzept/NEXT-APP-STAND.md`;
+E-Mail-Versand weiterhin nicht.
 
 ## 2. Rollen- und Rechte-Matrix
 

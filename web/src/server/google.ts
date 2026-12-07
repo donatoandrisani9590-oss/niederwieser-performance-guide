@@ -53,11 +53,11 @@ export async function callerOf(request: Request): Promise<Caller | null> {
   return u?.localId ? { uid: String(u.localId), email: String(u.email || '').toLowerCase() } : null
 }
 
-/** Das Konto zu einer Kennung, oder null. */
-export async function accountOf(uid: string): Promise<{ uid: string; email: string } | null> {
+/** Das Konto zu einer Kennung, oder null. verified: Adresse bestätigt. */
+export async function accountOf(uid: string): Promise<{ uid: string; email: string; verified: boolean } | null> {
   const data = await call(`${AUTH}/projects/${AUTH_PROJECT}/accounts:lookup`, 'POST', { localId: [uid] })
   const u = data?.users?.[0]
-  return u?.localId ? { uid: String(u.localId), email: String(u.email || '').toLowerCase() } : null
+  return u?.localId ? { uid: String(u.localId), email: String(u.email || '').toLowerCase(), verified: u.emailVerified === true } : null
 }
 /** Alle Konten mit dem Stand „Adresse bestätigt“ (seitenweise, höchstens 5.000). */
 export async function listAccounts(): Promise<{ uid: string; email: string; verified: boolean }[]> {
@@ -134,4 +134,33 @@ export async function bumpCounter(path: string, field: string, set: Record<strin
     { update: { name, fields: fields(set) }, updateMask: { fieldPaths: Object.keys(set) }, updateTransforms: [{ fieldPath: field, increment: { integerValue: '1' } }] },
   ] })
   if (!res) throw new Error('nw/google commit')
+}
+
+// Glocke (07.12.2026): Lesen für die Mitteilungen. Nur lesend auf vorhandene Sammlungen; geschrieben wird nur in die
+// neuen Sammlungen notifications und notificationState (über addEntry und mergeFields).
+type Val = { stringValue?: string; booleanValue?: boolean; integerValue?: string; doubleValue?: number; timestampValue?: string; nullValue?: null; arrayValue?: { values?: Val[] }; mapValue?: { fields?: Record<string, Val> } }
+function decode(v: Val): unknown {
+  if (v.stringValue !== undefined) return v.stringValue
+  if (v.booleanValue !== undefined) return v.booleanValue
+  if (v.integerValue !== undefined) return Number(v.integerValue)
+  if (v.doubleValue !== undefined) return v.doubleValue
+  if (v.timestampValue !== undefined) return v.timestampValue
+  if (v.arrayValue) return (v.arrayValue.values || []).map(decode)
+  if (v.mapValue) return decodeFields(v.mapValue.fields)
+  return null
+}
+const decodeFields = (f: Record<string, Val> | undefined) => Object.fromEntries(Object.entries(f || {}).map(([k, v]) => [k, decode(v)]))
+/** Eine Unterlage als einfaches Objekt, oder null. */
+export async function readDoc(path: string): Promise<Record<string, unknown> | null> {
+  const data = await call(`${DOCS}/${path}`, 'GET')
+  return data ? decodeFields(data.fields) : null
+}
+/** Unterlagen einer Sammlung mit einer Bedingung (gleich, enthält, in Liste), wahlweise nur ausgewählte Felder. */
+export async function queryDocs(collection: string, where: { field: string; op: 'EQUAL' | 'ARRAY_CONTAINS' | 'IN'; value: string | string[] }, opts: { limit: number; select?: string[] }): Promise<{ id: string; data: Record<string, unknown> }[]> {
+  const value = Array.isArray(where.value) ? { arrayValue: { values: where.value.map((v) => ({ stringValue: v })) } } : { stringValue: where.value }
+  const structuredQuery: Record<string, unknown> = { from: [{ collectionId: collection }], where: { fieldFilter: { field: { fieldPath: where.field }, op: where.op, value } }, limit: opts.limit }
+  if (opts.select) structuredQuery.select = { fields: opts.select.map((f) => ({ fieldPath: f })) }
+  const rows = await call(`${DOCS}:runQuery`, 'POST', { structuredQuery })
+  if (!Array.isArray(rows)) return []
+  return rows.filter((r) => r.document).map((r) => ({ id: String(r.document.name).split('/').pop() || '', data: decodeFields(r.document.fields) }))
 }

@@ -1,0 +1,86 @@
+// Sonderaufstockung zum Bonus (Wunsch des Auftraggebers vom 07.12.2026): ein freiwilliger Zusatzbetrag in ganzen Euro
+// für besonderes Engagement, mit Begründung und ohne Verbindung zu den Zielen. Er kommt zur Auszahlung laut Zielen
+// (bonusPayout in gps.ts, unverändert) hinzu und berührt weder Zielerreichung noch GPS: reviewScores liest formData nie.
+//
+// Gespeichert in der Beurteilung (teamAppraisals, type 'review') als zwei neue, optionale Schlüssel in formData:
+//   formData.bonusTopUp        Ziffern als Text, ganze Euro (dasselbe Format wie plannedBonus in der bisherigen App)
+//   formData.bonusTopUpReason  Text
+// Der Gesamtbetrag wird nie gespeichert, nur angezeigt (sonst stimmte er nicht mehr, sobald sich Ziele ändern).
+// Beide Namen enthalten „bonus“: Die KI-Hilfe lässt solche Schlüssel draußen (kiText.ts, HIDDEN).
+
+export const TOPUP_KEYS = ['bonusTopUp', 'bonusTopUpReason'] as const
+/** Höchstens sechs Stellen (bis 999.999 €): fängt Tippfehler ab, ist aber keine fachliche Obergrenze. */
+export const TOPUP_MAX_DIGITS = 6
+/** Weicher Hinweis, sobald die Aufstockung höher ist als dieser Anteil des geplanten Bonus (keine Sperre). */
+export const TOPUP_WARN_SHARE = 1
+/** Mindestlänge der Begründung, wie bei Begründungen für HR-Änderungen (cleanReason in documents.ts). */
+export const TOPUP_REASON_MIN = 10
+
+type Fd = Record<string, unknown> | null | undefined
+
+/**
+ * Nur ganze Euro als Ziffern, wie nwBonusDigits der bisherigen App: Ein Cent-Teil nach dem Komma („1500,50“) fällt weg,
+ * Punkte und andere Zeichen auch („1.500“ ergibt 1500). Führende Nullen fallen weg, höchstens sechs Stellen.
+ */
+export function topUpDigits(v: unknown): string {
+  return String(v ?? '').replace(/,\d{0,2}$/, '').replace(/[^\d]/g, '').replace(/^0+(?=\d)/, '').slice(0, TOPUP_MAX_DIGITS)
+}
+
+/** Betrag in ganzen Euro; fehlt der Schlüssel oder ist er leer, ist es 0. */
+export function topUpOf(fd: Fd): number {
+  return parseInt(topUpDigits(fd?.bonusTopUp), 10) || 0
+}
+
+export const topUpReasonOf = (fd: Fd): string => (typeof fd?.bonusTopUpReason === 'string' ? fd.bonusTopUpReason : '')
+
+const reasonOk = (s: string) => s.trim().replace(/\s+/g, ' ').length >= TOPUP_REASON_MIN
+
+/** Auszahlung laut Zielen plus Aufstockung. goalBased bleibt der unveränderte Wert aus bonusPayout. */
+export function withTopUp(base: { total: number }, fd: Fd) {
+  const topUp = topUpOf(fd)
+  return { goalBased: base.total, topUp, total: base.total + topUp }
+}
+
+/** Aufstockung ohne ausreichende Begründung: sperrt das Abschließen (der Entwurf lässt sich immer speichern). */
+export function topUpMissingReason(fd: Fd): boolean {
+  return topUpOf(fd) > 0 && !reasonOk(topUpReasonOf(fd))
+}
+
+/** Liegt die Aufstockung über dem geplanten Bonus? Nur ein Hinweis zum Prüfen, keine Sperre. */
+export function topUpHigh(fd: Fd, planned: number): boolean {
+  return planned > 0 && topUpOf(fd) > planned * TOPUP_WARN_SHARE
+}
+
+/**
+ * Beim Zurückholen einer früheren Fassung: Trägt die Fassung die Aufstockung nicht (sie ist älter), bleibt der aktuelle
+ * Stand. Die Aufstockung hängt nicht an den Zielen; so verschwindet ein gespeicherter Betrag nie still aus dem Bogen,
+ * während er in der Datenbank stehen bliebe (gespeichert wird mit merge).
+ */
+export function keepTopUp(versionFd: Fd, currentFd: Fd): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const k of TOPUP_KEYS) if ((versionFd || {})[k] === undefined && (currentFd || {})[k] !== undefined) out[k] = (currentFd || {})[k]
+  return out
+}
+
+/**
+ * Tasten-Schutz wie nwBonusKeyGuard der bisherigen App: Ein getipptes Komma wird nicht angenommen, die bis zu zwei
+ * Cent-Ziffern danach auch nicht (sonst hingen sie als weitere Stellen am Euro-Betrag). Jede andere Taste beendet den
+ * Cent-Teil. Liefert true, wenn die Taste verworfen wird; skip ist der Zähler, den der Aufrufer zwischen Tasten hält.
+ */
+export function topUpKeyGuard(key: string, skip: { n: number }): boolean {
+  if (key === ',') { skip.n = 2; return true }
+  if (skip.n > 0 && /^\d$/.test(key)) { skip.n--; return true }
+  skip.n = 0
+  return false
+}
+
+/**
+ * Für das Protokoll: Hat sich die Aufstockung zwischen dem gespeicherten und dem neuen Stand geändert (Betrag oder
+ * Begründung)? Liefert vorher/nachher in ganzen Euro und die neue Begründung, sonst null.
+ */
+export function topUpChange(before: Fd, after: Fd): { from: number; to: number; reason: string } | null {
+  const from = topUpOf(before), to = topUpOf(after)
+  const rb = topUpReasonOf(before).trim().replace(/\s+/g, ' '), ra = topUpReasonOf(after).trim().replace(/\s+/g, ' ')
+  if (from === to && (to === 0 || rb === ra)) return null
+  return { from, to, reason: to > 0 ? ra : '' }
+}

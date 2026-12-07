@@ -7,7 +7,8 @@ import type { ReviewState } from './documents'
 export interface FieldAuthor { by: string; name: string; at: string }
 export type FieldAuthors = Record<string, FieldAuthor>
 
-const TEXT_FIELDS = ['strengths1', 'strengths2', 'careerComment', 'wishesNextYear', 'feedbackQ1', 'feedbackQ2', 'feedbackQ3', 'feedbackQ4', 'feedbackQ5', 'feedbackQ6', 'feedbackQ7'] as const
+// bonusTopUp und bonusTopUpReason: Sonderaufstockung (07.12.2026), damit festgehalten ist, wer sie eingetragen hat
+const TEXT_FIELDS = ['strengths1', 'strengths2', 'careerComment', 'wishesNextYear', 'feedbackQ1', 'feedbackQ2', 'feedbackQ3', 'feedbackQ4', 'feedbackQ5', 'feedbackQ6', 'feedbackQ7', 'bonusTopUp', 'bonusTopUpReason'] as const
 // Leerwerte zählen nicht als Unterschied ('' / 0 / false / fehlend), Leerzeichen am Rand auch nicht
 const clean = (v: unknown): unknown => {
   if (v == null || v === '' || v === 0 || v === false) return null

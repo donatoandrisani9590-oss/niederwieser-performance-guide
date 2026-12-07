@@ -4,6 +4,7 @@
 // geschrieben wird mit „merge“, und Ziele, Maßnahmen und Formulardaten werden als Ganzes durchgereicht.
 import { CORE_IDS, LEAD_IDS, gpsScore, wasScore, wieScore } from './gps.ts'
 import { currentCycleYear, docCycle, type AppraisalDoc, type MemberDoc } from './placement.ts'
+import { keepTopUp } from './bonusTopUp.ts'
 
 export type DocStatus = 'draft' | 'completed'
 
@@ -99,6 +100,8 @@ export interface ReviewFormData {
   strengths1: string; strengths2: string; careerComment: string
   feedbackQ1: string; feedbackQ2: string; feedbackQ3: string; feedbackQ4: string; feedbackQ5: string; feedbackQ6: string
   feedbackQ7: number; plannedBonus: string; wishesNextYear?: string
+  // Sonderaufstockung (neu, optional, siehe bonusTopUp.ts): nur vorhanden, wenn einmal etwas eingetragen wurde
+  bonusTopUp?: string; bonusTopUpReason?: string
   [key: string]: unknown
 }
 export interface Rated { id: string; rating: number; comment: string }
@@ -133,6 +136,11 @@ export function reviewStateFrom(ctx: FormContext, now = new Date()): ReviewState
       feedbackQ4: pick('feedbackQ4'), feedbackQ5: pick('feedbackQ5'), feedbackQ6: pick('feedbackQ6'),
       feedbackQ7: pick('feedbackQ7'), plannedBonus: pick('plannedBonus'),
       wishesNextYear: fd.wishesNextYear !== undefined ? str(fd.wishesNextYear) : '',
+      // Sonderaufstockung: nur übernehmen, was gespeichert ist. Keine Leerwerte vorbelegen, damit alte Unterlagen beim
+      // erneuten Speichern keine neuen Schlüssel bekommen. Fehlte die Übernahme, zeigte der Bogen einen gespeicherten
+      // Betrag leer an, während er in der Datenbank stehen bliebe (gespeichert wird mit merge).
+      ...(fd.bonusTopUp !== undefined ? { bonusTopUp: str(fd.bonusTopUp) } : {}),
+      ...(fd.bonusTopUpReason !== undefined ? { bonusTopUpReason: str(fd.bonusTopUpReason) } : {}),
     }
   } else {
     formData = { ...base, employee: str(ctx.employee.name), position: str(ctx.employee.position), manager: ctx.managerName || '' }
@@ -229,7 +237,8 @@ export function reviewStateFromVersion(ctx: FormContext, current: ReviewState, v
     goals: has('goals') ? next.goals : current.goals,
     core: has('coreScores') ? next.core : current.core,
     lead: has('leaderScores') ? next.lead : current.lead,
-    formData: has('formData') ? next.formData : current.formData,
+    // Die Sonderaufstockung hängt nicht an den Zielen: Trägt die Fassung sie nicht, bleibt der Stand im Bogen
+    formData: has('formData') ? { ...next.formData, ...keepTopUp(v.formData as Record<string, unknown>, current.formData) } : current.formData,
     careerChecks: has('careerChecks') ? next.careerChecks : current.careerChecks,
     devPlan: has('devPlan') ? next.devPlan : current.devPlan,
   }

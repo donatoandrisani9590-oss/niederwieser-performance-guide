@@ -1,0 +1,142 @@
+// Sonderaufstockung zum Bonus: Eingabe wie in der bisherigen App, Summe nur zur Anzeige, Score unberührt,
+// alte Unterlagen unverändert. Aufruf: npm run test:domain
+process.env.TZ = 'Europe/Rome'
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import vm from 'node:vm'
+import { bonusPayout } from './gps.ts'
+import { keepTopUp, topUpChange, topUpDigits, topUpHigh, topUpKeyGuard, topUpMissingReason, topUpOf, withTopUp } from './bonusTopUp.ts'
+import { buildReviewDoc, reviewContentChanged, reviewStateFrom, reviewStateFromVersion, type FormContext } from './documents.ts'
+import type { AppraisalDoc } from './placement.ts'
+
+const NOW = new Date('2026-12-07T10:00:00.000Z')
+const member = { id: 'm1', name: 'Clara Beispiel', position: 'Einkauf' }
+const ctx = (existing: AppraisalDoc | null): FormContext =>
+  ({ employee: member, period: '2026', appraisalId: existing?.id || 'rev_1', existing, managerId: 'uidA', managerName: 'Anna Testleiterin' })
+
+// Bereinigung der bisherigen App (index.html, nwBonusDigits) als Vergleich
+const src = readFileSync(fileURLToPath(new URL('../../../index.html', import.meta.url)), 'utf8')
+const m = /\n\s*const nwBonusDigits = (.+);\n/.exec(src)
+if (!m) throw new Error('nwBonusDigits nicht gefunden')
+const oldDigits = vm.runInNewContext(`(${m[1]})`, { String }) as (v: unknown) => string
+
+test('Eingabe: ganze Euro wie beim geplanten Bonus der bisherigen App (Cent fällt weg, Punkt ist Tausenderzeichen)', () => {
+  assert.equal(topUpDigits('500'), '500')
+  assert.equal(topUpDigits('1.500'), '1500')
+  assert.equal(topUpDigits('1500,50'), '1500')
+  assert.equal(topUpDigits('2.500,00'), '2500')
+  assert.equal(topUpDigits('-5'), '5') // keine Kürzung: nur Beträge ab 0
+  assert.equal(topUpDigits('500 €'), '500')
+  assert.equal(topUpDigits('0500'), '500')
+  assert.equal(topUpDigits('0'), '0')
+  assert.equal(topUpDigits('12345678'), '123456')
+  assert.equal(topUpDigits(''), '')
+  assert.equal(topUpDigits(undefined), '')
+  assert.equal(topUpDigits(700), '700')
+  // gleiche Bereinigung wie die bisherige App; zusätzlich nur führende Nullen weg und höchstens sechs Stellen
+  for (const v of ['500', '1.500', '1500,50', '2.500,00', '-5', '500 €', '1,5', 'abc', '', '12.345.678', '007']) {
+    assert.equal(topUpDigits(v), oldDigits(v).replace(/^0+(?=\d)/, '').slice(0, 6), `bei ${v}`)
+  }
+})
+
+test('Getipptes Komma: es und die zwei Cent-Ziffern danach werden verworfen, jede andere Taste beendet den Cent-Teil', () => {
+  const skip = { n: 0 }
+  const typed = (keys: string[]) => keys.filter((k) => !topUpKeyGuard(k, skip)).join('')
+  assert.equal(typed(['1', '5', '0', '0', ',', '5', '0']), '1500')
+  assert.equal(typed(['1', ',', '5', 'Backspace', '2']), '1Backspace2')
+  skip.n = 0
+  assert.equal(typed(['3', ',', '9', '9', '9']), '39') // nach zwei Cent-Ziffern zählt die dritte wieder
+})
+
+test('Summe: Auszahlung laut Zielen bleibt, die Aufstockung kommt hinzu; ohne Schlüssel ist sie 0', () => {
+  const goals = [{ name: 'A', weight: 60, achievement: 100 }, { name: 'B', weight: 40, achievement: 90 }]
+  const base = bonusPayout(goals, '5000')
+  assert.equal(Math.round(base.total), 4800)
+  assert.deepEqual(withTopUp(base, { bonusTopUp: '500' }), { goalBased: base.total, topUp: 500, total: base.total + 500 })
+  assert.deepEqual(withTopUp(base, {}), { goalBased: base.total, topUp: 0, total: base.total })
+  assert.equal(topUpOf({ bonusTopUp: '' }), 0)
+  assert.equal(topUpOf(null), 0)
+  assert.equal(topUpOf({ bonusTopUp: 250 }), 250) // falls jemand eine Zahl gespeichert hat
+  // bonusPayout selbst ändert sich nicht (gleiche Werte wie vorher)
+  assert.deepEqual(bonusPayout(goals, '5000'), base)
+})
+
+test('Begründung: Pflicht ab einem Betrag über 0, mindestens 10 Zeichen ohne überzählige Leerzeichen', () => {
+  assert.equal(topUpMissingReason({}), false)
+  assert.equal(topUpMissingReason({ bonusTopUp: '0' }), false)
+  assert.equal(topUpMissingReason({ bonusTopUp: '500' }), true)
+  assert.equal(topUpMissingReason({ bonusTopUp: '500', bonusTopUpReason: '   kurz     ' }), true)
+  assert.equal(topUpMissingReason({ bonusTopUp: '500', bonusTopUpReason: 'Messe allein betreut' }), false)
+  assert.equal(topUpMissingReason({ bonusTopUp: '', bonusTopUpReason: '' }), false)
+})
+
+test('Hinweis bei hoher Aufstockung: nur über dem geplanten Bonus, ohne geplanten Bonus nie', () => {
+  assert.equal(topUpHigh({ bonusTopUp: '5000' }, 5000), false)
+  assert.equal(topUpHigh({ bonusTopUp: '5001' }, 5000), true)
+  assert.equal(topUpHigh({ bonusTopUp: '500' }, 0), false)
+})
+
+test('Score und Kennzahlen: mit und ohne Aufstockung genau gleich', () => {
+  const s = reviewStateFrom(ctx(null), NOW)
+  s.goals = [{ id: 1, name: 'A', weight: 60, achievement: 115 }, { id: 2, name: 'B', weight: 40, achievement: 95 }]
+  s.formData.plannedBonus = '5000'
+  const without = buildReviewDoc(ctx(null), s, 'draft', NOW)
+  const withIt = buildReviewDoc(ctx(null), { ...s, formData: { ...s.formData, bonusTopUp: '500', bonusTopUpReason: 'Messe allein betreut' } }, 'draft', NOW)
+  for (const k of ['gpsScore', 'wasScore', 'wieCoreScore', 'wieLeaderScore']) assert.equal(withIt[k], without[k], k)
+  assert.deepEqual((withIt.formData as Record<string, unknown>).bonusTopUp, '500')
+})
+
+test('Alte Unterlage ohne Aufstockung: Bogen ohne die neuen Schlüssel, gespeicherte Formulardaten unverändert', () => {
+  // so gespeichert, wie beide Apps es vor der Aufstockung taten
+  const first = reviewStateFrom(ctx(null), NOW)
+  first.formData = { ...first.formData, strengths1: 'Ruhe', plannedBonus: '3000', feedbackQ7: 4 }
+  const old: AppraisalDoc = { ...buildReviewDoc(ctx(null), first, 'completed', NOW), userId: 'uidA' }
+  assert.equal('bonusTopUp' in (old.formData as Record<string, unknown>), false)
+  const s = reviewStateFrom(ctx(old), NOW)
+  assert.equal('bonusTopUp' in s.formData, false)
+  assert.equal('bonusTopUpReason' in s.formData, false)
+  const rebuilt = buildReviewDoc(ctx(old), s, 'completed', NOW)
+  assert.equal('bonusTopUp' in (rebuilt.formData as Record<string, unknown>), false)
+  assert.equal(reviewContentChanged(old, rebuilt), false)
+})
+
+test('Gespeicherte Aufstockung wird geladen und gilt als Inhalt (HR-Änderung an Abgeschlossenem verlangt eine Begründung)', () => {
+  const first = reviewStateFrom(ctx(null), NOW)
+  first.formData = { ...first.formData, plannedBonus: '3000', bonusTopUp: '400', bonusTopUpReason: 'Einspringen im Lager' }
+  const doc: AppraisalDoc = { ...buildReviewDoc(ctx(null), first, 'completed', NOW), userId: 'uidA' }
+  const s = reviewStateFrom(ctx(doc), NOW)
+  assert.equal(s.formData.bonusTopUp, '400')
+  assert.equal(s.formData.bonusTopUpReason, 'Einspringen im Lager')
+  assert.equal(reviewContentChanged(doc, buildReviewDoc(ctx(doc), s, 'completed', NOW)), false)
+  const changed = buildReviewDoc(ctx(doc), { ...s, formData: { ...s.formData, bonusTopUp: '600' } }, 'completed', NOW)
+  assert.equal(reviewContentChanged(doc, changed), true)
+  // Leeren schreibt '' (mit merge bliebe ein fehlender Schlüssel sonst stehen)
+  const cleared = buildReviewDoc(ctx(doc), { ...s, formData: { ...s.formData, bonusTopUp: '' } }, 'completed', NOW)
+  assert.equal((cleared.formData as Record<string, unknown>).bonusTopUp, '')
+})
+
+test('Frühere Fassung zurückholen: trägt sie keine Aufstockung, bleibt die aktuelle; trägt sie eine, kommt diese zurück', () => {
+  assert.deepEqual(keepTopUp({ strengths1: 'x' }, { bonusTopUp: '500', bonusTopUpReason: 'Grund genug hier' }), { bonusTopUp: '500', bonusTopUpReason: 'Grund genug hier' })
+  assert.deepEqual(keepTopUp({ bonusTopUp: '', bonusTopUpReason: '' }, { bonusTopUp: '500' }), {})
+  assert.deepEqual(keepTopUp(undefined, {}), {})
+  const doc: AppraisalDoc = { id: 'rev_3', type: 'review', status: 'draft', goals: [{ id: 1, name: 'A', weight: 100, achievement: 90 }], formData: { strengths1: 'neu', bonusTopUp: '500', bonusTopUpReason: 'Messe allein betreut' } }
+  const current = reviewStateFrom(ctx(doc), NOW)
+  const olderVersion = { savedAt: '2026-11-01T10:00:00.000Z', goals: [{ id: 1, name: 'A', weight: 100, achievement: 70 }], formData: { strengths1: 'alt' } }
+  const back = reviewStateFromVersion(ctx(doc), current, olderVersion)
+  assert.deepEqual([back.formData.strengths1, back.formData.bonusTopUp, back.formData.bonusTopUpReason, back.goals[0].achievement], ['alt', '500', 'Messe allein betreut', 70])
+  const versionWithTopUp = { ...olderVersion, formData: { strengths1: 'alt', bonusTopUp: '200', bonusTopUpReason: 'Früherer Grund hier' } }
+  const back2 = reviewStateFromVersion(ctx(doc), current, versionWithTopUp)
+  assert.deepEqual([back2.formData.bonusTopUp, back2.formData.bonusTopUpReason], ['200', 'Früherer Grund hier'])
+})
+
+test('Protokoll: nur bei geändertem Betrag oder geänderter Begründung, nicht beim bloßen Speichern', () => {
+  assert.equal(topUpChange({}, {}), null)
+  assert.equal(topUpChange({ bonusTopUp: '500', bonusTopUpReason: 'Messe allein betreut' }, { bonusTopUp: '500', bonusTopUpReason: ' Messe  allein betreut ' }), null)
+  assert.deepEqual(topUpChange({}, { bonusTopUp: '500', bonusTopUpReason: 'Messe allein betreut' }), { from: 0, to: 500, reason: 'Messe allein betreut' })
+  assert.deepEqual(topUpChange({ bonusTopUp: '500', bonusTopUpReason: 'Messe allein betreut' }, { bonusTopUp: '', bonusTopUpReason: 'Messe allein betreut' }), { from: 500, to: 0, reason: '' })
+  assert.deepEqual(topUpChange({ bonusTopUp: '500', bonusTopUpReason: 'alt alt alt' }, { bonusTopUp: '500', bonusTopUpReason: 'neu und besser' }), { from: 500, to: 500, reason: 'neu und besser' })
+  // ohne Betrag zählt eine geänderte Begründung nicht (sie wird nirgends gezeigt)
+  assert.equal(topUpChange({ bonusTopUpReason: 'a' }, { bonusTopUpReason: 'b' }), null)
+})

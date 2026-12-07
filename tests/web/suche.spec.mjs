@@ -167,6 +167,46 @@ test('Unterlagen in der Suche: „david entwurf“ und „david begonnen“ find
   expect(guard.errors).toEqual([]);
 });
 
+// U30: Den Inhalt einer begonnenen Selbstreflexion zeigt der Leser nur HR. Für die Führungskraft bleibt der Eintrag mit dem
+// Stand „Begonnen“ (und den Suchwörtern aus U28), führt aber in die Akte statt in die Sperre. Eine abgeschickte öffnet weiter
+// den Leser; HR kommt auch bei der begonnenen in den Leser und sieht den Zwischenstand.
+test('Unterlagen in der Suche: begonnene Selbstreflexion führt die Führungskraft in die Akte, HR in den Leser (U30)', async ({ page, guard }) => {
+  await login(page, USERS.managerA);
+  await openByKey(page);
+  const dialog = page.getByRole('dialog', { name: 'Suchen' });
+  const input = dialog.getByRole('combobox');
+  const davidSelf = results(page).filter({ hasText: `David Muster · Selbstreflexion ${YEAR}` });
+  // „entwurf“ (U28) trifft den Eintrag weiter
+  await input.fill('david entwurf');
+  await expect(davidSelf).toHaveCount(1);
+  await input.fill(`david selbstreflexion ${YEAR}`);
+  await expect(davidSelf).toContainText('Begonnen');
+  expect(await axe(page)).toEqual([]);
+  await davidSelf.click();
+  await expect(page).toHaveURL(/\/team\/akte\?m=tm-david$/);
+  await expect(page.getByTestId('file-year-' + YEAR).getByTestId('file-self')).toContainText('Begonnen', { timeout: 15000 });
+  await expect(page.getByTestId('form-notice')).toHaveCount(0);
+  // Claras Selbstreflexion ist abgeschickt: weiter in den Leser
+  await openByKey(page);
+  await input.fill(`clara selbstreflexion ${YEAR}`);
+  await results(page).filter({ hasText: `Clara Beispiel · Selbstreflexion ${YEAR}` }).click();
+  await expect(page).toHaveURL(new RegExp(`/team/selbst\\?m=tm-clara&jahr=${YEAR}$`));
+  await expect(page.getByTestId('doc-reader').getByRole('heading', { level: 1 })).toHaveText(`Selbstreflexion ${YEAR} von Clara Beispiel`, { timeout: 15000 });
+  await page.getByRole('button', { name: 'Abmelden' }).click();
+  await expect(page).toHaveURL(/\/anmelden$/);
+
+  // HR: auch die begonnene Selbstreflexion öffnet den Leser mit dem Zwischenstand
+  await login(page, USERS.hr);
+  await openByKey(page);
+  await input.fill(`david selbstreflexion ${YEAR}`);
+  await expect(davidSelf).toContainText('Begonnen');
+  await davidSelf.click();
+  await expect(page).toHaveURL(new RegExp(`/team/selbst\\?m=tm-david&jahr=${YEAR}$`));
+  await expect(page.getByTestId('doc-reader')).toContainText('Entwurf-Kommentar', { timeout: 15000 });
+  await expect(page.getByTestId('form-notice')).toHaveCount(0);
+  expect(guard.errors).toEqual([]);
+});
+
 test('Gruppen, Eingrenzen nach Art, Füllwörter, Mehrzahl, Anfangsbuchstaben; Pfeiltasten laufen im Kreis', async ({ page, guard }) => {
   await login(page, USERS.managerA);
   await openByKey(page);

@@ -80,6 +80,45 @@ test('Akte: angefangene Selbstreflexion heißt „Begonnen“, die Beurteilung b
   expect(guard.errors).toEqual([]);
 });
 
+// U30: Den Inhalt einer begonnenen Selbstreflexion zeigt der Leser nur HR. Die Führungskraft sieht in der Akte den Stand
+// „Begonnen“ und das Datum, aber keinen Link „Öffnen“, der in der Sperre enden würde. Abgeschickt öffnet sie wie bisher;
+// HR behält den Link und liest den Zwischenstand. Nur lesend.
+test('Akte: begonnene Selbstreflexion ohne „Öffnen“ für die Führungskraft; HR öffnet den Zwischenstand; abgeschickte für alle (U30)', async ({ page, guard }) => {
+  const before = await snapshot();
+  await login(page, USERS.managerA);
+  await page.goto('/team/akte?m=tm-david');
+  const cur = page.getByTestId('file-year-' + YEAR);
+  const self = cur.getByTestId('file-self');
+  await expect(self).toContainText('Begonnen', { timeout: 15000 });
+  // Plakette und Datum bleiben, nur der Link entfällt
+  await expect(self).toContainText(/\d{2}\.\d{2}\.\d{4}/);
+  await expect(self.getByRole('link')).toHaveCount(0);
+  // die anderen Zeilen führen wie bisher in ihren Bogen
+  await expect(cur.getByTestId('file-review').getByRole('link', { name: 'Öffnen' })).toHaveAttribute('href', `/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`);
+  // Claras Selbstreflexion ist abgeschickt: „Öffnen“ führt in den Leser
+  await page.goto('/team/akte?m=tm-clara');
+  const claraSelf = page.getByTestId('file-year-' + YEAR).getByTestId('file-self');
+  await expect(claraSelf).toContainText('Eingereicht', { timeout: 15000 });
+  await expect(claraSelf.getByRole('link', { name: 'Öffnen' })).toHaveAttribute('href', `/team/selbst?m=tm-clara&jahr=${YEAR}`);
+  await page.getByRole('button', { name: 'Abmelden' }).click();
+  await expect(page).toHaveURL(/\/anmelden$/);
+
+  // HR sieht den Zwischenstand: Der Link bleibt und der Leser zeigt den Inhalt, keine Sperre
+  await login(page, USERS.hr);
+  await page.goto('/team/akte?m=tm-david');
+  const hrSelf = page.getByTestId('file-year-' + YEAR).getByTestId('file-self');
+  await expect(hrSelf).toContainText('Begonnen', { timeout: 15000 });
+  const open = hrSelf.getByRole('link', { name: 'Öffnen' });
+  await expect(open).toHaveAttribute('href', `/team/selbst?m=tm-david&jahr=${YEAR}`);
+  expect(await axe(page)).toEqual([]);
+  await open.click();
+  await expect(page).toHaveURL(new RegExp(`/team/selbst\\?m=tm-david&jahr=${YEAR}$`));
+  await expect(page.getByTestId('doc-reader')).toContainText('Entwurf-Kommentar', { timeout: 15000 });
+  await expect(page.getByTestId('form-notice')).toHaveCount(0);
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});
+
 test('Akte: fremdes Team gesperrt; HR sieht jede Person; am Handy ohne Querlauf', async ({ page }) => {
   await login(page, USERS.managerB);
   await page.goto('/team/akte?m=tm-clara');

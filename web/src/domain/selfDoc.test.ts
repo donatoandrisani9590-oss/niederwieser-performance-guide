@@ -7,7 +7,7 @@ import type { AppraisalDoc } from './placement.ts'
 import { de } from '../i18n/de.ts'
 import { it } from '../i18n/it.ts'
 import { en } from '../i18n/en.ts'
-import { nextSelfHistory, otherSelfVersions, selfStateFromVersion, buildSelfDoc, currentSelfDoc, selfMissingRequired, selfOpenPoints, selfScores, selfStateFrom, takeAgreedGoals, foreignGoals, type CompetencyNames } from './selfDoc.ts'
+import { nextSelfHistory, otherSelfVersions, selfStateFromVersion, buildSelfDoc, currentSelfDoc, selfMissingRequired, selfOpenPoints, selfReadable, selfScores, selfStateFrom, takeAgreedGoals, foreignGoals, type CompetencyNames } from './selfDoc.ts'
 import { currentCycleYear } from './placement.ts'
 
 const NOW = new Date('2026-11-29T10:00:00.000Z')
@@ -166,4 +166,20 @@ test('Selbstreflexion ohne Verlauf (bestehende Unterlage): Der Stand beim Öffne
   const s1 = selfStateFrom(stored, member, names(de), NOW); s1.formData.strengths1 = 'neu'
   const h = nextSelfHistory(stored.versionHistory, stored, buildSelfDoc(owner, s1, 'completed', '2026', NOW), NOW)
   assert.deepEqual(h.map((v) => [(v.formData as Record<string, unknown>).strengths1, v.savedAt]), [['neu', NOW.toISOString()], ['von früher', '2026-10-01T08:00:00.000Z']])
+})
+
+// U30: Akte und Suche führen nur dann in den Leser, wenn er den Inhalt zeigt (dieselbe Regel wie TeamSelfReader)
+test('selfReadable: abgeschickt liest jeder mit Zugriff, eine begonnene nur HR; ohne Selbstreflexion nichts', () => {
+  const doc = (status: string) => ({ id: 's', type: 'self_assessment', status }) as AppraisalDoc
+  assert.equal(selfReadable(doc('draft'), false), false)
+  assert.equal(selfReadable(doc('draft'), true), true)
+  for (const status of ['completed', 'submitted_self']) {
+    assert.equal(selfReadable(doc(status), false), true)
+    assert.equal(selfReadable(doc(status), true), true)
+  }
+  // jeder andere Stand gilt wie im Leser als nicht abgeschickt
+  assert.equal(selfReadable(doc('in_progress'), false), false)
+  assert.equal(selfReadable(doc('in_progress'), true), true)
+  assert.equal(selfReadable(null, true), false)
+  assert.equal(selfReadable(undefined, false), false)
 })

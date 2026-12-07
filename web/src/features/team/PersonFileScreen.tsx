@@ -8,7 +8,7 @@ import { currentCycleYear, memberStatus } from '@/domain/placement'
 import { formHref, nextTarget, type CellState } from '@/domain/teamView'
 import { shownDue } from '@/domain/hrView'
 import { managesMember } from '@/domain/roles'
-import { isSelfSubmitted } from '@/domain/selfDoc'
+import { isSelfSubmitted, selfReadable } from '@/domain/selfDoc'
 import { gpsText } from '@/domain/gpsText'
 import { locale, useTexts } from '@/i18n'
 import { useAuth } from '@/features/auth/auth'
@@ -33,7 +33,8 @@ export function PersonFileScreen() {
   const t = all.file
   const m = useSearchParams().get('m') || ''
   const load = useMemberFile(m)
-  const { user } = useAuth()
+  const { user, roles } = useAuth()
+  const isHr = roles.includes('hr')
   const router = useRouter()
   // Zurück in die Team-Liste mit dem zuletzt gewählten Jahr und Filter (U02)
   const teamHref = useTeamHref()
@@ -102,7 +103,8 @@ export function PersonFileScreen() {
               {s.goalsForReview && <p className="mt-1.5"><Link href={`/team/zwischenstand?m=${id}`} className={linkCls}>{all.progress.open}</Link></p>}
             </Row>
             <Row label={all.team.cols.self} chip={state(y.self, all.team.state.selfDone, true)} testid="file-self">
-              {s.selfDigital && <Link href={`/team/selbst?m=${id}&jahr=${y.year}`} className={linkCls}>{t.open}</Link>}
+              {/* U30: „Öffnen“ nur, wenn der Leser den Inhalt zeigt (abgeschickt, oder HR); sonst endete der Link in der Sperre */}
+              {selfReadable(s.selfDigital, isHr) && <Link href={`/team/selbst?m=${id}&jahr=${y.year}`} className={linkCls}>{t.open}</Link>}
               {s.self && <span className="ml-2">{day(s.self.submittedAt || s.self.updatedAt || s.self.createdAt)}</span>}
             </Row>
             <Row label={all.team.cols.review} chip={state(y.review, all.team.state.reviewDone)} testid="file-review">

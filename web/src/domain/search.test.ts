@@ -97,7 +97,8 @@ test('Suche: begonnene Selbstreflexion trifft „entwurf“, „bozza“, „dra
   const doc = (id: string, employeeId: string, type: string, status: string) => ({ id, type, status, period: cur, employeeId, userId: 'A', createdAt: `${cur}-11-01T10:00:00.000Z`, updatedAt: `${cur}-11-02T10:00:00.000Z` })
   const people = [{ id: 'd', name: 'David Muster', userId: 'A' }, { id: 'c', name: 'Clara Beispiel', userId: 'A' }, { id: 'e', name: 'Emil Ohne', userId: 'A' }]
   const docs = [doc('s-d', 'd', 'self_assessment', 'draft'), doc('r-d', 'd', 'review', 'draft'), doc('s-c', 'c', 'self_assessment', 'completed')]
-  const list = people.flatMap((m) => personActions(m, personFile(m, docs), texts, cur))
+  // HR-Sicht: Die Ziele bleiben der Leser, auch für die begonnene Selbstreflexion (U30); die Sicht der Führungskraft prüft der Test darunter
+  const list = people.flatMap((m) => personActions(m, personFile(m, docs), texts, cur, true))
   const h = (q: string) => searchItems(list, q, 20).map((i) => i.href)
   const selfD = `/team/selbst?m=d&jahr=${cur}`, selfC = `/team/selbst?m=c&jahr=${cur}`, reviewD = `/team/beurteilung?m=d&jahr=${cur}&id=r-d`
   // begonnen: die alte Eingabe in allen drei Sprachen und der neue Zusatz „Begonnen“
@@ -114,4 +115,37 @@ test('Suche: begonnene Selbstreflexion trifft „entwurf“, „bozza“, „dra
   // fehlt die Selbstreflexion, gibt es keinen Eintrag dafür
   assert.equal(list.some((i) => i.href.startsWith('/team/selbst?m=e')), false)
   assert.deepEqual(h('emil entwurf'), [])
+})
+
+// U30: Den Inhalt einer begonnenen Selbstreflexion zeigt der Leser nur HR. Für alle anderen bleibt der Eintrag mit dem Stand
+// „Begonnen“ und denselben Suchwörtern (U28), führt aber in die Akte statt in die Sperre. Abgeschickt: weiter der Leser.
+test('Suche: begonnene Selbstreflexion führt die Führungskraft in die Akte, HR in den Leser; abgeschickte alle in den Leser', () => {
+  const cur = currentCycleYear(), prev = String(Number(cur) - 1)
+  const texts: ActionTexts = {
+    review: (y) => `Beurteilung ${y}`, self: (y) => `Selbstreflexion ${y}`, goals: (y) => `Zielvereinbarung ${y}`, progress: 'Zwischenstand',
+    state: (c, kind) => (c === 'done' ? (kind === 'self' ? 'Eingereicht' : 'Abgeschlossen') : c === 'pdf' ? 'Als PDF' : c === 'draft' ? (kind === 'self' ? 'Begonnen' : 'Entwurf') : 'Offen'),
+    gps: (n) => `GPS ${n}`,
+  }
+  const doc = (id: string, employeeId: string, type: string, status: string, year = cur) => ({ id, type, status, period: year, employeeId, userId: 'A', createdAt: `${year}-11-01T10:00:00.000Z`, updatedAt: `${year}-11-02T10:00:00.000Z` })
+  const people = [{ id: 'd', name: 'David Muster', userId: 'A' }, { id: 'c', name: 'Clara Beispiel', userId: 'A' }]
+  const docs = [doc('s-d', 'd', 'self_assessment', 'draft'), doc('s-c', 'c', 'self_assessment', 'completed'), doc('s-c2', 'c', 'self_assessment', 'submitted_self', prev)]
+  const run = (hr: boolean) => people.flatMap((m) => personActions(m, personFile(m, docs), texts, cur, hr))
+  const lead = run(false), hr = run(true)
+  const selfOf = (list: SearchItem[], label: string) => list.filter((i) => i.label === label)
+  // Führungskraft: Davids begonnene Selbstreflexion bleibt ein Eintrag mit „Begonnen“, das Ziel ist seine Akte
+  assert.deepEqual(selfOf(lead, `David Muster · Selbstreflexion ${cur}`).map((i) => [i.href, i.hint]), [['/team/akte?m=d', 'Begonnen']])
+  assert.equal(lead.some((i) => i.href.startsWith('/team/selbst?m=d')), false)
+  // die Suchwörter aus U28 bleiben und treffen weiter
+  const hl = (q: string) => searchItems(lead, q, 20).filter((i) => i.label.includes('Selbstreflexion')).map((i) => i.href)
+  for (const q of ['david entwurf', 'david bozza', 'david draft', 'david begonnen', 'entwurf selbstreflexion david']) assert.deepEqual(hl(q), ['/team/akte?m=d'], q)
+  // abgeschickt (completed und submitted_self): auch für die Führungskraft der Leser
+  assert.deepEqual(selfOf(lead, `Clara Beispiel · Selbstreflexion ${cur}`).map((i) => i.href), [`/team/selbst?m=c&jahr=${cur}`])
+  assert.deepEqual(selfOf(lead, `Clara Beispiel · Selbstreflexion ${prev}`).map((i) => i.href), [`/team/selbst?m=c&jahr=${prev}`])
+  // HR: auch die begonnene führt in den Leser (HR sieht dort den Zwischenstand)
+  assert.deepEqual(selfOf(hr, `David Muster · Selbstreflexion ${cur}`).map((i) => [i.href, i.hint]), [[`/team/selbst?m=d&jahr=${cur}`, 'Begonnen']])
+  // sonst ist alles gleich: dieselben Einträge mit denselben Bezeichnungen, Zusätzen und Suchwörtern
+  assert.deepEqual(lead.map((i) => [i.label, i.hint, i.keywords]), hr.map((i) => [i.label, i.hint, i.keywords]))
+  // Zwei begonnene Selbstreflexionen in zwei Jahren führen beide in die Akte und bleiben beide stehen
+  const two = personActions(people[0], personFile(people[0], [doc('s-d', 'd', 'self_assessment', 'draft'), doc('s-d0', 'd', 'self_assessment', 'draft', prev)]), texts, cur, false)
+  assert.deepEqual(two.filter((i) => i.label.includes('Selbstreflexion')).map((i) => [i.label, i.href]), [[`David Muster · Selbstreflexion ${cur}`, '/team/akte?m=d'], [`David Muster · Selbstreflexion ${prev}`, '/team/akte?m=d']])
 })

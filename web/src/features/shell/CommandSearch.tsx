@@ -104,7 +104,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
       state: (c, kind) => (c === 'done' ? (kind === 'review' ? t.team.state.reviewDone : kind === 'self' ? t.team.state.selfDone : t.team.state.goalsDone) : c === 'pdf' ? t.team.state.pdf : c === 'draft' ? (kind === 'self' ? t.team.state.selfDraft : t.team.state.draft) : t.team.state.open),
       gps: (n) => `GPS ${gpsText(n, locale())}`,
     }
-    return people.filter((m) => m.name).flatMap((m) => personActions(m, personFile(m, docs), texts, year))
+    return people.filter((m) => m.name).flatMap((m) => personActions(m, personFile(m, docs), texts, year, isHr))
   })()
   const comps = [...t.gps.coreNames, ...t.gps.leadNames]
   const items: SearchItem[] = [

@@ -1,5 +1,6 @@
 // Suche (Strg K): Seiten, Personen, deren Unterlagen und Fachbegriffe in einer Liste. Reine Auswahl und Reihenfolge; nur lesen.
 import type { FileYear } from './personFile.ts'
+import { selfReadable } from './selfDoc.ts'
 import type { CellState } from './teamView.ts'
 
 export type SearchKind = 'page' | 'person' | 'action' | 'term'
@@ -145,20 +146,25 @@ export interface ActionTexts {
   review: (y: string) => string; self: (y: string) => string; goals: (y: string) => string; progress: string
   state: (s: CellState, kind: 'review' | 'self' | 'goals') => string; gps: (n: number) => string
 }
-/** Unterlagen einer Person als direkte Sprungziele („Clara Beispiel · Beurteilung 2026“). Höchstens die drei jüngsten Jahre. */
-export function personActions(member: { id: string; name?: unknown }, years: FileYear[], t: ActionTexts, currentYear: string): SearchItem[] {
+/** Unterlagen einer Person als direkte Sprungziele („Clara Beispiel · Beurteilung 2026“). Höchstens die drei jüngsten Jahre.
+ *  `isHr`: sucht HR? Nur HR liest eine begonnene Selbstreflexion (U30). */
+export function personActions(member: { id: string; name?: unknown }, years: FileYear[], t: ActionTexts, currentYear: string, isHr: boolean): SearchItem[] {
   const name = String(member.name || '').trim()
   if (!name) return []
   const id = encodeURIComponent(member.id)
   const form = (kind: 'ziele' | 'beurteilung', year: string, docId?: string) => `/team/${kind}?m=${id}&jahr=${year}${docId ? `&id=${encodeURIComponent(docId)}` : ''}`
   const out: SearchItem[] = []
-  const add = (label: string, hint: string, href: string, keywords = '') => { if (!out.some((o) => o.href === href)) out.push({ kind: 'action', label: `${name} · ${label}`, hint, href, keywords }) }
+  // Doppelt ist ein Eintrag mit demselben Ziel und derselben Bezeichnung (dieselbe Zielvereinbarung als Folgejahr und als
+  // laufendes Jahr). Begonnene Selbstreflexionen mehrerer Jahre führen alle in die Akte und bleiben je Jahr stehen (U30).
+  const add = (label: string, hint: string, href: string, keywords = '') => { const full = `${name} · ${label}`; if (!out.some((o) => o.href === href && o.label === full)) out.push({ kind: 'action', label: full, hint, href, keywords }) }
   for (const y of years.slice(0, 3)) {
     const s = y.status
     if (!(s.reviewPdf && !s.reviewDigital)) add(t.review(y.year), t.state(y.review, 'review') + (y.gps !== null ? ' · ' + t.gps(y.gps) : ''), form('beurteilung', y.year, s.reviewDigital?.id), 'bewertung gps review valutazione')
     // U28: Eine begonnene Selbstreflexion hieß bis U26 „Entwurf“; die alte Eingabe trifft weiter, in allen drei Sprachen.
     // „Begonnen“ (it „Iniziata“, en „Started“) trifft über den Zusatz.
-    if (s.selfDigital) add(t.self(y.year), t.state(y.self, 'self'), `/team/selbst?m=${id}&jahr=${y.year}`, 'selbsteinschätzung self autovalutazione' + (y.self === 'draft' ? ' entwurf bozza draft' : ''))
+    // U30: Den Inhalt einer begonnenen Selbstreflexion zeigt der Leser nur HR (selfReadable). Alle anderen führt der
+    // Eintrag in die Akte der Person, wo der Stand „Begonnen“ steht, statt in die Sperre.
+    if (s.selfDigital) add(t.self(y.year), t.state(y.self, 'self'), selfReadable(s.selfDigital, isHr) ? `/team/selbst?m=${id}&jahr=${y.year}` : `/team/akte?m=${id}`, 'selbsteinschätzung self autovalutazione' + (y.self === 'draft' ? ' entwurf bozza draft' : ''))
     if (!(s.goalsPdf && !s.goalsDigital)) add(t.goals(y.nextYear), t.state(y.goalsNext, 'goals'), form('ziele', y.nextYear, s.goalsDigital?.id), 'ziele goals obiettivi')
     if (s.goalsForReview && !s.goalsForReview.isPdfUpload) add(t.goals(y.year), t.state(y.goalsThis, 'goals'), form('ziele', y.year, s.goalsForReview.id), 'ziele goals obiettivi')
     if (y.year === currentYear && s.goalsForReview) add(t.progress, '', `/team/zwischenstand?m=${id}`, 'check-in stand maßnahmen ampel')

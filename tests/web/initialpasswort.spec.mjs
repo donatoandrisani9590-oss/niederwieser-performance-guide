@@ -156,6 +156,8 @@ test('Neues Passwort (Prüfung 07.12.): während des Setzens sind „Abbrechen�
     await page.keyboard.press('Tab');
     expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]')), `Tab ${i + 1}`).toBe(true);
   }
+  // die Seite dahinter ist für die Tastatur gesperrt (inert), solange der Dialog offen ist
+  for (const sel of ['#nw-main', 'aside', '[data-testid="skip-link"]']) await expect(page.locator(sel).first()).toHaveAttribute('inert', '');
   await page.keyboard.press('Control+k');
   await page.waitForTimeout(300);
   await expect(page.getByRole('dialog', { name: 'Suchen' })).toHaveCount(0);
@@ -176,6 +178,7 @@ test('Neues Passwort (Prüfung 07.12.): während des Setzens sind „Abbrechen�
   // das angezeigte Passwort gilt
   const pw = await page.getByTestId('initial-password').innerText();
   await page.getByRole('dialog').getByRole('button', { name: 'Schließen' }).last().click();
+  await expect(page.locator('#nw-main')).not.toHaveAttribute('inert', '');
   await logout(page);
   await signIn(page, USERS.managerB.email, pw);
   await expect(page.getByTestId('password-gate')).toBeVisible({ timeout: 15000 });

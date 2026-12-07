@@ -280,13 +280,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="flex min-h-full flex-col lg:flex-row">
       {readOnly && <div role="status" data-testid="readonly-banner" className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white px-4 py-2 text-center text-sm font-medium text-warn">{t.common.readOnly.banner}</div>}
       {offline && <div role="alert" data-testid="offline-banner" className="no-print fixed left-1/2 top-3 z-50 w-[min(560px,calc(100vw-32px))] -translate-x-1/2 rounded-card border border-line bg-white px-4 py-2.5 text-sm text-ink shadow-float"><strong className="font-semibold text-warn">{t.common.offline.title}</strong> {t.common.offline.text}</div>}
-      <button type="button" data-testid="skip-link" onClick={() => document.getElementById('nw-main')?.focus()}
+      <button type="button" data-testid="skip-link" data-modal-inert onClick={() => document.getElementById('nw-main')?.focus()}
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-nw-blue focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white focus:shadow-float">
         {t.app.skip}
       </button>
 
       {/* Handy und Tablet: Kopfzeile */}
-      <header data-tour="head" className="no-print sticky top-0 z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2 border-b border-line bg-white px-3 pt-[env(safe-area-inset-top)] lg:hidden">
+      <header data-tour="head" data-modal-inert className="no-print sticky top-0 z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2 border-b border-line bg-white px-3 pt-[env(safe-area-inset-top)] lg:hidden">
         <button type="button" onClick={() => setOpen(true)} aria-label={t.nav.open} aria-expanded={open}
           className="grid h-11 w-11 place-items-center rounded-lg text-ink-60 hover:bg-nw-grey-40/60 hover:text-ink">
           <Icon name="layout-grid" size={18} />
@@ -308,10 +308,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Drawer.Portal>
       </Drawer.Root>
 
-      {/* Desktop: Seitenleiste im Fluss */}
-      <aside className="no-print sticky top-0 hidden h-screen w-[264px] shrink-0 p-3 pr-0 lg:block">{side(false)}</aside>
+      {/* Desktop: Seitenleiste im Fluss. data-modal-inert an Kopfzeile, Seitenleiste, Inhalt, Tab-Leiste und Sprunglink:
+          Solange ein Dialog offen ist, sind sie inert (useFocusTrap), die Tastatur bleibt im Dialog (Prüfung 07.12.2026) */}
+      <aside data-modal-inert className="no-print sticky top-0 hidden h-screen w-[264px] shrink-0 p-3 pr-0 lg:block">{side(false)}</aside>
 
-      <main id="nw-main" tabIndex={-1} className={`min-w-0 flex-1 px-4 pt-5 focus:outline-none md:px-8 lg:pb-16 lg:pt-7 ${inForm ? 'pb-0' : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]'}`}>
+      <main id="nw-main" data-modal-inert tabIndex={-1} className={`min-w-0 flex-1 px-4 pt-5 focus:outline-none md:px-8 lg:pb-16 lg:pt-7 ${inForm ? 'pb-0' : 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]'}`}>
         <div className="w-full animate-fade-in">
           {trail.length > 1 && (
             <nav aria-label={t.nav.here} data-testid="crumbs" className="no-print mb-3">
@@ -334,7 +335,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </main>
       {!inForm && (
-        <nav aria-label={t.nav.tabs} data-testid="tab-bar" className={`no-print fixed inset-x-0 z-20 flex border-t border-line bg-white/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden ${readOnly ? 'bottom-9' : 'bottom-0'}`}>
+        <nav aria-label={t.nav.tabs} data-testid="tab-bar" data-modal-inert className={`no-print fixed inset-x-0 z-20 flex border-t border-line bg-white/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden ${readOnly ? 'bottom-9' : 'bottom-0'}`}>
           {tabs.map((e) => {
             const on = active?.href === e.href
             return (

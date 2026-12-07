@@ -11,8 +11,9 @@ import { AccessResult } from './AccessResult'
 // HR > Benutzer: einem Konto direkt aus der Liste ein neues Passwort geben (Auftrag des Auftraggebers vom 07.12.2026).
 // Läuft über denselben Server-Teil wie das Initialpasswort: Das bisherige Passwort gilt danach nicht mehr, und die Person
 // muss bei der nächsten Anmeldung ein eigenes festlegen. HR wählt: Zufallspasswort (empfohlen) oder selbst festgelegt.
-// Solange der Server arbeitet, ist auch „Abbrechen“ gesperrt (wie Escape und X): Das Passwort wird gesetzt und muss
-// danach angezeigt werden, sonst gälte das alte nicht mehr und das neue kennte niemand (Prüfung 07.12.2026).
+// Solange der Server arbeitet, ist auch „Abbrechen“ gesperrt (wie Escape und X), der Browser fragt vor Neuladen nach,
+// und der Fokus bleibt im Dialog: Das Passwort wird gesetzt und muss danach angezeigt werden, sonst gälte das alte
+// nicht mehr und das neue kennte niemand (Prüfungen 07.12.2026).
 export function NewPasswordDialog({ email, name, onClose }: { email: string; name: string; onClose: () => void }) {
   const t = useTexts()
   const h = t.hr.users.newPw
@@ -55,7 +56,7 @@ export function NewPasswordDialog({ email, name, onClose }: { email: string; nam
         )}
         {err && <p role="alert" className="mt-3 text-sm text-danger">{err}</p>}
       </div>
-      <DialogButtons okLabel={h.ok} okDisabled={busy || (mode === 'own' && problem !== null)} onOk={run} onCancel={() => { if (!busy) onClose() }} cancelDisabled={busy} />
+      <DialogButtons okLabel={h.ok} okDisabled={mode === 'own' && problem !== null} okLoading={busy} onOk={run} onCancel={() => { if (!busy) onClose() }} cancelDisabled={busy} />
     </Modal>
   )
 }

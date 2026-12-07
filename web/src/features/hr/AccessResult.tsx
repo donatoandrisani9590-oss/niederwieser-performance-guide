@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { accessMailText, type MailLang } from '@/domain/accessMail'
 import { useLang, useTexts } from '@/i18n'
 import { Button } from '@/ui/components/Button'
@@ -19,12 +19,14 @@ export function AccessResult({ email, name, password, created, note }: { email: 
   // dies landete der Fokus auf der Seite (Tastatur, Screenreader; Prüfung 07.12.2026)
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => { root.current?.querySelector<HTMLButtonElement>('button')?.focus() }, [])
+  // Der Screenreader liest mit dem Knopf auch Bestätigung und Passwort vor, nicht nur „Kopieren“ (Prüfung 07.12.2026)
+  const id = useId()
   return (
     <div data-testid="initial-result" ref={root}>
-      <p className="text-sm text-ink">{note}</p>
+      <p id={`${id}-note`} className="text-sm text-ink">{note}</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <code className="tnum rounded-lg border border-line bg-nw-blue-06 px-3 py-2 text-base font-semibold text-ink" data-testid="initial-password">{password}</code>
-        <Button size="sm" icon="copy" onClick={() => copy(password, 'pw')}>{copied === 'pw' ? h.copied : h.copy}</Button>
+        <code className="tnum rounded-lg border border-line bg-nw-blue-06 px-3 py-2 text-base font-semibold text-ink" id={`${id}-pw`} data-testid="initial-password">{password}</code>
+        <Button size="sm" icon="copy" aria-describedby={`${id}-note ${id}-pw`} onClick={() => copy(password, 'pw')}>{copied === 'pw' ? h.copied : h.copy}</Button>
       </div>
       <p className="mt-3 text-sm text-ink-60">{h.once}</p>
       <div className="mt-4 border-t border-line pt-3">

@@ -121,6 +121,15 @@ export function Modal({
     else panelRef.current?.focus()
   }, [])
 
+  // Solange der Dialog arbeitet, fragt der Browser vor Neuladen oder Schließen des Tabs nach: Der Server schreibt
+  // weiter, das Ergebnis (z. B. ein neues Passwort) ginge sonst verloren, ohne dass es jemand sieht (Prüfung 07.12.2026)
+  useEffect(() => {
+    if (!busy) return
+    const onUnload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
+    window.addEventListener('beforeunload', onUnload)
+    return () => window.removeEventListener('beforeunload', onUnload)
+  }, [busy])
+
   // Außenklick schließt nur, wenn der Zeiger auf dem Schleier gedrückt UND
   // losgelassen wurde (FX19, WP16-F15): Wer im Feld Text markiert und außerhalb
   // loslässt, erzeugt einen click am gemeinsamen Vorfahren — dem Schleier.
@@ -186,6 +195,7 @@ export function Modal({
 export function DialogButtons({
   okLabel,
   okDisabled,
+  okLoading,
   onOk,
   onCancel,
   cancelLabel,
@@ -195,6 +205,9 @@ export function DialogButtons({
 }: {
   okLabel: string
   okDisabled: boolean
+  // Solange der Server arbeitet: OK zeigt den Ladezustand und behält den Fokus (disabled schöbe ihn auf <body>,
+  // von dort käme die Tastatur aus dem Dialog; Button „loading“)
+  okLoading?: boolean
   onOk: () => void
   onCancel: () => void
   cancelLabel?: string
@@ -207,14 +220,14 @@ export function DialogButtons({
 }) {
   const t = useT()
   // Enter in Eingabefeldern löst OK aus (Audit A3 02.09.2026, P2.5)
-  useDialogPrimary(onOk, okDisabled)
+  useDialogPrimary(onOk, okDisabled || !!okLoading)
   return (
     <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
       {extra && <div className="mr-auto">{extra}</div>}
       <Button className="max-sm:flex-1" variant="ghost" onClick={onCancel} disabled={cancelDisabled}>
         {cancelLabel ?? t.common.cancel}
       </Button>
-      <Button className="max-sm:flex-1" variant={danger ? 'danger-primary' : 'primary'} onClick={onOk} disabled={okDisabled}>
+      <Button className="max-sm:flex-1" variant={danger ? 'danger-primary' : 'primary'} onClick={onOk} disabled={okDisabled} loading={okLoading}>
         {okLabel}
       </Button>
     </div>

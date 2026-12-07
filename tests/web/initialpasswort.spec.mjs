@@ -128,7 +128,7 @@ test('Benutzerliste: HR vergibt einem Konto direkt ein neues Passwort, selbst fe
   await expect(page.getByTestId('password-gate')).toBeVisible({ timeout: 15000 });
 });
 
-test('Neues Passwort (Prüfung 07.12.): während des Setzens sind „Abbrechen“ und Strg K gesperrt, der Fokus steht danach auf „Kopieren“, ohne Namen grüßt die Mail neutral', async ({ page }) => {
+test('Neues Passwort (Prüfung 07.12.): während des Setzens sind „Abbrechen“, Strg K und Neuladen gesperrt, der Fokus bleibt im Dialog und steht danach auf „Kopieren“, ohne Namen grüßt die Mail neutral', async ({ page }) => {
   // Konto-Eintrag wie aus der bisherigen App, ohne Namen: Gruß „Hallo,“ statt des Teils vor dem @
   for (const d of await listDocs('registeredUsers')) {
     const path = 'registeredUsers/' + d.name.split('/').pop();
@@ -146,15 +146,31 @@ test('Neues Passwort (Prüfung 07.12.): während des Setzens sind „Abbrechen�
   let release;
   const held = new Promise((r) => { release = r; });
   await page.route('**/api/konten/zugang', async (route) => { await held; await route.continue(); });
-  await box.getByRole('button', { name: 'Passwort setzen' }).click();
+  const ok = box.getByRole('button', { name: 'Passwort setzen' });
+  await ok.click();
   await expect(box.getByRole('button', { name: 'Abbrechen' })).toBeDisabled();
+  // OK zeigt den Ladezustand und behält den Fokus; Tab bleibt im Dialog
+  await expect(ok).toHaveAttribute('aria-busy', 'true');
+  await expect(ok).toBeFocused();
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]')), `Tab ${i + 1}`).toBe(true);
+  }
   await page.keyboard.press('Control+k');
   await page.waitForTimeout(300);
   await expect(page.getByRole('dialog', { name: 'Suchen' })).toHaveCount(0);
+  // Neuladen fragt erst nach (beforeunload); abgelehnt bleibt der Dialog
+  const unload = [];
+  page.on('dialog', (d) => { unload.push(d.type()); d.dismiss().catch(() => {}); });
+  await page.evaluate(() => { setTimeout(() => window.location.reload(), 0); });
+  await expect.poll(() => unload.join(' ')).toContain('beforeunload');
   await expect(box).toBeVisible();
   release();
   await expect(page.getByTestId('initial-password')).toBeVisible({ timeout: 15000 });
-  await expect(page.getByRole('dialog').getByRole('button', { name: 'Kopieren', exact: true })).toBeFocused();
+  const copyPw = page.getByRole('dialog').getByRole('button', { name: 'Kopieren', exact: true });
+  await expect(copyPw).toBeFocused();
+  // der Screenreader hört mit dem Knopf Bestätigung und Passwort
+  await expect(copyPw).toHaveAccessibleDescription(new RegExp(`gilt ab sofort.*${await page.getByTestId('initial-password').innerText()}`));
   await expect(page.getByTestId('access-mail')).toHaveValue(/\n\nHallo,\n/);
   await page.unroute('**/api/konten/zugang');
   // das angezeigte Passwort gilt

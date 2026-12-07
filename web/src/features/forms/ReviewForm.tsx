@@ -45,9 +45,13 @@ import { PdfButton, AuthorNote, Confirm, Field, FormBar, FormNotice, GoalsEditor
 import { useFormContext } from './useFormContext'
 import { KiOpen, KiProvider, useKiForm } from '@/features/ki/Ki'
 import { isSelfSubmitted, selfReadable } from '@/domain/selfDoc'
+import { wlbAnswer } from '@/domain/wlb'
 
-// Abschnitte mit Hinweisen aus dem Vorjahr oder der Selbstreflexion (2 Ziele, 3 Kompetenzen, 4 Stärken, 5 Karriere)
-const HINT_SECTIONS = [2, 3, 4, 5]
+// Abschnitte mit Hinweisen aus dem Vorjahr oder der Selbstreflexion (2 Ziele, 3 Kompetenzen, 4 Stärken, 5 Karriere,
+// 6 Feedback). UX U5: In Abschnitt 6 gibt es nur die Selbstreflexion, keinen Knopf „Vorjahr“ (hasPrev kennt 6 nicht).
+const HINT_SECTIONS = [2, 3, 4, 5, 6]
+// UX U5: Feedback-Fragen mit Freitext; dieselben formData-Schlüssel in Beurteilung und Selbstreflexion
+const FEEDBACK_QS = ['feedbackQ1', 'feedbackQ2', 'feedbackQ3', 'feedbackQ4', 'feedbackQ5', 'feedbackQ6'] as const
 // UX U3: Schritte, in denen das Ergebnis im geführten Ablauf unter 1024 px steht, jeweils unter dem Abschnitt. Wie in der
 // Selbstreflexion nur am Ende (Feedback). Soll es auch in Schritt 2 und 3 stehen (offen beim Auftraggeber), genügt es,
 // 2 und 3 hier zu ergänzen.
@@ -271,6 +275,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const prevCareer = (Array.isArray(prevDoc?.careerChecks) ? (prevDoc.careerChecks as unknown[]) : []).map((on, i) => (on ? labels.careerOptions[i] : null)).filter((x): x is string => !!x)
   const agreedDev = ((linked?.agreement && Array.isArray(linked.agreement.devGoals) ? linked.agreement.devGoals : []) as Record<string, unknown>[]).filter((d) => d && String(d.name || '').trim())
   const selfFd = ((linked?.self?.formData || {}) as Record<string, unknown>)
+  const selfWlb = wlbAnswer(selfFd.feedbackQ7, t.gps.wlbLevels)
   const selfGoals = ((linked?.self && Array.isArray(linked.self.goals) ? linked.self.goals : []) as Record<string, unknown>[]).filter((g) => g && String(g.name || '').trim())
   const peekRatings: PeekRating[] = !linked?.self ? [] : ([['core', 'selfCoreScores', 'selfCoreComments', t.gps.coreNames], ['lead', 'selfLeaderScores', 'selfLeaderComments', t.gps.leadNames]] as const).flatMap(([key, sc, co, names]) =>
     s[key].map((c, i) => ({ name: names[i], rating: Number(selfScores(sc)[c.id]) || 0, comment: String(selfComments(co)[c.id] || '').trim(), anchor: labels.anchors[c.id as keyof typeof labels.anchors]?.[(Number(selfScores(sc)[c.id]) || 0) - 1] || '' })).filter((c) => c.rating > 0 && (key === 'core' || !!linked.self?.isManager || s.isLeader)))
@@ -293,6 +298,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     3: selfNoteIn('core') || (s.isLeader && selfNoteIn('lead')),
     4: [selfFd.strengths1, selfFd.strengths2, selfFd.development1, selfFd.development2].some((x) => !!textOf(x)),
     5: !!selfWish && !readOnly && selfWish !== String(s.formData.wishesNextYear || ''),
+    // UX U5: nur die Fragen, die auch die Beurteilung hat (das Feedback an die Führungskraft steht weiter in der Seitenleiste)
+    6: FEEDBACK_QS.some((q) => !!textOf(selfFd[q])) || !!selfWlb,
   }
   const prevSections = HINT_SECTIONS.filter((n) => hasPrev[n])
   const selfSections = HINT_SECTIONS.filter((n) => hasSelf[n])
@@ -587,14 +594,19 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
             {prevAt(5) && <LastYear label={`${prevTag}: ${t.form.lastYear.wishes}`} text={prevFd.wishesNextYear} />}
           </Section>
 
-          <Section n={6} title={r.sections.feedback} hint={labels.feedbackIntro} testid="sec-feedback">
+          <Section n={6} title={r.sections.feedback} hint={labels.feedbackIntro} testid="sec-feedback" tools={tools(6, r.sections.feedback)}>
             <div className="grid gap-3">
-              {(['feedbackQ1', 'feedbackQ2', 'feedbackQ3', 'feedbackQ4', 'feedbackQ5', 'feedbackQ6'] as const).map((q) => (
-                <div key={q}><Field label={labels[q]} rows={2} value={String(s.formData[q] ?? '')} onChange={(v) => fd({ [q]: v })} />{by('fd:' + q)}</div>
+              {/* UX U5: unter jeder Frage die Antwort aus der Selbstreflexion, nur Anzeige (nichts wird übernommen), nicht im Druck */}
+              {FEEDBACK_QS.map((q) => (
+                <div key={q} data-q={q}>
+                  <Field label={labels[q]} rows={2} value={String(s.formData[q] ?? '')} onChange={(v) => fd({ [q]: v })} />{by('fd:' + q)}
+                  {selfAt(6) && !!textOf(selfFd[q]) && <div className="no-print"><LastYear label={t.form.selfPeek.feedbackInline} text={selfFd[q]} testid="self-feedback" /></div>}
+                </div>
               ))}
-              <div>
+              <div data-q="feedbackQ7">
                 <WlbScale label={labels.feedbackQ7} value={Number(s.formData.feedbackQ7) || 0} onChange={(n) => fd({ feedbackQ7: n })} />
                 {by('fd:feedbackQ7')}
+                {selfAt(6) && selfWlb && <div className="no-print"><LastYear label={t.form.selfPeek.feedbackInline} text={selfWlb} testid="self-wlb" /></div>}
               </div>
             </div>
           </Section>

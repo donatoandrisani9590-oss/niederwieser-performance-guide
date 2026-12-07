@@ -113,7 +113,7 @@ test('Hinweise je Abschnitt: Knöpfe nur, wo es etwas gibt; je Abschnitt ein- un
   for (const id of ['self-goals', 'self-rating', 'self-strength', 'self-development', 'self-wish', 'last-year', 'last-comp', 'last-measures', 'last-career']) await expect(page.getByTestId(id)).toHaveCount(0);
   // Knöpfe nur dort, wo es etwas zu zeigen gibt
   await expect(sec('sec-talk').getByTestId('section-tools')).toHaveCount(0);
-  await expect(sec('sec-feedback').getByTestId('section-tools')).toHaveCount(0);
+  await expect(sec('sec-feedback').getByTestId('section-tools')).toHaveCount(0); // UX U5: Claras Selbstreflexion hat keine Feedback-Antworten (mit Antworten: feedback-selbst.spec.mjs)
   await expect(sec('sec-goals').getByTestId('hint-prev')).toHaveCount(0); // die Beurteilung des Vorjahres zeigt an den Zielen nichts
   await expect(sec('sec-goals').getByTestId('hint-self')).toHaveText('Selbstreflexion');
   for (const id of ['sec-comps', 'sec-strengths', 'sec-career']) {

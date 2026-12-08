@@ -1041,101 +1041,203 @@ der Selbstreflexion.
 
 ## Sonderaufstockung zum Bonus (07.12.2026, Wunsch des Auftraggebers, hinter Schalter)
 
-Vorgesetzte können zur errechneten Bonus-Auszahlung einen freiwilligen Zusatzbetrag für besonderes Engagement eintragen,
-mit Begründung. Der Betrag hat keine Verbindung zu den Zielen: Er kommt zur „Auszahlung laut Zielen“ hinzu und ergibt
-einen neuen Auszahlungswert. GPS, WAS, WIE und die Zielerreichung bleiben unverändert.
+Die Führungskraft kann zur errechneten Bonus-Auszahlung einen freiwilligen Zusatzbetrag für besonderes Engagement
+eintragen, mit Begründung. Der Betrag hat keine Verbindung zu den Zielen: Er kommt zur „Auszahlung laut Zielen“ hinzu
+und ergibt einen neuen Auszahlungswert. Ohne geplanten Bonus steht er allein, als Sonderbonus. GPS, WAS, WIE und die
+Zielerreichung bleiben unverändert.
 
-**Neue Felder (Ergänzung nach „Datenmodell erweitern“, nur Beurteilungen, `type: 'review'`):**
+Stand: erste Fassung vom 07.12.2026, danach ausgebaut nach den Entscheidungen des Auftraggebers vom 07.12.2026 in acht
+Schritten (Commits „Sonderaufstockung P1“ bis „Sonderaufstockung P8“, je mit Nachbesserung nach Prüfung).
+
+**Entscheidungen des Auftraggebers (07.12.2026, ersetzen die frühere Liste „Bewusst offen“):**
+
+1. Die beurteilte Person sieht Aufstockung und Begründung (in der freigegebenen Fassung, siehe „Wo sie angezeigt wird“).
+2. Keine Obergrenze. Die Grenze von sechs Stellen (bis 999.999 €) fängt nur Tippfehler ab.
+3. Auch ohne geplanten Bonus erlaubt, dann als Sonderbonus.
+4. Nur die Führungskraft darf aufstocken. HR und Mitbeurteilende sehen die Aufstockung nur lesend.
+5. Überall anzeigen, wo Bonus-Beträge stehen, auch in der Gehaltsrunde und für den HR-Export.
+6. Im Bogen über einen Knopf „Sonderaufstockung hinzufügen“ einschalten.
+7. Danach live einschalten (`NEXT_PUBLIC_NW_SONDERBONUS=on` in Production). In `docs/GO-LIVE.md` steht der Schalter
+   als „geplant“, bis er gesetzt ist.
+
+Aus der ersten Fassung bleibt: keine Freigabe durch HR (nachvollziehbar über Protokoll und Vermerk) und keine Kürzungen,
+nur Beträge ab 0.
+
+Festlegungen zur Umsetzung (der Schutzbereich bleibt unberührt):
+
+- R1: Der HR-Export (`HR_Dashboard_Export`, `web/src/domain/hrCsv.ts`, 26 Spalten, PROTECTED.md) bleibt Zeichen für
+  Zeichen. Statt einer neuen Spalte gibt es eine eigene, zusätzliche CSV-Datei „Sonderaufstockungen“.
+- R2: In der Gehaltsrunde eine zusätzliche Spalte nur zur Anzeige, nur für HR.
+- R3: Die beurteilte Person sieht Betrag und Begründung, nie eine Auszahlung (weder laut Zielen noch als Summe).
+- R4: „Nur die Führungskraft“ setzt die neue App durch (Oberfläche und Speicherpfad). Firestore-Regeln und bisherige
+  App bleiben unverändert.
+- R5: Mehr als sechs Stellen werden nicht still gekürzt, sondern nicht übernommen, mit Hinweis.
+- R6: HR oder Mitbeurteilende dürfen eine Beurteilung mit Betrag ohne Begründung abschließen: nur Hinweis, keine Sperre
+  (es sperrt nur, wer ergänzen kann).
+
+**Felder und Ergänzungen (nach „Datenmodell erweitern“, nur Beurteilungen, `type: 'review'`):**
+
+Die beiden Felder kamen mit der ersten Fassung. Der Ausbau P1 bis P8 bringt **keine neuen Felder und keine neuen
+Sammlungen**, nur eine neue Exportdatei und eine neue Anzeige-Spalte; beide schreiben nichts in die Datenbank.
 
 | Was | Wo | Wer schreibt |
 |---|---|---|
-| `formData.bonusTopUp`: ganze Euro als Ziffern-Text (z. B. `"500"`), dasselbe Format wie `plannedBonus` in der bisherigen App; leer oder fehlend heißt „keine Aufstockung“ | `teamAppraisals/<id>.formData` | Führungskraft, geteilte Führungskraft oder HR im Beurteilungsbogen der neuen App (gleiche Schreibrechte wie für den übrigen Bogen) |
+| `formData.bonusTopUp`: ganze Euro als Ziffern-Text (z. B. `"500"`), dasselbe Format wie `plannedBonus` in der bisherigen App; leer oder fehlend heißt „keine Aufstockung“ | `teamAppraisals/<id>.formData` | nur die Führungskraft, also der Besitzer des Team-Eintrags (`teamMembers.userId`), im Beurteilungsbogen der neuen App. HR und Mitbeurteilende (`sharedWith`) lesen nur; ist ein HR-Konto zugleich die Führungskraft, darf es eintragen |
 | `formData.bonusTopUpReason`: Text | `teamAppraisals/<id>.formData` | wie oben |
-| Neue Protokoll-Aktion `bonus_topup_changed` (vorher, nachher, Begründung) | `auditLog` (vorhandene Sammlung, neue Einträge) | die speichernde Person; lesen nur HR |
-| `fd:bonusTopUp`, `fd:bonusTopUpReason` im Vermerk „eingetragen von“ | `appraisalAuthors` (vorhandene Sammlung) | wie oben; wirkt erst mit den Regeln ab Stufe 2 |
+| Protokoll-Aktion `bonus_topup_changed` (vorher, nachher, Begründung) | `auditLog` (vorhandene Sammlung, neue Einträge) | die Führungskraft beim Speichern; lesen nur HR. Speichert ein anderes Konto, bleibt das gespeicherte Paar, es entsteht kein Eintrag |
+| `fd:bonusTopUp`, `fd:bonusTopUpReason` im Vermerk „eingetragen von“ | `appraisalAuthors` (vorhandene Sammlung) | die Führungskraft; wirkt erst mit den Regeln ab Stufe 2 |
+| Neu (P8): CSV-Datei „Sonderaufstockungen“ | nur Download im Browser, `Sonderaufstockungen_<Jahr>_<Datum>.csv`; nichts wird gespeichert | niemand; HR lädt sie im HR-Bereich herunter |
+| Neu (P7): Spalte „Sonderaufstockung (einmalig)“ in der Gehaltsrunde | nur Anzeige; nie in `salaryReviewData`, Summen, Kennzahlen oder Budget | niemand; nur HR sieht sie |
 
 - Kein gespeicherter Gesamtbetrag. Er wird immer aus Auszahlung laut Zielen plus Aufstockung angezeigt, damit er nach
   einer Änderung der Ziele nicht veraltet. Die Altfelder `totalBonus` und `totalPayout` (PROTECTED.md) werden nicht
   angefasst und nicht wiederverwendet, `plannedBonus` ebenso wenig.
 - Warum in `formData`: Beide Apps speichern bestehende Unterlagen mit `merge`; die bisherige App schickt `formData` nie
   leer, die Schlüssel bleiben also beim Speichern dort stehen (Test `sonderbonus.spec.mjs`). Sie stehen in jeder Version
-  des Verlaufs, eine HR-Änderung an einer abgeschlossenen Beurteilung verlangt wie bei jedem anderen Feld eine
-  Begründung, und die KI-Hilfe lässt sie weg (Schlüssel mit „bonus“ im Namen gehen nie an die KI).
+  des Verlaufs, und die KI-Hilfe lässt sie weg (Schlüssel mit „bonus“ im Namen gehen nie an die KI).
 - Alte Unterlagen: Der Bogen übernimmt die Schlüssel nur, wenn sie gespeichert sind. Eine Unterlage ohne Aufstockung
-  bekommt beim erneuten Speichern keine neuen Schlüssel (Unit-Test). Eine frühere Fassung ohne Aufstockung
-  zurückzuholen, lässt die aktuelle Aufstockung stehen; sie hängt nicht an den Zielen. Trägt die Fassung eine
-  Aufstockung, kommen Betrag und Begründung als Paar zurück (fehlt in der Fassung die Begründung, wird sie geleert,
-  statt die neuere zu behalten).
+  bekommt beim erneuten Speichern keine neuen Schlüssel, auch nicht nach „Sonderaufstockung hinzufügen“ ohne Eingabe
+  (Unit-Test und Browser-Test).
+- Frühere Fassung zurückholen (nur die Führungskraft holt die Aufstockung mit zurück): Eine Fassung ohne Aufstockung
+  lässt die aktuelle Aufstockung stehen; sie hängt nicht an den Zielen. Trägt die Fassung eine Aufstockung, kommen
+  Betrag und Begründung als Paar zurück (fehlt in der Fassung die Begründung, wird sie geleert, statt die neuere zu
+  behalten). Für HR und Mitbeurteilende bleibt beim Zurückholen immer die aktuelle Aufstockung im Bogen.
 
-**Bedienung (Abschnitt „Ziele“, unter der Bonus-Berechnung):**
+**Wer eintragen darf (P2):**
+
+- Eintragen und ändern: nur die Führungskraft (`isSupervisorOf` in `domain/roles.ts`), mit Schalter, nicht im
+  gesperrten Jahr und nicht in der Leseprobe.
+- HR und Mitbeurteilende sehen den Kasten lesend mit dem Satz „Eintragen und ändern kann nur die Führungskraft.“ Fehlt
+  bei einem Betrag die Begründung, steht dort zusätzlich „Begründung fehlt, nur die Führungskraft kann sie ergänzen.“
+  Abschließen bleibt möglich (R6). Einen Knopf „Sonderaufstockung hinzufügen“ sehen sie nicht.
+- Speicherpfad: Für alle außer der Führungskraft speichert die neue App das Aufstockungs-Paar aus dem gespeicherten Stand
+  (`topUpFromStored` in `data/documents.ts`, `withStoredTopUp` in `domain/documents.ts`). So schreiben weder „Fassung
+  zurückholen“ noch „Trotzdem speichern“ einen alten Betrag zurück, und das Protokoll meldet nichts. Danach zeigt der
+  Bogen das gespeicherte Paar; als Autor der Aufstockung wird dabei niemand vermerkt. Alles andere am Speichern bleibt.
+- Steht am Team-Eintrag eine veraltete `userId` (das Konto der Führungskraft gibt es nicht mehr), kann niemand
+  aufstocken, bis HR die Person neu zuordnet („Neu zuordnen“ unter Berichtslinien).
+
+**Bedienung (Abschnitt „Ziele“ der Beurteilung):**
 
 - Die Bonus-Berechnung selbst bleibt Zeichen für Zeichen, wie sie ist, auch die Zeile „Tatsächliche Auszahlung“.
-- Darunter ein eigener Kasten „Sonderaufstockung“: Betrag in ganzen Euro (Komma und Cent werden wie beim geplanten
-  Bonus der bisherigen App nicht angenommen, höchstens sechs Stellen), Hinweis „unabhängig von den Zielen, ändert weder
-  Zielerreichung noch GPS“. Ab einem Betrag über 0 erscheint die Begründung als Pflichtfeld.
-- Bei einem Betrag stehen drei Zeilen untereinander: Auszahlung laut Zielen, Sonderaufstockung, Auszahlung inkl.
-  Sonderaufstockung.
-- Begründung: Pflicht bei einem Betrag über 0, mindestens 10 Zeichen (wie bei Begründungen für HR-Änderungen). Ohne sie
-  ist „Abschließen“ gesperrt; „Verstanden“ führt direkt zum Feld, auch im geführten Ablauf am Handy. Als Entwurf
-  speichern geht immer.
-- Liegt die Aufstockung über dem geplanten Bonus, erscheint ein Hinweis zum Prüfen, aber keine Sperre.
-- Eingabe nur, wo es eine Bonus-Berechnung gibt (geplanter Bonus und Ziele) oder die Unterlage die Aufstockung schon
-  kennt (dann bleibt der Kasten auch beim Neutippen des Betrags stehen, und eine Begründung bleibt löschbar).
-- Solange die Begründung fehlt, ist der Schritt „Ziele“ in der Gliederung und im Handy-Ablauf als offen markiert.
+- Für die Führungskraft steht darunter (ohne Bonus-Berechnung am Ende des Abschnitts) der Knopf „Sonderaufstockung
+  hinzufügen“ (P3). Er schreibt nichts und setzt den Fokus ins Betragsfeld. Der Kasten „Sonderaufstockung“ steht offen,
+  sobald ein Betrag oder eine Begründung gespeichert ist; jede Eingabe hält ihn offen, auch wenn die Führungskraft einen
+  gespeicherten Betrag ohne Begründung leert.
+- „Sonderaufstockung entfernen“: Mit Werten fragt der Bogen nach und setzt dann Betrag und Begründung auf leer (`''`,
+  weil `merge` fehlende Schlüssel stehen ließe); das Protokoll vermerkt z. B. 400 € → 0 €. Ohne Werte schließt der
+  Kasten nur. Danach steht der Fokus wieder auf dem Knopf. Knopf und Entfernen erscheinen nicht im Druck, sind am Handy
+  mindestens 44 px hoch und brechen dort um, statt die Seite seitlich rollen zu lassen (Italienisch ist am längsten).
+- Betrag in ganzen Euro (Komma und Cent werden wie beim geplanten Bonus der bisherigen App nicht angenommen). Mehr als
+  sechs Stellen übernimmt das Feld nicht; ein Hinweis nennt die Grenze (R5, `topUpTooLong`). Hinweis unter dem Feld:
+  „unabhängig von den Zielen … Auch ohne geplanten Bonus möglich (dann als Sonderbonus). Ändert weder die Zielerreichung
+  noch den GPS.“
+- Mit Bonus-Berechnung (geplanter Bonus und Ziele, dieselbe Bedingung wie die Tabelle) stehen bei einem Betrag drei
+  Zeilen untereinander: Auszahlung laut Zielen, Sonderaufstockung, Auszahlung inkl. Sonderaufstockung. Ohne
+  Bonus-Berechnung steht nur die Zeile „Sonderaufstockung“, keine „Auszahlung laut Zielen 0 €“ und keine Summe (P4).
+- Begründung: Pflicht bei einem Betrag über 0, mindestens 10 Zeichen (wie bei Begründungen für HR-Änderungen). Für die
+  Führungskraft ist „Abschließen“ ohne sie gesperrt; „Verstanden“ führt direkt zum Feld, auch im geführten Ablauf am
+  Handy, und der Schritt „Ziele“ ist in der Gliederung und im Handy-Ablauf als offen markiert. Als Entwurf speichern
+  geht immer. Für HR und Mitbeurteilende nur der Hinweis (R6).
+- Liegt die Aufstockung über dem geplanten Bonus, erscheint ein Hinweis zum Prüfen, aber keine Sperre. Ohne geplanten
+  Bonus gibt es diesen Hinweis nicht.
 - Abgeschlossen, Jahr gesperrt, Leseprobe: wie beim übrigen Bogen (nur lesen, Speichern gesperrt).
-- PDF der Führungskraft (Lese-Ansicht aus dem Bogen): Betrag und Begründung im Block „Ziele“, ohne benannte Ziele in
-  einem eigenen Block.
 - Protokoll: Verglichen wird mit dem Stand direkt vor dem Speichern, also auch richtig nach „Trotzdem speichern“.
 - Keine KI-Formulierungshilfe an der Begründung, kein Kommentar-Anker.
 
-**Schalter:** `NEXT_PUBLIC_NW_SONDERBONUS=on` gibt die Eingabe frei, standardmäßig aus. Im Teststand zusätzlich der
-Browser-Schlüssel `nw_web_sonderbonus` (nur ohne echte Daten). Der Wert wird beim Bauen eingesetzt, Einschalten heißt
-neu veröffentlichen. Ohne Schalter zeigt der Bogen einen schon gespeicherten Betrag trotzdem an, nur lesend, damit kein
-Betrag unbemerkt in der Unterlage steht.
+**Wo sie angezeigt wird:**
 
-**Bewusst offen (Entscheidung des Auftraggebers):**
+- Beurteilungsbogen: der Kasten wie oben; ohne Schalter und für HR und Mitbeurteilende nur lesend.
+- Lese- und PDF-Ansicht aus dem Bogen (Führungskraft, HR, Mitbeurteilende): Betrag und Begründung im Block „Ziele“,
+  ohne benannte Ziele in einem eigenen Block. Gibt es eine Bonus-Berechnung, stehen darunter dieselben drei Zeilen wie
+  im Bogen, auch im Druck (P6, Prop `showPayout` an `DocReader`, nur der Bogen setzt ihn). Die Zeile „Geplanter Bonus“
+  bleibt, wie sie ist.
+- „Mein Bereich“ der beurteilten Person (P5): Betrag und Begründung aus der freigegebenen Fassung (`sharedSnapshot`),
+  daneben wie bisher der geplante Bonus, falls vorhanden; nie eine Auszahlung (R3). Die Lese-Ansicht zeigt die
+  Aufstockung bei Beurteilungen immer, auch ohne Schalter. Weicht der Bogen von der freigegebenen Fassung ab, sieht nur
+  die Führungskraft im Kasten einen Hinweis, z. B. „Die freigegebene Fassung zeigt 400 €. Damit die Person den neuen Stand
+  sieht: Freigabe zurücknehmen und erneut freigeben.“ Im Entwurf oder mit ungespeicherten Änderungen nennt er zuerst
+  „speichern und abschließen“, weil neu freigeben erst bei einer abgeschlossenen Beurteilung geht.
+- Gehaltsrunde (P7): Spalte „Sonderaufstockung (einmalig)“ am Ende der Tabelle, nur für HR, nur wenn der Schalter an ist
+  oder eine Zeile eine gespeicherte Aufstockung hat. Werte aus `topUpByName` über die Beurteilungen, die HR dort ohnehin
+  lädt; je Person dieselbe Beurteilung, die „Aus Beurteilungen übernehmen“ nimmt (GPS über 0, abgeschlossen vor
+  Entwurf, sonst die jüngste). Die Zelle zeigt Betrag, Jahr der Beurteilung, „Entwurf“ bei Entwürfen und die
+  Begründung (auf zwei Zeilen gekürzt, voller Text beim Überfahren); ohne Betrag einen Strich, dazu das Jahr der
+  herangezogenen Beurteilung, falls es eine gibt. Nicht sortierbar; ein Hinweis unter der Tabelle sagt, dass der Betrag
+  nicht zu Budget, Summen und Kennzahlen zählt und nicht gespeichert wird.
+- HR-Bereich (P8): Neben „CSV exportieren“ der Knopf „Sonderaufstockungen exportieren (CSV)“, nur wenn der Schalter an
+  ist oder im gewählten Geschäftsjahr eine Aufstockung gespeichert ist. Die Datei hat elf Spalten: Mitarbeiter;
+  Position; Führungskraft; Geschäftsjahr; Status; Geplanter Bonus €; Auszahlung laut Zielen €; Sonderaufstockung €;
+  Auszahlung inkl. Sonderaufstockung €; Begründung; Zuletzt geändert. BOM, Semikolon, Dezimalkomma (Englisch: Punkt),
+  Formel-Schutz wie der HR-Export (`csvCell` aus `hrCsv.ts`). Zeilen: digitale Beurteilungen des gewählten Jahres (Typ
+  `review` oder ohne Typ, kein PDF) mit geplantem Bonus oder Aufstockung über 0; Suche und Filter der Tabelle wirken
+  nicht darauf. Ohne passende Beurteilung kommt statt einer leeren Datei ein Hinweis. Bei geplantem Bonus ohne Ziele
+  bleiben „Auszahlung laut Zielen“ und „Auszahlung inkl.“ leer, wie die Summe im Bogen.
+- Nicht betroffen: Zielvereinbarung (nur Planwerte), Suche.
 
-1. Sieht die beurteilte Person Aufstockung und Begründung? Heute sieht sie nur den geplanten Bonus, keine Auszahlung.
-   Deshalb zeigt „Mein Bereich“ die Aufstockung nicht. Technisch steht sie in der Unterlage und damit auch in der
-   freigegebenen Fassung; wer die Unterlage lesen darf, kann sie lesen. Echte Vertraulichkeit ginge nur über eine eigene
-   Sammlung mit neuer Regel (wie die interne Notiz).
-2. Obergrenze: derzeit keine, nur der Hinweis über dem geplanten Bonus (Konstante `TOPUP_WARN_SHARE`).
-3. Freigabe durch HR: derzeit keine. Nachvollziehbar über Protokoll und Vermerk.
-4. HR-Export (CSV) und Gehaltsrunde enthalten die Aufstockung nicht. Eine neue CSV-Spalte änderte ein geschütztes
-   Format; möglich wäre ein eigener, zusätzlicher Export.
-5. Kürzungen sind nicht vorgesehen, nur Beträge ab 0.
+**Schalter:** `NEXT_PUBLIC_NW_SONDERBONUS=on`, standardmäßig aus. Er gibt der Führungskraft den Knopf und die Eingabe
+frei und zeigt HR die Spalte in der Gehaltsrunde und den Knopf für die eigene CSV-Datei auch dann, wenn noch nichts
+gespeichert ist. Im Teststand zusätzlich der Browser-Schlüssel `nw_web_sonderbonus` (nur ohne echte Daten). Der Wert
+wird beim Bauen eingesetzt, Einschalten und Ausschalten heißt neu veröffentlichen. Ohne Schalter bleibt eine schon
+gespeicherte Aufstockung überall nur lesend sichtbar (Bogen, Lese- und PDF-Ansicht, „Mein Bereich“, Spalte und
+CSV-Knopf, sobald ein Betrag gespeichert ist), damit kein Betrag unbemerkt in der Unterlage steht. Ohne Schalter sperrt
+auch eine fehlende Begründung nicht, weil man sie dann nicht eintragen könnte.
 
 **Grenzen:**
 
+- Die beurteilte Person sieht den Stand der Freigabe, nicht den Arbeitsstand: Die freigegebene Fassung entsteht beim
+  Teilen. Ändert die Führungskraft danach die Aufstockung, sieht die Person den neuen Stand erst, wenn die Freigabe in
+  der Team-Liste zurückgenommen und erneut erteilt wird (nur bei einer abgeschlossenen Beurteilung). Der Hinweis im
+  Kasten erinnert daran; ein eigenes „Freigabe erneuern“ gibt es nicht.
+- „Nur die Führungskraft“ gilt nur in der neuen App, in Oberfläche und Speicherpfad. Die eingespielten Firestore-Regeln
+  prüfen keine Felder (jedes angemeldete Konto darf jede Beurteilung ändern, `tests/rules/eingespielt-2026-11-23.rules`),
+  und die bisherige App kennt die Regel nicht. Wer an der neuen App vorbei schreibt, wird nicht aufgehalten und nicht
+  protokolliert. Eine Prüfung in den Regeln wäre eine Änderung am Schutzbereich (nur nach Rückfrage).
 - Die bisherige App kennt die Felder nicht. Sie zeigt im Bogen und im PDF die „Tatsächliche Auszahlung“ ohne
   Aufstockung und kann sie nicht bearbeiten; sie lässt sie beim Speichern aber stehen.
 - „Backup laden und wiederherstellen“ der bisherigen App und der Papierkorb ersetzen die ganze Unterlage. Eine
   Aufstockung, die in der Sicherung fehlt, ist danach weg (wie bei den anderen neuen Feldern).
 - Die bisherige App kennt die Pflicht-Begründung nicht: Ein Entwurf mit Betrag ohne Begründung lässt sich dort
-  abschließen. Eine Prüfung dort wäre eine Änderung der bisherigen App (nur nach Rückfrage). Ohne Schalter sperrt
-  auch die neue App nicht, weil man die Begründung dann nicht eintragen könnte.
+  abschließen. Eine Prüfung dort wäre eine Änderung der bisherigen App (nur nach Rückfrage).
 - „Wiederherstellen“ einer Fassung in der bisherigen App holt auch die Aufstockung dieser Fassung zurück (wie alle
-  anderen Felder der Fassung), ohne sie anzuzeigen und ohne Protokolleintrag. Daten gehen nicht verloren; die neue
-  App zeigt danach den zurückgeholten Betrag.
+  anderen Felder der Fassung), ohne sie anzuzeigen und ohne Protokolleintrag; die Regel „nur die Führungskraft“ gilt
+  dort nicht. Daten gehen nicht verloren; die neue App zeigt danach den zurückgeholten Betrag.
+- HR-Export: `HR_Dashboard_Export` enthält die Aufstockung weiterhin nicht (geschütztes Format, R1). Dafür gibt es die
+  eigene Datei „Sonderaufstockungen“; wer beides braucht, lädt beide Dateien.
+- Gehaltsrunde: Die Spalte ist nur zur Anzeige und nur für HR. Wer über `salaryReviewAccess` ohne HR in die
+  Gehaltsrunde kommt, sieht sie nicht (für diese Konten lädt die Gehaltsrunde keine Beurteilungen). Die Zuordnung läuft
+  wie bei „Aus Beurteilungen übernehmen“ über den Namen. Steht die Aufstockung nur in einem Entwurf und ist das Vorjahr
+  abgeschlossen, zeigt die Spalte das Vorjahr (ohne Betrag, mit „Beurteilung <Vorjahr>“).
 - Eingabe: Wie beim geplanten Bonus der bisherigen App gilt der Punkt als Tausenderzeichen („1.500“ ergibt 1500);
-  „1500.50“ ergibt deshalb 150050. Das Feld zeigt den Wert sofort, darunter die Summe und den Hinweis „höher als der
-  geplante Bonus“. Dass nur ganze Euro gelten, steht im Hinweis unter dem Feld.
+  „1500.50“ ergibt deshalb 150050. Das Feld zeigt den Wert sofort, darunter die Summe und gegebenenfalls den Hinweis
+  „höher als der geplante Bonus“. Dass nur ganze Euro gelten, steht im Hinweis unter dem Feld.
 - Eine reine Änderung der Aufstockung erzeugt keinen Eintrag im Versionsverlauf (dessen Regeln bleiben wie in der
   bisherigen App: GPS, Ziele oder Kompetenzen). Nachvollziehbar wird sie über den Protokolleintrag.
 - Würde in der bisherigen App der Schalter „Begründung für HR-Änderungen“ (`changeReason`, derzeit aus) eingeschaltet,
   fragte sie bei Beurteilungen mit Aufstockung nach einer Begründung, obwohl nichts geändert wurde (sie vergleicht
   `formData` mit ihrem eigenen Bogen-Zustand ohne die neuen Schlüssel).
 - Nebenbefund, nicht Teil dieses Auftrags: Der geplante Bonus wird in der neuen App ungefiltert gespeichert und mit
-  `parseFloat` gelesen („1.500“ ergibt 1,5 €); die bisherige App filtert auf Ziffern. Für die Aufstockung gilt schon der
-  Filter der bisherigen App. Eine Angleichung beim geplanten Bonus wäre eine Änderung der Validierung (Rückfrage).
+  `parseFloat` gelesen („1.500“ ergibt 1,5 €); die bisherige App filtert auf Ziffern. Das betrifft auch die „Auszahlung
+  laut Zielen“ (`bonusPayout`) und damit die Summe inkl. Sonderaufstockung, den Hinweis „höher als der geplante Bonus“
+  und die Spalten „Geplanter Bonus €“ und „Auszahlung laut Zielen €“ der eigenen CSV-Datei. Für die Aufstockung gilt
+  schon der Filter der bisherigen App. Eine Angleichung beim geplanten Bonus wäre eine Änderung der Validierung
+  (Rückfrage).
 
-**Code und Tests:** `web/src/domain/bonusTopUp.ts` (Rechnung, Eingabe, Prüfung; `bonusPayout` in `gps.ts` unverändert),
-`web/src/data/bonusTopUp.ts` (Schalter), `web/src/features/forms/BonusTopUp.tsx` (Kasten), Ergänzungen in
-`domain/documents.ts` (Laden, Zurückholen), `data/documents.ts` (Protokoll), `domain/authors.ts`, `domain/auditView.ts`,
-`features/reader/DocReader.tsx` (`showTopUp`, nur aus dem Bogen), `ReviewForm.tsx`, Texte de/it/en.
+**Code und Tests:** `web/src/domain/bonusTopUp.ts` (Rechnung, Eingabe, Prüfung, Paar übernehmen, Hinweis zur
+Freigabe; `bonusPayout` in `gps.ts` unverändert), `web/src/domain/roles.ts` (`isSupervisorOf`),
+`web/src/domain/topUpView.ts` (Gehaltsrunde), `web/src/domain/topUpCsv.ts` (eigene CSV-Datei; `hrCsv.ts` unverändert),
+`web/src/data/bonusTopUp.ts` (Schalter), `web/src/features/forms/BonusTopUp.tsx` (Knopf und Kasten), Ergänzungen in
+`domain/documents.ts` (Laden, Zurückholen, `withStoredTopUp`), `data/documents.ts` (Protokoll, `topUpFromStored`),
+`domain/authors.ts`, `domain/auditView.ts`, `features/reader/DocReader.tsx` (Aufstockung bei Beurteilungen,
+`showPayout` nur aus dem Bogen), `ReviewForm.tsx`, `features/salary/SalaryScreen.tsx`, `features/hr/HrScreen.tsx`,
+Texte de/it/en.
 Tests: `web/src/domain/bonusTopUp.test.ts` (Eingabe wie die bisherige App, Summe, Score gleich, alte Unterlagen,
-Zurückholen, Protokoll), `tests/web/sonderbonus.spec.mjs` (ohne und mit Schalter, Sperre beim Abschließen, Entwurf,
-Protokoll, lesende Anzeige, PDF, bisherige App lässt die Felder stehen, Handy).
+Zurückholen, Protokoll, Speicherpfad ohne Führungsrolle, sechs Stellen, Hinweis zur Freigabe), `roles.test.ts`,
+`topUpView.test.ts` (gleiche Auswahl wie `importFromReviews`), `topUpCsv.test.ts`; `tests/web/sonderbonus.spec.mjs`
+(ohne und mit Schalter, nur die Führungskraft, Knopf, Sonderbonus ohne Plan, sechs Stellen, Hinweis zur Freigabe,
+Sperre beim Abschließen, Entwurf, Protokoll, lesende Anzeige, PDF mit Summenzeilen, bisherige App lässt die Felder
+stehen, Handy), `tests/web/ich.spec.mjs` (freigegebene Fassung, keine Auszahlung), `tests/web/gehalt.spec.mjs` (Spalte,
+nichts gespeichert, Budget unverändert), `tests/web/hr.spec.mjs` (eigene CSV-Datei, bisheriger Export unverändert).
 
 ## UX der Bereiche, Welle 1: U1 bis U5 (07.12.2026, Auftrag des Auftraggebers, nur Anzeige)
 

@@ -8,9 +8,10 @@ import { useUiStore } from '@/state/uiStore'
 import { Confirm, PrintText, printSwap, useGrow, useReadOnly } from './parts'
 
 // Sonderaufstockung zum Bonus (Wunsch des Auftraggebers vom 07.12.2026): ein freiwilliger Zusatzbetrag für besonderes
-// Engagement, unabhängig von den Zielen. Steht unter der Bonus-Berechnung, die selbst Zeichen für Zeichen bleibt, wie sie
-// ist. Die Auszahlung laut Zielen, die Aufstockung und die Summe stehen je in eigener Zeile; GPS und Zielerreichung
-// ändern sich nicht. Ohne Schalter (editable false) zeigt der Kasten einen gespeicherten Betrag nur lesend.
+// Engagement, unabhängig von den Zielen. Steht unter der Bonus-Berechnung (ohne sie am Ende des Abschnitts „Ziele“), die
+// selbst Zeichen für Zeichen bleibt, wie sie ist. Die Auszahlung laut Zielen, die Aufstockung und die Summe stehen je in
+// eigener Zeile; GPS und Zielerreichung ändern sich nicht. Ohne Eingaberecht (editable false: kein Schalter, nicht die
+// Führungskraft, Jahr gesperrt oder Leseprobe) zeigt der Kasten einen gespeicherten Betrag nur lesend.
 // Sonderaufstockung P2: Eintragen und ändern darf nur die Führungskraft. Für HR und Mitbeurteilende (leadOnly) sagt der
 // Lesezweig das, und eine fehlende Begründung steht dort nur als Hinweis (keine Sperre, ergänzen kann nur die Führungskraft).
 // Sonderaufstockung P3: Für die Führungskraft steht der Kasten erst offen, wenn etwas dasteht oder sie den Knopf
@@ -30,7 +31,7 @@ export function BonusTopUp({ fd, onChange, planned, goalTotal, hasCalc, editable
   goalTotal: number
   /** Sonderaufstockung P4: Es gibt eine Bonus-Berechnung (geplanter Bonus und Ziele), dieselbe Bedingung wie bonus-calc */
   hasCalc: boolean
-  /** Eingabe frei: Schalter an, Bogen nicht im Lesemodus */
+  /** Eingabe frei: Schalter an, Konto ist die Führungskraft, Jahr nicht gesperrt, keine Leseprobe (topUpEditable im Bogen); im Lesemodus des Bogens trotzdem nur lesen */
   editable: boolean
   /** Sonderaufstockung P2: Schalter an, aber dieses Konto ist nicht die Führungskraft (HR, Mitbeurteilende): nur lesen */
   leadOnly?: boolean

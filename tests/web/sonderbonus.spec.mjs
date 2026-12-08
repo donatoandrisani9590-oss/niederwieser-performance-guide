@@ -228,6 +228,36 @@ test('Nur die Führungskraft: HR sieht die Aufstockung nur lesend und schließt 
   expect(await topUpLog()).toEqual([]);
 });
 
+// Sonderaufstockung P2 (Nachbesserung): Es zählt der Besitz des Team-Eintrags, nicht die Rolle. HR, die zugleich
+// Führungskraft ist, trägt ein, und für sie gilt die Sperre beim Abschließen wie für jede Führungskraft.
+test('Nur die Führungskraft: HR, die zugleich Führungskraft ist, trägt ein', async ({ page }) => {
+  await on(page);
+  const hrUser = (await listDocs('registeredUsers')).find((d) => field(d, 'email') === USERS.hr.email);
+  await patchDoc('teamMembers/tm-clara', { userId: field(hrUser, 'uid'), ownerEmail: USERS.hr.email });
+  const id = 'teamAppraisals/ap-clara-review';
+  const doc = await readDoc(id);
+  await patchDoc(id, { status: 'draft', formData: { ...doc.formData, plannedBonus: '5000' } });
+  await login(page, USERS.hr);
+  await openClara(page);
+  const box = page.getByTestId('bonus-topup');
+  const amount = box.getByTestId('bonus-topup-amount');
+  await expect(amount).toBeVisible();
+  await expect(box.getByTestId('bonus-topup-lead-only')).toHaveCount(0);
+  await amount.fill('250');
+  // ohne Begründung ist der Schritt „Ziele“ offen und Abschließen gesperrt, wie bei jeder Führungskraft
+  await expect(page.getByTestId('flow-outline').getByRole('listitem').nth(1).getByTestId('open-mark')).toBeVisible();
+  await page.getByRole('button', { name: 'Abschließen' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Begründung fehlt');
+  await page.getByRole('dialog').getByRole('button', { name: 'Verstanden' }).click();
+  await box.getByTestId('bonus-topup-reason').fill('Projekt Lieferantenwechsel allein geführt');
+  await page.getByRole('button', { name: 'Abschließen' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /abschließen/i }).click();
+  await expect(page).toHaveURL(/\/team$/);
+  const done = await readDoc(id);
+  expect([done.status, done.formData.bonusTopUp, done.formData.bonusTopUpReason]).toEqual(['completed', '250', 'Projekt Lieferantenwechsel allein geführt']);
+  await expect.poll(async () => (await topUpLog()).map((e) => [e.target, e.from, e.to]), { timeout: 10000 }).toEqual([['ap-clara-review', '0 €', '250 €']]);
+});
+
 test('Nur die Führungskraft: Die geteilte Führungskraft liest nur, die eigene Führungskraft trägt ein', async ({ page }) => {
   await on(page);
   const id = 'teamAppraisals/ap-frieda-review';

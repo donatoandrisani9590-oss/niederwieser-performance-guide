@@ -1,10 +1,11 @@
 'use client'
-import { useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { locale, useTexts } from '@/i18n'
+import { Button } from '@/ui/components/Button'
 import { Icon } from '@/ui/components/Icon'
-import { topUpDigits, topUpHigh, topUpKeyGuard, topUpMissingReason, topUpOf, topUpReasonOf, withTopUp } from '@/domain/bonusTopUp'
+import { TOPUP_KEYS, topUpDigits, topUpHigh, topUpKeyGuard, topUpMissingReason, topUpOf, topUpReasonOf, withTopUp } from '@/domain/bonusTopUp'
 import { useUiStore } from '@/state/uiStore'
-import { PrintText, printSwap, useGrow, useReadOnly } from './parts'
+import { Confirm, PrintText, printSwap, useGrow, useReadOnly } from './parts'
 
 // Sonderaufstockung zum Bonus (Wunsch des Auftraggebers vom 07.12.2026): ein freiwilliger Zusatzbetrag für besonderes
 // Engagement, unabhängig von den Zielen. Steht unter der Bonus-Berechnung, die selbst Zeichen für Zeichen bleibt, wie sie
@@ -12,6 +13,9 @@ import { PrintText, printSwap, useGrow, useReadOnly } from './parts'
 // ändern sich nicht. Ohne Schalter (editable false) zeigt der Kasten einen gespeicherten Betrag nur lesend.
 // Sonderaufstockung P2: Eintragen und ändern darf nur die Führungskraft. Für HR und Mitbeurteilende (leadOnly) sagt der
 // Lesezweig das, und eine fehlende Begründung steht dort nur als Hinweis (keine Sperre, ergänzen kann nur die Führungskraft).
+// Sonderaufstockung P3: Für die Führungskraft steht der Kasten erst offen, wenn etwas dasteht oder sie den Knopf
+// „Sonderaufstockung hinzufügen“ drückt. Öffnen schreibt nichts (alte Unterlagen bekommen ohne Eingabe keine neuen
+// Schlüssel). „Sonderaufstockung entfernen“ leert Betrag und Begründung nach einer Rückfrage.
 // Keine KI-Formulierungshilfe an der Begründung und kein Kommentar-Anker: Bonus-Themen bleiben in der Unterlage.
 export function BonusTopUp({ fd, onChange, planned, goalTotal, editable, leadOnly = false, showMissing, note }: {
   fd: Record<string, unknown>
@@ -40,7 +44,38 @@ export function BonusTopUp({ fd, onChange, planned, goalTotal, editable, leadOnl
   const can = editable && !ro
   const topUp = topUpOf(fd)
   const reason = topUpReasonOf(fd)
+  // Sonderaufstockung P3: offen, wenn ein Betrag oder eine Begründung dasteht oder der Knopf gedrückt wurde (shown).
+  // shown beginnt mit dem gespeicherten Stand und wird bei jeder Eingabe gesetzt: Leert die Führungskraft einen
+  // gespeicherten Betrag ohne Begründung, bleibt der Kasten offen.
+  const [shown, setShown] = useState(() => topUpOf(fd) > 0 || topUpReasonOf(fd).trim() !== '')
+  const [askRemove, setAskRemove] = useState(false)
+  const amountRef = useRef<HTMLInputElement>(null), addRef = useRef<HTMLButtonElement>(null)
+  // Fokus nach dem nächsten Zeichnen: ins Betragsfeld (Knopf gedrückt) oder zurück an den Knopf (entfernt). Läuft nach
+  // dem Schließen der Rückfrage, deren Hintergrund dann nicht mehr gesperrt ist.
+  const focusTo = useRef<'amount' | 'add' | null>(null)
+  useEffect(() => {
+    const to = focusTo.current
+    if (!to) return
+    focusTo.current = null
+    ;(to === 'amount' ? amountRef.current : addRef.current)?.focus()
+  })
+  const open = topUp > 0 || reason.trim() !== '' || shown
   if (!can && topUp === 0) return null
+  if (can && !open) {
+    return (
+      <div className="no-print mt-3">
+        <Button ref={addRef} icon="plus" data-testid="bonus-topup-add" onClick={() => { focusTo.current = 'amount'; setShown(true) }}>{t.topUpAdd}</Button>
+      </div>
+    )
+  }
+  // Entfernen: Beide Schlüssel werden '' (nicht gelöscht, weil mit merge gespeichert wird). Trägt keiner etwas, ändert
+  // sich nichts am Bogen (kein ungespeicherter Stand), der Kasten schließt nur.
+  const filled = TOPUP_KEYS.some((k) => fd[k] !== undefined && fd[k] !== '')
+  const remove = () => {
+    if (filled) onChange({ bonusTopUp: '', bonusTopUpReason: '' })
+    focusTo.current = 'add'
+    setAskRemove(false); setShown(false); setTouched(false)
+  }
   const sum = withTopUp({ total: goalTotal }, fd)
   const eur = (v: number) => `${Math.round(v).toLocaleString(locale())} €`
   const missing = can && topUpMissingReason(fd)
@@ -49,15 +84,18 @@ export function BonusTopUp({ fd, onChange, planned, goalTotal, editable, leadOnl
 
   return (
     <div className="mt-3 rounded-lg border border-line p-3" data-testid="bonus-topup">
-      <h3 className="mb-2 text-sm font-semibold text-nw-blue">{t.topUpTitle}</h3>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h3 className="text-sm font-semibold text-nw-blue">{t.topUpTitle}</h3>
+        {can && <Button variant="ghost" size="sm" icon="trash" className="no-print" data-testid="bonus-topup-remove" onClick={() => (topUp > 0 || reason.trim() !== '' ? setAskRemove(true) : remove())}>{t.topUpRemove}</Button>}
+      </div>
       {can ? (
         <>
           <label htmlFor={amountId} className="dlg-label">{t.topUp}{' '}<span className="font-normal text-ink-60">{texts.form.fields.optional}</span></label>
           <div className="flex items-center gap-2">
-            <input id={amountId} data-testid="bonus-topup-amount" type="text" inputMode="numeric" autoComplete="off" placeholder="0" value={String(fd.bonusTopUp ?? '')} aria-describedby={hintId}
+            <input ref={amountRef} id={amountId} data-testid="bonus-topup-amount" type="text" inputMode="numeric" autoComplete="off" placeholder="0" value={String(fd.bonusTopUp ?? '')} aria-describedby={hintId}
               onFocus={() => { skip.current.n = 0 }} onBlur={() => { skip.current.n = 0 }}
               onKeyDown={(e) => { if (topUpKeyGuard(e.key, skip.current)) { e.preventDefault(); if (e.key === ',') useUiStore.getState().showToast(t.wholeEuros, 'info') } }}
-              onChange={(e) => onChange({ bonusTopUp: topUpDigits(e.target.value) })}
+              onChange={(e) => { setShown(true); onChange({ bonusTopUp: topUpDigits(e.target.value) }) }}
               className="dlg-input w-40 text-right tnum" />
             <span aria-hidden className="text-sm text-ink-60">€</span>
           </div>
@@ -68,7 +106,7 @@ export function BonusTopUp({ fd, onChange, planned, goalTotal, editable, leadOnl
               <label htmlFor={reasonId} className="dlg-label">{t.topUpReason}{topUp > 0 && <>{' '}<span className="font-normal text-ink-60">{t.required}</span></>}</label>
               <textarea ref={grow} id={reasonId} data-testid="bonus-topup-reason" rows={2} value={reason} placeholder={t.topUpReasonPh}
                 aria-invalid={flagMissing || undefined} aria-describedby={flagMissing ? errId : undefined}
-                onBlur={() => setTouched(true)} onChange={(e) => onChange({ bonusTopUpReason: e.target.value })}
+                onBlur={() => setTouched(true)} onChange={(e) => { setShown(true); onChange({ bonusTopUpReason: e.target.value }) }}
                 className={`dlg-input w-full resize-none overflow-hidden${printSwap(reason)}`} />
               <PrintText value={reason} />
               {flagMissing && <p id={errId} role="status" data-testid="bonus-topup-missing" className="mt-1 flex items-start gap-1.5 text-xs text-danger"><Icon name="info" size={14} className="mt-px shrink-0" />{t.topUpMissing}</p>}
@@ -92,6 +130,7 @@ export function BonusTopUp({ fd, onChange, planned, goalTotal, editable, leadOnl
           <p className="mt-1 flex flex-wrap justify-between gap-x-3 font-semibold text-nw-blue" data-testid="bonus-grand-total"><span>{t.totalTopUp}</span><span className="tnum">{eur(sum.total)}</span></p>
         </div>
       )}
+      {askRemove && <Confirm danger title={t.topUpRemoveTitle} text={t.topUpRemoveText} okLabel={t.topUpRemoveOk} onOk={remove} onCancel={() => setAskRemove(false)} />}
     </div>
   )
 }

@@ -11,6 +11,9 @@ const openClara = async (page) => {
   await expect(page.getByTestId('sec-goals')).toBeVisible({ timeout: 15000 });
 };
 const gps = (page) => page.getByTestId('review-gps').filter({ visible: true });
+// Sonderaufstockung P3: Der Kasten öffnet über diesen Knopf (oder steht offen, wenn schon etwas gespeichert ist)
+const ADD = 'Sonderaufstockung hinzufügen', REMOVE = 'Sonderaufstockung entfernen';
+const addButton = (page) => page.getByRole('button', { name: ADD });
 const field = (d, k) => { const v = d.fields[k]; return v ? Object.values(v)[0] : undefined; };
 const topUpLog = async () => (await listDocs('auditLog')).filter((d) => field(d, 'action') === 'bonus_topup_changed')
   .map((d) => ({ at: field(d, 'at'), from: field(d, 'from'), to: field(d, 'to'), reason: field(d, 'reason'), target: field(d, 'target') }))
@@ -24,6 +27,7 @@ test('Ohne Schalter: Bonus-Berechnung wie bisher, keine Eingabe für eine Aufsto
   await page.getByTestId('sec-talk').getByLabel(/Bonus/).fill('5000');
   await expect(page.getByTestId('bonus-total')).toHaveText('Tatsächliche Auszahlung: 4.800 € (96 %)');
   await expect(page.getByTestId('bonus-topup')).toHaveCount(0);
+  await expect(addButton(page)).toHaveCount(0); // Sonderaufstockung P3: ohne Schalter auch kein Knopf
 });
 
 test('Mit Schalter: eintragen, Summe in eigener Zeile, GPS unverändert; Abschließen ohne Begründung gesperrt, Entwurf geht', async ({ page }) => {
@@ -31,17 +35,21 @@ test('Mit Schalter: eintragen, Summe in eigener Zeile, GPS unverändert; Abschli
   await login(page, USERS.managerA);
   await openClara(page);
   await expect(page.getByTestId('bonus-topup')).toHaveCount(0); // ohne geplanten Bonus gibt es keine Berechnung und keine Aufstockung
+  await expect(addButton(page)).toHaveCount(0);
   await page.getByTestId('sec-talk').getByLabel(/Bonus/).fill('5000');
   const box = page.getByTestId('bonus-topup');
+  // Sonderaufstockung P3 (Test angepasst): Der Kasten steht erst nach dem Knopf offen, der Fokus steht dann im Betragsfeld
+  await expect(box).toHaveCount(0);
+  await addButton(page).click();
   await expect(box).toBeVisible();
+  await expect(box.getByLabel(/Sonderaufstockung in €/)).toBeFocused();
   const before = await gps(page).textContent();
   const goalsMark = page.getByTestId('flow-outline').getByRole('listitem').nth(1).getByTestId('open-mark');
   await expect(goalsMark).toHaveCount(0);
 
   // ganze Euro wie beim geplanten Bonus der bisherigen App: das Komma und die Cent danach werden nicht angenommen
   const amount = box.getByLabel(/Sonderaufstockung in €/);
-  await amount.click();
-  await page.keyboard.type('1500,50');
+  await page.keyboard.type('1500,50'); // getippt ohne Klick: der Knopf hat den Fokus ins Feld gesetzt
   await expect(amount).toHaveValue('1500');
   await expect(page.getByTestId('bonus-topup-high')).toHaveCount(0);
   await amount.fill('6000');
@@ -108,6 +116,7 @@ test('Gespeicherte Aufstockung: ohne Schalter nur lesend sichtbar und in der PDF
   await expect(box.getByTestId('bonus-topup-value')).toHaveText('400 €');
   await expect(box).toContainText('Messe allein betreut');
   await expect(box.getByRole('textbox')).toHaveCount(0);
+  await expect(box.getByRole('button', { name: REMOVE })).toHaveCount(0); // Sonderaufstockung P3: lesend nichts zu entfernen
   await expect(page.getByTestId('bonus-total')).toHaveText('Tatsächliche Auszahlung: 4.800 € (96 %)');
   await expect(page.getByTestId('bonus-grand-total')).toHaveText(/5\.200 €$/);
   await expect(page.getByTestId('form-dirty')).toHaveCount(0); // Öffnen ändert nichts
@@ -139,6 +148,12 @@ test('Handy: Eingabe und Summe passen auf den schmalen Bildschirm', async ({ pag
   await page.getByTestId('step-next').click(); // geführter Ablauf am Handy: Schritt 2 „Ziele“
   await expect(page.getByTestId('step-count')).toHaveText('Schritt 2 von 6');
   const box = page.getByTestId('bonus-topup');
+  // Sonderaufstockung P3 (Test angepasst): erst der Knopf, mindestens 44 px hoch zum Tippen
+  const add = addButton(page);
+  expect((await add.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await add.click();
+  await expect(box.getByLabel(/Sonderaufstockung in €/)).toBeFocused();
+  expect((await box.getByRole('button', { name: REMOVE }).boundingBox()).height).toBeGreaterThanOrEqual(44);
   await box.getByLabel(/Sonderaufstockung in €/).fill('250');
   await expect(page.getByTestId('bonus-grand-total')).toHaveText(/5\.050 €$/);
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -213,6 +228,7 @@ test('Nur die Führungskraft: HR sieht die Aufstockung nur lesend und schließt 
   await expect(box.getByTestId('bonus-topup-value')).toHaveText('400 €');
   await expect(box.getByRole('textbox')).toHaveCount(0);
   await expect(box.getByTestId('bonus-topup-lead-only')).toHaveText(LEAD_ONLY);
+  await expect(box.getByRole('button', { name: REMOVE })).toHaveCount(0); // Sonderaufstockung P3: nur die Führungskraft entfernt
   await expect(box.getByTestId('bonus-topup-reason-open')).toHaveText('Begründung fehlt, nur die Führungskraft kann sie ergänzen.');
   await expect(page.getByTestId('bonus-grand-total')).toHaveText(/5\.200 €$/);
   // keine Sperre für HR: Schritt „Ziele“ nicht offen, Abschließen geht (nur Hinweis)
@@ -241,6 +257,7 @@ test('Nur die Führungskraft: HR, die zugleich Führungskraft ist, trägt ein', 
   await openClara(page);
   const box = page.getByTestId('bonus-topup');
   const amount = box.getByTestId('bonus-topup-amount');
+  await addButton(page).click(); // Sonderaufstockung P3 (Test angepasst): erst über den Knopf
   await expect(amount).toBeVisible();
   await expect(box.getByTestId('bonus-topup-lead-only')).toHaveCount(0);
   await amount.fill('250');
@@ -273,6 +290,7 @@ test('Nur die Führungskraft: Die geteilte Führungskraft liest nur, die eigene 
   await expect(box).toContainText('Jahresabschluss allein gestemmt');
   await expect(box.getByRole('textbox')).toHaveCount(0);
   await expect(box.getByTestId('bonus-topup-lead-only')).toHaveText(LEAD_ONLY);
+  await expect(box.getByRole('button', { name: REMOVE })).toHaveCount(0); // Sonderaufstockung P3: nur die Führungskraft entfernt
   await expect(box.getByTestId('bonus-topup-reason-open')).toHaveCount(0); // Begründung vorhanden
   expect(await axe(page)).toEqual([]);
 
@@ -346,4 +364,130 @@ test('Nur die Führungskraft: „Trotzdem speichern“ durch HR lässt den neuen
   await expect(page.getByTestId('form-dirty')).toHaveCount(0);
   await page.waitForTimeout(1000);
   expect(await topUpLog()).toEqual([]);
+});
+
+// Sonderaufstockung P3: Knopf „Sonderaufstockung hinzufügen“. Öffnen schreibt nichts; alte Unterlagen bekommen ohne
+// Eingabe keine neuen Schlüssel. „Sonderaufstockung entfernen“ leert Betrag und Begründung (leere Zeichenkette, weil
+// mit merge gespeichert wird) nach einer Rückfrage; ohne Werte schließt der Kasten sofort. Der Fokus geht jeweils mit.
+const DAVID = `/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`;
+
+test('Knopf: Öffnen ohne Eingabe schreibt nichts, Entfernen ohne Werte schließt ohne Rückfrage', async ({ page }) => {
+  await on(page);
+  const id = 'teamAppraisals/ap-david-draft';
+  const doc = await readDoc(id);
+  await patchDoc(id, { formData: { ...doc.formData, plannedBonus: '5000' } });
+  await login(page, USERS.managerA);
+  await page.goto(DAVID);
+  const add = addButton(page);
+  await expect(add).toBeVisible({ timeout: 15000 });
+  const box = page.getByTestId('bonus-topup');
+  await expect(box).toHaveCount(0);
+  expect(await axe(page)).toEqual([]);
+  await add.click();
+  const amount = box.getByLabel(/Sonderaufstockung in €/);
+  await expect(amount).toBeFocused();
+  await expect(add).toHaveCount(0);
+  await expect(box.getByLabel(/Begründung/)).toHaveCount(0); // die Begründung kommt erst mit einem Betrag
+  await expect(page.getByTestId('form-dirty')).toHaveCount(0); // Öffnen ändert nichts
+  expect(await axe(page)).toEqual([]);
+  // ohne Werte: Entfernen schließt sofort, der Fokus geht zurück an den Knopf
+  await box.getByRole('button', { name: REMOVE }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(box).toHaveCount(0);
+  await expect(add).toBeFocused();
+  await expect(page.getByTestId('form-dirty')).toHaveCount(0);
+  // geöffnet lassen und etwas anderes speichern: keine neuen Schlüssel, kein Protokoll
+  await add.click();
+  await expect(amount).toBeFocused();
+  await page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ }).fill('Ruhig unter Druck');
+  await page.getByRole('button', { name: 'Entwurf speichern' }).first().click();
+  await expect.poll(async () => (await readDoc(id)).formData.strengths1, { timeout: 10000 }).toBe('Ruhig unter Druck');
+  const after = await readDoc(id);
+  expect(['bonusTopUp', 'bonusTopUpReason'].filter((k) => k in after.formData)).toEqual([]);
+  expect(after.formData.plannedBonus).toBe('5000');
+  await page.waitForTimeout(1000); // das Protokoll wird nach dem Speichern geschrieben: kurz warten, dann darf keins da sein
+  expect(await topUpLog()).toEqual([]);
+});
+
+test('Knopf: Entfernen leert Betrag und Begründung nach Rückfrage, Protokoll 400 € → 0 €', async ({ page }) => {
+  await on(page);
+  const id = 'teamAppraisals/ap-david-draft';
+  const doc = await readDoc(id);
+  await patchDoc(id, { formData: { ...doc.formData, plannedBonus: '5000', bonusTopUp: '400', bonusTopUpReason: 'Einspringen im Lager' } });
+  await login(page, USERS.managerA);
+  await page.goto(DAVID);
+  const box = page.getByTestId('bonus-topup');
+  const amount = box.getByLabel(/Sonderaufstockung in €/);
+  await expect(amount).toHaveValue('400', { timeout: 15000 }); // gespeichert: der Kasten steht ohne Knopf offen
+  await expect(addButton(page)).toHaveCount(0);
+  const remove = box.getByRole('button', { name: REMOVE });
+  // Abbrechen lässt alles stehen
+  await remove.click();
+  const dlg = page.getByRole('dialog', { name: 'Sonderaufstockung entfernen?' });
+  await expect(dlg).toBeVisible();
+  expect(await axe(page)).toEqual([]);
+  await dlg.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(dlg).toHaveCount(0);
+  await expect(amount).toHaveValue('400');
+  await expect(box.getByLabel(/Begründung/)).toHaveValue('Einspringen im Lager');
+  await expect(remove).toBeFocused();
+  await expect(page.getByTestId('form-dirty')).toHaveCount(0);
+  // Entfernen leert beide; der Kasten schließt, der Fokus geht an den Knopf
+  await remove.click();
+  await dlg.getByRole('button', { name: 'Entfernen' }).click();
+  await expect(box).toHaveCount(0);
+  await expect(addButton(page)).toBeFocused();
+  await expect(page.getByTestId('bonus-grand-total')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Entwurf speichern' }).first().click();
+  await expect.poll(async () => (await readDoc(id)).formData.bonusTopUp, { timeout: 10000 }).toBe('');
+  const after = await readDoc(id);
+  expect([after.formData.bonusTopUp, after.formData.bonusTopUpReason, after.formData.plannedBonus]).toEqual(['', '', '5000']);
+  await expect.poll(async () => (await topUpLog()).map((e) => [e.target, e.from, e.to, e.reason]), { timeout: 10000 })
+    .toEqual([['ap-david-draft', '400 €', '0 €', '']]);
+  // neu geöffnet: leere Schlüssel, der Kasten bleibt zu, bis man den Knopf drückt
+  await page.reload();
+  await expect(addButton(page)).toBeVisible({ timeout: 15000 });
+  await expect(box).toHaveCount(0);
+});
+
+test('Knopf: Gespeicherten Betrag ohne Begründung leeren, der Kasten bleibt offen', async ({ page }) => {
+  await on(page);
+  const id = 'teamAppraisals/ap-david-draft';
+  const doc = await readDoc(id);
+  await patchDoc(id, { formData: { ...doc.formData, plannedBonus: '5000', bonusTopUp: '400' } });
+  await login(page, USERS.managerA);
+  await page.goto(DAVID);
+  const box = page.getByTestId('bonus-topup');
+  const amount = box.getByLabel(/Sonderaufstockung in €/);
+  await expect(amount).toHaveValue('400', { timeout: 15000 });
+  await amount.fill('');
+  await expect(amount).toBeVisible(); // bleibt offen, obwohl weder Betrag noch Begründung dasteht
+  await expect(amount).toBeFocused();
+  await expect(addButton(page)).toHaveCount(0);
+  await amount.pressSequentially('250');
+  await expect(amount).toHaveValue('250');
+  await expect(page.getByTestId('bonus-grand-total')).toHaveText(/Sonderaufstockung\s*250 €$/); // Ziel noch bei 0 %
+});
+
+test('Knopf: HR und die geteilte Führungskraft sehen keinen Knopf', async ({ page }) => {
+  await on(page);
+  const cid = 'teamAppraisals/ap-clara-review';
+  const clara = await readDoc(cid);
+  await patchDoc(cid, { status: 'draft', formData: { ...clara.formData, plannedBonus: '5000' } });
+  const fid = 'teamAppraisals/ap-frieda-review';
+  const frieda = await readDoc(fid);
+  await patchDoc(fid, { formData: { ...frieda.formData, plannedBonus: '5000' } });
+  await login(page, USERS.hr);
+  await openClara(page);
+  await expect(page.getByTestId('bonus-calc')).toBeVisible(); // es gibt eine Bonus-Berechnung: die Führungskraft hätte den Knopf
+  await expect(addButton(page)).toHaveCount(0);
+  await expect(page.getByTestId('bonus-topup')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Abmelden' }).click();
+  await expect(page).toHaveURL(/\/anmelden$/);
+  await login(page, USERS.managerA);
+  await page.goto(`/team/beurteilung?m=tm-frieda&jahr=${YEAR}&id=ap-frieda-review`);
+  await expect(page.getByRole('button', { name: 'Abschließen' })).toBeVisible({ timeout: 15000 }); // Bogen entsperrt (Bearbeiten)
+  await expect(page.getByTestId('bonus-calc')).toBeVisible();
+  await expect(addButton(page)).toHaveCount(0);
+  await expect(page.getByTestId('bonus-topup')).toHaveCount(0);
 });

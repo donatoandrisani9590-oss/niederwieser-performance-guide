@@ -27,11 +27,12 @@ async function twoReasons() {
 }
 const comp = (page, id) => page.getByTestId('comp-core').locator(`[data-comp="${id}"]`);
 const opacity = (loc) => () => loc.evaluate((el) => getComputedStyle(el).opacity);
-// Kompetenz-Karte, Feinschliff nach Sichtprüfung: Unterteil der Karte (Zeilen, Feld, Vermerk; ohne Inhalt entfällt es samt
-// Linie), die Zeile mit Name und „Stufen erklärt“ und der Abstand vom unteren Rand der Karte zum letzten Inhalt darüber
+// Unterteil der Karte (Zeilen, Feld, Fußzeile mit Vermerk und „Kommentieren“) mit der Farbe seiner Trennlinie, und die Zeile
+// mit Name und „Stufen erklärt“ (dort steht „Kommentieren“ nie, Gesamtprüfung)
 const lower = (card) => card.getByTestId('comp-lower');
+const lineOf = (card) => lower(card).evaluate((el) => getComputedStyle(el).borderTopColor);
+const NO_LINE = 'rgba(0, 0, 0, 0)';
 const head = (card) => card.getByTestId('comp-name').locator('..');
-const bottomGap = async (card, loc) => loc.evaluate((el, li) => Math.round(li.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom), await card.elementHandle());
 const away = async (page) => {
   await page.mouse.move(1, 1);
   await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
@@ -313,11 +314,11 @@ test.describe('Lesemodus', () => {
     expect(guard.errors).toEqual([]);
   });
 
-  // Kompetenz-Karte K8, Nachbesserung, und Feinschliff nach Sichtprüfung (Test angepasst): Ohne eigenes Feld (leere Begründung
-  // fehlt im Lesemodus) steht „Kommentieren“ rechts in der Zeile mit Name und „Stufen erklärt“, nicht in einer eigenen Zeile
-  // darunter. Steht unter dem Kopf nichts (nichts aufzuklappen, kein Vermerk), entfällt das Unterteil samt Linie, und unten
-  // bleibt kein leerer Platz. „Kommentieren“ erscheint weiter bei Zeiger oder Fokus (E4), beim Erscheinen springt nichts.
-  test('T5 Lesemodus: ohne Feld steht „Kommentieren“ im Kopf, ohne Inhalt darunter kein Unterteil und kein leerer Platz', async ({ page, guard }) => {
+  // Kompetenz-Karte K8, Nachbesserung, und Gesamtprüfung (Feinschliff zurückgenommen, Test angepasst): „Kommentieren“ steht
+  // in jeder Karte am selben Ort, am Ende nach Stufen, Zeilen und Feld (Plan 5.6 und 12, U13), nie im Kopf. Steht darüber nichts
+  // Sichtbares (leere Begründung fehlt im Lesemodus, nichts aufzuklappen, kein Vermerk, noch kein Kommentar), entfallen
+  // Trennlinie und Abstand; der Platz der Marke bleibt, damit beim Erscheinen nichts springt. Sie erscheint bei Zeiger oder Fokus (E4).
+  test('T5 Lesemodus: „Kommentieren“ am Ende jeder Karte; ohne sichtbaren Inhalt darüber keine Trennlinie, beim Erscheinen springt nichts', async ({ page, guard }) => {
     await claraThread('k8-lese', 'core:adapt', 'Anpassungsfähigkeit', 'open');
     const before = await snapshot();
     await openReview(page);
@@ -328,46 +329,52 @@ test.describe('Lesemodus', () => {
     await expect(prob.getByLabel(/Begründung/)).toHaveCount(0);
     await expect(prob.getByTestId('comp-rows')).toHaveCount(0);
     await expect(prob.getByTestId('author-note')).toHaveCount(0);
-    await expect(head(prob).getByTestId('comment-mark')).toHaveCount(1);
-    expect(await follows(prob.getByTestId('guide-toggle'), mark)).toBe(true);
-    await expect(lower(prob)).toBeHidden();
-    // unten nur der Innenabstand der Karte (20 px und Rand), kein Platz für eine unsichtbare Marke
-    expect(await bottomGap(prob, prob.getByTestId('level-legend'))).toBeLessThanOrEqual(24);
+    // Ort: in der Fußzeile nach den Stufen; zwischen „Stufen erklärt“ und Stufe 1 liegt nichts Fokussierbares (Plan 1 und 12)
+    await expect(prob.getByTestId('comp-foot').getByTestId('comment-mark')).toHaveCount(1);
+    await expect(head(prob).getByTestId('comment-mark')).toHaveCount(0);
+    expect(await follows(level(prob, 5), mark)).toBe(true);
+    await prob.getByTestId('guide-toggle').focus();
+    await page.keyboard.press('Tab');
+    await expect(level(prob, 1)).toBeFocused();
     await away(page);
     await expect.poll(opacity(mark)).toBe('0');
+    expect(await lineOf(prob)).toBe(NO_LINE);
     const height = await prob.evaluate((el) => Math.round(el.getBoundingClientRect().height));
     await prob.getByTestId('comp-name').hover();
     await expect.poll(opacity(mark)).toBe('1');
-    // beim Erscheinen springt nichts
+    // beim Erscheinen springt nichts und es kommt keine Linie dazu
     expect(await prob.evaluate((el) => Math.round(el.getBoundingClientRect().height))).toBe(height);
+    expect(await lineOf(prob)).toBe(NO_LINE);
     await away(page);
     // Tastatur: Fokus in der Karte zeigt die Marke
     await prob.getByTestId('guide-toggle').focus();
     await expect.poll(opacity(mark)).toBe('1');
     await away(page);
-    // Mit Inhalt bleibt das Unterteil: orga (Begründung „Vorbildlich“, die Marke rechts in der Zeile der Beschriftung),
-    // fach (Zeilen und Begründung)
-    await expect(lower(comp(page, 'orga'))).toBeVisible();
-    await expect(lower(comp(page, 'orga')).getByTestId('comment-mark')).toHaveCount(1);
-    await expect(head(comp(page, 'orga')).getByTestId('comment-mark')).toHaveCount(0);
-    await expect(lower(comp(page, 'fach'))).toBeVisible();
-    // adapt: leere Begründung, aber offener Kommentar: die Plakette steht im Kopf, immer sichtbar; darunter nichts
+    // Mit Inhalt bleibt die Linie, und die Marke steht auch dort am Ende: orga (Begründung „Vorbildlich“) und fach (Zeilen und
+    // Begründung) nach dem Feld; adapt (leere Begründung, aber offener Kommentar) nach den Stufen, immer sichtbar
+    for (const id of ['orga', 'fach']) {
+      const card = comp(page, id);
+      expect(await lineOf(card), id).not.toBe(NO_LINE);
+      await expect(card.getByTestId('comp-foot').getByTestId('comment-mark'), id).toHaveCount(1);
+      expect(await follows(card.getByLabel('Begründung'), card.getByTestId('comment-mark')), id).toBe(true);
+      await expect(head(card).getByTestId('comment-mark'), id).toHaveCount(0);
+    }
     const adapt = comp(page, 'adapt');
     await expect(adapt.getByLabel(/Begründung/)).toHaveCount(0);
-    await expect(head(adapt).getByTestId('comment-mark')).toHaveText('1 offener Kommentar');
-    await expect.poll(opacity(head(adapt).getByTestId('comment-mark'))).toBe('1');
-    await expect(lower(adapt)).toBeHidden();
+    await expect(adapt.getByTestId('comp-foot').getByTestId('comment-mark')).toHaveText('1 offener Kommentar');
+    await expect.poll(opacity(adapt.getByTestId('comment-mark'))).toBe('1');
+    expect(await lineOf(adapt)).not.toBe(NO_LINE);
     expect(await axe(page)).toEqual([]);
     expect(await snapshot()).toBe(before);
     expect(guard.errors).toEqual([]);
   });
 });
 
-// Am Handy (ohne Zeiger) steht „Kommentieren“ immer da. Feinschliff nach Sichtprüfung (Test angepasst): ohne Feld im Kopf
-// der Karte, mit 44 px Tippfläche; darunter entfällt das Unterteil samt Linie wie am Rechner
+// Am Handy (ohne Zeiger) steht „Kommentieren“ immer da, am Ende der Karte mit 44 px Tippfläche; dann bleibt auch die Linie
+// darüber, wie bei den anderen Karten (Gesamtprüfung: nicht mehr im Kopf, Test angepasst)
 test.describe('Lesemodus Handy', () => {
   test.use({ readMode: 'keep', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  test('T5 Lesemodus Handy: „Kommentieren“ immer sichtbar im Kopf, Tippfläche 44 px, ohne Inhalt darunter kein Unterteil', async ({ page, guard }) => {
+  test('T5 Lesemodus Handy: „Kommentieren“ immer sichtbar am Ende der Karte, Tippfläche 44 px, die Trennlinie darüber bleibt', async ({ page, guard }) => {
     const before = await snapshot();
     await login(page, USERS.managerA);
     await page.goto(`/team/beurteilung?m=tm-clara&jahr=${YEAR}&id=ap-clara-review`);
@@ -378,10 +385,11 @@ test.describe('Lesemodus Handy', () => {
     await expect(page.getByTestId('step-count')).toHaveText('Schritt 3 von 6');
     const prob = comp(page, 'prob');
     await expect(prob.getByLabel(/Begründung/)).toHaveCount(0);
-    const mark = head(prob).getByTestId('comment-mark');
+    const mark = prob.getByTestId('comp-foot').getByTestId('comment-mark');
+    await expect(head(prob).getByTestId('comment-mark')).toHaveCount(0);
     await expect.poll(opacity(mark)).toBe('1');
     expect((await mark.boundingBox()).height).toBeGreaterThanOrEqual(44);
-    await expect(lower(prob)).toBeHidden();
+    expect(await lineOf(prob)).not.toBe(NO_LINE);
     expect(await prob.evaluate((li) => li.scrollWidth - li.clientWidth)).toBeLessThanOrEqual(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     expect(await snapshot()).toBe(before);
@@ -865,7 +873,7 @@ const claraThread = (id, key, label, status) => setDoc(`reviewComments/${id}`, {
   ...(status === 'resolved' ? { resolvedAt: `${YEAR}-11-21T10:00:00.000Z`, resolvedBy: USERS.managerA.email } : {}),
 });
 
-test('T10 U6: „Kommentieren“ leise in der Zeile des Felds, erscheint bei Zeiger oder Fokus in der Karte; Name sagt, wer Kommentare sieht', async ({ page, guard }) => {
+test('T10 U6: „Kommentieren“ leise in der Fußzeile, erscheint bei Zeiger oder Fokus in der Karte; Name sagt, wer Kommentare sieht', async ({ page, guard }) => {
   await claraThread('k8-offen', 'core:komm', 'Kommunikation & Zusammenarbeit', 'open');
   await claraThread('k8-erledigt', 'core:prob', 'Problemlösekompetenz', 'resolved');
   const before = await snapshot();
@@ -873,21 +881,13 @@ test('T10 U6: „Kommentieren“ leise in der Zeile des Felds, erscheint bei Zei
   const fach = comp(page, 'fach');
   const mark = fach.getByTestId('comment-mark');
   const field = fach.getByLabel(/Begründung/);
-  // Ort (Feinschliff nach Sichtprüfung, Test angepasst): rechts in der Zeile der Beschriftung „Begründung“, auf ihrer Höhe und
-  // vor dem Textfeld; keine eigene Fußzeile mehr, unter dem Feld bleibt nur der Innenabstand der Karte
-  const label = fach.locator('label', { hasText: 'Begründung' });
-  await expect(fach.getByTestId('comp-foot')).toHaveCount(0);
-  await expect(label.locator('..').getByTestId('comment-mark')).toHaveCount(1);
-  await expect(label).not.toContainText('Kommentieren');
-  expect(await follows(mark, field)).toBe(true);
-  const mid = (b) => b.y + b.height / 2;
-  expect(Math.abs(mid(await mark.boundingBox()) - mid(await label.boundingBox()))).toBeLessThanOrEqual(2);
-  // unter dem Textfeld nur Innenabstand (20 px), Rand und die Grundlinie unter dem Textfeld (vorher rund 60 px)
-  expect(await bottomGap(fach, field)).toBeLessThanOrEqual(28);
-  // eingeklappte Begründung (adapt: Stufe 3, Selbst 3): rechts neben „Begründung hinzufügen“
-  const adaptCard = comp(page, 'adapt');
-  await expect(adaptCard.getByTestId('field-unfold').locator('..').getByTestId('comment-mark')).toHaveCount(1);
-  expect(await bottomGap(adaptCard, adaptCard.getByTestId('field-unfold'))).toBeLessThanOrEqual(24);
+  // Ort: rechts in der Fußzeile der Karte, nach dem Feld „Begründung“ (Plan 5.6 und 12, U13: zuletzt Vermerk und
+  // „Kommentieren“). Gesamtprüfung: Der Feinschliff hatte die Marke in die Zeile der Beschriftung gesetzt, vor das Feld,
+  // im Lesemodus ohne Feld in den Kopf; zurückgenommen, damit sie in jeder Karte am selben Ort steht.
+  await expect(fach.getByTestId('comp-foot').getByTestId('comment-mark')).toHaveCount(1);
+  await expect(head(fach).getByTestId('comment-mark')).toHaveCount(0);
+  await expect(fach.locator('label', { hasText: 'Begründung' }).locator('..').getByTestId('comment-mark')).toHaveCount(0);
+  expect(await follows(field, mark)).toBe(true);
   // Text bleibt, der Name beginnt mit dem sichtbaren Text und sagt, wer Kommentare sieht
   await expect(mark).toHaveText('Kommentieren');
   await expect(mark).toHaveAccessibleName(`Kommentieren: Fachkompetenz & Anwendung ${WHO}`);
@@ -902,17 +902,16 @@ test('T10 U6: „Kommentieren“ leise in der Zeile des Felds, erscheint bei Zei
   await expect.poll(opacity(comp(page, 'adapt').getByTestId('comment-mark'))).toBe('0');
   await page.mouse.move(1, 1);
   await expect.poll(opacity(mark)).toBe('0');
-  // Tastatur: Fokus im Feld zeigt die Marke. Reihenfolge wie im Bild: Zeilen, „Kommentieren“ (Zeile der Beschriftung),
-  // Textfeld; mit Tab erreicht bleibt die Marke sichtbar und trägt den Fokusrahmen
+  // Tastatur: Fokus im Feld zeigt die Marke. Reihenfolge wie im Plan (12): Zeilen, Feld, „Kommentieren“ (ohne KI-Knopf in
+  // diesem Test); mit Tab erreicht bleibt die Marke sichtbar und trägt den Fokusrahmen
   await field.focus();
   await expect.poll(opacity(mark)).toBe('1');
   await fach.getByTestId('row-prev').focus();
   await page.keyboard.press('Tab');
+  await expect(field).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(mark).toBeFocused();
   expect(await mark.evaluate((el) => el.matches(':focus-visible'))).toBe(true);
-  await expect.poll(opacity(mark)).toBe('1');
-  await page.keyboard.press('Tab');
-  await expect(field).toBeFocused();
   await expect.poll(opacity(mark)).toBe('1');
   // weiter zur nächsten Karte: die Marke geht wieder
   await page.keyboard.press('Tab');

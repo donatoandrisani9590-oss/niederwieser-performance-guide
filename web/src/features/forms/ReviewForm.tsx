@@ -387,10 +387,6 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
         // Kompetenz-Karte K9 (U17): leere Begründung bei Stufe 3 ohne große Abweichung eingeklappt (ohne Selbsteinschätzung
         // keine Abweichung); eine andere Stufe öffnet sie, am Rechner wie am Handy. Wert, Speichern und Prüfungen bleiben.
         const fold = c.rating === 3 && dev < 2
-        // Kompetenz-Karte, Feinschliff: „Kommentieren“ steht rechts in der Zeile des Felds (Beschriftung bzw. „… hinzufügen“).
-        // Fehlt das Feld (Lesemodus mit leerer Begründung, wie in Field), steht es im Kopf der Karte neben „Stufen erklärt“.
-        const mark = cm(id, names[i], c.rating ? f.comments.anchors.level(c.rating) : '', true, true)
-        const fieldShown = !readOnly || !!String(c.comment ?? '').trim()
         const rows: CardRow[] = []
         if (self > 0 && selfNote) rows.push({ kind: 'self', label: cc.rowSelf, open: hints.item('self', 3, id), onToggle: () => hints.toggleItem('self', 3, id, selfKeys),
           children: <LastYear icon="user" label={`${r.self.label}: ${t.form.lastYear.level(self)}`} text={selfNote} testid="self-rating" /> })
@@ -401,9 +397,9 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
             value={c.rating} onChange={(n) => rate(key, i, { rating: n })} pickerLabel={r.rating(names[i])}
             self={self} selfLabel={t.form.levelGuide.self} last={last} lastLabel={cc.lastReview} rows={rows}
             alert={dev >= 2 ? <p className="mt-3 text-xs text-warn" data-testid="deviation">{f.deviation(dev)}</p> : null}
-            field={<Field foldable fold={fold} context={names[i]} className="mt-1" label={r.comment} optional={f.fields.optional} rows={2} value={c.comment} onChange={(v) => rate(key, i, { comment: v })} aside={fieldShown ? mark : undefined} />}
+            field={<Field foldable fold={fold} context={names[i]} className="mt-1" label={r.comment} optional={f.fields.optional} rows={2} value={c.comment} onChange={(v) => rate(key, i, { comment: v })} />}
             note={by(id, `${key}Note:${c.id}`)}
-            mark={fieldShown ? undefined : mark} />
+            mark={cm(id, names[i], c.rating ? f.comments.anchors.level(c.rating) : '', true, true)} />
         )
       })}
     </ol>

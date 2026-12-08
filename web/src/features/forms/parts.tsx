@@ -337,7 +337,7 @@ export function PrintText({ value }: { value: string }) {
 /** UX U1: Das Textfeld selbst weicht im Druck der Druckfassung, sobald es Text enthält. */
 export const printSwap = (value: string) => (value.trim() ? ' print:hidden' : '')
 
-export function Field({ label, optional, value, onChange, type = 'text', placeholder, className, inputMode, rows, min, max, foldable, fold, context, aside }: {
+export function Field({ label, optional, value, onChange, type = 'text', placeholder, className, inputMode, rows, min, max, foldable, fold, context }: {
   label: string; optional?: string; value: string | number; onChange: (v: string) => void
   type?: 'text' | 'date' | 'number'; placeholder?: string; className?: string; inputMode?: 'decimal' | 'numeric'; rows?: number; min?: number; max?: number
   /** Am Handy erst auf Antippen zeigen, solange das Feld leer ist (spart je Kompetenz einen Bildschirm Höhe). */
@@ -348,9 +348,6 @@ export function Field({ label, optional, value, onChange, type = 'text', placeho
   fold?: boolean
   /** Kompetenz-Karte K9: Zusatz für Vorleser am Knopf „… hinzufügen“ (sr-only, kein aria-label), etwa der Kompetenzname. */
   context?: string
-  /** Kompetenz-Karte, Feinschliff: Platz rechts in der Zeile der Beschriftung (bzw. neben „… hinzufügen“), etwa für
-   *  „Kommentieren“. Steht neben dem label, nie darin, damit der Name des Felds bleibt, wie er ist. */
-  aside?: ReactNode
 }) {
   const id = useId()
   const t = useTexts().form.flow
@@ -363,12 +360,6 @@ export function Field({ label, optional, value, onChange, type = 'text', placeho
   const ro = useReadOnly()
   const empty = !String(value ?? '').trim()
   if (ro && (foldable || fold) && empty) return null
-  // Kompetenz-Karte, Feinschliff: Zeile aus Beschriftung bzw. „… hinzufügen“ und rechts dem Zusatz (aside). Ohne Zusatz
-  // bleibt alles wie bisher. Die Zeile bricht in schmalen Spalten um, der Zusatz steht dann rechts darunter. Am Rand bleibt
-  // bei Textfeldern Platz für die Schreibhilfe (pr-7, oben rechts am Feld).
-  const withAside = (main: ReactNode, cls: string) => (aside
-    ? <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 ${cls}`}>{main}<div className="ml-auto shrink-0">{aside}</div></div>
-    : main)
   const folded = !opened && !kept && empty && (fold !== undefined ? fold : !!foldable && phone)
   // Kompetenz-Karte K9: Ein Feld mit fold, das einmal offen zu sehen war (Text, andere Stufe, aufgeklappt), bleibt offen.
   // So klappt es weder beim Löschen des Texts unter dem Cursor weg noch beim Zurück auf Stufe 3. Den Fokus bekommt es
@@ -379,10 +370,9 @@ export function Field({ label, optional, value, onChange, type = 'text', placeho
       <div className={className}>
         {/* Kompetenz-Karte K9: Der Knopf steht nicht im Druck (auch am Handy nicht mehr); dort steht das leere Feld als
             Kasten in der Mindesthöhe, mit Beschriftung. Der Kasten ist nur Bild: nicht bedienbar, für Vorleser verborgen. */}
-        {withAside(
-          <button type="button" data-testid="field-unfold" onClick={() => setOpened(true)} className="no-print inline-flex min-h-11 items-center gap-1.5 rounded-lg text-sm font-medium text-nw-blue underline-offset-2 hover:underline pointer-fine:min-h-8">
-            <Icon name="plus" size={16} />{t.addField(label)}{context && <span className="sr-only">: {context}</span>}
-          </button>, 'no-print')}
+        <button type="button" data-testid="field-unfold" onClick={() => setOpened(true)} className="no-print inline-flex min-h-11 items-center gap-1.5 rounded-lg text-sm font-medium text-nw-blue underline-offset-2 hover:underline pointer-fine:min-h-8">
+          <Icon name="plus" size={16} />{t.addField(label)}{context && <span className="sr-only">: {context}</span>}
+        </button>
         <div aria-hidden data-testid="field-print" className="hidden print:block">
           <p className="dlg-label">{label}{optional && <span className="ml-1 font-normal text-ink-60">{optional}</span>}</p>
           {rows ? <textarea tabIndex={-1} readOnly rows={rows} className="dlg-input w-full resize-none overflow-hidden" /> : <input tabIndex={-1} readOnly className="dlg-input w-full" />}
@@ -392,9 +382,7 @@ export function Field({ label, optional, value, onChange, type = 'text', placeho
   }
   return (
     <div className={rows ? `group relative ${className ?? ''}` : className}>
-      {aside
-        ? withAside(<label htmlFor={id} className="dlg-label mt-0 min-w-0">{label}{optional && <span className="ml-1 font-normal text-ink-60">{optional}</span>}</label>, `mt-3${rows ? ' pr-7' : ''}`)
-        : <label htmlFor={id} className={rows ? 'dlg-label pr-7' : 'dlg-label'}>{label}{optional && <span className="ml-1 font-normal text-ink-60">{optional}</span>}</label>}
+      <label htmlFor={id} className={rows ? 'dlg-label pr-7' : 'dlg-label'}>{label}{optional && <span className="ml-1 font-normal text-ink-60">{optional}</span>}</label>
       {rows
         ? <><textarea ref={grow} id={id} rows={rows} autoFocus={(foldable || fold) && opened} value={value} placeholder={placeholder} readOnly={ro} onChange={(e) => onChange(e.target.value)} className={`dlg-input w-full resize-none overflow-hidden${printSwap(String(value ?? ''))}`} /><PrintText value={String(value ?? '')} />{!ro && <KiWrite value={String(value ?? '')} onApply={onChange} />}</>
         : <input id={id} type={type} inputMode={inputMode} min={min} max={max} value={value} placeholder={placeholder} readOnly={ro} onChange={(e) => onChange(e.target.value)} className="dlg-input w-full" />}

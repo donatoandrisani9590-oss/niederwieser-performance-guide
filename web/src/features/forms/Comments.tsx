@@ -29,10 +29,9 @@ export function CommentMark({ threads, anchor, onOpen, quiet = false }: { thread
   const open = openThreads(here).length
   const unread = !!user && here.some((t) => isUnread(t, user.uid))
   const shown = open > 0 ? c.open(open) : here.length > 0 ? c.done(here.length) : c.add
-  // Kompetenz-Karte K8 (U6): leise in der Karte. Ohne Kommentar erscheint die Marke am Rechner nur bei Zeiger über der
-  // Karte oder Fokus in ihr, ohne Zeiger (Handy) immer; mit Kommentar steht sie wie bisher immer da. Feinschliff: Sie steht
-  // in einer Zeile, die es ohnehin gibt (Beschriftung des Felds, „… hinzufügen“ oder Kopf), und ist dort so hoch wie
-  // „Stufen erklärt“ (24 px); am Handy und mit Touch bleibt die Tippfläche 44 px.
+  // Kompetenz-Karte K8 (U6): leise in der Fußzeile der Karte. Ohne Kommentar erscheint die Marke am Rechner nur bei Zeiger
+  // über der Karte oder Fokus in ihr, ohne Zeiger (Handy) immer; mit Kommentar steht sie wie bisher immer da. Leise ist sie
+  // 24 px hoch; am Handy und mit Touch bleibt die Tippfläche 44 px.
   const calm = quiet && here.length === 0
   // Offen: gelbe Plakette. Kompetenz-Karte K8: Schrift dunkel statt Amber (Amber auf dem gelben Grund nur 4,45:1, WCAG AA
   // verlangt 4,5:1), das Symbol bleibt Amber, wie in der Zeile über dem Bogen (CommentsBar)
@@ -42,8 +41,9 @@ export function CommentMark({ threads, anchor, onOpen, quiet = false }: { thread
   return (
     // Kompetenz-Karte K8: Der Name beginnt mit dem sichtbaren Text (WCAG 2.5.3) und sagt, wer Kommentare sieht. Nachbesserung:
     // „neu für dich“ steht im Namen hinter dem sichtbaren Text, denn das aria-label ersetzt den Inhalt des Knopfs (der Punkt
-    // ist nur Schmuck).
-    <button type="button" data-testid="comment-mark" data-anchor={anchor.key} data-open={open} onClick={() => onOpen(anchor)} aria-label={c.markLabel(anchor.label, shown, unread)}
+    // ist nur Schmuck). data-calm: leise und noch ohne Kommentar, daran erkennt die Karte, dass unter ihr nichts zu sehen ist
+    // (Gesamtprüfung: wieder gesetzt, seit die Marke wieder in der Fußzeile steht).
+    <button type="button" data-testid="comment-mark" data-anchor={anchor.key} data-open={open} data-calm={calm || undefined} onClick={() => onOpen(anchor)} aria-label={c.markLabel(anchor.label, shown, unread)}
       className={`no-print inline-flex items-center gap-1.5 rounded-lg border px-2 text-xs font-medium duration-150 max-sm:min-h-11 ${quiet ? 'min-h-6 pointer-coarse:min-h-11' : 'mt-2 min-h-7'} ${calm ? 'transition' : 'transition-colors'} ${look}`}>
       <Icon name="message" size={13} className={open > 0 ? 'text-warn' : undefined} />
       <span>{shown}</span>

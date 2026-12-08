@@ -10,8 +10,8 @@ import { useReadOnly } from './parts'
 // Kompetenz-Karte K4 (Wunsch des Auftraggebers vom 08.12.2026): jede Kompetenz als ruhige weiße Karte. Links Symbol, Name,
 // „Stufen erklärt“ und der Kurztext der gewählten Stufe; rechts hinter einer feinen Linie die fünf Stufen mit Legende
 // (Selbsteinschätzung und Vorjahr, die Vorjahresstufe steht immer da). Darunter die aufklappbaren Begründungen je
-// Kompetenz (Selbst vor Vorjahr, nur mit Inhalt), das eigene Feld und der Vermerk. „Kommentieren“ steht in einer Zeile, die
-// es ohnehin gibt (Feinschliff nach Sichtprüfung): beim Feld (Field aside), ohne Feld im Kopf neben „Stufen erklärt“.
+// Kompetenz (Selbst vor Vorjahr, nur mit Inhalt), das eigene Feld und die Fußzeile mit Vermerk und „Kommentieren“.
+// Gesamtprüfung: „Kommentieren“ steht in jeder Karte am selben Ort, zuletzt in der Fußzeile (Plan 5.6, U13), nie im Kopf.
 // Nur Darstellung: gewählt und gespeichert wird wie bisher nur die Stufe 1 bis 5 über onChange, die Aufklapp-Wahl lebt im
 // Bogen (useSectionHints) und wird nie gespeichert.
 
@@ -52,11 +52,8 @@ export function CompetencyCard({ group, compId, name, anchors, value, onChange, 
   alert?: ReactNode
   /** eigenes Feld (Begründung bzw. Kommentar) */
   field: ReactNode
-  /** Vermerk (nur Beurteilung) */
-  note?: ReactNode
-  /** „Kommentieren“ im Kopf, nur wenn kein eigenes Feld zu sehen ist (Lesemodus mit leerem Feld). Sonst gibt das Formular
-   *  die Marke dem Feld mit (Field aside), damit unter dem Feld kein Platz für sie freibleibt. */
-  mark?: ReactNode
+  /** Vermerk und „Kommentieren“ (nur Beurteilung), beide in der Fußzeile */
+  note?: ReactNode; mark?: ReactNode
 }) {
   const g = useTexts().form.levelGuide
   const { comp, set, choose } = useLevelComp(group, compId)
@@ -107,8 +104,6 @@ export function CompetencyCard({ group, compId, name, anchors, value, onChange, 
                 <Icon name="info" size={12} />{guideOpen ? g.close : g.open}<span className="sr-only">: {name}</span>
                 <Icon name={guideOpen ? 'chevron-up' : 'chevron-down'} size={12} />
               </button>
-              {/* ohne eigenes Feld (Lesemodus): „Kommentieren“ rechts in dieser Zeile statt in einer eigenen Zeile darunter */}
-              {mark && <div className="ml-auto shrink-0">{mark}</div>}
             </div>
             <p data-testid="anchor" className="mt-1 text-sm text-ink-60">{short(value || 3)}</p>
           </div>
@@ -160,10 +155,11 @@ export function CompetencyCard({ group, compId, name, anchors, value, onChange, 
       {/* Kompetenz-Karte K4, Nachbesserung: „Stufen erklärt“ nie im Druck, das Panel markiert die Vorjahresstufe (E5, Plan 13) */}
       {guideOpen && <div className="no-print"><LevelGuidePanel id={panelId} group={group} comp={comp} set={set} choose={choose} value={value} onChange={onChange} short={short} self={self} last={last} lastLabel={lastLabel} /></div>}
 
-      {/* Unterteil: ohne Inhalt (Lesemodus mit leerem Feld, nichts aufzuklappen, kein Vermerk) entfällt es samt Linie.
-          Kompetenz-Karte, Feinschliff: „Kommentieren“ hat hier keine eigene Zeile mehr (steht beim Feld oder im Kopf), deshalb
-          bleibt unter dem Feld kein Platz für eine unsichtbare Marke frei. */}
-      <div data-testid="comp-lower" className="mt-4 border-t border-line-2 pt-1 empty:hidden">
+      {/* Unterteil: ohne Inhalt (Lesemodus, leeres Feld, nichts aufzuklappen) entfällt es samt Linie.
+          Kompetenz-Karte K8, Nachbesserung: Steht darin nur die leise Marke ohne Kommentar und ohne Vermerk, ist am Rechner
+          nichts zu sehen, bis Zeiger oder Fokus kommen. Dann entfallen Linie und Abstand; der Platz der Marke bleibt, damit
+          beim Erscheinen nichts springt. Am Handy steht die Marke immer da, die Linie auch. */}
+      <div data-testid="comp-lower" className="mt-4 border-t border-line-2 pt-1 empty:hidden [@media(hover:hover)]:has-[>[data-testid=comp-foot]:only-child>:only-child>[data-calm]]:mt-2 [@media(hover:hover)]:has-[>[data-testid=comp-foot]:only-child>:only-child>[data-calm]]:border-transparent [@media(hover:hover)]:has-[>[data-testid=comp-foot]:only-child>:only-child>[data-calm]]:pt-0">
         {rows.length > 0 && (
           <div className="no-print mt-3" data-testid="comp-rows">
             {pair ? (
@@ -180,7 +176,13 @@ export function CompetencyCard({ group, compId, name, anchors, value, onChange, 
           </div>
         )}
         {field}
-        {note && <div data-testid="comp-foot">{note}</div>}
+        {/* Gesamtprüfung: Fußzeile wie im Plan (5.6), Vermerk links, „Kommentieren“ rechts und als Letztes in der Tab-Folge */}
+        {(note || mark) && (
+          <div data-testid="comp-foot" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+            {note}
+            {mark && <div className="ml-auto">{mark}</div>}
+          </div>
+        )}
       </div>
     </li>
   )

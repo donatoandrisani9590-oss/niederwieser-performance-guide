@@ -60,11 +60,14 @@ export function BonusTopUp({ fd, onChange, planned, goalTotal, editable, leadOnl
     ;(to === 'amount' ? amountRef.current : addRef.current)?.focus()
   })
   const open = topUp > 0 || reason.trim() !== '' || shown
+  // Sonderaufstockung P3 (Nachbesserung): Am Handy bricht der Knopftext um, statt die Seite seitlich rollen zu lassen
+  // (Italienisch ist bei 320 px länger als die Zeile). Varianten stehen nach den Grundklassen des Buttons und gewinnen.
+  const wrap = 'max-w-full max-sm:h-auto max-sm:whitespace-normal max-sm:py-2 max-sm:text-left max-sm:leading-snug'
   if (!can && topUp === 0) return null
   if (can && !open) {
     return (
       <div className="no-print mt-3">
-        <Button ref={addRef} icon="plus" data-testid="bonus-topup-add" onClick={() => { focusTo.current = 'amount'; setShown(true) }}>{t.topUpAdd}</Button>
+        <Button ref={addRef} icon="plus" className={wrap} data-testid="bonus-topup-add" onClick={() => { focusTo.current = 'amount'; setShown(true) }}>{t.topUpAdd}</Button>
       </div>
     )
   }
@@ -86,7 +89,7 @@ export function BonusTopUp({ fd, onChange, planned, goalTotal, editable, leadOnl
     <div className="mt-3 rounded-lg border border-line p-3" data-testid="bonus-topup">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h3 className="text-sm font-semibold text-nw-blue">{t.topUpTitle}</h3>
-        {can && <Button variant="ghost" size="sm" icon="trash" className="no-print" data-testid="bonus-topup-remove" onClick={() => (topUp > 0 || reason.trim() !== '' ? setAskRemove(true) : remove())}>{t.topUpRemove}</Button>}
+        {can && <Button variant="ghost" size="sm" icon="trash" className={`no-print ${wrap}`} data-testid="bonus-topup-remove" onClick={() => (topUp > 0 || reason.trim() !== '' ? setAskRemove(true) : remove())}>{t.topUpRemove}</Button>}
       </div>
       {can ? (
         <>

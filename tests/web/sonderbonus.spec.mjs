@@ -161,6 +161,42 @@ test('Handy: Eingabe und Summe passen auf den schmalen Bildschirm', async ({ pag
   expect(await axe(page)).toEqual([]);
 });
 
+// Sonderaufstockung P3 (Nachbesserung nach Prüfung): Bei 320 px sind die Knöpfe auf Italienisch länger als die Zeile.
+// Sie brechen dort um, statt die Seite seitlich rollen zu lassen (WCAG 1.4.10); geschlossen (Knopf) und offen (Entfernen).
+test('Handy (320 px): Knopf und Entfernen passen in drei Sprachen ohne Querscrollen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await on(page);
+  const doc = await readDoc('teamAppraisals/ap-clara-review');
+  await patchDoc('teamAppraisals/ap-clara-review', { formData: { ...doc.formData, plannedBonus: '5000' } });
+  await login(page, USERS.managerA);
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  // waagrecht innerhalb (die Bonus-Berechnung darüber ist so breit wie der Inhalt des Abschnitts)
+  const inside = async (inner, outer) => {
+    const [a, b] = [await inner.boundingBox(), await outer.boundingBox()];
+    return a.x >= b.x - 0.5 && a.x + a.width <= b.x + b.width + 0.5;
+  };
+  for (const [lang, add, remove] of [['de', ADD, REMOVE], ['it', 'Aggiungi integrazione straordinaria', 'Rimuovi integrazione straordinaria'], ['en', 'Add special top-up', 'Remove special top-up']]) {
+    await page.evaluate((l) => localStorage.setItem('nw_web_lang', l), lang);
+    await page.goto(`/team/beurteilung?m=tm-clara&jahr=${YEAR}&id=ap-clara-review`);
+    await expect(page.getByTestId('step-count')).toHaveText(/1\D+6/, { timeout: 20000 });
+    await page.getByTestId('step-next').click(); // geführter Ablauf am Handy: Schritt 2 (Ziele)
+    await expect(page.getByTestId('step-count')).toHaveText(/2\D+6/);
+    const button = page.getByRole('button', { name: add, exact: true });
+    await expect(button).toBeVisible();
+    expect((await button.boundingBox()).height, lang).toBeGreaterThanOrEqual(44);
+    expect(await inside(button, page.getByTestId('bonus-calc')), lang).toBe(true);
+    expect(await overflow(), lang).toBe(0);
+    await button.click();
+    const box = page.getByTestId('bonus-topup');
+    await expect(box.getByTestId('bonus-topup-amount')).toBeFocused();
+    const rm = box.getByRole('button', { name: remove, exact: true });
+    expect((await rm.boundingBox()).height, lang).toBeGreaterThanOrEqual(44);
+    expect(await inside(rm, box), lang).toBe(true);
+    expect(await overflow(), lang).toBe(0);
+  }
+  expect(await axe(page)).toEqual([]);
+});
+
 test('Trotzdem speichern: Das Protokoll vergleicht mit dem Stand direkt vor dem Speichern', async ({ page }) => {
   await on(page);
   const id = 'teamAppraisals/ap-david-draft';

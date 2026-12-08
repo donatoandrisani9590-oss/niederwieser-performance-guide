@@ -1,7 +1,7 @@
 // Neue App, Etappe 3: Gehaltsrunde. Dieselbe Unterlage wie in der bisherigen App (salaryReviewData/current),
 // dieselbe Rechnung, derselbe Schutz vor Überschreiben; Zugriffe vergibt nur HR.
 import { test, expect, seed, USERS, nav, login, axe, readDoc, patchDoc, openOldApp } from './helpers.mjs';
-import { YEAR, listDocs } from '../e2e/seed.mjs';
+import { YEAR, PREV_YEAR, listDocs } from '../e2e/seed.mjs';
 
 test.beforeEach(async () => { await seed(); });
 const ACCESS_BERND = 'salaryReviewAccess/test_fk_bernd_niederwiesergroup_com';
@@ -178,7 +178,12 @@ test('Sonderaufstockung: HR sieht Betrag, Jahr und Entwurf in einer eigenen Spal
   await expect(clara).toContainText('750 €');
   await expect(clara).toContainText(`Beurteilung ${YEAR}`);
   await expect(clara).not.toContainText('Entwurf');
-  await expect(clara).toHaveAttribute('title', 'Projekt Lieferantenportal zusätzlich übernommen');
+  // Nachbesserung P7: Die Begründung steht sichtbar in der Zelle (vorher nur als title an der Zelle, am Handy und per
+  // Tastatur nicht lesbar); gekürzt auf zwei Zeilen, der volle Text im title der Begründung
+  const claraReason = clara.getByText('Projekt Lieferantenportal zusätzlich übernommen');
+  await expect(claraReason).toBeVisible();
+  await expect(claraReason).toHaveAttribute('title', 'Projekt Lieferantenportal zusätzlich übernommen');
+  await expect(clara).not.toHaveAttribute('title', /.*/);
   await expect(page.getByTestId('salary-topup-note')).toContainText('nur zur Ansicht');
   // Rechnung, Budget und Kennzahlen wie ohne Aufstockung (siehe erster Test)
   await expect(row(page, 1).locator('[data-col="newTotal"]')).toHaveText('44.460 €');
@@ -208,15 +213,31 @@ test('Sonderaufstockung: HR sieht Betrag, Jahr und Entwurf in einer eigenen Spal
   const frieda = topUpCell(page, byName['Frieda Geteilt']);
   await expect(frieda).toContainText('300 €');
   await expect(frieda).toContainText('Entwurf');
-  await expect(frieda).toHaveAttribute('title', 'Jahresabschluss allein vorbereitet');
+  await expect(frieda.getByText('Jahresabschluss allein vorbereitet')).toBeVisible();
   await expect(topUpCell(page, byName['David Muster'])).toHaveText(/^–/);
   await expect(page.getByTestId('salary-budget')).toContainText('2.300 € geplant (23 %)'); // Budget unverändert
   expect((await listDocs('salaryReviewHistory')).length).toBe(historyBefore);
 
-  // Handy: Die Spalte bleibt in der Tabelle, die sich seitlich verschieben lässt; die Seite wird nicht breiter
+  // Handy: Die Spalte bleibt in der Tabelle, die sich seitlich verschieben lässt; die Seite wird nicht breiter.
+  // Nachbesserung P7: Die Namensspalte bleibt dabei stehen (TableScroll pinFirst wie Team und HR), man sieht, wessen
+  // Aufstockung es ist; die Zelle liegt rechts neben der Namensspalte, nicht darunter.
   await page.setViewportSize({ width: 390, height: 844 });
+  const hull = page.getByTestId('salary-table').locator('xpath=..');
+  await expect(hull).toHaveAttribute('data-pin', '');
   await frieda.scrollIntoViewIfNeeded();
   await expect(frieda).toBeVisible();
+  await expect.poll(() => hull.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  const friedaName = row(page, byName['Frieda Geteilt']).locator('th');
+  await expect(friedaName).toContainText('Frieda Geteilt');
+  await expect(friedaName).toBeInViewport();
+  // Zelle an den Anfang rollen (scroll-padding der Hülle hält sie rechts neben der Namensspalte): ganz zu sehen, neben dem Namen
+  await frieda.evaluate((el) => el.scrollIntoView({ inline: 'start', block: 'nearest' }));
+  await expect(friedaName).toBeInViewport();
+  const [nameBox, cellBox, hullBox] = [await friedaName.boundingBox(), await frieda.boundingBox(), await hull.boundingBox()];
+  expect(nameBox.x).toBeGreaterThanOrEqual(hullBox.x - 1); // am linken Rand der Hülle
+  expect(cellBox.x).toBeGreaterThanOrEqual(nameBox.x + nameBox.width - 1); // nicht unter der Namensspalte
+  expect(cellBox.x + cellBox.width).toBeLessThanOrEqual(hullBox.x + hullBox.width + 1); // ganz in der Hülle
+  await expect(frieda.getByText('Jahresabschluss allein vorbereitet')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   expect(await axe(page)).toEqual([]);
   expect(guard.errors).toEqual([]);
@@ -233,6 +254,27 @@ test('Sonderaufstockung: ohne Schalter und ohne gespeicherte Aufstockung keine S
   await expect(topUpHead(page)).toBeVisible({ timeout: 15000 });
   await expect(topUpCell(page, 1)).toHaveText(/^–/);
   expect(await axe(page)).toEqual([]);
+});
+
+// Nachbesserung P7: Die Gehaltsrunde nimmt je Person die abgeschlossene Beurteilung vor dem Entwurf (P1, wie die
+// Übernahme). Steht die Aufstockung nur im Entwurf des laufenden Jahres, gilt die abgeschlossene Vorjahres-Beurteilung:
+// Die Zelle zeigt „–“, dazu deren Jahr, damit „–“ nicht wie „nirgends eine Aufstockung“ wirkt.
+test('Sonderaufstockung: Aufstockung nur im Entwurf, Vorjahr abgeschlossen: „–“ mit dem Jahr der Vorjahres-Beurteilung', async ({ page, guard }) => {
+  await setTopUp('ap-clara-review', '750', 'Projekt Lieferantenportal zusätzlich übernommen', { status: 'draft' });
+  const before = await readDoc('salaryReviewData/current');
+  await topUpOn(page);
+  await openSalary(page, USERS.hr);
+  await expect(topUpHead(page)).toBeVisible({ timeout: 15000 });
+  const clara = topUpCell(page, 1);
+  await expect(clara).toHaveText(/^–/);
+  await expect(clara).toContainText(`Beurteilung ${PREV_YEAR}`);
+  await expect(clara).toContainText('Keine Sonderaufstockung'); // für Screenreader
+  await expect(clara).not.toContainText('750 €');
+  await expect(clara).not.toContainText('Entwurf');
+  await expect(clara).not.toContainText('Lieferantenportal');
+  expect(await axe(page)).toEqual([]);
+  expect(await readDoc('salaryReviewData/current')).toEqual(before);
+  expect(guard.errors).toEqual([]);
 });
 
 test('Sonderaufstockung: Wer über salaryReviewAccess ohne HR in die Gehaltsrunde kommt, sieht die Spalte nicht', async ({ page, guard }) => {

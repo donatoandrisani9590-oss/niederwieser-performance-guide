@@ -13,6 +13,7 @@ import { Chip, Tag } from '@/ui/components/Badge'
 import { Button } from '@/ui/components/Button'
 import { EmptyState, PageHeader, Pane, Skeleton, StatCard } from '@/ui/components/Layout'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
+import { TableScroll } from '@/ui/components/TableScroll'
 import { useUiStore } from '@/state/uiStore'
 
 // Gehaltsrunde: Budget, Tabelle mit Erhöhungen, Zugriffe (HR) und Verlauf. Gespeichert wird dieselbe Unterlage wie
@@ -155,7 +156,9 @@ export function SalaryScreen() {
           {isHr && <Button icon="download" disabled={hr.loading} onClick={doImport}>{s.import}</Button>}
         </div>
         {rows.length === 0 ? <EmptyState icon="table" title={data.rows.length === 0 ? s.empty : filter ? s.emptyFiltered : s.nothingAssigned} hint={data.rows.length === 0 && isHr ? s.emptyHint : undefined} /> : (
-          <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-nw-blue" tabIndex={0}>
+          // Sonderaufstockung P7: gemeinsame Hülle wie die übrigen Personentabellen (U18c). Die Spalte mit dem Namen bleibt
+          // beim seitlichen Rollen stehen, sonst sieht man am Handy bei der Spalte ganz rechts nicht mehr, wessen Zeile es ist.
+          <TableScroll pinFirst>
             <table className="w-full text-sm" data-testid="salary-table">
               <thead>
                 <tr className="border-b border-line text-left text-xs text-ink-60">
@@ -186,14 +189,20 @@ export function SalaryScreen() {
                       <td className="px-2 py-2 text-right">{cell('newBonus', s.cols.newBonus, c.newBonusAmount, 'w-24')}</td>
                       <td className="px-2 py-2 text-right font-semibold tnum text-nw-blue" data-col="newTotal">{eur(c.totalNew)}</td>
                       {showTopUp && (
-                        <td data-col="topUp" className="whitespace-nowrap border-l border-line px-2 py-2 text-right" title={hasTopUp && tu.reason ? tu.reason : undefined}>
-                          {!topUps ? null : hasTopUp ? (
+                        <td data-col="topUp" className="whitespace-nowrap border-l border-line px-2 py-2 text-right">
+                          {!topUps ? null : (
                             <>
-                              <span className="block font-medium tnum text-ink">{eur(tu.amount)}</span>
-                              {(tu.year || !tu.done) && <span className="mt-0.5 flex items-center justify-end gap-1.5 text-xs text-ink-60">{tu.year ? s.topUp.from(tu.year) : null}{!tu.done && <Chip tone="warn" icon="pencil">{t.form.status.draft}</Chip>}</span>}
-                              {tu.reason && <span className="sr-only">{s.topUp.reason(tu.reason)}</span>}
+                              {hasTopUp
+                                ? <span className="block font-medium tnum text-ink">{eur(tu.amount)}</span>
+                                : <><span aria-hidden className="text-ink-60">–</span><span className="sr-only">{s.topUp.none}</span></>}
+                              {/* Jahr und Entwurf der herangezogenen Beurteilung auch ohne Betrag: Ist das Vorjahr abgeschlossen und steht
+                                  die Aufstockung nur im Entwurf, nimmt topUpByName das Vorjahr (P1); sonst wirkte „–“ wie „nirgends“ */}
+                              {tu && (tu.year || !tu.done) && <span className="mt-0.5 flex flex-wrap items-center justify-end gap-1.5 text-xs text-ink-60">{tu.year ? s.topUp.from(tu.year) : null}{!tu.done && <Chip tone="warn" icon="pencil">{t.form.status.draft}</Chip>}</span>}
+                              {/* Begründung sichtbar (auch am Handy und per Tastatur lesbar), gekürzt auf zwei Zeilen, ganz im title. Feste
+                                  Breite: Die Spalte passt am Handy (390 px) ganz neben die stehende Namensspalte */}
+                              {hasTopUp && tu.reason && <span className="mt-0.5 ml-auto line-clamp-2 w-40 whitespace-normal text-left text-xs text-ink-60" title={tu.reason}><span className="sr-only">{s.topUp.reason} </span>{tu.reason}</span>}
                             </>
-                          ) : <><span aria-hidden className="text-ink-60">–</span><span className="sr-only">{s.topUp.none}</span></>}
+                          )}
                         </td>
                       )}
                       {isHr && <td className="px-2 py-2 pr-4 text-right"><Button variant="ghost" size="sm" icon="trash" iconOnly aria-label={s.removeFor(name)} title={s.remove} onClick={() => setRemoveRow(emp)} /></td>}
@@ -202,7 +211,7 @@ export function SalaryScreen() {
                 })}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
         )}
         {showTopUp && rows.length > 0 && <p data-testid="salary-topup-note" className="border-t border-line px-4 py-2 text-xs text-ink-60">{s.topUp.note}</p>}
       </Pane>

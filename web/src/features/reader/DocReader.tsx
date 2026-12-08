@@ -38,10 +38,11 @@ function Text({ label, value }: { label: string; value: unknown }) {
   return <div className="mb-3 last:mb-0"><div className="text-xs font-medium text-ink-60">{label}</div><p className="mt-0.5 whitespace-pre-wrap break-words">{str(value)}</p></div>
 }
 
-// showTopUp: Sonderaufstockung zum Bonus mit Begründung zeigen. Nur aus dem Bogen der Führungskraft bzw. HR gesetzt;
-// die beurteilte Person sieht heute keine Auszahlung, nur den geplanten Bonus (ob sie die Aufstockung sehen soll,
-// entscheidet der Auftraggeber). Technisch steht sie in der Unterlage; vertraulich ist sie dadurch nicht.
-export function DocReader({ doc, kind, year, title, onBack, extra, draftLabel, showTopUp = false }: { doc: AppraisalDoc; kind: ReaderKind; year: string; title?: string; onBack: () => void; extra?: ReactNode; draftLabel?: string; showTopUp?: boolean }) {
+// Sonderaufstockung P5 (Entscheidung vom 07.12.2026): Bei einer Beurteilung stehen Sonderaufstockung und Begründung
+// immer da, auch für die beurteilte Person in „Mein Bereich“. Sie bekommt dort nur die freigegebene Fassung
+// (sharedSnapshot, data/myArea.ts) und sieht nie eine Auszahlung (R3): weder laut Zielen noch als Summe, nur Betrag und
+// Begründung neben dem geplanten Bonus. Gezeigt wird, was in der übergebenen Unterlage steht; gerechnet wird nichts.
+export function DocReader({ doc, kind, year, title, onBack, extra, draftLabel }: { doc: AppraisalDoc; kind: ReaderKind; year: string; title?: string; onBack: () => void; extra?: ReactNode; draftLabel?: string }) {
   const t = useTexts()
   const r = t.reader, f = t.form
   const labels = formTexts(useLang())
@@ -51,7 +52,7 @@ export function DocReader({ doc, kind, year, title, onBack, extra, draftLabel, s
   const goals = list<Record<string, unknown>>(doc.goals).filter((g) => g && str(g.name))
   const rated = kind !== 'goals'
   const bonus = parseFloat(str(fd.plannedBonus)) || 0
-  const topUp = showTopUp && kind === 'review' ? topUpOf(fd) : 0
+  const topUp = kind === 'review' ? topUpOf(fd) : 0
   const topUpBox = (
     <div data-testid="reader-topup">
       <p className="text-sm text-ink-60">{r.topUp}: <span className="font-semibold tnum text-ink">{topUp.toLocaleString(locale())} €</span></p>

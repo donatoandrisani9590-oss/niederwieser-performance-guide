@@ -19,8 +19,11 @@ import { Confirm, PrintText, printSwap, useGrow, useReadOnly } from './parts'
 // Sonderaufstockung P4: Auch ohne geplanten Bonus möglich (dann als Sonderbonus). Ohne Bonus-Berechnung (hasCalc false)
 // steht unten nur die Zeile „Sonderaufstockung“, keine „Auszahlung laut Zielen“ und keine Summe. Mehr als sechs Stellen
 // übernimmt das Feld nicht und sagt das in einem Hinweis, statt still zu kürzen (R5, nur Schutz gegen Tippfehler).
+// Sonderaufstockung P5: Die beurteilte Person sieht die Aufstockung in der freigegebenen Fassung (Stand vom Tag des
+// Teilens). Zeigt diese einen anderen Stand, steht für die Führungskraft ein Hinweis da (stale), auch wenn der Kasten zu
+// ist oder sie die Aufstockung entfernt hat; unten im Kasten, damit beim Tippen nichts über dem Feld springt.
 // Keine KI-Formulierungshilfe an der Begründung und kein Kommentar-Anker: Bonus-Themen bleiben in der Unterlage.
-export function BonusTopUp({ fd, onChange, planned, goalTotal, hasCalc, editable, leadOnly = false, showMissing, note }: {
+export function BonusTopUp({ fd, onChange, planned, goalTotal, hasCalc, editable, leadOnly = false, showMissing, note, stale }: {
   fd: Record<string, unknown>
   onChange: (patch: Record<string, string>) => void
   planned: number
@@ -35,6 +38,8 @@ export function BonusTopUp({ fd, onChange, planned, goalTotal, hasCalc, editable
   showMissing: boolean
   /** „Eingetragen von …“ */
   note?: ReactNode
+  /** Sonderaufstockung P5: Hinweis, dass die freigegebene Fassung einen anderen Stand zeigt (nur für die Führungskraft) */
+  stale?: string
 }) {
   const texts = useTexts()
   const t = texts.form.bonusCalc
@@ -70,11 +75,15 @@ export function BonusTopUp({ fd, onChange, planned, goalTotal, hasCalc, editable
   // Sonderaufstockung P3 (Nachbesserung): Am Handy bricht der Knopftext um, statt die Seite seitlich rollen zu lassen
   // (Italienisch ist bei 320 px länger als die Zeile). Varianten stehen nach den Grundklassen des Buttons und gewinnen.
   const wrap = 'max-w-full max-sm:h-auto max-sm:whitespace-normal max-sm:py-2 max-sm:text-left max-sm:leading-snug'
-  if (!can && topUp === 0) return null
+  // Sonderaufstockung P5: Der Bereich steht immer da (wie beim Hinweis zu den Stellen), damit Screenreader den Hinweis
+  // beim Erscheinen ansagen. Nur am Bildschirm.
+  const staleArea = <div role="status" className="no-print">{stale && <p data-testid="bonus-topup-stale" className="mt-2 flex items-start gap-1.5 text-xs text-warn"><Icon name="info" size={14} className="mt-px shrink-0" />{stale}</p>}</div>
+  if (!can && topUp === 0) return stale ? <div className="mt-1">{staleArea}</div> : null
   if (can && !open) {
     return (
       <div className="no-print mt-3">
         <Button ref={addRef} icon="plus" className={wrap} data-testid="bonus-topup-add" onClick={() => { focusTo.current = 'amount'; setShown(true) }}>{t.topUpAdd}</Button>
+        {staleArea}
       </div>
     )
   }
@@ -153,6 +162,7 @@ export function BonusTopUp({ fd, onChange, planned, goalTotal, hasCalc, editable
           )}
         </div>
       )}
+      {staleArea}
       {askRemove && <Confirm danger title={t.topUpRemoveTitle} text={t.topUpRemoveText} okLabel={t.topUpRemoveOk} onOk={remove} onCancel={() => setAskRemove(false)} />}
     </div>
   )

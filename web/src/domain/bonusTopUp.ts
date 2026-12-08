@@ -120,3 +120,20 @@ export function topUpChange(before: Fd, after: Fd): { from: number; to: number; 
   if (from === to && (to === 0 || rb === ra)) return null
   return { from, to, reason: to > 0 ? ra : '' }
 }
+
+/**
+ * Sonderaufstockung P5: Die beurteilte Person sieht ihre Beurteilung nur in der freigegebenen Fassung (sharedSnapshot,
+ * Stand vom Tag des Teilens; data/myArea.ts zeigt sie nur, wenn freigegeben und abgeschlossen). Zeigt diese Fassung eine
+ * andere Aufstockung als der Bogen, liefert die Funktion, was die Person sieht: kind 'none' (keine Aufstockung), 'amount'
+ * (ein anderer Betrag, shown in ganzen Euro) oder 'reason' (gleicher Betrag, andere Begründung). Sonst null. Verglichen
+ * wird wie im Protokoll (topUpChange): ohne Betrag zählt die Begründung nicht, die Lese-Ansicht zeigt sie dann auch nicht.
+ */
+export function sharedTopUpStale(doc: Fd, currentFd: Fd): { kind: 'none' | 'amount' | 'reason'; shown: number } | null {
+  if (!doc || doc.sharedWithEmployee !== true) return null
+  const snap = doc.sharedSnapshot
+  if (!snap || typeof snap !== 'object' || (snap as { status?: unknown }).status !== 'completed') return null
+  const sfd = (snap as { formData?: unknown }).formData
+  const tc = topUpChange(sfd && typeof sfd === 'object' ? (sfd as Record<string, unknown>) : {}, currentFd)
+  if (!tc) return null
+  return { kind: tc.from === 0 ? 'none' : tc.from !== tc.to ? 'amount' : 'reason', shown: tc.from }
+}

@@ -7,9 +7,10 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 import { bonusPayout } from './gps.ts'
-import { TOPUP_MAX_DIGITS, keepTopUp, topUpChange, topUpDigits, topUpHigh, topUpKeyGuard, topUpMissingReason, topUpOf, topUpPair, topUpTooLong, withTopUp, withTopUpOf } from './bonusTopUp.ts'
+import { TOPUP_MAX_DIGITS, keepTopUp, sharedTopUpStale, topUpChange, topUpDigits, topUpHigh, topUpKeyGuard, topUpMissingReason, topUpOf, topUpPair, topUpTooLong, withTopUp, withTopUpOf } from './bonusTopUp.ts'
 import { buildReviewDoc, reviewContentChanged, reviewStateFrom, reviewStateFromVersion, withSaveMeta, withStoredTopUp, type FormContext } from './documents.ts'
 import type { AppraisalDoc } from './placement.ts'
+import { shareUpdate } from './memberActions.ts'
 
 const NOW = new Date('2026-12-07T10:00:00.000Z')
 const member = { id: 'm1', name: 'Clara Beispiel', position: 'Einkauf' }
@@ -243,4 +244,32 @@ test('Sonderaufstockung P2: Speicherpfad ohne Führungsrolle nimmt das Paar aus 
   assert.equal(withStoredTopUp(bare, stored), bare)
   // ohne Typ gilt wie in withSaveMeta: Beurteilung
   assert.equal((withStoredTopUp({ id: 'rev_3', formData: { bonusTopUp: '1' } }, stored).formData as Record<string, unknown>).bonusTopUp, '800')
+})
+
+test('Sonderaufstockung P5: Hinweis, wenn die freigegebene Fassung eine andere Aufstockung zeigt', () => {
+  const fd = { employee: 'Clara Beispiel', plannedBonus: '5000', bonusTopUp: '400', bonusTopUpReason: 'Messe allein betreut' }
+  const live: AppraisalDoc = { id: 'rev_1', type: 'review', status: 'completed', formData: fd }
+  // Schnappschuss genau wie beim Teilen (shareUpdate): gleicher Stand, kein Hinweis
+  const shared = { ...live, ...shareUpdate({ id: 'm1', email: 'c@x.de' }, live, true, 'a@x.de', NOW) }
+  assert.equal(sharedTopUpStale(shared, fd), null)
+  assert.deepEqual(sharedTopUpStale(shared, { ...fd, bonusTopUp: '600' }), { kind: 'amount', shown: 400 })
+  assert.deepEqual(sharedTopUpStale(shared, { ...fd, bonusTopUp: '', bonusTopUpReason: '' }), { kind: 'amount', shown: 400 }) // entfernt
+  assert.deepEqual(sharedTopUpStale(shared, { ...fd, bonusTopUpReason: 'Messe allein betreut, zwei Kunden' }), { kind: 'reason', shown: 400 })
+  assert.equal(sharedTopUpStale(shared, { ...fd, bonusTopUpReason: '  Messe  allein betreut ' }), null) // nur Leerzeichen anders
+  // freigegeben ohne Aufstockung, später eingetragen
+  const plain = { employee: 'Clara Beispiel' }
+  const sharedOld = { ...live, formData: plain, sharedWithEmployee: true, sharedSnapshot: { status: 'completed', formData: plain } }
+  assert.deepEqual(sharedTopUpStale(sharedOld, fd), { kind: 'none', shown: 0 })
+  assert.equal(sharedTopUpStale(sharedOld, plain), null) // alte Unterlage ohne Schlüssel
+  assert.equal(sharedTopUpStale(sharedOld, { ...plain, bonusTopUpReason: 'nur Text, kein Betrag' }), null) // ohne Betrag zählt die Begründung nicht
+  assert.equal(sharedTopUpStale({ ...sharedOld, sharedSnapshot: { status: 'completed' } }, plain), null) // Fassung ohne formData
+  assert.deepEqual(sharedTopUpStale({ ...sharedOld, sharedSnapshot: { status: 'completed' } }, fd), { kind: 'none', shown: 0 })
+  // nicht (mehr) freigegeben oder keine abgeschlossene Fassung: die Person sieht nichts, also kein Hinweis
+  assert.equal(sharedTopUpStale({ ...shared, sharedWithEmployee: false }, { ...fd, bonusTopUp: '600' }), null)
+  assert.equal(sharedTopUpStale({ ...shared, sharedSnapshot: { ...(shared.sharedSnapshot as object), status: 'draft' } }, { ...fd, bonusTopUp: '600' }), null)
+  assert.equal(sharedTopUpStale({ ...shared, sharedSnapshot: null }, { ...fd, bonusTopUp: '600' }), null)
+  assert.equal(sharedTopUpStale(null, fd), null)
+  assert.equal(sharedTopUpStale(undefined, fd), null)
+  // liest nur: weder der Bogen noch die Fassung ändern sich
+  assert.deepEqual(fd, { employee: 'Clara Beispiel', plannedBonus: '5000', bonusTopUp: '400', bonusTopUpReason: 'Messe allein betreut' })
 })

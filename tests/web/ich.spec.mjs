@@ -187,11 +187,42 @@ test('Ansehen: Zielvereinbarung lesen; freigegebene Beurteilung lesen und „Gel
   await expect(reader.getByTestId('reader-gps-band')).toBeVisible();
   await expect(reader).toContainText('GETEILTE FASSUNG');
   await expect(reader).not.toContainText('SPÄTERER ARBEITSSTAND');
+  await expect(reader.getByTestId('reader-topup')).toHaveCount(0); // Sonderaufstockung P5: ohne Aufstockung kein Kasten
   await expect(reader.getByTestId('reader-shared')).toContainText(`Freigegeben am 03.02.${YEAR}`);
   await reader.getByRole('button', { name: 'Gelesen und besprochen' }).click();
   await expect(reader.getByTestId('reader-shared')).toContainText('Gelesen und besprochen am');
   const after = docPlain(await getDoc('teamAppraisals/ap-david-review-legacy'));
   expect([typeof after.employeeAcknowledgedAt, after.employeeAcknowledgedBy, after.formData.strengths1, after.gpsScore]).toEqual(['string', DAVID.email, 'SPÄTERER ARBEITSSTAND', live.gpsScore]);
+  expect(guard.errors).toEqual([]);
+});
+
+// Sonderaufstockung P5 (Entscheidung vom 07.12.2026): Die beurteilte Person sieht Aufstockung und Begründung, auch ohne
+// Schalter, und zwar aus der freigegebenen Fassung (Stand vom Tag des Teilens). Eine Auszahlung (laut Zielen oder als
+// Summe) sieht sie nie (R3); der geplante Bonus steht wie bisher da.
+test('Freigegebene Beurteilung mit Sonderaufstockung: Betrag und Begründung aus der freigegebenen Fassung, keine Auszahlung', async ({ page, guard }) => {
+  await account(DAVID);
+  const live = docPlain(await getDoc('teamAppraisals/ap-david-review-legacy'));
+  const shared = { ...live, formData: { ...(live.formData || {}), plannedBonus: '5000', bonusTopUp: '400', bonusTopUpReason: 'Messe allein betreut' } }; delete shared.versionHistory;
+  await setDoc('teamAppraisals/ap-david-review-legacy', { ...live, formData: { ...(live.formData || {}), plannedBonus: '5000', bonusTopUp: '900', bonusTopUpReason: 'SPÄTERER ARBEITSSTAND' }, sharedWithEmployee: true,
+    sharedWithEmployeeAt: `${YEAR}-02-03T10:00:00.000Z`, sharedEmployeeEmail: DAVID.email, sharedSnapshot: shared });
+  const before = await snapshot();
+  await openMe(page, DAVID);
+  await pick(page, PREV_YEAR);
+  await year(page, PREV_YEAR).getByTestId('row-review').getByRole('button', { name: 'Beurteilung: Ansehen' }).click();
+  const reader = page.getByTestId('doc-reader');
+  const topUp = reader.getByTestId('reader-topup');
+  await expect(topUp).toContainText('Sonderaufstockung: 400 €');
+  await expect(topUp).toContainText('Begründung der Sonderaufstockung');
+  await expect(topUp).toContainText('Messe allein betreut');
+  await expect(reader).not.toContainText(/900|SPÄTERER ARBEITSSTAND/);
+  await expect(reader).toContainText('Geplanter Bonus bei 100 %: 5.000 €'); // wie bisher
+  await expect(reader).not.toContainText(/Auszahlung/); // R3: weder laut Zielen noch als Summe
+  expect(await axe(page)).toEqual([]);
+  // auch in der Druckfassung (PDF für die eigene Ablage)
+  await page.emulateMedia({ media: 'print' });
+  await expect(topUp).toBeVisible();
+  await page.emulateMedia({ media: 'screen' });
+  expect(await snapshot()).toBe(before); // Ansehen schreibt nichts
   expect(guard.errors).toEqual([]);
 });
 

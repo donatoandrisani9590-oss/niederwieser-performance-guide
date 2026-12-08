@@ -1,7 +1,7 @@
 'use client'
 import { cleanReason, reviewContentChanged, reviewStateFromVersion } from '@/domain/documents'
 import { logHrChange } from '@/data/documents'
-import { topUpMissingReason, topUpOf, withTopUpOf } from '@/domain/bonusTopUp'
+import { sharedTopUpStale, topUpMissingReason, topUpOf, withTopUpOf } from '@/domain/bonusTopUp'
 import { isSupervisorOf } from '@/domain/roles'
 import { topUpInputOn } from '@/data/bonusTopUp'
 import { BonusTopUp } from './BonusTopUp'
@@ -274,6 +274,11 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const topUpEditable = topUpOn && supervisor && !locked && !isReadOnly()
   const hasCalc = bonus.planned > 0 && s.goals.length > 0
   const topUpBlocked = topUpEditable && topUpMissingReason(s.formData)
+  // Sonderaufstockung P5: Die beurteilte Person sieht die freigegebene Fassung (Stand vom Tag des Teilens). Weicht das Paar
+  // im Bogen davon ab, sagt der Kasten das der Führungskraft, und nur ihr (sie teilt neu). Freigabe und Fassung ändern sich
+  // nur über die Team-Liste; deshalb zählt der Stand beim Öffnen (initial.existing). ctx.existing trägt nach dem Speichern
+  // die Freigabe-Felder nicht (buildReviewDoc schreibt sie nicht, merge lässt sie in der Unterlage stehen).
+  const stale = supervisor ? sharedTopUpStale(initial.existing, s.formData) : null
   const selfWish = String(((linked?.self?.formData || {}) as Record<string, unknown>).wishesNextYear || '').trim()
   // Vorjahr: die Beurteilung des Jahres davor, nur zum Nachlesen neben den Feldern
   const prevYear = String(Number(year) - 1)
@@ -419,7 +424,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     </Pane>
   )
 
-  if (paper && ctx.existing) return <DocReader doc={ctx.existing} kind="review" year={year} title={`${f.reviewTitle(year)} · ${who}`} onBack={() => setPaper(false)} showTopUp />
+  if (paper && ctx.existing) return <DocReader doc={ctx.existing} kind="review" year={year} title={`${f.reviewTitle(year)} · ${who}`} onBack={() => setPaper(false)} />
 
   return (
     <>
@@ -505,7 +510,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
               </div>
             )}
             <BonusTopUp fd={s.formData as unknown as Record<string, unknown>} onChange={(patch) => fd(patch)} planned={bonus.planned} goalTotal={bonus.total} hasCalc={hasCalc}
-              editable={topUpEditable} leadOnly={topUpOn && !supervisor} showMissing={topUpAsked} note={by('fd:bonusTopUp', 'fd:bonusTopUpReason')} />
+              editable={topUpEditable} leadOnly={topUpOn && !supervisor} showMissing={topUpAsked} note={by('fd:bonusTopUp', 'fd:bonusTopUpReason')}
+              stale={stale ? f.bonusCalc.topUpStale(stale.kind, eur(stale.shown)) : undefined} />
           </Section>
 
           <Section n={3} title={r.sections.comps} hint={r.hints.comps} testid="sec-comps" tools={tools(3, r.sections.comps)}>

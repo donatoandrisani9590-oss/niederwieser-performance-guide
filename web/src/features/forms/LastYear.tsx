@@ -33,14 +33,16 @@ export function LastYear({ label, text, children, testid, print = false, icon = 
 // Der Name nennt den Abschnitt, damit Vorleser die gleichnamigen Knöpfe der Abschnitte unterscheiden.
 // title: kurzer Hinweis beim Überfahren, was der Knopf tut (je nach Stand ein- oder ausblenden)
 // Kompetenz-Karte K1: on kann 'mixed' sein (nur ein Teil der Kompetenzen aufgeklappt, aria-pressed="mixed"). Dann öffnet der
-// Klick alle; gemischt zeigt der Knopf einen blauen Rand und das Symbol der Art, das Auge bleibt dem Stand „alle offen“.
+// Klick alle; gemischt zeigt der Knopf einen kräftigen blauen Rand, das Symbol der Art und einen Punkt nach dem Text, das Auge
+// bleibt dem Stand „alle offen“. Nachbesserung K1: Rand und Punkt heben „gemischt“ von „aus“ unter dem Zeiger ab (nicht nur Farbe).
 export function HintToggle({ kind, on, onChange, label, where, title }: { kind: HintKind; on: HintState; onChange: (next: boolean) => void; label: string; where: string; title: { show: string; hide: string } }) {
   const full = on === true
-  const look = full ? 'border-nw-blue bg-nw-blue-06 text-nw-blue' : on === 'mixed' ? 'border-nw-blue-25 bg-white text-nw-blue' : 'border-line bg-white text-ink-60 hover:border-nw-blue-25 hover:text-nw-blue'
+  const look = full ? 'border-nw-blue bg-nw-blue-06 text-nw-blue' : on === 'mixed' ? 'border-nw-blue bg-white text-nw-blue hover:bg-nw-blue-06' : 'border-line bg-white text-ink-60 hover:border-nw-blue-25 hover:text-nw-blue'
   return (
     <button type="button" aria-pressed={on} aria-label={`${label}: ${where}`} title={full ? title.hide : title.show} data-testid={`hint-${kind}`} onClick={() => onChange(!full)}
       className={`inline-flex h-7 shrink-0 select-none items-center gap-1.5 whitespace-nowrap rounded-[7px] border px-2.5 text-xs font-medium leading-none transition-colors duration-150 max-sm:min-h-11 ${look}`}>
       <Icon name={full ? 'eye' : kind === 'prev' ? 'history' : 'user'} size={14} />{label}
+      {on === 'mixed' && <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-nw-blue" />}
     </button>
   )
 }

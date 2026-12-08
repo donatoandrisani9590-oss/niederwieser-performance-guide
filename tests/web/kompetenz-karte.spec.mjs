@@ -595,3 +595,66 @@ test('T8 U11 Selbstreflexion: Einschalten über den Hinweis mit der Tastatur, da
   await expect(ssec.getByTestId('self-lead').getByTestId('comp-card')).toHaveCount(5);
   expect(guard.errors).toEqual([]);
 });
+
+// Kompetenz-Karte K7 (U21): In Abschnitt 3 klappt der Knopf der Selbstreflexion die Begründungen je Kompetenz auf. Er heißt
+// dort deshalb „Begründungen (Selbstreflexion)“, wie die Zeile „Begründung Selbsteinschätzung“ (Entscheidung E1). Die anderen
+// Abschnitte behalten „Selbstreflexion“. Nur der Text ändert sich: der Knopf passt in jede Breite, gespeichert wird nichts.
+test('T9 U21: Knopf der Selbstreflexion heißt bei den Kompetenzen „Begründungen (Selbstreflexion)“, sonst weiter „Selbstreflexion“ (de/it/en)', async ({ page, guard }) => {
+  const before = await snapshot();
+  await openReview(page);
+  const sec = page.getByTestId('sec-comps');
+  const comps = sec.getByTestId('hint-self');
+  const goals = page.getByTestId('sec-goals').getByTestId('hint-self');
+  await expect(comps).toHaveText('Begründungen (Selbstreflexion)');
+  await expect(comps).toHaveAccessibleName('Begründungen (Selbstreflexion): Kompetenzen');
+  await expect(comps).toHaveAttribute('aria-pressed', 'false');
+  await expect(goals).toHaveText('Selbstreflexion');
+  await expect(goals).toHaveAccessibleName('Selbstreflexion: Ziele');
+  // der Knopf tut, was er sagt: er klappt die Begründung aus der Selbstreflexion auf; gedrückt bleibt der Text
+  await comps.click();
+  await expect(comps).toHaveAttribute('aria-pressed', 'true');
+  await expect(comp(page, 'fach').getByTestId('self-rating')).toContainText('Ich kenne mich gut aus');
+  await expect(comps).toHaveText('Begründungen (Selbstreflexion)');
+  await comps.click();
+  await expect(page.getByTestId('self-rating')).toHaveCount(0);
+
+  // Überstand in px (0 = passt): Knopf im Abschnitt, Text im Knopf
+  const overflow = () => comps.evaluate((b) => {
+    const s = b.closest('[data-testid="sec-comps"]').getBoundingClientRect(), k = b.getBoundingClientRect();
+    const r = document.createRange(); r.selectNodeContents(b);
+    const t = r.getBoundingClientRect();
+    const out = (a, c) => Math.max(0, Math.ceil(a - c - 0.5));
+    return out(k.right, s.right) + out(s.left, k.left) + out(t.right, k.right) + out(k.left, t.left);
+  });
+  // Sprache, Text im Knopf, Name des Knopfs, Name des Knopfs bei den Zielen, Knopf der Sprachwahl vorher
+  const langs = [
+    ['Deutsch', 'Begründungen (Selbstreflexion)', 'Begründungen (Selbstreflexion): Kompetenzen', 'Selbstreflexion: Ziele'],
+    ['Italiano', 'Motivazioni (autovalutazione)', 'Motivazioni (autovalutazione): Competenze', 'Autovalutazione: Obiettivi', 'Sprache: Deutsch'],
+    ['English', 'Reasons (self-reflection)', 'Reasons (self-reflection): Competencies', 'Self-reflection: Goals', 'Lingua: Italiano'],
+  ];
+  // 1280 mit danebengelegter Selbstreflexion (schmalste Spalte am Rechner): der längere Text bleibt im Abschnitt
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByRole('button', { name: 'Selbstreflexion danebenlegen' }).click();
+  await expect(page.getByTestId('self-peek')).toBeVisible();
+  for (const [lang, text, name, goalsName, from] of langs) {
+    if (from) {
+      const sw = page.getByTestId('lang-switch').filter({ visible: true }).first();
+      await sw.getByRole('button', { name: from }).click();
+      await sw.getByRole('menuitemradio', { name: lang }).click();
+    }
+    await expect(comps).toHaveText(text);
+    await expect(comps).toHaveAccessibleName(name);
+    await expect(goals).toHaveAccessibleName(goalsName);
+    expect(await overflow(), `neben der Selbstreflexion, ${lang}`).toBe(0);
+  }
+  // Handy (Englisch, Leiste zu): Tippfläche mindestens 44 px, kein Querlauf
+  await page.getByTestId('self-peek').getByRole('button', { name: 'Close self-reflection' }).click();
+  await expect(page.getByTestId('self-peek')).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(comps).toBeVisible();
+  expect((await comps.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  expect(await overflow(), 'Handy').toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});

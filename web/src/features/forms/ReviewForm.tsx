@@ -347,7 +347,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     <>
       {/* Kompetenz-Karte K4: in Abschnitt 3 auch „teilweise“ (nur ein Teil der Kompetenzen aufgeklappt); ein Klick setzt den ganzen Abschnitt */}
       {hasPrev[n] && <HintToggle kind="prev" on={hints.state('prev', n, hintIds.prev[n])} onChange={(v) => hints.set('prev', n, v)} label={t.form.lastYear.section(prevYear)} where={where} title={t.form.lastYear.here} />}
-      {hasSelf[n] && <HintToggle kind="self" on={hints.state('self', n, hintIds.self[n])} onChange={(v) => hints.set('self', n, v)} label={t.form.selfPeek.section} where={where} title={t.form.lastYear.here} />}
+      {/* Kompetenz-Karte K7 (U21): in Abschnitt 3 klappt der Knopf die Begründungen je Kompetenz auf und heißt deshalb so */}
+      {hasSelf[n] && <HintToggle kind="self" on={hints.state('self', n, hintIds.self[n])} onChange={(v) => hints.set('self', n, v)} label={n === 3 ? t.form.selfPeek.sectionComps : t.form.selfPeek.section} where={where} title={t.form.lastYear.here} />}
     </>
   ) : undefined)
 

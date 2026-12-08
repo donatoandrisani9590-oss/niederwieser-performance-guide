@@ -1057,8 +1057,8 @@ Schritten (Commits „Sonderaufstockung P1“ bis „Sonderaufstockung P8“, je
 4. Nur die Führungskraft darf aufstocken. HR und Mitbeurteilende sehen die Aufstockung nur lesend.
 5. Überall anzeigen, wo Bonus-Beträge stehen, auch in der Gehaltsrunde und für den HR-Export.
 6. Im Bogen über einen Knopf „Sonderaufstockung hinzufügen“ einschalten.
-7. Danach live einschalten (`NEXT_PUBLIC_NW_SONDERBONUS=on` in Production). In `docs/GO-LIVE.md` steht der Schalter
-   als „geplant“, bis er gesetzt ist.
+7. Danach live einschalten (`NEXT_PUBLIC_NW_SONDERBONUS=on` in Production). Gesetzt am 08.12.2026 nach vollen Tests
+   (neue App 317 bestanden, bisherige App 179 bestanden), steht so in `docs/GO-LIVE.md`.
 
 Aus der ersten Fassung bleibt: keine Freigabe durch HR (nachvollziehbar über Protokoll und Vermerk) und keine Kürzungen,
 nur Beträge ab 0.

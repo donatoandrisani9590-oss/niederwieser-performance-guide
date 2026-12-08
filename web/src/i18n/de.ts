@@ -223,8 +223,9 @@ export const de = {
     pdf: { button: 'PDF / Drucken', hint: 'Den gespeicherten Bogen ansehen, drucken oder als PDF speichern', needsSave: 'Bitte den Bogen zuerst einmal speichern. Das PDF zeigt den gespeicherten Stand.', dirty: 'Bitte zuerst speichern. Das PDF zeigt den gespeicherten Stand.' }, flow: { outline: 'Inhalt', overview: 'Alle Schritte', more: 'Weitere Aktionen', done: 'Fertig', title: (x: number, n: number, s: string) => `${x} von ${n} · ${s}`, resultEmpty: 'Das Ergebnis erscheint, sobald ein Ziel oder eine Kompetenz eingeschätzt ist.', resultExplain: 'GPS ist das Gesamtergebnis von 1 bis 5. Es entsteht aus WAS (Zielerreichung) und WIE (Kompetenzen).', addField: (l: string) => `${l} hinzufügen`, label: 'Ansicht des Bogens', all: 'Alles auf einer Seite', steps: 'Schritt für Schritt', count: (x: number, n: number) => `Schritt ${x} von ${n}`, back: 'Zurück', next: 'Weiter', openMark: 'noch offen', openCount: (n: number) => (n === 1 ? 'Noch offen: 1 Abschnitt' : `Noch offen: ${n} Abschnitte`) },
     comments: {
       add: 'Kommentieren', open: (n: number) => (n === 1 ? '1 offener Kommentar' : `${n} offene Kommentare`), done: (n: number) => (n === 1 ? '1 Kommentar, erledigt' : `${n} Kommentare, erledigt`), unread: 'Neu für dich',
-      // Kompetenz-Karte K8: Name der Marke beginnt mit ihrem sichtbaren Text (shown) und sagt, wer Kommentare sieht
-      markLabel: (label: string, shown: string) => `${shown}: ${label} (nur für Führungskräfte dieser Person und HR)`,
+      // Kompetenz-Karte K8: Name der Marke beginnt mit ihrem sichtbaren Text (shown) und sagt, wer Kommentare sieht;
+      // Nachbesserung: Ungelesenes steht dahinter („neu für dich“), der blaue Punkt allein erreicht keinen Vorleser
+      markLabel: (label: string, shown: string, unread = false) => `${shown}${unread ? ', neu für dich' : ''}: ${label} (nur für Führungskräfte dieser Person und HR)`,
       barOpen: (n: number) => (n === 1 ? '1 offener Kommentar' : `${n} offene Kommentare`), barDone: (n: number) => (n === 1 ? '1 Kommentar, erledigt' : `${n} Kommentare, alle erledigt`), barUnread: (n: number) => `${n} neu für dich`,
       barHint: 'Kommentare ändern die Beurteilung nicht.', showAll: 'Alle ansehen',
       titleAt: (label: string) => `Kommentare: ${label}`, titleAll: 'Alle Kommentare zu dieser Beurteilung',

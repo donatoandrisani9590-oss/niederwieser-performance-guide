@@ -134,8 +134,11 @@ export function CompetencyCard({ group, compId, name, anchors, value, onChange, 
       {/* Kompetenz-Karte K4, Nachbesserung: „Stufen erklärt“ nie im Druck, das Panel markiert die Vorjahresstufe (E5, Plan 13) */}
       {guideOpen && <div className="no-print"><LevelGuidePanel id={panelId} group={group} comp={comp} set={set} choose={choose} value={value} onChange={onChange} short={short} self={self} last={last} lastLabel={lastLabel} /></div>}
 
-      {/* Unterteil: ohne Inhalt (Lesemodus, leeres Feld, nichts aufzuklappen) entfällt es samt Linie */}
-      <div className="mt-4 border-t border-line-2 pt-1 empty:hidden">
+      {/* Unterteil: ohne Inhalt (Lesemodus, leeres Feld, nichts aufzuklappen) entfällt es samt Linie.
+          Kompetenz-Karte K8, Nachbesserung: Steht darin nur die leise Marke ohne Kommentar und ohne Vermerk, ist am Rechner
+          nichts zu sehen, bis Zeiger oder Fokus kommen. Dann entfallen Linie und Abstand; der Platz der Marke bleibt, damit
+          beim Erscheinen nichts springt. Am Handy steht die Marke immer da, die Linie auch. */}
+      <div className="mt-4 border-t border-line-2 pt-1 empty:hidden [@media(hover:hover)]:has-[>[data-testid=comp-foot]:only-child>:only-child>[data-calm]]:mt-2 [@media(hover:hover)]:has-[>[data-testid=comp-foot]:only-child>:only-child>[data-calm]]:border-transparent [@media(hover:hover)]:has-[>[data-testid=comp-foot]:only-child>:only-child>[data-calm]]:pt-0">
         {rows.length > 0 && (
           <div className="no-print mt-3" data-testid="comp-rows">
             <div className={`grid gap-2 ${wide && rows.length > 1 ? 'grid-cols-2' : ''}`}>

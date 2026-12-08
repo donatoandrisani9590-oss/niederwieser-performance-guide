@@ -38,12 +38,14 @@ export function CommentMark({ threads, anchor, onOpen, quiet = false }: { thread
     : calm ? 'border-transparent text-ink-60 hover:bg-nw-blue-06 hover:text-nw-blue [@media(hover:hover)]:opacity-0 group-hover/card:opacity-100 group-focus-within/card:opacity-100 focus-visible:opacity-100'
       : 'border-line bg-white text-ink-60 hover:border-nw-blue-25 hover:text-nw-blue'
   return (
-    // Kompetenz-Karte K8: Der Name beginnt mit dem sichtbaren Text (WCAG 2.5.3) und sagt, wer Kommentare sieht
-    <button type="button" data-testid="comment-mark" data-anchor={anchor.key} data-open={open} onClick={() => onOpen(anchor)} aria-label={c.markLabel(anchor.label, shown)}
+    // Kompetenz-Karte K8: Der Name beginnt mit dem sichtbaren Text (WCAG 2.5.3) und sagt, wer Kommentare sieht. Nachbesserung:
+    // „neu für dich“ steht im Namen hinter dem sichtbaren Text, denn das aria-label ersetzt den Inhalt des Knopfs (der Punkt
+    // ist nur Schmuck). data-calm: leise und noch ohne Kommentar, daran erkennt die Karte, dass unter ihr nichts zu sehen ist.
+    <button type="button" data-testid="comment-mark" data-anchor={anchor.key} data-open={open} data-calm={calm || undefined} onClick={() => onOpen(anchor)} aria-label={c.markLabel(anchor.label, shown, unread)}
       className={`no-print inline-flex min-h-7 items-center gap-1.5 rounded-lg border px-2 text-xs font-medium duration-150 max-sm:min-h-11 ${quiet ? '' : 'mt-2'} ${calm ? 'transition' : 'transition-colors'} ${look}`}>
       <Icon name="message" size={13} className={open > 0 ? 'text-warn' : undefined} />
       <span>{shown}</span>
-      {unread && <span data-testid="comment-unread" className="h-2 w-2 rounded-full bg-nw-blue" title={c.unread}><span className="sr-only">{c.unread}</span></span>}
+      {unread && <span aria-hidden data-testid="comment-unread" className="h-2 w-2 rounded-full bg-nw-blue" title={c.unread} />}
     </button>
   )
 }

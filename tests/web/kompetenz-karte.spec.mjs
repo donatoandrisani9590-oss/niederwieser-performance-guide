@@ -26,6 +26,14 @@ async function twoReasons() {
   await patchDoc('teamAppraisals/ap-clara-review-prev', { coreComments: { ...prev.coreComments, komm: KOMM_PREV } });
 }
 const comp = (page, id) => page.getByTestId('comp-core').locator(`[data-comp="${id}"]`);
+const opacity = (loc) => () => loc.evaluate((el) => getComputedStyle(el).opacity);
+// Unterteil der Karte (Hülle von Zeilen, Feld und Fußzeile) und die Farbe seiner Trennlinie
+const lowerLine = (card) => card.getByTestId('comp-foot').locator('..').evaluate((el) => getComputedStyle(el).borderTopColor);
+const NO_LINE = 'rgba(0, 0, 0, 0)';
+const away = async (page) => {
+  await page.mouse.move(1, 1);
+  await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+};
 
 test('T1 Beurteilung: Vorjahresstufe immer sichtbar, Begründungen je Kompetenz einzeln, Abschnittsknopf und Schalter oben klappen alle auf', async ({ page, guard }) => {
   await twoReasons();
@@ -247,6 +255,64 @@ test.describe('Lesemodus', () => {
     await expect(fach.getByLabel('Begründung')).toHaveJSProperty('readOnly', true);
     await expect(page.getByTestId('form-dirty')).toHaveCount(0);
     expect(await axe(page)).toEqual([]);
+    expect(await snapshot()).toBe(before);
+    expect(guard.errors).toEqual([]);
+  });
+
+  // Kompetenz-Karte K8, Nachbesserung: Steht unter dem Kopf nichts Sichtbares (leere Begründung fehlt im Lesemodus, nichts
+  // aufzuklappen, kein Vermerk, noch kein Kommentar), entfallen Trennlinie und Abstand. „Kommentieren“ erscheint weiter bei
+  // Zeiger oder Fokus (E4). Mit sichtbarem Inhalt bleibt die Linie, auch wenn dort nur die Marke mit Kommentar steht.
+  test('T5 Lesemodus: ohne sichtbaren Inhalt unter dem Kopf keine Trennlinie, „Kommentieren“ erscheint bei Zeiger', async ({ page, guard }) => {
+    await claraThread('k8-lese', 'core:adapt', 'Anpassungsfähigkeit', 'open');
+    const before = await snapshot();
+    await openReview(page);
+    await expect(page.getByTestId('form-readonly')).toContainText('Lesemodus');
+    // prob: Begründung leer, keine Zeilen, kein Kommentar
+    const prob = comp(page, 'prob');
+    const mark = prob.getByTestId('comment-mark');
+    await expect(prob.getByLabel(/Begründung/)).toHaveCount(0);
+    await expect(prob.getByTestId('comp-rows')).toHaveCount(0);
+    await expect(prob.getByTestId('author-note')).toHaveCount(0);
+    await away(page);
+    await expect.poll(opacity(mark)).toBe('0');
+    expect(await lowerLine(prob)).toBe(NO_LINE);
+    await prob.getByTestId('comp-name').hover();
+    await expect.poll(opacity(mark)).toBe('1');
+    // beim Erscheinen springt nichts und es kommt keine Linie dazu
+    expect(await lowerLine(prob)).toBe(NO_LINE);
+    await away(page);
+    // Tastatur: Fokus in der Karte zeigt die Marke
+    await prob.getByTestId('guide-toggle').focus();
+    await expect.poll(opacity(mark)).toBe('1');
+    await away(page);
+    // Linie bleibt: orga (Begründung „Vorbildlich“), fach (Zeilen), adapt (nur die Marke, aber mit offenem Kommentar)
+    expect(await lowerLine(comp(page, 'orga'))).not.toBe(NO_LINE);
+    expect(await lowerLine(comp(page, 'fach'))).not.toBe(NO_LINE);
+    await expect(comp(page, 'adapt').getByLabel(/Begründung/)).toHaveCount(0);
+    await expect(comp(page, 'adapt').getByTestId('comment-mark')).toHaveText('1 offener Kommentar');
+    expect(await lowerLine(comp(page, 'adapt'))).not.toBe(NO_LINE);
+    expect(await axe(page)).toEqual([]);
+    expect(await snapshot()).toBe(before);
+    expect(guard.errors).toEqual([]);
+  });
+});
+
+// Am Handy (ohne Zeiger) steht „Kommentieren“ immer da: dann bleibt auch die Linie darüber, wie bei den anderen Karten
+test.describe('Lesemodus Handy', () => {
+  test.use({ readMode: 'keep', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  test('T5 Lesemodus Handy: „Kommentieren“ immer sichtbar, die Trennlinie darüber bleibt', async ({ page, guard }) => {
+    const before = await snapshot();
+    await login(page, USERS.managerA);
+    await page.goto(`/team/beurteilung?m=tm-clara&jahr=${YEAR}&id=ap-clara-review`);
+    await expect(page.getByTestId('step-count')).toHaveText('Schritt 1 von 6', { timeout: 20000 });
+    await expect(page.getByTestId('form-readonly')).toContainText('Lesemodus');
+    await page.getByTestId('step-open').click();
+    await page.getByTestId('step-list').getByRole('button').nth(2).click();
+    await expect(page.getByTestId('step-count')).toHaveText('Schritt 3 von 6');
+    const prob = comp(page, 'prob');
+    await expect(prob.getByLabel(/Begründung/)).toHaveCount(0);
+    await expect.poll(opacity(prob.getByTestId('comment-mark'))).toBe('1');
+    expect(await lowerLine(prob)).not.toBe(NO_LINE);
     expect(await snapshot()).toBe(before);
     expect(guard.errors).toEqual([]);
   });
@@ -707,7 +773,6 @@ test('T9 U21 Handy: „Begründungen (Selbstreflexion)“ passt Schritt für Sch
 // Handy ohne Zeiger immer. Gibt es an der Kompetenz schon Kommentare, steht die Marke wie bisher immer da (offen gelb).
 // Der Name beginnt mit dem sichtbaren Text und sagt, wer Kommentare sieht; das gilt für alle Marken, auch Ziele und Stärken.
 // Nur Darstellung: Kommentare liegen in ihrer eigenen Sammlung, der Bogen bleibt unverändert.
-const opacity = (loc) => () => loc.evaluate((el) => getComputedStyle(el).opacity);
 const WHO = '(nur für Führungskräfte dieser Person und HR)';
 // Kommentar an einer Stelle von Claras Beurteilung (synthetisch, in der eigenen Sammlung)
 const claraThread = (id, key, label, status) => setDoc(`reviewComments/${id}`, {
@@ -758,15 +823,16 @@ test('T10 U6: „Kommentieren“ leise in der Fußzeile, erscheint bei Zeiger od
   // Mit Kommentar steht die Marke immer da, wie bisher: offen als gelbe Plakette, erledigt als umrandeter Knopf
   const open = comp(page, 'komm').getByTestId('comment-mark');
   const done = comp(page, 'prob').getByTestId('comment-mark');
-  await page.mouse.move(1, 1);
-  await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
-  // (die Testdaten tragen eine fremde Kennung, deshalb gilt der Kommentar zusätzlich als „Neu für dich“)
-  await expect(open).toHaveText(/^1 offener Kommentar/);
-  await expect(open).toHaveAccessibleName(`1 offener Kommentar: Kommunikation & Zusammenarbeit ${WHO}`);
+  await away(page);
+  // Die Testdaten tragen eine fremde Kennung, deshalb gelten beide Kommentare für Anna als „Neu für dich“. Kompetenz-Karte K8,
+  // Nachbesserung: Das sagt auch der Name (hinter dem sichtbaren Text), der blaue Punkt allein erreicht keinen Vorleser.
+  await expect(open).toHaveText('1 offener Kommentar');
+  await expect(open.getByTestId('comment-unread')).toBeVisible();
+  await expect(open).toHaveAccessibleName(`1 offener Kommentar, neu für dich: Kommunikation & Zusammenarbeit ${WHO}`);
   await expect(open).toHaveClass(/border-warn/);
   await expect.poll(opacity(open)).toBe('1');
-  await expect(done).toHaveText(/^1 Kommentar, erledigt/);
-  await expect(done).toHaveAccessibleName(`1 Kommentar, erledigt: Problemlösekompetenz ${WHO}`);
+  await expect(done).toHaveText('1 Kommentar, erledigt');
+  await expect(done).toHaveAccessibleName(`1 Kommentar, erledigt, neu für dich: Problemlösekompetenz ${WHO}`);
   await expect.poll(opacity(done)).toBe('1');
 
   // Ziele und Stärken: neuer Name, Aussehen und Ort wie bisher (immer sichtbar)

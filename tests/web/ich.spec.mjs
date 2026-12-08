@@ -217,6 +217,7 @@ test('Freigegebene Beurteilung mit Sonderaufstockung: Betrag und Begründung aus
   await expect(reader).not.toContainText(/900|SPÄTERER ARBEITSSTAND/);
   await expect(reader).toContainText('Geplanter Bonus bei 100 %: 5.000 €'); // wie bisher
   await expect(reader).not.toContainText(/Auszahlung/); // R3: weder laut Zielen noch als Summe
+  await expect(reader.getByTestId('reader-payout')).toHaveCount(0); // Sonderaufstockung P6: die Summenzeilen nur aus dem Bogen
   expect(await axe(page)).toEqual([]);
   // auch in der Druckfassung (PDF für die eigene Ablage)
   await page.emulateMedia({ media: 'print' });

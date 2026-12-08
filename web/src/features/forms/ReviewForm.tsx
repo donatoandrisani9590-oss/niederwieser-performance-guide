@@ -428,7 +428,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     </Pane>
   )
 
-  if (paper && ctx.existing) return <DocReader doc={ctx.existing} kind="review" year={year} title={`${f.reviewTitle(year)} · ${who}`} onBack={() => setPaper(false)} />
+  // Sonderaufstockung P6: Nur hier zeigt die Lese-/PDF-Ansicht Auszahlung laut Zielen, Aufstockung und Summe (showPayout)
+  if (paper && ctx.existing) return <DocReader doc={ctx.existing} kind="review" year={year} title={`${f.reviewTitle(year)} · ${who}`} onBack={() => setPaper(false)} showPayout />
 
   return (
     <>

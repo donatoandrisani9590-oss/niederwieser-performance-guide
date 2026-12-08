@@ -714,3 +714,52 @@ test.describe('Freigegebene Beurteilung im Lesemodus', () => {
     expect((await readDoc(id)).formData.bonusTopUp).toBe('600'); // nur angezeigt, nichts gespeichert
   });
 });
+
+// Sonderaufstockung P6: Die Lese-/PDF-Ansicht aus dem Bogen (Führungskraft, auch HR) zeigt unter der Aufstockung dieselben
+// Zeilen wie der Kasten im Bogen: Auszahlung laut Zielen, Sonderaufstockung und die Summe. Nur mit Bonus-Berechnung
+// (geplanter Bonus und Ziele, ungefilterte Zielliste wie im Bogen); sonst steht nur der Betrag da. Gerechnet wird nur zur
+// Anzeige, gespeichert wird nichts. „Mein Bereich“ zeigt die Zeilen nie (R3, tests/web/ich.spec.mjs).
+const payoutLines = (goals, topUp, total) => new RegExp(`^Auszahlung laut Zielen\\s*${goals} €\\s*Sonderaufstockung\\s*\\+ ${topUp} €\\s*Auszahlung inkl\\. Sonderaufstockung\\s*${total} €$`);
+test('PDF-Ansicht der Führungskraft: Auszahlung laut Zielen, Sonderaufstockung und Summe wie im Bogen; ohne Bonus-Berechnung nur der Betrag', async ({ page }) => {
+  await on(page);
+  const id = 'teamAppraisals/ap-clara-review';
+  const doc = await readDoc(id);
+  await patchDoc(id, { formData: { ...doc.formData, plannedBonus: '5000', bonusTopUp: '400', bonusTopUpReason: 'Messe allein betreut' } });
+  await login(page, USERS.managerA);
+  await openClara(page);
+  await expect(page.getByTestId('bonus-total')).toHaveText('Tatsächliche Auszahlung: 4.800 € (96 %)');
+  await expect(page.getByTestId('bonus-grand-total')).toHaveText(/5\.200 €$/);
+  await expect(page.getByTestId('form-dirty')).toHaveCount(0);
+  await page.getByTestId('form-pdf').click();
+  const reader = page.getByTestId('doc-reader');
+  const payout = reader.getByTestId('reader-payout');
+  await expect(payout).toHaveText(payoutLines('4.800', '400', '5.200'));
+  await expect(payout.getByTestId('reader-grand-total')).toHaveText(/^Auszahlung inkl\. Sonderaufstockung\s*5\.200 €$/);
+  await expect(reader.getByTestId('reader-topup')).toContainText('Sonderaufstockung: 400 €');
+  await expect(reader).toContainText('Geplanter Bonus bei 100 %: 5.000 €'); // Zeile wie bisher
+  expect(await axe(page)).toEqual([]);
+  await page.emulateMedia({ media: 'print' });
+  await expect(payout).toBeVisible(); // auch im PDF für die Personalakte
+  await page.emulateMedia({ media: 'screen' });
+
+  // Ziel ohne Namen: Der Block „Ziele“ fehlt, die Bonus-Berechnung rechnet wie im Bogen mit der ungefilterten Zielliste
+  await patchDoc(id, { goals: [{ id: 1, name: '', weight: 100, achievement: 50 }] });
+  await openClara(page);
+  await expect(page.getByTestId('bonus-total')).toHaveText('Tatsächliche Auszahlung: 2.500 € (50 %)');
+  await expect(page.getByTestId('form-dirty')).toHaveCount(0);
+  await page.getByTestId('form-pdf').click();
+  await expect(reader.getByTestId('reader-goals')).toHaveCount(0);
+  await expect(payout).toHaveText(payoutLines('2.500', '400', '2.900'));
+
+  // ohne geplanten Bonus keine Bonus-Berechnung: nur der Betrag, keine Auszahlung laut Zielen und keine Summe (wie im Bogen)
+  await patchDoc(id, { formData: { ...doc.formData, plannedBonus: '', bonusTopUp: '400', bonusTopUpReason: 'Messe allein betreut' } });
+  await openClara(page);
+  await expect(page.getByTestId('bonus-calc')).toHaveCount(0);
+  await expect(page.getByTestId('form-dirty')).toHaveCount(0);
+  await page.getByTestId('form-pdf').click();
+  await expect(reader.getByTestId('reader-topup')).toContainText('Sonderaufstockung: 400 €');
+  await expect(payout).toHaveCount(0);
+  await expect(reader).not.toContainText('Auszahlung');
+  const saved = await readDoc(id);
+  expect(Object.keys(saved).concat(Object.keys(saved.formData)).filter((k) => /total|payout/i.test(k))).toEqual([]); // nichts gespeichert
+});

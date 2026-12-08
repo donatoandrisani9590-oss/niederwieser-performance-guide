@@ -1,8 +1,8 @@
 'use client'
 import type { ReactNode } from 'react'
 import { formTexts } from '@/content/formTexts'
-import { achievementToLevel, CORE_IDS, LEAD_IDS } from '@/domain/gps'
-import { topUpOf, topUpReasonOf } from '@/domain/bonusTopUp'
+import { achievementToLevel, bonusPayout, CORE_IDS, LEAD_IDS } from '@/domain/gps'
+import { topUpOf, topUpReasonOf, withTopUp } from '@/domain/bonusTopUp'
 import type { AppraisalDoc } from '@/domain/placement'
 import { locale, useLang, useTexts } from '@/i18n'
 import { wlbAnswer, wlbQuestion } from '@/domain/wlb'
@@ -42,7 +42,10 @@ function Text({ label, value }: { label: string; value: unknown }) {
 // immer da, auch für die beurteilte Person in „Mein Bereich“. Sie bekommt dort nur die freigegebene Fassung
 // (sharedSnapshot, data/myArea.ts) und sieht nie eine Auszahlung (R3): weder laut Zielen noch als Summe, nur Betrag und
 // Begründung neben dem geplanten Bonus. Gezeigt wird, was in der übergebenen Unterlage steht; gerechnet wird nichts.
-export function DocReader({ doc, kind, year, title, onBack, extra, draftLabel }: { doc: AppraisalDoc; kind: ReaderKind; year: string; title?: string; onBack: () => void; extra?: ReactNode; draftLabel?: string }) {
+// Sonderaufstockung P6: Ausnahme ist showPayout, den nur der Bogen der Beurteilung setzt (ReviewForm: Führungskraft, HR,
+// Mitbeurteilende sehen dort dieselben Zeilen). Dann stehen unter der Aufstockung Auszahlung laut Zielen, Sonderaufstockung
+// und Summe, nur zur Anzeige und nie gespeichert. „Mein Bereich“ setzt ihn nicht.
+export function DocReader({ doc, kind, year, title, onBack, extra, draftLabel, showPayout = false }: { doc: AppraisalDoc; kind: ReaderKind; year: string; title?: string; onBack: () => void; extra?: ReactNode; draftLabel?: string; showPayout?: boolean }) {
   const t = useTexts()
   const r = t.reader, f = t.form
   const labels = formTexts(useLang())
@@ -53,10 +56,24 @@ export function DocReader({ doc, kind, year, title, onBack, extra, draftLabel }:
   const rated = kind !== 'goals'
   const bonus = parseFloat(str(fd.plannedBonus)) || 0
   const topUp = kind === 'review' ? topUpOf(fd) : 0
+  // Sonderaufstockung P6: wie der Kasten im Bogen (BonusTopUp). bonusPayout (unverändert) mit der ungefilterten Zielliste
+  // wie im Bogen (s.goals, auch Ziele ohne Namen); nur Einträge, die kein Objekt sind (null), fallen weg, statt die Ansicht
+  // abstürzen zu lassen. Bonus-Berechnung nur mit geplantem Bonus und Zielen (dieselbe Bedingung wie hasCalc im Bogen).
+  // Ohne sie steht nur der Betrag da, keine Auszahlung laut Zielen und keine Summe.
+  const calc = bonusPayout(list<Record<string, unknown>>(doc.goals).filter((g) => g && typeof g === 'object'), fd.plannedBonus)
+  const payout = showPayout && topUp > 0 && calc.planned > 0 && calc.rows.length > 0 ? withTopUp(calc, fd) : null
+  const eur = (v: number) => `${Math.round(v).toLocaleString(locale())} €`
   const topUpBox = (
     <div data-testid="reader-topup">
       <p className="text-sm text-ink-60">{r.topUp}: <span className="font-semibold tnum text-ink">{topUp.toLocaleString(locale())} €</span></p>
       <Text label={r.topUpReason} value={topUpReasonOf(fd)} />
+      {payout && (
+        <div className="mt-3 border-t border-line pt-3 text-sm" data-testid="reader-payout">
+          <p className="flex flex-wrap justify-between gap-x-3 text-ink-60"><span>{f.bonusCalc.byGoals}</span><span className="tnum">{eur(payout.goalBased)}</span></p>
+          <p className="flex flex-wrap justify-between gap-x-3 text-ink-60"><span>{f.bonusCalc.topUpLine}</span><span className="tnum">+ {eur(payout.topUp)}</span></p>
+          <p className="mt-1 flex flex-wrap justify-between gap-x-3 font-semibold text-nw-blue" data-testid="reader-grand-total"><span>{f.bonusCalc.totalTopUp}</span><span className="tnum">{eur(payout.total)}</span></p>
+        </div>
+      )}
     </div>
   )
 

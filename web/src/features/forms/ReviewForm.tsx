@@ -387,6 +387,10 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
         // Kompetenz-Karte K9 (U17): leere Begründung bei Stufe 3 ohne große Abweichung eingeklappt (ohne Selbsteinschätzung
         // keine Abweichung); eine andere Stufe öffnet sie, am Rechner wie am Handy. Wert, Speichern und Prüfungen bleiben.
         const fold = c.rating === 3 && dev < 2
+        // Kompetenz-Karte, Feinschliff: „Kommentieren“ steht rechts in der Zeile des Felds (Beschriftung bzw. „… hinzufügen“).
+        // Fehlt das Feld (Lesemodus mit leerer Begründung, wie in Field), steht es im Kopf der Karte neben „Stufen erklärt“.
+        const mark = cm(id, names[i], c.rating ? f.comments.anchors.level(c.rating) : '', true, true)
+        const fieldShown = !readOnly || !!String(c.comment ?? '').trim()
         const rows: CardRow[] = []
         if (self > 0 && selfNote) rows.push({ kind: 'self', label: cc.rowSelf, open: hints.item('self', 3, id), onToggle: () => hints.toggleItem('self', 3, id, selfKeys),
           children: <LastYear icon="user" label={`${r.self.label}: ${t.form.lastYear.level(self)}`} text={selfNote} testid="self-rating" /> })
@@ -397,9 +401,9 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
             value={c.rating} onChange={(n) => rate(key, i, { rating: n })} pickerLabel={r.rating(names[i])}
             self={self} selfLabel={t.form.levelGuide.self} last={last} lastLabel={cc.lastReview} rows={rows}
             alert={dev >= 2 ? <p className="mt-3 text-xs text-warn" data-testid="deviation">{f.deviation(dev)}</p> : null}
-            field={<Field foldable fold={fold} context={names[i]} className="mt-1" label={r.comment} optional={f.fields.optional} rows={2} value={c.comment} onChange={(v) => rate(key, i, { comment: v })} />}
+            field={<Field foldable fold={fold} context={names[i]} className="mt-1" label={r.comment} optional={f.fields.optional} rows={2} value={c.comment} onChange={(v) => rate(key, i, { comment: v })} aside={fieldShown ? mark : undefined} />}
             note={by(id, `${key}Note:${c.id}`)}
-            mark={cm(id, names[i], c.rating ? f.comments.anchors.level(c.rating) : '', true, true)} />
+            mark={fieldShown ? undefined : mark} />
         )
       })}
     </ol>
@@ -411,6 +415,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   // Geprüft wird die gewählte Ansicht (wie bei den Abschnitten), nicht flow.stepping: Das gilt erst, wenn der Ablauf seine
   // Schritte gezählt hat, und ließe den Kasten beim Öffnen kurz aufblitzen.
   const flow = useFlow(), stepping = flow.mode === 'steps'
+  // Selbstreflexion daneben: ab 1280 px (xl, wie body.nw-peek in globals.css) ohne rechte Spalte
+  const peekOpen = peek && !!linked?.self
   const resultStep = stepping && RESULT_STEPS.includes(flow.current)
   const resultMid = !stepping || (resultStep && flow.current <= 3)
   const resultEnd = resultStep && flow.current > 3
@@ -483,7 +489,9 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
 
       {comments.state === 'ready' && <CommentsBar threads={comments.threads} onOpen={() => setCommentAt('all')} />}
       <ReadOnlyContext.Provider value={readOnly}>
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
+      {/* Kompetenz-Karte, Feinschliff: Liegt die Selbstreflexion daneben (ab 1280 px rückt der Bogen zur Seite), entfällt die
+          rechte Spalte. Das Ergebnis steht dann wie unter 1024 px im Bogen, die Karten behalten Platz zum Lesen. */}
+      <div className={`grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px] ${peekOpen ? 'xl:grid-cols-1' : ''}`}>
         <div className="min-w-0">
           {/* „noch offen“ nur, solange sich der Bogen bearbeiten lässt: nicht im Lesemodus, (N2b) nicht im gesperrten Jahr und nicht in der Leseprobe */}
           <StepFlow steps={[f.sections.talk, f.sections.goals, r.sections.comps, r.sections.strengths, r.sections.career, r.sections.feedback]} open={readOnly || locked || isReadOnly() ? undefined : reviewOpenSteps(check).map((v, i) => (i === 1 ? v || topUpBlocked : v))}>
@@ -554,18 +562,22 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
               <Toggle checked={s.isLeader} disabled={readOnly} onChange={setLeader} label={t.gps.leader} />
               <p className="mt-1 text-xs text-ink-60">{t.gps.leaderHint}</p>
               {leaderAuto && s.isLeader && <p className="mt-1 text-xs text-ink-60" data-testid="leader-auto">{t.gps.leaderAuto(who)}</p>}
-              {leadsATeam && !s.isLeader && !leaderChosen && !readOnly && <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink" data-testid="leader-off"><Icon name="info" size={16} className="shrink-0 text-nw-blue" /><span>{t.gps.leaderOff(who)}</span><Button size="sm" onClick={leaderOnFromHint}>{t.gps.leaderOn}</Button></p>}
+              {/* Kompetenz-Karte, Feinschliff: Das Symbol hängt am Text (steht nie allein in einer Zeile), nur der Knopf bricht um
+                  und steht dann unter dem Text */}
+              {leadsATeam && !s.isLeader && !leaderChosen && !readOnly && <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 pl-6 text-sm text-ink" data-testid="leader-off"><span className="relative min-w-0"><Icon name="info" size={16} className="absolute -left-6 top-px text-nw-blue" />{t.gps.leaderOff(who)}</span><Button size="sm" onClick={leaderOnFromHint}>{t.gps.leaderOn}</Button></p>}
             </div>
+            {/* Kompetenz-Karte, Feinschliff: Gruppen als leise Zwischenzeile (Versalien, NW-Blau), damit der Name in der Karte führt:
+                Abschnitt, Gruppe, Karte. Der Link steht nicht im Druck. */}
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-nw-blue">{t.gps.core}</h3>
-              <Link href="/wissen/kompetenzen" target="_blank" className="rounded-sm text-sm font-medium text-nw-blue underline-offset-2 hover:underline">{r.anchors}</Link>
+              <h3 className="text-2xs font-semibold uppercase tracking-[.07em] text-nw-blue">{t.gps.core}</h3>
+              <Link href="/wissen/kompetenzen" target="_blank" className="rounded-sm text-sm font-medium text-nw-blue underline-offset-2 hover:underline print:hidden">{r.anchors}</Link>
             </div>
             {competencies('core', t.gps.coreNames)}
-            {s.isLeader && <div className="mt-6"><h3 className="mb-3 text-sm font-semibold text-nw-blue">{t.gps.lead2}</h3>{competencies('lead', t.gps.leadNames)}</div>}
+            {s.isLeader && <div className="mt-6"><h3 className="mb-3 text-2xs font-semibold uppercase tracking-[.07em] text-nw-blue">{t.gps.lead2}</h3>{competencies('lead', t.gps.leadNames)}</div>}
           </Section>
 
           {/* UX U3: im Druck wie bisher hier (max-lg: ein breit gedrucktes Blatt zeigt es wie bisher in der Seitenleiste) */}
-          <div className={`mb-5 lg:hidden ${resultMid ? '' : 'hidden max-lg:print:block'}`}>{result}</div>
+          <div className={`mb-5 lg:hidden ${resultMid ? (peekOpen ? 'xl:block' : '') : 'hidden max-lg:print:block'}`}>{result}</div>
 
           <Section n={4} title={r.sections.strengths} testid="sec-strengths" tools={tools(4, r.sections.strengths)}>
             <div className="grid gap-3">
@@ -664,13 +676,13 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
             </div>
           </Section>
           {/* UX U3: im geführten Ablauf unter dem Abschnitt (Schritte ab 4, siehe RESULT_STEPS); gedruckt wird die Stelle oben */}
-          {resultEnd && <div className="no-print mb-5 lg:hidden">{result}</div>}
+          {resultEnd && <div className={`no-print mb-5 lg:hidden ${peekOpen ? 'xl:block' : ''}`}>{result}</div>}
           </StepFlow>
           {commentAt && <CommentsDialog threads={comments.threads} anchor={commentAt === 'all' ? null : commentAt} appraisalId={ctx.appraisalId} employeeId={employeeId} onClose={() => setCommentAt(null)} />}
           <InternalNote appraisalId={ctx.appraisalId} employeeId={String(ctx.employee.id || '')} saved={!!ctx.existing} />
         </div>
 
-        <aside className="hidden lg:sticky lg:top-6 lg:block lg:self-start">{result}<FlowOutline /></aside>
+        <aside className={`hidden lg:sticky lg:top-6 lg:block lg:self-start ${peekOpen ? 'xl:hidden' : ''}`}>{result}<FlowOutline /></aside>
       </div>
       </ReadOnlyContext.Provider>
 

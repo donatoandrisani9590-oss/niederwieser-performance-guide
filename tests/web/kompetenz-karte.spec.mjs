@@ -27,9 +27,11 @@ async function twoReasons() {
 }
 const comp = (page, id) => page.getByTestId('comp-core').locator(`[data-comp="${id}"]`);
 const opacity = (loc) => () => loc.evaluate((el) => getComputedStyle(el).opacity);
-// Unterteil der Karte (Hülle von Zeilen, Feld und Fußzeile) und die Farbe seiner Trennlinie
-const lowerLine = (card) => card.getByTestId('comp-foot').locator('..').evaluate((el) => getComputedStyle(el).borderTopColor);
-const NO_LINE = 'rgba(0, 0, 0, 0)';
+// Kompetenz-Karte, Feinschliff nach Sichtprüfung: Unterteil der Karte (Zeilen, Feld, Vermerk; ohne Inhalt entfällt es samt
+// Linie), die Zeile mit Name und „Stufen erklärt“ und der Abstand vom unteren Rand der Karte zum letzten Inhalt darüber
+const lower = (card) => card.getByTestId('comp-lower');
+const head = (card) => card.getByTestId('comp-name').locator('..');
+const bottomGap = async (card, loc) => loc.evaluate((el, li) => Math.round(li.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom), await card.elementHandle());
 const away = async (page) => {
   await page.mouse.move(1, 1);
   await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
@@ -157,6 +159,11 @@ test('T2 Druck: Kachel, Vorjahr, Zeilen und Begründungen stehen nicht im Druck;
   await page.emulateMedia({ media: 'print' });
   for (const id of ['comp-icon', 'comp-rows', 'last-comp', 'self-rating', 'legend-last', 'last-mark', 'comment-mark', 'level-guide', 'level-tip']) await expect(fach.getByTestId(id), id).toBeHidden();
   for (const id of ['comp-name', 'anchor', 'legend-self']) await expect(fach.getByTestId(id), id).toBeVisible();
+  // Feinschliff nach Sichtprüfung: Bedienelemente ohne Funktion auf Papier („Stufen erklärt“, Link zu den Verhaltensankern)
+  // stehen nicht im Druck, die Überschrift der Gruppe schon
+  await expect(fach.getByTestId('guide-toggle')).toBeHidden();
+  await expect(sec.getByRole('link', { name: 'Alle Verhaltensanker ansehen' })).toBeHidden();
+  await expect(sec.getByRole('heading', { level: 3, name: 'Kernkompetenzen' })).toBeVisible();
   await expect(fach.getByRole('button', { name: 'Stufe für Fachkompetenz & Anwendung: 4' })).toBeVisible();
   await page.emulateMedia({ media: 'screen' });
   await expect(fach.getByTestId('comp-icon')).toBeVisible();
@@ -175,10 +182,22 @@ test('T3 Breiten: breite und schmale Fassung, Tippflächen am Handy, kein Querla
   await expect(fach).toHaveAttribute('data-layout', 'wide');
   await expect(levels).toHaveCount(5);
   expect(new Set(await tops()).size).toBe(1);
+  // Feinschliff nach Sichtprüfung: breit stehen die beiden Zeilen nebeneinander, die Panels darunter
+  expect(await follows(fach.getByTestId('row-prev'), fach.getByTestId('panel-self'))).toBe(true);
   // 1024 (Seitenleiste daneben): schmal
   await page.setViewportSize({ width: 1024, height: 900 });
   await expect(fach).toHaveAttribute('data-layout', 'narrow');
   expect(await fach.evaluate((li) => li.scrollWidth - li.clientWidth)).toBeLessThanOrEqual(0);
+  // schmal folgt jeder Zeile direkt ihr Panel (Zeile, Panel, Zeile, Panel); aria-controls zeigt weiter auf das Panel
+  expect(await follows(fach.getByTestId('panel-self'), fach.getByTestId('row-prev'))).toBe(true);
+  expect(await follows(fach.getByTestId('row-self'), fach.getByTestId('panel-self'))).toBe(true);
+  await fach.getByTestId('row-self').click();
+  await expect(fach.getByTestId('self-rating')).toBeVisible();
+  const selfBox = await fach.getByTestId('self-rating').boundingBox(), prevRow = await fach.getByTestId('row-prev').boundingBox();
+  expect(selfBox.y + selfBox.height).toBeLessThanOrEqual(prevRow.y);
+  expect(await fach.getByTestId('row-self').getAttribute('aria-controls')).toBe(await fach.getByTestId('panel-self').getAttribute('id'));
+  await fach.getByTestId('row-self').click();
+  await expect(fach.getByTestId('self-rating')).toHaveCount(0);
   // 768: wieder breit
   await page.setViewportSize({ width: 768, height: 900 });
   await expect(fach).toHaveAttribute('data-layout', 'wide');
@@ -203,6 +222,11 @@ test('T3 Breiten: breite und schmale Fassung, Tippflächen am Handy, kein Querla
   await expect(page.getByTestId('self-peek')).toBeVisible();
   await expect(fach).toHaveAttribute('data-layout', 'narrow');
   expect(await fach.evaluate((li) => li.scrollWidth - li.clientWidth)).toBeLessThanOrEqual(0);
+  // Feinschliff nach Sichtprüfung: Mit der Selbstreflexion daneben entfällt die rechte Spalte (Ergebnis und Inhalt); das
+  // Ergebnis steht einmal im Bogen, die Karte behält Platz zum Lesen
+  await expect(page.getByTestId('flow-outline')).toBeHidden();
+  await expect(page.getByTestId('review-gps').filter({ visible: true })).toHaveCount(1);
+  await expect.poll(() => fach.evaluate((li) => li.clientWidth)).toBeGreaterThan(450);
   await levels.nth(4).hover();
   const tip = fach.getByTestId('level-tip');
   await expect(tip).toContainText('Herausragend');
@@ -236,6 +260,21 @@ test('T4 Ruhige Bewegung: mit reduzierter Bewegung blendet das Panel ohne Animat
   expect(guard.errors).toEqual([]);
 });
 
+// Feinschliff nach Sichtprüfung: Abfolge Abschnitt, Gruppe, Karte. Die Gruppe ist eine leise Zwischenzeile (11 px, Versalien,
+// NW-Blau), der Name der Kompetenz führt die Karte (14 px wie die Überschrift des Abschnitts), in beiden Fassungen.
+test('T12 Überschriften: Abschnitt, Gruppe und Name der Kompetenz klar abgestuft, alle in NW-Blau', async ({ page, guard }) => {
+  await openReview(page);
+  const sec = page.getByTestId('sec-comps');
+  const font = (loc) => loc.evaluate((el) => { const cs = getComputedStyle(el); return { size: cs.fontSize, weight: cs.fontWeight, upper: cs.textTransform, color: cs.color }; });
+  const h2 = await font(sec.getByRole('heading', { level: 2 }));
+  const h3 = await font(sec.getByRole('heading', { level: 3, name: 'Kernkompetenzen' }));
+  const h4 = await font(comp(page, 'fach').getByTestId('comp-name'));
+  expect(h3).toEqual({ size: '11px', weight: '600', upper: 'uppercase', color: h2.color });
+  expect(h4).toEqual({ size: '14px', weight: '600', upper: 'none', color: h2.color });
+  expect(h2.size).toBe('14px');
+  expect(guard.errors).toEqual([]);
+});
+
 test.describe('Lesemodus', () => {
   test.use({ readMode: 'keep' });
   test('T5 Lesemodus: Begründungen klappen weiter auf, die Stufen lassen sich nicht ändern, nichts wird geschrieben', async ({ page, guard }) => {
@@ -251,6 +290,19 @@ test.describe('Lesemodus', () => {
     for (const b of await levels.all()) await expect(b).toHaveAttribute('aria-disabled', 'true');
     await levels.first().click({ force: true });
     await expect(fach.getByRole('button', { name: 'Stufe für Fachkompetenz & Anwendung: 4' })).toHaveAttribute('aria-pressed', 'true');
+    // Kompetenz-Karte, Feinschliff nach Sichtprüfung: Die Beschreibung erscheint weiter, verspricht aber keinen Klick; die
+    // Stufen reagieren nicht auf den Zeiger (keine falsche Bedienzusage)
+    const two = fach.getByRole('button', { name: 'Stufe für Fachkompetenz & Anwendung: 2' });
+    const look = (loc) => loc.evaluate((el) => { const cs = getComputedStyle(el); return [cs.backgroundColor, cs.color, cs.cursor]; });
+    await page.mouse.move(1, 1, { steps: 4 });
+    await expect(fach.getByTestId('level-tip')).toHaveCount(0);
+    const rest = await look(two);
+    await two.hover();
+    await expect(fach.getByTestId('level-tip')).toContainText('Verbesserungsbedarf');
+    await expect(fach.getByTestId('level-tip')).not.toContainText('Klick wählt diese Stufe');
+    expect(await look(two)).toEqual(rest);
+    expect(rest[2]).toBe('default');
+    await page.mouse.move(1, 1, { steps: 4 });
     await expect(fach.getByTestId('legend-last')).toHaveText('Beurteilung Vorjahr: 4');
     await expect(fach.getByLabel('Begründung')).toHaveJSProperty('readOnly', true);
     // Kompetenz-Karte K9: Ein leeres Feld fehlt im Lesemodus wie bisher ganz, also auch ohne „Begründung hinzufügen“
@@ -261,10 +313,11 @@ test.describe('Lesemodus', () => {
     expect(guard.errors).toEqual([]);
   });
 
-  // Kompetenz-Karte K8, Nachbesserung: Steht unter dem Kopf nichts Sichtbares (leere Begründung fehlt im Lesemodus, nichts
-  // aufzuklappen, kein Vermerk, noch kein Kommentar), entfallen Trennlinie und Abstand. „Kommentieren“ erscheint weiter bei
-  // Zeiger oder Fokus (E4). Mit sichtbarem Inhalt bleibt die Linie, auch wenn dort nur die Marke mit Kommentar steht.
-  test('T5 Lesemodus: ohne sichtbaren Inhalt unter dem Kopf keine Trennlinie, „Kommentieren“ erscheint bei Zeiger', async ({ page, guard }) => {
+  // Kompetenz-Karte K8, Nachbesserung, und Feinschliff nach Sichtprüfung (Test angepasst): Ohne eigenes Feld (leere Begründung
+  // fehlt im Lesemodus) steht „Kommentieren“ rechts in der Zeile mit Name und „Stufen erklärt“, nicht in einer eigenen Zeile
+  // darunter. Steht unter dem Kopf nichts (nichts aufzuklappen, kein Vermerk), entfällt das Unterteil samt Linie, und unten
+  // bleibt kein leerer Platz. „Kommentieren“ erscheint weiter bei Zeiger oder Fokus (E4), beim Erscheinen springt nichts.
+  test('T5 Lesemodus: ohne Feld steht „Kommentieren“ im Kopf, ohne Inhalt darunter kein Unterteil und kein leerer Platz', async ({ page, guard }) => {
     await claraThread('k8-lese', 'core:adapt', 'Anpassungsfähigkeit', 'open');
     const before = await snapshot();
     await openReview(page);
@@ -275,34 +328,46 @@ test.describe('Lesemodus', () => {
     await expect(prob.getByLabel(/Begründung/)).toHaveCount(0);
     await expect(prob.getByTestId('comp-rows')).toHaveCount(0);
     await expect(prob.getByTestId('author-note')).toHaveCount(0);
+    await expect(head(prob).getByTestId('comment-mark')).toHaveCount(1);
+    expect(await follows(prob.getByTestId('guide-toggle'), mark)).toBe(true);
+    await expect(lower(prob)).toBeHidden();
+    // unten nur der Innenabstand der Karte (20 px und Rand), kein Platz für eine unsichtbare Marke
+    expect(await bottomGap(prob, prob.getByTestId('level-legend'))).toBeLessThanOrEqual(24);
     await away(page);
     await expect.poll(opacity(mark)).toBe('0');
-    expect(await lowerLine(prob)).toBe(NO_LINE);
+    const height = await prob.evaluate((el) => Math.round(el.getBoundingClientRect().height));
     await prob.getByTestId('comp-name').hover();
     await expect.poll(opacity(mark)).toBe('1');
-    // beim Erscheinen springt nichts und es kommt keine Linie dazu
-    expect(await lowerLine(prob)).toBe(NO_LINE);
+    // beim Erscheinen springt nichts
+    expect(await prob.evaluate((el) => Math.round(el.getBoundingClientRect().height))).toBe(height);
     await away(page);
     // Tastatur: Fokus in der Karte zeigt die Marke
     await prob.getByTestId('guide-toggle').focus();
     await expect.poll(opacity(mark)).toBe('1');
     await away(page);
-    // Linie bleibt: orga (Begründung „Vorbildlich“), fach (Zeilen), adapt (nur die Marke, aber mit offenem Kommentar)
-    expect(await lowerLine(comp(page, 'orga'))).not.toBe(NO_LINE);
-    expect(await lowerLine(comp(page, 'fach'))).not.toBe(NO_LINE);
-    await expect(comp(page, 'adapt').getByLabel(/Begründung/)).toHaveCount(0);
-    await expect(comp(page, 'adapt').getByTestId('comment-mark')).toHaveText('1 offener Kommentar');
-    expect(await lowerLine(comp(page, 'adapt'))).not.toBe(NO_LINE);
+    // Mit Inhalt bleibt das Unterteil: orga (Begründung „Vorbildlich“, die Marke rechts in der Zeile der Beschriftung),
+    // fach (Zeilen und Begründung)
+    await expect(lower(comp(page, 'orga'))).toBeVisible();
+    await expect(lower(comp(page, 'orga')).getByTestId('comment-mark')).toHaveCount(1);
+    await expect(head(comp(page, 'orga')).getByTestId('comment-mark')).toHaveCount(0);
+    await expect(lower(comp(page, 'fach'))).toBeVisible();
+    // adapt: leere Begründung, aber offener Kommentar: die Plakette steht im Kopf, immer sichtbar; darunter nichts
+    const adapt = comp(page, 'adapt');
+    await expect(adapt.getByLabel(/Begründung/)).toHaveCount(0);
+    await expect(head(adapt).getByTestId('comment-mark')).toHaveText('1 offener Kommentar');
+    await expect.poll(opacity(head(adapt).getByTestId('comment-mark'))).toBe('1');
+    await expect(lower(adapt)).toBeHidden();
     expect(await axe(page)).toEqual([]);
     expect(await snapshot()).toBe(before);
     expect(guard.errors).toEqual([]);
   });
 });
 
-// Am Handy (ohne Zeiger) steht „Kommentieren“ immer da: dann bleibt auch die Linie darüber, wie bei den anderen Karten
+// Am Handy (ohne Zeiger) steht „Kommentieren“ immer da. Feinschliff nach Sichtprüfung (Test angepasst): ohne Feld im Kopf
+// der Karte, mit 44 px Tippfläche; darunter entfällt das Unterteil samt Linie wie am Rechner
 test.describe('Lesemodus Handy', () => {
   test.use({ readMode: 'keep', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  test('T5 Lesemodus Handy: „Kommentieren“ immer sichtbar, die Trennlinie darüber bleibt', async ({ page, guard }) => {
+  test('T5 Lesemodus Handy: „Kommentieren“ immer sichtbar im Kopf, Tippfläche 44 px, ohne Inhalt darunter kein Unterteil', async ({ page, guard }) => {
     const before = await snapshot();
     await login(page, USERS.managerA);
     await page.goto(`/team/beurteilung?m=tm-clara&jahr=${YEAR}&id=ap-clara-review`);
@@ -313,8 +378,12 @@ test.describe('Lesemodus Handy', () => {
     await expect(page.getByTestId('step-count')).toHaveText('Schritt 3 von 6');
     const prob = comp(page, 'prob');
     await expect(prob.getByLabel(/Begründung/)).toHaveCount(0);
-    await expect.poll(opacity(prob.getByTestId('comment-mark'))).toBe('1');
-    expect(await lowerLine(prob)).not.toBe(NO_LINE);
+    const mark = head(prob).getByTestId('comment-mark');
+    await expect.poll(opacity(mark)).toBe('1');
+    expect((await mark.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    await expect(lower(prob)).toBeHidden();
+    expect(await prob.evaluate((li) => li.scrollWidth - li.clientWidth)).toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     expect(await snapshot()).toBe(before);
     expect(guard.errors).toEqual([]);
   });
@@ -584,6 +653,17 @@ test('T8 U11 Beurteilung: Führungsverantwortung mit Erklärung und Hinweisen am
   await expect(block).toContainText('Dann zählen die Führungskompetenzen mit: Ziele 50 %, Kernkompetenzen 25 %, Führungskompetenzen 25 %.');
   await expect(block.getByTestId('leader-off')).toContainText('David Muster hat ein Team, die Führungskompetenzen sind aber nicht eingeschaltet.', { timeout: 15000 });
   await expect(lead).toHaveCount(0);
+  // Feinschliff nach Sichtprüfung: Das Symbol steht neben der ersten Zeile des Texts, auch wenn der Hinweis umbricht; nur der
+  // Knopf bricht um und steht dann unter dem Text, nicht unter dem Symbol
+  const off = block.getByTestId('leader-off');
+  for (const width of [1440, 1024, 768]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [icon, text, btn] = [await off.locator('svg').first().boundingBox(), await off.locator('span').first().boundingBox(), await off.getByRole('button', { name: 'Einschalten' }).boundingBox()];
+    expect(icon.x + icon.width, `${width}`).toBeLessThanOrEqual(text.x);
+    expect(Math.abs(icon.y - text.y), `${width}`).toBeLessThanOrEqual(3);
+    expect(btn.x, `${width}`).toBeGreaterThanOrEqual(text.x - 1);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
   // Reihenfolge: Block, Überschrift Kernkompetenzen, Kernkompetenzen
   expect(await follows(block, coreHead)).toBe(true);
   expect(await follows(coreHead, core)).toBe(true);
@@ -785,7 +865,7 @@ const claraThread = (id, key, label, status) => setDoc(`reviewComments/${id}`, {
   ...(status === 'resolved' ? { resolvedAt: `${YEAR}-11-21T10:00:00.000Z`, resolvedBy: USERS.managerA.email } : {}),
 });
 
-test('T10 U6: „Kommentieren“ leise in der Fußzeile, erscheint bei Zeiger oder Fokus in der Karte; Name sagt, wer Kommentare sieht', async ({ page, guard }) => {
+test('T10 U6: „Kommentieren“ leise in der Zeile des Felds, erscheint bei Zeiger oder Fokus in der Karte; Name sagt, wer Kommentare sieht', async ({ page, guard }) => {
   await claraThread('k8-offen', 'core:komm', 'Kommunikation & Zusammenarbeit', 'open');
   await claraThread('k8-erledigt', 'core:prob', 'Problemlösekompetenz', 'resolved');
   const before = await snapshot();
@@ -793,9 +873,21 @@ test('T10 U6: „Kommentieren“ leise in der Fußzeile, erscheint bei Zeiger od
   const fach = comp(page, 'fach');
   const mark = fach.getByTestId('comment-mark');
   const field = fach.getByLabel(/Begründung/);
-  // Ort: rechts in der Fußzeile der Karte, nach dem Feld „Begründung“
-  await expect(fach.getByTestId('comp-foot').getByTestId('comment-mark')).toHaveCount(1);
-  expect(await follows(field, mark)).toBe(true);
+  // Ort (Feinschliff nach Sichtprüfung, Test angepasst): rechts in der Zeile der Beschriftung „Begründung“, auf ihrer Höhe und
+  // vor dem Textfeld; keine eigene Fußzeile mehr, unter dem Feld bleibt nur der Innenabstand der Karte
+  const label = fach.locator('label', { hasText: 'Begründung' });
+  await expect(fach.getByTestId('comp-foot')).toHaveCount(0);
+  await expect(label.locator('..').getByTestId('comment-mark')).toHaveCount(1);
+  await expect(label).not.toContainText('Kommentieren');
+  expect(await follows(mark, field)).toBe(true);
+  const mid = (b) => b.y + b.height / 2;
+  expect(Math.abs(mid(await mark.boundingBox()) - mid(await label.boundingBox()))).toBeLessThanOrEqual(2);
+  // unter dem Textfeld nur Innenabstand (20 px), Rand und die Grundlinie unter dem Textfeld (vorher rund 60 px)
+  expect(await bottomGap(fach, field)).toBeLessThanOrEqual(28);
+  // eingeklappte Begründung (adapt: Stufe 3, Selbst 3): rechts neben „Begründung hinzufügen“
+  const adaptCard = comp(page, 'adapt');
+  await expect(adaptCard.getByTestId('field-unfold').locator('..').getByTestId('comment-mark')).toHaveCount(1);
+  expect(await bottomGap(adaptCard, adaptCard.getByTestId('field-unfold'))).toBeLessThanOrEqual(24);
   // Text bleibt, der Name beginnt mit dem sichtbaren Text und sagt, wer Kommentare sieht
   await expect(mark).toHaveText('Kommentieren');
   await expect(mark).toHaveAccessibleName(`Kommentieren: Fachkompetenz & Anwendung ${WHO}`);
@@ -810,14 +902,19 @@ test('T10 U6: „Kommentieren“ leise in der Fußzeile, erscheint bei Zeiger od
   await expect.poll(opacity(comp(page, 'adapt').getByTestId('comment-mark'))).toBe('0');
   await page.mouse.move(1, 1);
   await expect.poll(opacity(mark)).toBe('0');
-  // Tastatur: Fokus im Feld zeigt die Marke, mit Tab erreicht bleibt sie sichtbar und trägt den Fokusrahmen
+  // Tastatur: Fokus im Feld zeigt die Marke. Reihenfolge wie im Bild: Zeilen, „Kommentieren“ (Zeile der Beschriftung),
+  // Textfeld; mit Tab erreicht bleibt die Marke sichtbar und trägt den Fokusrahmen
   await field.focus();
   await expect.poll(opacity(mark)).toBe('1');
-  for (let i = 0; i < 4 && !(await mark.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
+  await fach.getByTestId('row-prev').focus();
+  await page.keyboard.press('Tab');
   await expect(mark).toBeFocused();
   expect(await mark.evaluate((el) => el.matches(':focus-visible'))).toBe(true);
   await expect.poll(opacity(mark)).toBe('1');
-  // weiter zur nächsten Karte: die Marke geht wieder, die der nächsten Karte erscheint
+  await page.keyboard.press('Tab');
+  await expect(field).toBeFocused();
+  await expect.poll(opacity(mark)).toBe('1');
+  // weiter zur nächsten Karte: die Marke geht wieder
   await page.keyboard.press('Tab');
   await expect(comp(page, 'komm').getByTestId('guide-toggle')).toBeFocused();
   await expect.poll(opacity(mark)).toBe('0');

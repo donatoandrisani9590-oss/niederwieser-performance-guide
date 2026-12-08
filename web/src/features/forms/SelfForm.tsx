@@ -367,11 +367,14 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
             <div ref={leaderBlock} className="mb-5 border-b border-line-2 pb-4" data-testid="leader-block">
               <Toggle checked={s.isLeader} onChange={setLeader} label={t.gps.leader} />
               {leaderAuto && s.isLeader && <p className="mt-1 text-xs text-ink-60" data-testid="leader-auto">{t.gps.leaderAutoSelf}</p>}
-              {leadsATeam && !s.isLeader && !leaderChosen && !submitted && <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink" data-testid="leader-off"><Icon name="info" size={16} className="shrink-0 text-nw-blue" /><span>{t.gps.leaderOffSelf}</span><Button size="sm" onClick={leaderOnFromHint}>{t.gps.leaderOn}</Button></p>}
+              {/* Kompetenz-Karte, Feinschliff: Das Symbol hängt am Text (steht nie allein in einer Zeile), nur der Knopf bricht um
+                  und steht dann unter dem Text */}
+              {leadsATeam && !s.isLeader && !leaderChosen && !submitted && <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 pl-6 text-sm text-ink" data-testid="leader-off"><span className="relative min-w-0"><Icon name="info" size={16} className="absolute -left-6 top-px text-nw-blue" />{t.gps.leaderOffSelf}</span><Button size="sm" onClick={leaderOnFromHint}>{t.gps.leaderOn}</Button></p>}
             </div>
-            <h3 className="mb-3 text-sm font-semibold text-nw-blue">{t.gps.core}</h3>
+            {/* Kompetenz-Karte, Feinschliff: Gruppen als leise Zwischenzeile (Versalien, NW-Blau), der Name in der Karte führt */}
+            <h3 className="mb-3 text-2xs font-semibold uppercase tracking-[.07em] text-nw-blue">{t.gps.core}</h3>
             {competencies('core', t.gps.coreNames)}
-            {s.isLeader && <div className="mt-6"><h3 className="mb-3 text-sm font-semibold text-nw-blue">{t.gps.lead2}</h3>{competencies('lead', t.gps.leadNames)}</div>}
+            {s.isLeader && <div className="mt-6"><h3 className="mb-3 text-2xs font-semibold uppercase tracking-[.07em] text-nw-blue">{t.gps.lead2}</h3>{competencies('lead', t.gps.leadNames)}</div>}
           </Section>
 
           <Section n={4} title={sf.sections.strengths} testid="sec-strengths" tools={tools(4, sf.sections.strengths)}>

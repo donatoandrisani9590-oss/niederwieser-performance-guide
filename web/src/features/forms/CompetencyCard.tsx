@@ -10,7 +10,8 @@ import { useReadOnly } from './parts'
 // Kompetenz-Karte K4 (Wunsch des Auftraggebers vom 08.12.2026): jede Kompetenz als ruhige weiße Karte. Links Symbol, Name,
 // „Stufen erklärt“ und der Kurztext der gewählten Stufe; rechts hinter einer feinen Linie die fünf Stufen mit Legende
 // (Selbsteinschätzung und Vorjahr, die Vorjahresstufe steht immer da). Darunter die aufklappbaren Begründungen je
-// Kompetenz (Selbst vor Vorjahr, nur mit Inhalt), das eigene Feld und die Fußzeile mit Vermerk und „Kommentieren“.
+// Kompetenz (Selbst vor Vorjahr, nur mit Inhalt), das eigene Feld und der Vermerk. „Kommentieren“ steht in einer Zeile, die
+// es ohnehin gibt (Feinschliff nach Sichtprüfung): beim Feld (Field aside), ohne Feld im Kopf neben „Stufen erklärt“.
 // Nur Darstellung: gewählt und gespeichert wird wie bisher nur die Stufe 1 bis 5 über onChange, die Aufklapp-Wahl lebt im
 // Bogen (useSectionHints) und wird nie gespeichert.
 
@@ -51,8 +52,11 @@ export function CompetencyCard({ group, compId, name, anchors, value, onChange, 
   alert?: ReactNode
   /** eigenes Feld (Begründung bzw. Kommentar) */
   field: ReactNode
-  /** Vermerk und „Kommentieren“ (nur Beurteilung) */
-  note?: ReactNode; mark?: ReactNode
+  /** Vermerk (nur Beurteilung) */
+  note?: ReactNode
+  /** „Kommentieren“ im Kopf, nur wenn kein eigenes Feld zu sehen ist (Lesemodus mit leerem Feld). Sonst gibt das Formular
+   *  die Marke dem Feld mit (Field aside), damit unter dem Feld kein Platz für sie freibleibt. */
+  mark?: ReactNode
 }) {
   const g = useTexts().form.levelGuide
   const { comp, set, choose } = useLevelComp(group, compId)
@@ -65,6 +69,23 @@ export function CompetencyCard({ group, compId, name, anchors, value, onChange, 
   const icon = compIcon(compId)
   const legend = self > 0 || last > 0
   const selfText = selfLabel || g.self
+  // Kompetenz-Karte, Feinschliff: Zwei Zeilen stehen nur breit nebeneinander, die Panels dann darunter. Sonst folgt jeder
+  // Zeile direkt ihr Panel, damit man sieht, was zu welcher Zeile gehört.
+  const pair = wide && rows.length > 1
+  // Name = sichtbarer Text und Kompetenz (sr-only); kein aria-label (Tests suchen Felder über „Begründung“)
+  const rowButton = (r: CardRow) => (
+    <button key={r.kind} type="button" data-testid={`row-${r.kind}`} aria-expanded={r.open} aria-controls={`${uid}-${r.kind}`} onClick={r.onToggle}
+      className="flex min-h-10 w-full items-center gap-2.5 rounded-lg border border-transparent bg-nw-blue-06 px-3 py-2 text-left text-sm font-medium text-ink transition-colors duration-150 hover:bg-nw-blue-12 aria-expanded:border-nw-blue-25 aria-expanded:text-nw-blue max-sm:min-h-11">
+      <Icon name={r.kind === 'self' ? 'user' : 'history'} size={16} className="text-nw-blue" />
+      <span className="min-w-0 flex-1">{r.label}<span className="sr-only">: {name}</span></span>
+      <Icon name="chevron-right" size={16} className="disclose-chevron text-ink-60" />
+    </button>
+  )
+  const rowPanel = (r: CardRow) => (
+    <div key={r.kind} id={`${uid}-${r.kind}`} data-testid={`panel-${r.kind}`}>
+      {r.open && <div className="animate-fade-in pt-0.5">{r.children}</div>}
+    </div>
+  )
 
   return (
     // Keine transform-, overflow- oder filter-Klasse an der Karte: Die Beschreibung der Stufe (ohne Portal) stünde sonst falsch.
@@ -78,13 +99,16 @@ export function CompetencyCard({ group, compId, name, anchors, value, onChange, 
           </span>
           <div className="min-w-0 flex-1 pt-0.5">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-              <h4 data-testid="comp-name" className="text-sm font-semibold text-nw-blue">{name}</h4>
-              {/* am Handy unsichtbar auf 44 px Tippfläche erweitert */}
+              {/* Kompetenz-Karte, Feinschliff: Der Name führt die Karte (14 px, wie die Überschrift des Abschnitts) */}
+              <h4 data-testid="comp-name" className="text-base font-semibold text-nw-blue">{name}</h4>
+              {/* am Handy unsichtbar auf 44 px Tippfläche erweitert; Feinschliff: nicht im Druck (auf Papier ohne Funktion) */}
               <button type="button" aria-expanded={guideOpen} aria-controls={panelId} onClick={() => setGuideOpen((v) => !v)} data-testid="guide-toggle"
-                className="relative inline-flex h-6 items-center gap-1 rounded-full border border-line bg-white px-2 text-xs font-medium text-nw-blue transition-colors duration-150 hover:border-nw-blue-25 hover:bg-nw-blue-06 max-sm:before:absolute max-sm:before:inset-x-0 max-sm:before:-inset-y-3 max-sm:before:content-['']">
+                className="relative inline-flex h-6 items-center gap-1 rounded-full border border-line bg-white px-2 text-xs font-medium text-nw-blue transition-colors duration-150 hover:border-nw-blue-25 hover:bg-nw-blue-06 max-sm:before:absolute max-sm:before:inset-x-0 max-sm:before:-inset-y-3 max-sm:before:content-[''] print:hidden">
                 <Icon name="info" size={12} />{guideOpen ? g.close : g.open}<span className="sr-only">: {name}</span>
                 <Icon name={guideOpen ? 'chevron-up' : 'chevron-down'} size={12} />
               </button>
+              {/* ohne eigenes Feld (Lesemodus): „Kommentieren“ rechts in dieser Zeile statt in einer eigenen Zeile darunter */}
+              {mark && <div className="ml-auto shrink-0">{mark}</div>}
             </div>
             <p data-testid="anchor" className="mt-1 text-sm text-ink-60">{short(value || 3)}</p>
           </div>
@@ -98,11 +122,13 @@ export function CompetencyCard({ group, compId, name, anchors, value, onChange, 
                 const on = value === n
                 return (
                   <Tooltip.Root key={n}>
+                    {/* Kompetenz-Karte, Feinschliff: Im Lesemodus (aria-disabled) reagieren die Stufen nicht auf Zeiger oder Fokus;
+                        die Beschreibung erscheint weiter, ohne zu versprechen, dass ein Klick wählt */}
                     <Tooltip.Trigger asChild>
                       <button type="button" aria-pressed={on} aria-label={`${pickerLabel}: ${n}`} aria-disabled={ro || undefined} onClick={() => { if (!ro) onChange(n) }}
-                        className={`relative grid place-items-center rounded-full border text-sm font-semibold tnum transition-colors duration-150 ${wide ? 'h-10 w-10 pointer-coarse:h-11 pointer-coarse:w-11' : 'h-10 min-w-0 flex-1 max-sm:h-11 max-sm:text-base pointer-coarse:h-11'} ${on
+                        className={`relative grid place-items-center rounded-full border text-sm font-semibold tnum transition-colors duration-150 aria-disabled:cursor-default ${wide ? 'h-10 w-10 pointer-coarse:h-11 pointer-coarse:w-11' : 'h-10 min-w-0 flex-1 max-sm:h-11 max-sm:text-base pointer-coarse:h-11'} ${on
                           ? 'border-nw-blue bg-nw-blue text-white'
-                          : 'border-transparent bg-nw-blue-06 text-ink-60 hover:bg-nw-blue-12 hover:text-nw-blue data-[state=delayed-open]:bg-nw-blue-12 data-[state=delayed-open]:text-nw-blue data-[state=instant-open]:bg-nw-blue-12 data-[state=instant-open]:text-nw-blue'}`}>
+                          : 'border-transparent bg-nw-blue-06 text-ink-60 hover:bg-nw-blue-12 hover:text-nw-blue data-[state=delayed-open]:bg-nw-blue-12 data-[state=delayed-open]:text-nw-blue data-[state=instant-open]:bg-nw-blue-12 data-[state=instant-open]:text-nw-blue aria-disabled:hover:bg-nw-blue-06 aria-disabled:hover:text-ink-60 aria-disabled:data-[state=delayed-open]:bg-nw-blue-06 aria-disabled:data-[state=delayed-open]:text-ink-60 aria-disabled:data-[state=instant-open]:bg-nw-blue-06 aria-disabled:data-[state=instant-open]:text-ink-60'}`}>
                         {n}
                         {self === n && <span aria-hidden className="absolute -bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-nw-green ring-2 ring-white" />}
                         {last === n && <span aria-hidden data-testid="last-mark" className="absolute -top-1 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full border-2 border-nw-blue bg-white print:hidden" />}
@@ -112,7 +138,7 @@ export function CompetencyCard({ group, compId, name, anchors, value, onChange, 
                         Kompetenz-Karte K4, Nachbesserung: nie im Druck, sie nennt die Vorjahresstufe (E5) */}
                     <Tooltip.Content side="bottom" align="end" sideOffset={8} collisionPadding={12} data-testid="level-tip"
                       className="z-30 w-[min(420px,calc(100vw-48px))] animate-fade-in rounded-card border border-line bg-white p-3.5 text-left shadow-float print:hidden">
-                      <LevelTipBody n={n} title={short(n) || g.level(n)} text={comp?.levels[n - 1]?.text} self={self === n} last={last === n} lastLabel={lastLabel} selfLabel={selfText} chosen={on} />
+                      <LevelTipBody n={n} title={short(n) || g.level(n)} text={comp?.levels[n - 1]?.text} self={self === n} last={last === n} lastLabel={lastLabel} selfLabel={selfText} chosen={on} readOnly={ro} />
                     </Tooltip.Content>
                   </Tooltip.Root>
                 )
@@ -134,39 +160,27 @@ export function CompetencyCard({ group, compId, name, anchors, value, onChange, 
       {/* Kompetenz-Karte K4, Nachbesserung: „Stufen erklärt“ nie im Druck, das Panel markiert die Vorjahresstufe (E5, Plan 13) */}
       {guideOpen && <div className="no-print"><LevelGuidePanel id={panelId} group={group} comp={comp} set={set} choose={choose} value={value} onChange={onChange} short={short} self={self} last={last} lastLabel={lastLabel} /></div>}
 
-      {/* Unterteil: ohne Inhalt (Lesemodus, leeres Feld, nichts aufzuklappen) entfällt es samt Linie.
-          Kompetenz-Karte K8, Nachbesserung: Steht darin nur die leise Marke ohne Kommentar und ohne Vermerk, ist am Rechner
-          nichts zu sehen, bis Zeiger oder Fokus kommen. Dann entfallen Linie und Abstand; der Platz der Marke bleibt, damit
-          beim Erscheinen nichts springt. Am Handy steht die Marke immer da, die Linie auch. */}
-      <div className="mt-4 border-t border-line-2 pt-1 empty:hidden [@media(hover:hover)]:has-[>[data-testid=comp-foot]:only-child>:only-child>[data-calm]]:mt-2 [@media(hover:hover)]:has-[>[data-testid=comp-foot]:only-child>:only-child>[data-calm]]:border-transparent [@media(hover:hover)]:has-[>[data-testid=comp-foot]:only-child>:only-child>[data-calm]]:pt-0">
+      {/* Unterteil: ohne Inhalt (Lesemodus mit leerem Feld, nichts aufzuklappen, kein Vermerk) entfällt es samt Linie.
+          Kompetenz-Karte, Feinschliff: „Kommentieren“ hat hier keine eigene Zeile mehr (steht beim Feld oder im Kopf), deshalb
+          bleibt unter dem Feld kein Platz für eine unsichtbare Marke frei. */}
+      <div data-testid="comp-lower" className="mt-4 border-t border-line-2 pt-1 empty:hidden">
         {rows.length > 0 && (
           <div className="no-print mt-3" data-testid="comp-rows">
-            <div className={`grid gap-2 ${wide && rows.length > 1 ? 'grid-cols-2' : ''}`}>
-              {rows.map((r) => (
-                // Name = sichtbarer Text und Kompetenz (sr-only); kein aria-label (Tests suchen Felder über „Begründung“)
-                <button key={r.kind} type="button" data-testid={`row-${r.kind}`} aria-expanded={r.open} aria-controls={`${uid}-${r.kind}`} onClick={r.onToggle}
-                  className="flex min-h-10 w-full items-center gap-2.5 rounded-lg border border-transparent bg-nw-blue-06 px-3 py-2 text-left text-sm font-medium text-ink transition-colors duration-150 hover:bg-nw-blue-12 aria-expanded:border-nw-blue-25 aria-expanded:text-nw-blue max-sm:min-h-11">
-                  <Icon name={r.kind === 'self' ? 'user' : 'history'} size={16} className="text-nw-blue" />
-                  <span className="min-w-0 flex-1">{r.label}<span className="sr-only">: {name}</span></span>
-                  <Icon name="chevron-right" size={16} className="disclose-chevron text-ink-60" />
-                </button>
-              ))}
-            </div>
-            {/* Panels in derselben Reihenfolge; die Hülle bleibt immer da, damit aria-controls ein Ziel hat */}
-            {rows.map((r) => (
-              <div key={r.kind} id={`${uid}-${r.kind}`} data-testid={`panel-${r.kind}`}>
-                {r.open && <div className="animate-fade-in pt-0.5">{r.children}</div>}
+            {pair ? (
+              <>
+                <div className="grid grid-cols-2 gap-2">{rows.map(rowButton)}</div>
+                {/* Panels in derselben Reihenfolge; die Hülle bleibt immer da, damit aria-controls ein Ziel hat */}
+                {rows.map(rowPanel)}
+              </>
+            ) : (
+              <div className="grid gap-2">
+                {rows.map((r) => <div key={r.kind}>{rowButton(r)}{rowPanel(r)}</div>)}
               </div>
-            ))}
+            )}
           </div>
         )}
         {field}
-        {(note || mark) && (
-          <div data-testid="comp-foot" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-            {note}
-            {mark && <div className="ml-auto">{mark}</div>}
-          </div>
-        )}
+        {note && <div data-testid="comp-foot">{note}</div>}
       </div>
     </li>
   )

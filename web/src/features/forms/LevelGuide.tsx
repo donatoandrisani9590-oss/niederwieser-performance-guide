@@ -56,12 +56,15 @@ export function useLevelComp(group: 'core' | 'lead', compId: string): { comp: Co
 }
 
 // Kompetenz-Karte K3: Inhalt des Tooltips einer Stufe (Kurztext, Beschreibung, Fußzeile mit Selbst, Vorjahr und Hinweis)
-export function LevelTipBody({ n, title, text, self, last, lastLabel, selfLabel, chosen }: {
+export function LevelTipBody({ n, title, text, self, last, lastLabel, selfLabel, chosen, readOnly = false }: {
   n: number; title: string; text?: string
   /** diese Stufe ist die Selbsteinschätzung bzw. die Stufe aus dem Vorjahr bzw. die gewählte Stufe */
   self: boolean; last: boolean; lastLabel: string; selfLabel: string; chosen: boolean
+  /** Kompetenz-Karte, Feinschliff: im Lesemodus kein „Klick wählt diese Stufe“ (ein Klick bewirkt dort nichts) */
+  readOnly?: boolean
 }) {
   const g = useTexts().form.levelGuide
+  const note = chosen ? g.chosen : readOnly ? '' : g.hint
   return (
     <>
       <div className="flex items-center gap-2">
@@ -69,11 +72,13 @@ export function LevelTipBody({ n, title, text, self, last, lastLabel, selfLabel,
         <span className="min-w-0 text-sm font-semibold text-nw-blue">{title}</span>
       </div>
       {text && <p className="mt-2 text-xs leading-relaxed text-ink">{text}</p>}
-      <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-60">
-        {self && <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-nw-green" />{selfLabel}</span>}
-        {last && <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-2 w-2 rounded-full border-2 border-nw-blue bg-white" />{lastLabel}</span>}
-        <span>{chosen ? g.chosen : g.hint}</span>
-      </p>
+      {(self || last || note) && (
+        <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-60">
+          {self && <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-nw-green" />{selfLabel}</span>}
+          {last && <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-2 w-2 rounded-full border-2 border-nw-blue bg-white" />{lastLabel}</span>}
+          {note && <span>{note}</span>}
+        </p>
+      )}
     </>
   )
 }
@@ -102,7 +107,8 @@ export function LevelGuidePanel({ id, group, comp, set, choose, value, onChange,
           const level = comp?.levels[n - 1]
           const ex = level?.example ? examples(level.example) : []
           return (
-            <li key={n} className={`rounded-lg border bg-white transition-colors duration-150 ${on ? 'border-nw-blue shadow-card' : 'border-line hover:border-nw-blue-25'}`}>
+            // Kompetenz-Karte, Feinschliff: im Lesemodus kein Rand beim Überfahren (nichts lässt sich wählen)
+            <li key={n} className={`rounded-lg border bg-white transition-colors duration-150 ${on ? 'border-nw-blue shadow-card' : ro ? 'border-line' : 'border-line hover:border-nw-blue-25'}`}>
               <button type="button" aria-pressed={on} aria-label={g.choose(n)} aria-describedby={`${id}-${n}`} aria-disabled={ro || undefined} onClick={() => { if (!ro) onChange(n) }} className="flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left">
                 <span className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full border text-sm font-semibold tnum ${on ? 'border-nw-blue bg-nw-blue text-white' : 'border-line text-ink-60'}`}>{n}</span>
                 <span className="min-w-0 flex-1" id={`${id}-${n}`}>

@@ -156,6 +156,10 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     return () => { alive = false }
   }, [isNew, empMail])
   const setLeader = (v: boolean) => { leaderTouched.current = true; setLeaderChosen(true); setLeaderAuto(false); change({ isLeader: v }) }
+  // Kompetenz-Karte K6 (Nachbesserung, WCAG 2.4.3): „Einschalten“ im Hinweis nimmt Hinweis und Knopf weg. Danach steht der
+  // Fokus auf dem Schalter, damit Tastatur und Vorlesen ihre Stelle behalten. Nur der Fokus, geschaltet wird mit setLeader.
+  const leaderBlock = useRef<HTMLDivElement>(null)
+  const leaderOnFromHint = () => { setLeader(true); requestAnimationFrame(() => leaderBlock.current?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.focus()) }
   const fd = (patch: Partial<ReviewState['formData']>) => change({ formData: { ...s.formData, ...patch } })
   const rate = (key: 'core' | 'lead', i: number, patch: Partial<Rated>) => change({ [key]: s[key].map((c, k) => (k === i ? { ...c, ...patch } : c)) } as Partial<ReviewState>)
   const measure = (i: number, patch: Partial<DevMeasure>) => change({ devPlan: s.devPlan.map((d, k) => (k === i ? { ...d, ...patch } : d)) })
@@ -541,11 +545,11 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
           <Section n={3} title={r.sections.comps} hint={r.hints.comps} testid="sec-comps" tools={tools(3, r.sections.comps)}>
             {/* Kompetenz-Karte K6 (UX U11): Führungsverantwortung mit Erklärung und Hinweisen am Anfang des Abschnitts. Die
                 Führungskompetenzen kommen beim Einschalten unter den Kernkompetenzen dazu, darüber verschiebt sich nichts. */}
-            <div className="mb-5 border-b border-line-2 pb-4" data-testid="leader-block">
+            <div ref={leaderBlock} className="mb-5 border-b border-line-2 pb-4" data-testid="leader-block">
               <Toggle checked={s.isLeader} disabled={readOnly} onChange={setLeader} label={t.gps.leader} />
               <p className="mt-1 text-xs text-ink-60">{t.gps.leaderHint}</p>
               {leaderAuto && s.isLeader && <p className="mt-1 text-xs text-ink-60" data-testid="leader-auto">{t.gps.leaderAuto(who)}</p>}
-              {leadsATeam && !s.isLeader && !leaderChosen && !readOnly && <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink" data-testid="leader-off"><Icon name="info" size={16} className="shrink-0 text-nw-blue" /><span>{t.gps.leaderOff(who)}</span><Button size="sm" onClick={() => setLeader(true)}>{t.gps.leaderOn}</Button></p>}
+              {leadsATeam && !s.isLeader && !leaderChosen && !readOnly && <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink" data-testid="leader-off"><Icon name="info" size={16} className="shrink-0 text-nw-blue" /><span>{t.gps.leaderOff(who)}</span><Button size="sm" onClick={leaderOnFromHint}>{t.gps.leaderOn}</Button></p>}
             </div>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-nw-blue">{t.gps.core}</h3>

@@ -523,6 +523,8 @@ test('T8 U11 Beurteilung: Führungsverantwortung mit Erklärung und Hinweisen am
   await block.getByTestId('leader-off').getByRole('button', { name: 'Einschalten' }).click();
   await expect(sw).toBeChecked();
   await expect(sec.getByTestId('leader-off')).toHaveCount(0);
+  // Nachbesserung K6: der Knopf ist weg, der Fokus steht auf dem Schalter (WCAG 2.4.3), nicht auf der Seite
+  await expect(sw).toBeFocused();
   await expect(lead.getByTestId('comp-card')).toHaveCount(5);
   expect(await follows(core, lead)).toBe(true);
   expect(await follows(core, sec.getByRole('heading', { level: 3, name: 'Führungskompetenzen' }))).toBe(true);
@@ -567,5 +569,29 @@ test('T8 U11 Selbstreflexion: Führungsverantwortung mit Hinweis am Anfang von A
   await expect(slead.getByTestId('comp-card')).toHaveCount(5);
   expect([await docTop(sblock), await docTop(score), await page.evaluate(() => window.scrollY)]).toEqual([sat.block, sat.core, sat.y]);
   expect(await axe(page)).toEqual([]);
+  expect(guard.errors).toEqual([]);
+});
+
+// Nachbesserung K6 (WCAG 2.4.3): „Einschalten“ im Hinweis nimmt den Hinweis samt Knopf weg. Danach steht der Fokus auf dem
+// Schalter, damit Tastatur und Vorlesen ihre Stelle behalten. David hat hier ein Team (Emil), sein Entwurf ist ohne Führung.
+test('T8 U11 Selbstreflexion: Einschalten über den Hinweis mit der Tastatur, danach steht der Fokus auf dem Schalter', async ({ page, guard }) => {
+  const uid = await createUser({ email: DAVID.email, password: DAVID.password, name: DAVID.name, verified: true });
+  await patchDoc('teamMembers/' + DAVID.id, { email: DAVID.email });
+  await patchDoc('teamMembers/tm-emil', { userId: uid });
+  await openSelf(page, DAVID);
+  const ssec = page.getByTestId('sec-comps');
+  const sblock = ssec.getByTestId('leader-block');
+  const ssw = sblock.getByRole('checkbox', { name: 'Mit Führungsverantwortung' });
+  const hint = sblock.getByTestId('leader-off');
+  await expect(hint).toContainText('Du hast ein Team, die Führungskompetenzen sind aber nicht eingeschaltet.', { timeout: 15000 });
+  await expect(ssw).not.toBeChecked();
+  await hint.getByRole('button', { name: 'Einschalten' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(ssw).toBeChecked();
+  await expect(hint).toHaveCount(0);
+  await expect(ssw).toBeFocused();
+  // mit der Tastatur erreicht: der Fokusrahmen des Schalters ist zu sehen
+  expect(await ssw.evaluate((el) => el.matches(':focus-visible'))).toBe(true);
+  await expect(ssec.getByTestId('self-lead').getByTestId('comp-card')).toHaveCount(5);
   expect(guard.errors).toEqual([]);
 });

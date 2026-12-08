@@ -4,7 +4,7 @@
 // klappen alle auf. Alles nur Anzeige: Beim Auf- und Zuklappen wird nichts geschrieben, der Bogen gilt nicht als geändert.
 // Alle Personen sind synthetische Testdaten.
 import { test, expect, seed, USERS, nav, login, axe, readDoc, patchDoc } from './helpers.mjs';
-import { YEAR, PREV_YEAR, listDocs } from '../e2e/seed.mjs';
+import { YEAR, PREV_YEAR, listDocs, createUser, setDoc } from '../e2e/seed.mjs';
 
 test.beforeEach(async () => { await seed(); });
 
@@ -272,5 +272,204 @@ test('T1b Ohne Vorjahr: keine Vorjahresstufe und keine Zeile zum Vorjahr; Stufe 
   await expect(page.getByTestId('last-mark')).toHaveCount(0);
   await expect(page.getByTestId('legend-last')).toHaveCount(0);
   await expect(page.getByTestId('level-legend')).toHaveCount(0);
+  expect(guard.errors).toEqual([]);
+});
+
+// Kompetenz-Karte K5: Selbstreflexion. Dieselbe Karte, aber nur die eigene Vorjahresstufe („Meine Einschätzung Vorjahr“, immer
+// sichtbar) und der eigene Kommentar vom letzten Mal (aufklappbar). Werte oder Begründungen der Führungskraft erscheinen nie.
+// Hilfen aus selbst.spec.mjs übernommen (dort nicht exportiert)
+const DAVID = { id: 'tm-david', email: 'test.d.muster@niederwiesergroup.com', password: 'Test-1234', name: 'David Muster' };
+async function account(p) {
+  await createUser({ email: p.email, password: p.password, name: p.name, verified: true });
+  await patchDoc('teamMembers/' + p.id, { email: p.email });
+}
+async function lastYearSelf(memberId, name) {
+  const draft = await readDoc('teamAppraisals/ap-david-self-draft');
+  const member = await readDoc('teamMembers/' + memberId);
+  await setDoc(`teamAppraisals/ap-${memberId}-self-prev`, {
+    ...draft, employeeId: memberId, employeeName: name, userId: member.userId, status: 'completed', isAutoSave: false, period: PREV_YEAR,
+    createdAt: `${PREV_YEAR}-11-10T10:00:00.000Z`, updatedAt: `${PREV_YEAR}-11-12T10:00:00.000Z`, submittedAt: `${PREV_YEAR}-11-12T10:00:00.000Z`,
+    goals: [{ id: 1, name: 'Rüstzeit senken', weight: 100, achievement: 90 }], careerChecks: [true, false, false, false],
+    selfCoreScores: { fach: 2, komm: 3, prob: 3, adapt: 3, orga: 3 }, selfCoreComments: { fach: 'Damals noch neu an der Anlage' },
+    formData: { employee: name, date: `${PREV_YEAR}-11-10`, strengths1: 'Sorgfalt', careerComment: 'Schichtleitung reizt mich', wishesNextYear: 'Schulung SPS', feedbackQ1: 'Gute Einarbeitung', feedbackManager: 'Mehr Rückmeldung' },
+  });
+}
+async function openSelf(page, user, button = 'Weiter ausfüllen') {
+  await login(page, user);
+  await nav(page).getByRole('link', { name: 'Mein Bereich' }).click();
+  await page.getByTestId('my-next').getByRole('link', { name: button }).click();
+  await expect(page).toHaveURL(/\/ich\/selbstreflexion$/);
+  await expect(page.getByTestId('sec-about')).toBeVisible({ timeout: 15000 });
+}
+const selfComp = (page, id, key = 'core') => page.getByTestId(`self-${key}`).locator(`[data-comp="${id}"]`);
+const SELF_PREV = { fach: 2, komm: 3, prob: 3, adapt: 3, orga: 3 };
+
+test('T6 Selbstreflexion: eigene Vorjahresstufe immer sichtbar, eigener Kommentar je Kompetenz aufklappbar, nichts aus der Beurteilung', async ({ page, guard }) => {
+  await account(DAVID);
+  await lastYearSelf('tm-david', DAVID.name);
+  const before = await snapshot();
+  await openSelf(page, DAVID);
+  const core = page.getByTestId('self-core');
+  const sec = page.getByTestId('sec-comps');
+  const hintPrev = sec.getByTestId('hint-prev');
+  const fach = selfComp(page, 'fach'), komm = selfComp(page, 'komm');
+
+  // dieselbe Karte: fünf Kompetenzen, Symbol, Name, an jeder die eigene Stufe aus dem Vorjahr (Marke und Legende)
+  await expect(core.getByTestId('comp-card')).toHaveCount(5);
+  await expect(core.getByTestId('last-mark')).toHaveCount(5);
+  for (const [id, level] of Object.entries(SELF_PREV)) {
+    await expect(selfComp(page, id).getByTestId('legend-last')).toHaveText(`Meine Einschätzung Vorjahr: ${level}`);
+    await expect(selfComp(page, id).getByRole('button', { name: new RegExp(`: ${level}$`) }).getByTestId('last-mark')).toBeVisible();
+  }
+  await expect(fach.getByTestId('comp-name')).toHaveText('Fachkompetenz & Anwendung');
+  await expect(fach.getByTestId('comp-icon')).toHaveAttribute('data-icon', 'layers');
+  await expect(fach.getByRole('group', { name: 'Meine Einschätzung für Fachkompetenz & Anwendung' })).toHaveAccessibleDescription(/^\s*Meine Einschätzung Vorjahr: 2\s*$/);
+  // nichts, was nur die Beurteilung kennt: keine Selbsteinschätzung, keine Abweichung, kein Vermerk, kein „Kommentieren“
+  for (const id of ['legend-self', 'deviation', 'comment-mark', 'author-note', 'comp-foot', 'row-self', 'panel-self', 'self-rating']) await expect(core.getByTestId(id), id).toHaveCount(0);
+  await expect(page.getByTestId('last-comp')).toHaveCount(0);
+  // eine Zeile nur, wo es einen eigenen Kommentar gibt
+  await expect(fach.getByTestId('row-prev')).toHaveAccessibleName(/^Mein Kommentar Vorjahr ?: Fachkompetenz & Anwendung$/);
+  await expect(fach.getByTestId('row-prev')).toHaveAttribute('aria-expanded', 'false');
+  await expect(komm.getByTestId('comp-rows')).toHaveCount(0);
+  await expect(hintPrev).toHaveAttribute('aria-pressed', 'false');
+  // das eigene Feld „Kommentar“ bleibt das Eingabefeld (kein anderes Element trägt den Namen)
+  await expect(fach.getByLabel('Kommentar')).toHaveValue('Entwurf-Kommentar');
+  await expect(fach.getByLabel('Kommentar')).toHaveJSProperty('tagName', 'TEXTAREA');
+
+  // aufklappen: der eigene Kommentar mit der eigenen Stufe; einziger Kommentar, also gilt der Abschnitt als ganz offen
+  await fach.getByTestId('row-prev').click();
+  await expect(fach.getByTestId('row-prev')).toHaveAttribute('aria-expanded', 'true');
+  await expect(fach.getByTestId('last-comp')).toContainText(`Selbstreflexion ${PREV_YEAR}: Stufe 2`);
+  await expect(fach.getByTestId('last-comp')).toContainText('Damals noch neu an der Anlage');
+  await expect(hintPrev).toHaveAttribute('aria-pressed', 'true');
+  expect(await axe(page)).toEqual([]);
+  // Druck: Vorjahr steht nicht auf dem Papier (E5), Name und Stufe schon
+  await page.emulateMedia({ media: 'print' });
+  for (const id of ['comp-icon', 'comp-rows', 'last-comp', 'legend-last', 'last-mark']) await expect(fach.getByTestId(id), id).toBeHidden();
+  for (const id of ['comp-name', 'anchor']) await expect(fach.getByTestId(id), id).toBeVisible();
+  await page.emulateMedia({ media: 'screen' });
+  // Abschnittsknopf schließt wieder, die Stufe bleibt stehen
+  await hintPrev.click();
+  await expect(page.getByTestId('last-comp')).toHaveCount(0);
+  await expect(fach.getByTestId('legend-last')).toHaveText('Meine Einschätzung Vorjahr: 2');
+
+  // Handy: schmale Fassung, Tippflächen mindestens 44 px, kein Querlauf
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(fach).toHaveAttribute('data-layout', 'narrow');
+  for (const b of await fach.getByRole('group', { name: 'Meine Einschätzung für Fachkompetenz & Anwendung' }).getByRole('button').all()) expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  expect((await fach.getByTestId('row-prev').boundingBox()).height).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+
+  // nur Anzeige: nichts geändert, nichts gespeichert
+  await expect(page.getByTestId('self-state')).toHaveText('');
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});
+
+test('T6 Selbstreflexion über den Link: eigene Vorjahresstufe und eigener Kommentar an der Karte', async ({ page, guard }) => {
+  const member = await readDoc('teamMembers/tm-emil');
+  await setDoc('teamAppraisals/ap-emil-self-prev', {
+    type: 'self_assessment', status: 'completed', isSelfAssessment: true, employeeId: 'tm-emil', employeeName: 'Emil Probe', userId: member.userId, period: PREV_YEAR,
+    createdAt: `${PREV_YEAR}-11-10T10:00:00.000Z`, updatedAt: `${PREV_YEAR}-11-12T10:00:00.000Z`, submittedAt: `${PREV_YEAR}-11-12T10:00:00.000Z`,
+    selfCoreScores: { fach: 3, komm: 2, prob: 3, adapt: 3, orga: 3 }, selfCoreComments: { fach: 'Solide im Tagesgeschäft' },
+    formData: { employee: 'Emil Probe', date: `${PREV_YEAR}-11-10` },
+  });
+  const before = await snapshot();
+  await page.goto('/s?accessCode=CODE-tm-emil');
+  await page.getByRole('button', { name: 'Selbstreflexion starten' }).click();
+  await expect(page.getByTestId('sec-comps')).toBeVisible({ timeout: 15000 });
+  const fach = selfComp(page, 'fach'), komm = selfComp(page, 'komm');
+  await expect(page.getByTestId('self-core').getByTestId('comp-card')).toHaveCount(5);
+  await expect(fach.getByTestId('legend-last')).toHaveText('Meine Einschätzung Vorjahr: 3');
+  await expect(komm.getByTestId('legend-last')).toHaveText('Meine Einschätzung Vorjahr: 2');
+  await expect(page.getByTestId('legend-self')).toHaveCount(0);
+  await expect(page.getByTestId('comment-mark')).toHaveCount(0);
+  await expect(page.getByTestId('last-comp')).toHaveCount(0);
+  await fach.getByTestId('row-prev').click();
+  await expect(fach.getByTestId('last-comp')).toContainText(`Selbstreflexion ${PREV_YEAR}: Stufe 3`);
+  await expect(fach.getByTestId('last-comp')).toContainText('Solide im Tagesgeschäft');
+  await expect(page.getByTestId('sec-comps').getByTestId('hint-prev')).toHaveAttribute('aria-pressed', 'true');
+  expect(await axe(page)).toEqual([]);
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});
+
+// Datenschutz: Die Selbstreflexion liest nur die eigene Selbstreflexion des Vorjahres, nie eine Beurteilung
+test('T7 Datenschutz-Gegenprobe: Stufen und Begründungen der Führungskraft erscheinen nie in der Selbstreflexion', async ({ page, guard }) => {
+  const SECRET = 'Nur für die Führungskraft sichtbar', SECRET_LEAD = 'Führung: nur für die Führungskraft';
+  await account(DAVID);
+  // Beurteilung mit Begründungen der Führungskraft (fach 4, Führung 4) und eingeschaltete Führung im eigenen Bogen
+  await patchDoc('teamAppraisals/ap-david-review-legacy', { coreComments: { fach: SECRET }, leaderComments: { lead: SECRET_LEAD } });
+  await patchDoc('teamAppraisals/ap-david-self-draft', { isManager: true });
+  // ohne eigenes Vorjahr: keine Vorjahresstufe, kein Knopf, kein Text aus der Beurteilung
+  await openSelf(page, DAVID);
+  await expect(page.getByTestId('self-lead').getByTestId('comp-card')).toHaveCount(5);
+  await expect(page.getByTestId('level-legend')).toHaveCount(0);
+  await expect(page.getByTestId('last-mark')).toHaveCount(0);
+  await expect(page.getByTestId('sec-comps').getByTestId('hint-prev')).toHaveCount(0);
+  await expect(page.getByTestId('context-bar')).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText(SECRET);
+  await expect(page.locator('body')).not.toContainText(SECRET_LEAD);
+
+  // mit eigenem Vorjahr: nur die eigenen Stufen (fach 2 statt 4 aus der Beurteilung), Führung ohne eigene Werte bleibt leer
+  await lastYearSelf('tm-david', DAVID.name);
+  await page.reload();
+  await expect(page.getByTestId('sec-about')).toBeVisible({ timeout: 15000 });
+  const fach = selfComp(page, 'fach');
+  await expect(fach.getByTestId('legend-last')).toHaveText('Meine Einschätzung Vorjahr: 2');
+  await expect(fach.getByTestId('level-legend')).not.toContainText('Vorjahr: 4');
+  await expect(page.getByTestId('self-lead').getByTestId('level-legend')).toHaveCount(0);
+  await page.getByTestId('context-bar').getByText(`Vorjahr ${PREV_YEAR} einblenden`).click();
+  await expect(fach.getByTestId('last-comp')).toContainText('Damals noch neu an der Anlage');
+  await expect(page.locator('body')).not.toContainText(SECRET);
+  await expect(page.locator('body')).not.toContainText(SECRET_LEAD);
+  expect(guard.errors).toEqual([]);
+});
+
+// Entscheidung E3: eigene Führungswerte des Vorjahres nur, wenn die Selbstreflexion des Vorjahres mit Führung ausgefüllt wurde
+// (isManager); fehlt die Angabe in einer alten Unterlage ganz, stehen die Werte da, die nicht leer sind. Nur Anzeige.
+test('T6 E3: eigene Führungswerte des Vorjahres nur mit Führung im Vorjahr; ohne Angabe die vorhandenen Werte', async ({ page, guard }) => {
+  await account(DAVID);
+  await lastYearSelf('tm-david', DAVID.name);
+  const prevPath = 'teamAppraisals/ap-tm-david-self-prev';
+  const lead = { selfLeaderScores: { lead: 2, strat: null, decide: 5 }, selfLeaderComments: { lead: 'Erstes Jahr mit Team', decide: '' } };
+  await patchDoc(prevPath, { ...lead, isManager: false });
+  await patchDoc('teamAppraisals/ap-david-self-draft', { isManager: true });
+  await openSelf(page, DAVID);
+  const leadCards = page.getByTestId('self-lead');
+  await expect(leadCards.getByTestId('comp-card')).toHaveCount(5);
+  // Vorjahr ohne Führung: an den Führungskompetenzen nichts aus dem Vorjahr, der Knopf zählt nur den Kommentar bei fach
+  await expect(leadCards.getByTestId('level-legend')).toHaveCount(0);
+  await expect(leadCards.getByTestId('last-mark')).toHaveCount(0);
+  await expect(leadCards.getByTestId('comp-rows')).toHaveCount(0);
+  await selfComp(page, 'fach').getByTestId('row-prev').click();
+  await expect(page.getByTestId('sec-comps').getByTestId('hint-prev')).toHaveAttribute('aria-pressed', 'true');
+
+  // Vorjahr mit Führung: eigene Stufen und Kommentar an den Führungskompetenzen
+  await patchDoc(prevPath, { isManager: true });
+  await page.reload();
+  await expect(page.getByTestId('sec-about')).toBeVisible({ timeout: 15000 });
+  await expect(selfComp(page, 'lead', 'lead').getByTestId('legend-last')).toHaveText('Meine Einschätzung Vorjahr: 2');
+  await expect(selfComp(page, 'decide', 'lead').getByTestId('legend-last')).toHaveText('Meine Einschätzung Vorjahr: 5');
+  await expect(selfComp(page, 'strat', 'lead').getByTestId('level-legend')).toHaveCount(0);
+  await expect(leadCards.getByTestId('row-prev')).toHaveCount(1);
+  await selfComp(page, 'lead', 'lead').getByTestId('row-prev').click();
+  await expect(selfComp(page, 'lead', 'lead').getByTestId('last-comp')).toContainText('Erstes Jahr mit Team');
+  await expect(page.getByTestId('sec-comps').getByTestId('hint-prev')).toHaveAttribute('aria-pressed', 'mixed');
+
+  // alte Unterlage ganz ohne Angabe: die vorhandenen Werte stehen da, leere nicht
+  const { isManager, ...withoutFlag } = await readDoc(prevPath);
+  expect(isManager).toBe(true);
+  await setDoc(prevPath, withoutFlag);
+  const before = await snapshot();
+  await page.reload();
+  await expect(page.getByTestId('sec-about')).toBeVisible({ timeout: 15000 });
+  await expect(selfComp(page, 'lead', 'lead').getByTestId('legend-last')).toHaveText('Meine Einschätzung Vorjahr: 2');
+  await expect(selfComp(page, 'decide', 'lead').getByTestId('legend-last')).toHaveText('Meine Einschätzung Vorjahr: 5');
+  await expect(leadCards.getByTestId('level-legend')).toHaveCount(2);
+  await expect(leadCards.getByTestId('row-prev')).toHaveCount(1);
+  // nur Anzeige: der Bogen schreibt nichts
+  await expect(page.getByTestId('self-state')).toHaveText('');
+  expect(await snapshot()).toBe(before);
   expect(guard.errors).toEqual([]);
 });

@@ -186,7 +186,9 @@ test('Vorjahr in der Selbstreflexion: eigene Eingaben des Vorjahres an den Felde
   // abschalten blendet alles aus; der eigene Bogen bleibt unberührt und gilt nicht als geändert
   await page.getByTestId('context-bar').getByText(`Vorjahr ${PREV_YEAR} einblenden`).click();
   for (const id of ['last-goals', 'last-comp', 'last-career', 'last-career-checks', 'last-feedback', 'last-year']) await expect(page.getByTestId(id)).toHaveCount(0);
-  await expect(fach.getByTestId('level-legend')).toHaveCount(0);
+  // Angepasst (Kompetenz-Karte K5, Antwort 2 des Auftraggebers vom 08.12.2026): die eigene Vorjahresstufe steht immer da,
+  // ausgeblendet wird nur der Kommentar vom letzten Mal
+  await expect(fach.getByTestId('level-legend')).toContainText('Vorjahr: 2');
   await expect(page.getByTestId('self-state')).toHaveText('');
   await page.getByTestId('context-bar').getByText(`Vorjahr ${PREV_YEAR} einblenden`).click();
   await expect(page.getByTestId('last-goals')).toBeVisible();

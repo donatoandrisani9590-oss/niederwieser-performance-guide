@@ -1,6 +1,6 @@
 'use client'
 import { isEmail, mailName } from '@/domain/memberActions'
-import { CompetencyRating } from './LevelGuide'
+import { CompetencyCard, type CardRow } from './CompetencyCard'
 import { FlowNumber } from '@/ui/components/FlowNumber'
 import { ResultBand } from '@/ui/components/ResultBand'
 import { HintToggle, LastYear, useSectionHints } from './LastYear'
@@ -227,28 +227,48 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
   const prevCareer = (Array.isArray(prevDoc?.careerChecks) ? (prevDoc!.careerChecks as unknown[]) : []).map((on, i) => (on ? labels.careerOptions[i] : '')).filter(Boolean)
   // Was es je Abschnitt aus dem Vorjahr zu zeigen gibt: Nur dort erscheint ein Knopf, nur diese zählen für den Schalter oben
   const textOf = (v: unknown) => String(v ?? '').trim()
-  // Kompetenzen: dieselben Kennungen wie in der Anzeige darunter (Wert oder Kommentar). Werte unter anderen Schlüsseln
-  // (z. B. c1 bis c5 aus dem Link der bisherigen App) zeigt der Bogen nicht; dafür gibt es auch keinen Knopf.
-  const prevCompIn = (key: 'core' | 'lead') => !!prevDoc && s[key].some((c) => Number(prevMap(key === 'core' ? prevDoc.selfCoreScores : prevDoc.selfLeaderScores)[c.id]) > 0 || !!textOf(prevMap(key === 'core' ? prevDoc.selfCoreComments : prevDoc.selfLeaderComments)[c.id]))
+  // Kompetenz-Karte K5: An jeder Kompetenz steht immer die eigene Stufe aus dem Vorjahr; aufklappen lässt sich nur der eigene
+  // Kommentar vom letzten Mal. Gelesen wird nur die eigene Selbstreflexion des Vorjahres (selfCore…/selfLeader…), nie eine
+  // Beurteilung. Werte unter anderen Schlüsseln (z. B. c1 bis c5 aus dem Link der bisherigen App) zeigt der Bogen nicht.
+  // Entscheidung E3: eigene Führungswerte nur, wenn das Vorjahr mit Führung ausgefüllt wurde (isManager); fehlt die Angabe in
+  // einer alten Unterlage ganz, stehen die vorhandenen Werte da (leere zeigen nichts). Nur Anzeige.
+  const prevLeadSelf = (d: AppraisalDoc) => (d.isManager === undefined || d.isManager === null ? true : !!d.isManager)
+  const prevFor = (key: 'core' | 'lead') => (prevDoc && (key === 'core' || prevLeadSelf(prevDoc)) ? prevDoc : null)
+  const prevScore = (key: 'core' | 'lead') => { const d = prevFor(key); return prevMap(key === 'core' ? d?.selfCoreScores : d?.selfLeaderScores) }
+  const prevNote = (key: 'core' | 'lead') => { const d = prevFor(key); return prevMap(key === 'core' ? d?.selfCoreComments : d?.selfLeaderComments) }
+  // Kennungen der Kompetenzen mit eigenem Kommentar: nur sie zählen für den Knopf im Abschnitt und den Schalter oben
+  // (ein Kommentar ohne Stufe zählt auch)
+  const prevKeys = (['core', 'lead'] as const).filter((k) => k === 'core' || s.isLeader)
+    .flatMap((key) => s[key].filter((c) => !!textOf(prevNote(key)[c.id])).map((c) => `${key}:${c.id}`))
   const hasPrev: Record<number, boolean> = !prevDoc ? {} : {
     2: prevGoals.length > 0,
-    3: prevCompIn('core') || (s.isLeader && prevCompIn('lead')),
+    3: prevKeys.length > 0,
     4: [prevFd.strengths1, prevFd.strengths2, prevFd.development1, prevFd.development2].some((x) => !!textOf(x)),
     5: prevCareer.length > 0 || !!textOf(prevFd.careerComment) || !!textOf(prevFd.wishesNextYear),
     6: ['feedbackQ1', 'feedbackQ2', 'feedbackQ3', 'feedbackQ4', 'feedbackQ5', 'feedbackQ6', 'feedbackManager'].some((q) => !!textOf(prevFd[q])),
   }
   const prevSections = HINT_SECTIONS.filter((n) => hasPrev[n])
-  const tools = (n: number, where: string) => (hasPrev[n] ? <HintToggle kind="prev" on={hints.shown('prev', n)} onChange={(v) => hints.set('prev', n, v)} label={f.lastYear.section(prevYear)} where={where} title={f.lastYear.here} /> : undefined)
+  // Kompetenz-Karte K5: in Abschnitt 3 auch „teilweise“ (nur ein Teil der Kommentare aufgeklappt); ein Klick setzt den ganzen Abschnitt
+  const hintIds: Partial<Record<number, string[]>> = { 3: prevKeys }
+  const tools = (n: number, where: string) => (hasPrev[n] ? <HintToggle kind="prev" on={hints.state('prev', n, hintIds[n])} onChange={(v) => hints.set('prev', n, v)} label={f.lastYear.section(prevYear)} where={where} title={f.lastYear.here} /> : undefined)
+  // Kompetenz-Karte K5: dieselbe Karte wie in der Beurteilung, aber nur mit dem Eigenen: Stufe und Kommentar aus der eigenen
+  // Selbstreflexion des Vorjahres. Keine Selbsteinschätzung, keine Abweichung, kein Vermerk, kein „Kommentieren“. Das Feld
+  // „Kommentar“ bleibt das Eingabefeld der Person. Nur Anzeige, nichts wird gespeichert.
   const competencies = (key: 'core' | 'lead', display: string[]) => (
-    <ol className="divide-y divide-line" data-testid={`self-${key}`}>
-      {s[key].map((c, i) => (
-        <li key={c.id} data-comp={c.id} className="py-4 first:pt-0 last:pb-0">
-          <CompetencyRating group={key} compId={c.id} name={display[i] || c.name} anchors={labels.anchors[c.id as keyof typeof labels.anchors]} value={c.rating} onChange={(n) => rate(key, i, { rating: n })} pickerLabel={sf.fields.rating(display[i] || c.name)}
-            last={prevAt(3) ? Number(prevMap(key === 'core' ? prevDoc!.selfCoreScores : prevDoc!.selfLeaderScores)[c.id]) || 0 : 0} lastLabel={f.lastYear.marker} />
-          {prevAt(3) && String(prevMap(key === 'core' ? prevDoc!.selfCoreComments : prevDoc!.selfLeaderComments)[c.id] || '').trim() && <LastYear label={prevTag} text={prevMap(key === 'core' ? prevDoc!.selfCoreComments : prevDoc!.selfLeaderComments)[c.id]} testid="last-comp" />}
-          <Field foldable className="mt-2" label={sf.fields.comment} optional={f.fields.optional} rows={2} value={c.comment || ''} onChange={(v) => rate(key, i, { comment: v })} />
-        </li>
-      ))}
+    <ol className="grid gap-3" data-testid={`self-${key}`}>
+      {s[key].map((c, i) => {
+        const id = `${key}:${c.id}`, name = display[i] || c.name
+        const last = Number(prevScore(key)[c.id]) || 0
+        const note = textOf(prevNote(key)[c.id])
+        const rows: CardRow[] = !note ? [] : [{ kind: 'prev', label: f.compCard.rowPrevSelf, open: hints.item('prev', 3, id), onToggle: () => hints.toggleItem('prev', 3, id, prevKeys),
+          children: <LastYear label={last ? `${prevTag}: ${f.lastYear.level(last)}` : prevTag} text={note} testid="last-comp" /> }]
+        return (
+          <CompetencyCard key={c.id} group={key} compId={c.id} name={name} anchors={labels.anchors[c.id as keyof typeof labels.anchors]}
+            value={c.rating} onChange={(n) => rate(key, i, { rating: n })} pickerLabel={sf.fields.rating(name)}
+            last={last} lastLabel={f.compCard.lastSelf} rows={rows}
+            field={<Field foldable className="mt-1" label={sf.fields.comment} optional={f.fields.optional} rows={2} value={c.comment || ''} onChange={(v) => rate(key, i, { comment: v })} />} />
+        )
+      })}
     </ol>
   )
 
@@ -297,7 +317,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
 
       {prevSections.length > 0 && (
         <div data-testid="context-bar" className="no-print mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-white px-3 py-2">
-          <Toggle className="max-sm:min-h-11" checked={hints.all('prev', prevSections)} onChange={(v) => hints.setAll('prev', v)} label={f.lastYear.toggle(prevYear)} />
+          <Toggle className="max-sm:min-h-11" checked={hints.all('prev', prevSections, hintIds)} onChange={(v) => hints.setAll('prev', v)} label={f.lastYear.toggle(prevYear)} />
         </div>
       )}
 
@@ -338,13 +358,13 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
           </Section>
 
           <Section n={3} title={sf.sections.comps} hint={sf.hints.comps} testid="sec-comps" tools={tools(3, sf.sections.comps)}>
-            <h3 className="mb-2 text-sm font-semibold text-nw-blue">{t.gps.core}</h3>
+            <h3 className="mb-3 text-sm font-semibold text-nw-blue">{t.gps.core}</h3>
             {competencies('core', t.gps.coreNames)}
-            <div className="mt-4 border-t border-line pt-4">
+            <div className="mt-6 border-t border-line pt-4">
               <Toggle checked={s.isLeader} onChange={setLeader} label={t.gps.leader} />
               {leaderAuto && s.isLeader && <p className="mt-1 text-xs text-ink-60" data-testid="leader-auto">{t.gps.leaderAutoSelf}</p>}
               {leadsATeam && !s.isLeader && !leaderChosen && !submitted && <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink" data-testid="leader-off"><Icon name="info" size={16} className="shrink-0 text-nw-blue" /><span>{t.gps.leaderOffSelf}</span><Button size="sm" onClick={() => setLeader(true)}>{t.gps.leaderOn}</Button></p>}
-              {s.isLeader && <div className="mt-4"><h3 className="mb-2 text-sm font-semibold text-nw-blue">{t.gps.lead2}</h3>{competencies('lead', t.gps.leadNames)}</div>}
+              {s.isLeader && <div className="mt-6"><h3 className="mb-3 text-sm font-semibold text-nw-blue">{t.gps.lead2}</h3>{competencies('lead', t.gps.leadNames)}</div>}
             </div>
           </Section>
 

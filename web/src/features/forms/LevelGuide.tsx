@@ -1,12 +1,10 @@
 'use client'
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { create } from 'zustand'
-import { Tooltip } from 'radix-ui'
 import type deContent from '@/content/competencies.de.json'
 import { useLang, useTexts, type Lang } from '@/i18n'
 import { CORE_IDS, LEAD_IDS } from '@/domain/gps'
 import { Chip } from '@/ui/components/Badge'
-import { Icon } from '@/ui/components/Icon'
 import { Segmented } from '@/ui/components/Tabs'
 import { useReadOnly } from './parts'
 
@@ -14,6 +12,8 @@ import { useReadOnly } from './parts'
 // Beschreibung; „Stufen erklärt“ klappt alle fünf Stufen zum Vergleichen auf, ein Klick auf eine Stufe wählt sie.
 // Die Texte sind dieselben wie auf der Seite „Kompetenzen“ (Wort für Wort aus der bisherigen App). Gespeichert wird
 // nichts Neues: gewählt wird wie bisher nur die Stufe 1 bis 5.
+// Kompetenz-Karte K5: Beide Bögen nutzen die Kompetenz-Karte (CompetencyCard); die frühere Zeile CompetencyRating entfällt.
+// Hier bleiben die Bausteine, aus denen die Karte die Stufenwahl zusammensetzt.
 type Content = typeof deContent
 type SetKey = keyof Content
 const loaders: Record<Lang, () => Promise<{ default: Content }>> = {
@@ -126,73 +126,5 @@ export function LevelGuidePanel({ id, group, comp, set, choose, value, onChange,
         })}
       </ol>
     </div>
-  )
-}
-
-export function CompetencyRating({ group, compId, name, anchors, value, onChange, pickerLabel, self = 0, last = 0, lastLabel = '', children }: {
-  group: 'core' | 'lead'; /** Kennung der Kompetenz (fach, komm, …): die Beschreibung hängt an ihr, nicht an der Position */ compId: string; name: string; anchors: readonly string[] | undefined
-  value: number; onChange: (n: number) => void; pickerLabel: string
-  /** Stufe aus der Selbstreflexion (nur in der Beurteilung) */
-  self?: number
-  /** Stufe aus der Beurteilung des Vorjahres */
-  last?: number; lastLabel?: string
-  children?: ReactNode
-}) {
-  const g = useTexts().form.levelGuide
-  const { comp, set, choose } = useLevelComp(group, compId)
-  const [open, setOpen] = useState(false)
-  const panelId = useId()
-  const short = (n: number) => anchors?.[n - 1] || ''
-  const ro = useReadOnly()
-
-  return (
-    <>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="text-sm font-semibold text-ink">{name}</span>
-            <button type="button" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen((v) => !v)} data-testid="guide-toggle"
-              className="inline-flex h-6 items-center gap-1 rounded-full border border-line bg-white px-2 text-xs font-medium text-nw-blue transition-colors duration-150 hover:border-nw-blue-25 hover:bg-nw-blue-06">
-              <Icon name="info" size={12} />{open ? g.close : g.open}<span className="sr-only">: {name}</span>
-              <Icon name={open ? 'chevron-up' : 'chevron-down'} size={12} />
-            </button>
-          </div>
-          <p className="mt-0.5 text-sm text-ink-60" data-testid="anchor">{short(value || 3)}</p>
-        </div>
-        <div className="max-sm:w-full">
-          {/* Beschreibung je Stufe als Tooltip (Radix): bleibt im Bild, hält beim Hinüberfahren offen, Esc schließt */}
-          <Tooltip.Provider delayDuration={120} skipDelayDuration={400}>
-            <div role="group" aria-label={pickerLabel} className="inline-flex items-center gap-1 max-sm:flex max-sm:w-full max-sm:gap-2">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <Tooltip.Root key={n}>
-                  <Tooltip.Trigger asChild>
-                    <button type="button" aria-pressed={value === n} aria-label={`${pickerLabel}: ${n}`} aria-disabled={ro || undefined} onClick={() => { if (!ro) onChange(n) }}
-                      className={`relative grid h-9 w-9 place-items-center rounded-full border text-sm font-semibold tnum max-sm:h-11 max-sm:w-auto max-sm:flex-1 max-sm:text-base transition-colors duration-150 ${value === n ? 'border-nw-blue bg-nw-blue text-white' : 'border-line bg-white text-ink-60 hover:border-nw-blue-25 hover:text-nw-blue data-[state=delayed-open]:border-nw-blue data-[state=delayed-open]:bg-nw-blue-06 data-[state=delayed-open]:text-nw-blue data-[state=instant-open]:border-nw-blue data-[state=instant-open]:bg-nw-blue-06 data-[state=instant-open]:text-nw-blue'}`}>
-                      {n}
-                      {self === n && <span aria-hidden className="absolute -bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-nw-green ring-2 ring-white" />}
-                      {last === n && <span aria-hidden data-testid="last-mark" className="absolute -top-1 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full border-2 border-nw-blue bg-white" />}
-                    </button>
-                  </Tooltip.Trigger>
-                  {/* ohne Portal: Die Beschreibung bleibt im Bogen bei ihrer Kompetenz (auch für Screenreader und Druck) */}
-                  <Tooltip.Content side="bottom" align="end" sideOffset={8} collisionPadding={12} data-testid="level-tip"
-                    className="z-30 w-[min(420px,calc(100vw-48px))] animate-fade-in rounded-card border border-line bg-white p-3.5 text-left shadow-float">
-                    <LevelTipBody n={n} title={short(n) || g.level(n)} text={comp?.levels[n - 1]?.text} self={self === n} last={last === n} lastLabel={lastLabel} selfLabel={g.self} chosen={value === n} />
-                  </Tooltip.Content>
-                </Tooltip.Root>
-              ))}
-            </div>
-          </Tooltip.Provider>
-          {(self > 0 || last > 0) && (
-            <p className="mt-1.5 flex flex-wrap justify-end gap-x-3 gap-y-0.5 text-xs text-ink-60" data-testid="level-legend">
-              {self > 0 && <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-nw-green" />{g.self}: {self}</span>}
-              {last > 0 && <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-2 w-2 rounded-full border-2 border-nw-blue bg-white" />{lastLabel}: {last}</span>}
-            </p>
-          )}
-        </div>
-      </div>
-
-      {open && <LevelGuidePanel id={panelId} group={group} comp={comp} set={set} choose={choose} value={value} onChange={onChange} short={short} self={self} last={last} lastLabel={lastLabel} />}
-      {children}
-    </>
   )
 }

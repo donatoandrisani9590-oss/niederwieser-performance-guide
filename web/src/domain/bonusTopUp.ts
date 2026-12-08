@@ -18,12 +18,24 @@ export const TOPUP_REASON_MIN = 10
 
 type Fd = Record<string, unknown> | null | undefined
 
+// Alle Ziffern der Eingabe ohne Cent-Teil, Punkte und führende Nullen, noch ohne Kürzung auf sechs Stellen
+const allDigits = (v: unknown) => String(v ?? '').replace(/,\d{0,2}$/, '').replace(/[^\d]/g, '').replace(/^0+(?=\d)/, '')
+
 /**
  * Nur ganze Euro als Ziffern, wie nwBonusDigits der bisherigen App: Ein Cent-Teil nach dem Komma („1500,50“) fällt weg,
  * Punkte und andere Zeichen auch („1.500“ ergibt 1500). Führende Nullen fallen weg, höchstens sechs Stellen.
  */
 export function topUpDigits(v: unknown): string {
-  return String(v ?? '').replace(/,\d{0,2}$/, '').replace(/[^\d]/g, '').replace(/^0+(?=\d)/, '').slice(0, TOPUP_MAX_DIGITS)
+  return allDigits(v).slice(0, TOPUP_MAX_DIGITS)
+}
+
+/**
+ * Sonderaufstockung P4 (R5): Hat die Eingabe mehr als TOPUP_MAX_DIGITS Stellen (gezählt wie in topUpDigits)? Dann
+ * übernimmt der Bogen sie nicht und zeigt einen Hinweis, statt still zu kürzen („1.200.000“ ergäbe sonst 120000).
+ * Die Grenze fängt nur Tippfehler ab; topUpDigits kürzt weiter beim Lesen gespeicherter Werte.
+ */
+export function topUpTooLong(v: unknown): boolean {
+  return allDigits(v).length > TOPUP_MAX_DIGITS
 }
 
 /** Betrag in ganzen Euro; fehlt der Schlüssel oder ist er leer, ist es 0. */

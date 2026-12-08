@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 import { bonusPayout } from './gps.ts'
-import { keepTopUp, topUpChange, topUpDigits, topUpHigh, topUpKeyGuard, topUpMissingReason, topUpOf, topUpPair, withTopUp, withTopUpOf } from './bonusTopUp.ts'
+import { TOPUP_MAX_DIGITS, keepTopUp, topUpChange, topUpDigits, topUpHigh, topUpKeyGuard, topUpMissingReason, topUpOf, topUpPair, topUpTooLong, withTopUp, withTopUpOf } from './bonusTopUp.ts'
 import { buildReviewDoc, reviewContentChanged, reviewStateFrom, reviewStateFromVersion, withSaveMeta, withStoredTopUp, type FormContext } from './documents.ts'
 import type { AppraisalDoc } from './placement.ts'
 
@@ -39,6 +39,17 @@ test('Eingabe: ganze Euro wie beim geplanten Bonus der bisherigen App (Cent fäl
   for (const v of ['500', '1.500', '1500,50', '2.500,00', '-5', '500 €', '1,5', 'abc', '', '12.345.678', '007']) {
     assert.equal(topUpDigits(v), oldDigits(v).replace(/^0+(?=\d)/, '').slice(0, 6), `bei ${v}`)
   }
+})
+
+// Sonderaufstockung P4 (R5): Mehr als sechs Stellen werden nicht still gekürzt. Die Eingabe sagt „zu lang“, der Bogen
+// übernimmt sie dann nicht. Gezählt wird wie in topUpDigits (Cent, Punkte und führende Nullen zählen nicht mit).
+test('Zu lange Eingabe: mehr als sechs Stellen erkennt topUpTooLong, topUpDigits bleibt unverändert', () => {
+  assert.equal(TOPUP_MAX_DIGITS, 6)
+  for (const v of ['1.200.000', '1234567', '12345678', '0001234567', '1.000.000,00', '9999999 €']) assert.equal(topUpTooLong(v), true, `bei ${v}`)
+  for (const v of ['999.999', '999999', '000123456', '1.500,50', '500 €', '0', '', undefined, null, 700]) assert.equal(topUpTooLong(v), false, `bei ${v}`)
+  // was nicht zu lang ist, ergibt genau dieselben Ziffern wie vorher; gekürzt wird nur noch beim Lesen gespeicherter Werte
+  for (const v of ['999.999', '000123456', '1.500,50']) assert.equal(topUpDigits(v).length <= TOPUP_MAX_DIGITS, true)
+  assert.equal(topUpDigits('1.200.000'), '120000')
 })
 
 test('Getipptes Komma: es und die zwei Cent-Ziffern danach werden verworfen, jede andere Taste beendet den Cent-Teil', () => {

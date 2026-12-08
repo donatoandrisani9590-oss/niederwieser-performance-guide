@@ -264,15 +264,15 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
 
   const bonus = bonusPayout(s.goals, s.formData.plannedBonus)
   const eur = (v: number) => `${Math.round(v).toLocaleString(locale())} €`
-  // Sonderaufstockung: Eingabe nur mit Schalter und nur, wo es eine Bonus-Berechnung gibt oder der Bogen die Aufstockung
-  // schon kennt (Schlüssel vorhanden, auch leer: so verschwindet der Kasten nicht, während man den Betrag neu tippt, und
-  // eine Begründung bleibt löschbar). Ohne Schalter zeigt der Bogen einen gespeicherten Betrag nur lesend. Abschließen
-  // sperrt nur, wenn man ergänzen kann.
+  // Sonderaufstockung: Eingabe nur mit Schalter. Ohne Schalter zeigt der Bogen einen gespeicherten Betrag nur lesend.
+  // Abschließen sperrt nur, wenn man ergänzen kann.
   // Sonderaufstockung P2: nur für die Führungskraft, nicht im gesperrten Jahr und nicht in der Leseprobe. HR und
   // Mitbeurteilende sehen den Kasten lesend mit Hinweis (topUpLeadOnly) und dürfen trotz fehlender Begründung abschließen.
+  // Sonderaufstockung P4: auch ohne geplanten Bonus oder Ziele (dann als Sonderbonus). hasCalc ist dieselbe Bedingung wie
+  // die Bonus-Berechnung (bonus-calc); ohne sie zeigt der Kasten keine Auszahlung laut Zielen und keine Summe.
   const topUpOn = topUpInputOn()
-  const topUpKnown = s.formData.bonusTopUp !== undefined || s.formData.bonusTopUpReason !== undefined
-  const topUpEditable = topUpOn && supervisor && !locked && !isReadOnly() && ((bonus.planned > 0 && s.goals.length > 0) || topUpKnown)
+  const topUpEditable = topUpOn && supervisor && !locked && !isReadOnly()
+  const hasCalc = bonus.planned > 0 && s.goals.length > 0
   const topUpBlocked = topUpEditable && topUpMissingReason(s.formData)
   const selfWish = String(((linked?.self?.formData || {}) as Record<string, unknown>).wishesNextYear || '').trim()
   // Vorjahr: die Beurteilung des Jahres davor, nur zum Nachlesen neben den Feldern
@@ -491,7 +491,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
                 ))}
               </ul>
             )}
-            {bonus.planned > 0 && s.goals.length > 0 && (
+            {hasCalc && (
               <div className="mt-4 rounded-lg border border-line p-3" data-testid="bonus-calc">
                 <h3 className="mb-2 text-sm font-semibold text-nw-blue">{f.bonusCalc.title}</h3>
                 <TableScroll>
@@ -504,7 +504,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
                 <p className="mt-1 text-xs text-ink-60">{f.bonusCalc.note}</p>
               </div>
             )}
-            <BonusTopUp fd={s.formData as unknown as Record<string, unknown>} onChange={(patch) => fd(patch)} planned={bonus.planned} goalTotal={bonus.total}
+            <BonusTopUp fd={s.formData as unknown as Record<string, unknown>} onChange={(patch) => fd(patch)} planned={bonus.planned} goalTotal={bonus.total} hasCalc={hasCalc}
               editable={topUpEditable} leadOnly={topUpOn && !supervisor} showMissing={topUpAsked} note={by('fd:bonusTopUp', 'fd:bonusTopUpReason')} />
           </Section>
 

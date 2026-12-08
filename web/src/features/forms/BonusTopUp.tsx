@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { locale, useTexts } from '@/i18n'
 import { Button } from '@/ui/components/Button'
 import { Icon } from '@/ui/components/Icon'
-import { TOPUP_KEYS, topUpDigits, topUpHigh, topUpKeyGuard, topUpMissingReason, topUpOf, topUpReasonOf, withTopUp } from '@/domain/bonusTopUp'
+import { TOPUP_KEYS, TOPUP_MAX_DIGITS, topUpDigits, topUpHigh, topUpKeyGuard, topUpMissingReason, topUpOf, topUpReasonOf, topUpTooLong, withTopUp } from '@/domain/bonusTopUp'
 import { useUiStore } from '@/state/uiStore'
 import { Confirm, PrintText, printSwap, useGrow, useReadOnly } from './parts'
 
@@ -16,12 +16,17 @@ import { Confirm, PrintText, printSwap, useGrow, useReadOnly } from './parts'
 // Sonderaufstockung P3: Für die Führungskraft steht der Kasten erst offen, wenn etwas dasteht oder sie den Knopf
 // „Sonderaufstockung hinzufügen“ drückt. Öffnen schreibt nichts (alte Unterlagen bekommen ohne Eingabe keine neuen
 // Schlüssel). „Sonderaufstockung entfernen“ leert Betrag und Begründung nach einer Rückfrage.
+// Sonderaufstockung P4: Auch ohne geplanten Bonus möglich (dann als Sonderbonus). Ohne Bonus-Berechnung (hasCalc false)
+// steht unten nur die Zeile „Sonderaufstockung“, keine „Auszahlung laut Zielen“ und keine Summe. Mehr als sechs Stellen
+// übernimmt das Feld nicht und sagt das in einem Hinweis, statt still zu kürzen (R5, nur Schutz gegen Tippfehler).
 // Keine KI-Formulierungshilfe an der Begründung und kein Kommentar-Anker: Bonus-Themen bleiben in der Unterlage.
-export function BonusTopUp({ fd, onChange, planned, goalTotal, editable, leadOnly = false, showMissing, note }: {
+export function BonusTopUp({ fd, onChange, planned, goalTotal, hasCalc, editable, leadOnly = false, showMissing, note }: {
   fd: Record<string, unknown>
   onChange: (patch: Record<string, string>) => void
   planned: number
   goalTotal: number
+  /** Sonderaufstockung P4: Es gibt eine Bonus-Berechnung (geplanter Bonus und Ziele), dieselbe Bedingung wie bonus-calc */
+  hasCalc: boolean
   /** Eingabe frei: Schalter an, Bogen nicht im Lesemodus */
   editable: boolean
   /** Sonderaufstockung P2: Schalter an, aber dieses Konto ist nicht die Führungskraft (HR, Mitbeurteilende): nur lesen */
@@ -34,9 +39,11 @@ export function BonusTopUp({ fd, onChange, planned, goalTotal, editable, leadOnl
   const texts = useTexts()
   const t = texts.form.bonusCalc
   const ro = useReadOnly()
-  const amountId = useId(), reasonId = useId(), hintId = useId(), errId = useId()
+  const amountId = useId(), reasonId = useId(), hintId = useId(), errId = useId(), longId = useId()
   const skip = useRef({ n: 0 })
   const [touched, setTouched] = useState(false)
+  // Sonderaufstockung P4 (R5): Die letzte Eingabe hatte zu viele Stellen und wurde nicht übernommen
+  const [tooLong, setTooLong] = useState(false)
   // UX U1: misst wie die Felder im Bogen auch nach einem Schrittwechsel oder einer neuen Breite neu; ausgeblendet bleibt
   // die Mindesthöhe. Im Druck steht die Begründung ganz (PrintText).
   const grow = useGrow()
@@ -77,7 +84,7 @@ export function BonusTopUp({ fd, onChange, planned, goalTotal, editable, leadOnl
   const remove = () => {
     if (filled) onChange({ bonusTopUp: '', bonusTopUpReason: '' })
     focusTo.current = 'add'
-    setAskRemove(false); setShown(false); setTouched(false)
+    setAskRemove(false); setShown(false); setTouched(false); setTooLong(false)
   }
   const sum = withTopUp({ total: goalTotal }, fd)
   const eur = (v: number) => `${Math.round(v).toLocaleString(locale())} €`
@@ -95,13 +102,19 @@ export function BonusTopUp({ fd, onChange, planned, goalTotal, editable, leadOnl
         <>
           <label htmlFor={amountId} className="dlg-label">{t.topUp}{' '}<span className="font-normal text-ink-60">{texts.form.fields.optional}</span></label>
           <div className="flex items-center gap-2">
-            <input ref={amountRef} id={amountId} data-testid="bonus-topup-amount" type="text" inputMode="numeric" autoComplete="off" placeholder="0" value={String(fd.bonusTopUp ?? '')} aria-describedby={hintId}
+            <input ref={amountRef} id={amountId} data-testid="bonus-topup-amount" type="text" inputMode="numeric" autoComplete="off" placeholder="0" value={String(fd.bonusTopUp ?? '')} aria-describedby={tooLong ? `${hintId} ${longId}` : hintId}
               onFocus={() => { skip.current.n = 0 }} onBlur={() => { skip.current.n = 0 }}
               onKeyDown={(e) => { if (topUpKeyGuard(e.key, skip.current)) { e.preventDefault(); if (e.key === ',') useUiStore.getState().showToast(t.wholeEuros, 'info') } }}
-              onChange={(e) => { setShown(true); onChange({ bonusTopUp: topUpDigits(e.target.value) }) }}
+              onChange={(e) => {
+                // Sonderaufstockung P4 (R5): zu viele Stellen nicht übernehmen (das Feld behält den bisherigen Wert), nur Hinweis
+                if (topUpTooLong(e.target.value)) { setTooLong(true); return }
+                setTooLong(false); setShown(true); onChange({ bonusTopUp: topUpDigits(e.target.value) })
+              }}
               className="dlg-input w-40 text-right tnum" />
             <span aria-hidden className="text-sm text-ink-60">€</span>
           </div>
+          {/* Sonderaufstockung P4 (R5): Der Bereich steht immer da, damit Screenreader den Hinweis beim Erscheinen ansagen */}
+          <div role="status">{tooLong && <p id={longId} data-testid="bonus-topup-too-long" className="mt-1 flex items-start gap-1.5 text-xs text-warn"><Icon name="info" size={14} className="mt-px shrink-0" />{t.topUpTooLong(TOPUP_MAX_DIGITS, eur(10 ** TOPUP_MAX_DIGITS - 1))}</p>}</div>
           <p id={hintId} className="mt-1 text-xs text-ink-60">{t.topUpHint}</p>
           {high && <p role="status" data-testid="bonus-topup-high" className="mt-1 flex items-start gap-1.5 text-xs text-warn"><Icon name="info" size={14} className="mt-px shrink-0" />{t.topUpHigh}</p>}
           {(topUp > 0 || reason.trim() !== '') && (
@@ -128,9 +141,16 @@ export function BonusTopUp({ fd, onChange, planned, goalTotal, editable, leadOnl
       {note}
       {topUp > 0 && (
         <div className="mt-3 border-t border-line pt-3 text-sm">
-          <p className="flex flex-wrap justify-between gap-x-3 text-ink-60"><span>{t.byGoals}</span><span className="tnum">{eur(sum.goalBased)}</span></p>
-          <p className="flex flex-wrap justify-between gap-x-3 text-ink-60"><span>{t.topUpLine}</span><span className="tnum">+ {eur(sum.topUp)}</span></p>
-          <p className="mt-1 flex flex-wrap justify-between gap-x-3 font-semibold text-nw-blue" data-testid="bonus-grand-total"><span>{t.totalTopUp}</span><span className="tnum">{eur(sum.total)}</span></p>
+          {hasCalc ? (
+            <>
+              <p className="flex flex-wrap justify-between gap-x-3 text-ink-60"><span>{t.byGoals}</span><span className="tnum">{eur(sum.goalBased)}</span></p>
+              <p className="flex flex-wrap justify-between gap-x-3 text-ink-60"><span>{t.topUpLine}</span><span className="tnum">+ {eur(sum.topUp)}</span></p>
+              <p className="mt-1 flex flex-wrap justify-between gap-x-3 font-semibold text-nw-blue" data-testid="bonus-grand-total"><span>{t.totalTopUp}</span><span className="tnum">{eur(sum.total)}</span></p>
+            </>
+          ) : (
+            // Sonderaufstockung P4: ohne Bonus-Berechnung keine Auszahlung laut Zielen (0 €) und keine Summe, nur der Betrag
+            <p className="flex flex-wrap justify-between gap-x-3 text-ink-60" data-testid="bonus-topup-line"><span>{t.topUpLine}</span><span className="font-semibold tnum text-ink">{eur(sum.topUp)}</span></p>
+          )}
         </div>
       )}
       {askRemove && <Confirm danger title={t.topUpRemoveTitle} text={t.topUpRemoveText} okLabel={t.topUpRemoveOk} onOk={remove} onCancel={() => setAskRemove(false)} />}

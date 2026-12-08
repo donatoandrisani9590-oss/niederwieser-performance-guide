@@ -34,8 +34,11 @@ test('Mit Schalter: eintragen, Summe in eigener Zeile, GPS unverändert; Abschli
   await on(page);
   await login(page, USERS.managerA);
   await openClara(page);
-  await expect(page.getByTestId('bonus-topup')).toHaveCount(0); // ohne geplanten Bonus gibt es keine Berechnung und keine Aufstockung
-  await expect(addButton(page)).toHaveCount(0);
+  // Sonderaufstockung P4 (Test umgedreht): Früher gab es ohne geplanten Bonus weder Knopf noch Kasten. Seit der
+  // Entscheidung vom 07.12.2026 geht die Aufstockung auch ohne geplanten Bonus (dann als Sonderbonus): Der Knopf steht
+  // da, der Kasten bleibt zu, bis man ihn drückt.
+  await expect(addButton(page)).toBeVisible();
+  await expect(page.getByTestId('bonus-topup')).toHaveCount(0);
   await page.getByTestId('sec-talk').getByLabel(/Bonus/).fill('5000');
   const box = page.getByTestId('bonus-topup');
   // Sonderaufstockung P3 (Test angepasst): Der Kasten steht erst nach dem Knopf offen, der Fokus steht dann im Betragsfeld
@@ -526,4 +529,92 @@ test('Knopf: HR und die geteilte Führungskraft sehen keinen Knopf', async ({ pa
   await expect(page.getByTestId('bonus-calc')).toBeVisible();
   await expect(addButton(page)).toHaveCount(0);
   await expect(page.getByTestId('bonus-topup')).toHaveCount(0);
+});
+
+// Sonderaufstockung P4: Auch ohne geplanten Bonus darf die Führungskraft aufstocken (dann als Sonderbonus). Ohne
+// Bonus-Berechnung steht im Kasten nur die Zeile „Sonderaufstockung“: keine „Auszahlung laut Zielen“ und keine Summe.
+test('Ohne geplanten Bonus: Sonderbonus eintragen, begründen und abschließen, ohne Auszahlung laut Zielen und ohne Summe', async ({ page }) => {
+  await on(page);
+  const id = 'teamAppraisals/ap-clara-review';
+  await patchDoc(id, { status: 'draft' }); // plannedBonus ist in den Testdaten leer
+  await login(page, USERS.managerA);
+  await openClara(page);
+  const add = addButton(page);
+  await expect(add).toBeVisible();
+  await expect(page.getByTestId('bonus-calc')).toHaveCount(0); // kein geplanter Bonus, keine Bonus-Berechnung
+  const before = await gps(page).textContent();
+  await add.click();
+  const box = page.getByTestId('bonus-topup');
+  const amount = box.getByLabel(/Sonderaufstockung in €/);
+  await expect(amount).toBeFocused();
+  await expect(box).toContainText('Auch ohne geplanten Bonus möglich (dann als Sonderbonus).');
+  await page.keyboard.type('750');
+  await expect(amount).toHaveValue('750');
+  await expect(box.getByTestId('bonus-topup-line')).toHaveText(/^Sonderaufstockung\s*750 €$/);
+  await expect(box).not.toContainText('Auszahlung laut Zielen');
+  await expect(page.getByTestId('bonus-grand-total')).toHaveCount(0);
+  await expect(page.getByTestId('bonus-topup-high')).toHaveCount(0); // ohne Plan kein Vergleich mit dem geplanten Bonus
+  await expect(gps(page)).toHaveText(String(before)); // der Score bleibt
+  expect(await axe(page)).toEqual([]);
+
+  // ohne Begründung gesperrt wie mit Plan; die Meldung schickt zum Kasten, nicht zur Bonus-Berechnung
+  await page.getByRole('button', { name: 'Abschließen' }).click();
+  const dlg = page.getByRole('dialog');
+  await expect(dlg).toContainText('750 €');
+  await expect(dlg).toContainText('im Kasten „Sonderaufstockung“');
+  await expect(dlg).not.toContainText('Bonus-Berechnung');
+  await dlg.getByRole('button', { name: 'Verstanden' }).click();
+  await expect(box.getByLabel(/Begründung/)).toBeFocused();
+  await box.getByLabel(/Begründung/).fill('Inventur am Wochenende allein vorbereitet');
+  await page.getByRole('button', { name: 'Abschließen' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /abschließen/i }).click();
+  await expect(page).toHaveURL(/\/team$/);
+  const done = await readDoc(id);
+  expect([done.status, done.formData.plannedBonus, done.formData.bonusTopUp, done.formData.bonusTopUpReason])
+    .toEqual(['completed', '', '750', 'Inventur am Wochenende allein vorbereitet']);
+  expect(Object.keys(done).filter((k) => /total/i.test(k))).toEqual([]); // kein gespeicherter Gesamtbetrag
+  await expect.poll(async () => (await topUpLog()).map((e) => [e.target, e.from, e.to, e.reason]), { timeout: 10000 })
+    .toEqual([['ap-clara-review', '0 €', '750 €', 'Inventur am Wochenende allein vorbereitet']]);
+});
+
+// Sonderaufstockung P4 (R5): Die sechs Stellen bleiben nur als Schutz gegen Tippfehler. Eine längere Eingabe wird
+// nicht mehr still gekürzt („1.200.000“ ergab früher 120.000 €), sondern nicht übernommen, und ein Hinweis erscheint.
+test('Mehr als sechs Stellen: Eingabe wird nicht übernommen, ein Hinweis erscheint', async ({ page }) => {
+  await on(page);
+  const id = 'teamAppraisals/ap-david-draft';
+  const doc = await readDoc(id);
+  await patchDoc(id, { formData: { ...doc.formData, plannedBonus: '5000' } });
+  await login(page, USERS.managerA);
+  await page.goto(DAVID);
+  await expect(addButton(page)).toBeVisible({ timeout: 15000 });
+  await addButton(page).click();
+  const box = page.getByTestId('bonus-topup');
+  const amount = box.getByLabel(/Sonderaufstockung in €/);
+  const tooLong = page.getByTestId('bonus-topup-too-long');
+  const TEXT = 'Höchstens 6 Stellen (bis 999.999 €). Die Eingabe wurde nicht übernommen, bitte prüfe den Betrag.';
+  await expect(amount).toBeFocused();
+  await page.keyboard.type('999999');
+  await expect(amount).toHaveValue('999999');
+  await expect(tooLong).toHaveCount(0);
+  await page.keyboard.type('9'); // die siebte Stelle wird nicht angenommen
+  await expect(amount).toHaveValue('999999');
+  await expect(tooLong).toHaveText(TEXT);
+  // der Hinweis gehört zum Feld (Screenreader) und steht in einem Bereich, der Änderungen ansagt
+  const described = await amount.evaluate((el) => (el.getAttribute('aria-describedby') || '').split(' ').map((x) => document.getElementById(x)?.textContent || '').join(' '));
+  expect(described).toContain(TEXT);
+  await expect(page.getByRole('status').filter({ hasText: TEXT })).toHaveCount(1);
+  expect(await axe(page)).toEqual([]);
+
+  // eine gültige Eingabe nimmt den Hinweis weg; eingefügt mit Tausenderpunkten bleibt der bisherige Betrag
+  await amount.fill('250');
+  await expect(amount).toHaveValue('250');
+  await expect(tooLong).toHaveCount(0);
+  await amount.fill('1.200.000');
+  await expect(amount).toHaveValue('250');
+  await expect(tooLong).toHaveText(TEXT);
+  await expect(page.getByTestId('bonus-grand-total')).toHaveText(/Sonderaufstockung\s*250 €$/); // Ziel noch bei 0 %
+  await box.getByLabel(/Begründung/).fill('Einspringen im Lager über Wochen');
+  await page.getByRole('button', { name: 'Entwurf speichern' }).first().click();
+  await expect.poll(async () => (await readDoc(id)).formData.bonusTopUp, { timeout: 10000 }).toBe('250');
+  expect((await readDoc(id)).formData.bonusTopUpReason).toBe('Einspringen im Lager über Wochen');
 });

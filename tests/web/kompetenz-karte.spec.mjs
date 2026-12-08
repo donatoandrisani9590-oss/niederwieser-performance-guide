@@ -492,3 +492,80 @@ test('T6 E3: eigene Führungswerte des Vorjahres nur mit Führung im Vorjahr; oh
   expect(await snapshot()).toBe(before);
   expect(guard.errors).toEqual([]);
 });
+
+// Kompetenz-Karte K6 (U11): Der Schalter „Mit Führungsverantwortung“ steht mit Erklärung und Hinweisen am Anfang von
+// Abschnitt 3, vor den Kernkompetenzen, in beiden Bögen. Logik, Texte und Bedingungen bleiben; beim Einschalten springt nichts.
+const follows = async (a, b) => a.evaluate((x, y) => !!(x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING), await b.elementHandle());
+const docTop = (loc) => loc.evaluate((el) => Math.round(el.getBoundingClientRect().top + window.scrollY));
+
+test('T8 U11 Beurteilung: Führungsverantwortung mit Erklärung und Hinweisen am Anfang von Abschnitt 3; beim Einschalten springt nichts', async ({ page, guard }) => {
+  // Beurteilung: David hat ein Team (Adresse von Bernd), sein Entwurf ist ohne Führung gespeichert, also gibt es den Hinweis
+  await patchDoc('teamMembers/tm-david', { email: USERS.managerB.email });
+  await patchDoc('teamAppraisals/ap-david-draft', { includeLeadership: false });
+  const stored = JSON.stringify(await readDoc('teamAppraisals/ap-david-draft'));
+  await login(page, USERS.managerA);
+  await page.goto(`/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`);
+  const sec = page.getByTestId('sec-comps');
+  await expect(sec).toBeVisible({ timeout: 20000 });
+  const block = sec.getByTestId('leader-block');
+  const sw = block.getByRole('checkbox', { name: 'Mit Führungsverantwortung' });
+  const core = sec.getByTestId('comp-core'), lead = sec.getByTestId('comp-lead');
+  const coreHead = sec.getByRole('heading', { level: 3, name: 'Kernkompetenzen' });
+  await expect(block).toHaveCount(1);
+  await expect(sw).not.toBeChecked();
+  await expect(block).toContainText('Dann zählen die Führungskompetenzen mit: Ziele 50 %, Kernkompetenzen 25 %, Führungskompetenzen 25 %.');
+  await expect(block.getByTestId('leader-off')).toContainText('David Muster hat ein Team, die Führungskompetenzen sind aber nicht eingeschaltet.', { timeout: 15000 });
+  await expect(lead).toHaveCount(0);
+  // Reihenfolge: Block, Überschrift Kernkompetenzen, Kernkompetenzen
+  expect(await follows(block, coreHead)).toBe(true);
+  expect(await follows(coreHead, core)).toBe(true);
+  // Einschalten über den Hinweis: Hinweis weg, Führungskompetenzen nach den Kernkompetenzen
+  await block.getByTestId('leader-off').getByRole('button', { name: 'Einschalten' }).click();
+  await expect(sw).toBeChecked();
+  await expect(sec.getByTestId('leader-off')).toHaveCount(0);
+  await expect(lead.getByTestId('comp-card')).toHaveCount(5);
+  expect(await follows(core, lead)).toBe(true);
+  expect(await follows(core, sec.getByRole('heading', { level: 3, name: 'Führungskompetenzen' }))).toBe(true);
+  // Aus- und wieder Einschalten: Schalter und Kernkompetenzen bleiben, wo sie sind; die Seite rollt nicht
+  const at = { block: await docTop(block), core: await docTop(core), y: await page.evaluate(() => window.scrollY) };
+  await block.getByText('Mit Führungsverantwortung', { exact: true }).click();
+  await expect(sw).not.toBeChecked();
+  await expect(lead).toHaveCount(0);
+  expect([await docTop(block), await docTop(core)]).toEqual([at.block, at.core]);
+  await block.getByText('Mit Führungsverantwortung', { exact: true }).click();
+  await expect(sw).toBeChecked();
+  await expect(lead.getByTestId('comp-card')).toHaveCount(5);
+  expect([await docTop(block), await docTop(core), await page.evaluate(() => window.scrollY)]).toEqual([at.block, at.core, at.y]);
+  expect(await axe(page)).toEqual([]);
+  // nichts gespeichert
+  expect(JSON.stringify(await readDoc('teamAppraisals/ap-david-draft'))).toBe(stored);
+  expect(guard.errors).toEqual([]);
+});
+
+test('T8 U11 Selbstreflexion: Führungsverantwortung mit Hinweis am Anfang von Abschnitt 3; beim Einschalten springt nichts', async ({ page, guard }) => {
+  // Anna hat ein Team, in ihrer neuen Selbstreflexion ist die Führung schon an; der Hinweis dazu steht im Block
+  await login(page, USERS.managerA);
+  await page.goto('/ich/selbstreflexion');
+  const ssec = page.getByTestId('sec-comps');
+  await expect(ssec).toBeVisible({ timeout: 20000 });
+  const sblock = ssec.getByTestId('leader-block');
+  const ssw = sblock.getByRole('checkbox', { name: 'Mit Führungsverantwortung' });
+  const score = ssec.getByTestId('self-core'), slead = ssec.getByTestId('self-lead');
+  await expect(ssw).toBeChecked({ timeout: 15000 });
+  await expect(sblock.getByTestId('leader-auto')).toHaveText('Schon eingeschaltet, weil du ein Team hast. Du kannst es ausschalten.');
+  expect(await follows(sblock, ssec.getByRole('heading', { level: 3, name: 'Kernkompetenzen' }))).toBe(true);
+  expect(await follows(sblock, score)).toBe(true);
+  expect(await follows(score, slead)).toBe(true);
+  // Aus und wieder ein: der Hinweis geht beim Ausschalten (wie bisher), beim Einschalten springt nichts
+  await sblock.getByText('Mit Führungsverantwortung', { exact: true }).click();
+  await expect(ssw).not.toBeChecked();
+  await expect(ssec.getByTestId('leader-auto')).toHaveCount(0);
+  await expect(slead).toHaveCount(0);
+  const sat = { block: await docTop(sblock), core: await docTop(score), y: await page.evaluate(() => window.scrollY) };
+  await sblock.getByText('Mit Führungsverantwortung', { exact: true }).click();
+  await expect(ssw).toBeChecked();
+  await expect(slead.getByTestId('comp-card')).toHaveCount(5);
+  expect([await docTop(sblock), await docTop(score), await page.evaluate(() => window.scrollY)]).toEqual([sat.block, sat.core, sat.y]);
+  expect(await axe(page)).toEqual([]);
+  expect(guard.errors).toEqual([]);
+});

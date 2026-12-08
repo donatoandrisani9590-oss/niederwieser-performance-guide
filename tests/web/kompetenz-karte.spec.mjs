@@ -895,7 +895,9 @@ test('T11 U17: leere Begründung bei Stufe 3 eingeklappt, andere Stufe öffnet, 
   await expect(komm.getByTestId('legend-self')).toHaveText('Selbsteinschätzung: 3');
   // komm: Stufe 3, Begründung leer, Selbsteinschätzung 3: nur der Knopf, kein Textfeld
   const unfold = komm.getByTestId('field-unfold');
-  await expect(unfold).toHaveText('Begründung hinzufügen');
+  // Nachbesserung K9: Sichtbar steht „Begründung hinzufügen“, Vorleser hören dazu die Kompetenz (sr-only, kein aria-label)
+  await expect(unfold).toHaveAccessibleName(/^Begründung hinzufügen ?: Kommunikation & Zusammenarbeit$/);
+  await expect(unfold).toHaveText(/^Begründung hinzufügen/);
   await expect(komm.getByLabel(/Begründung/)).toHaveCount(0);
   await expect(komm.getByRole('textbox')).toHaveCount(0);
   await expect(adapt.getByTestId('field-unfold')).toBeVisible();
@@ -967,6 +969,10 @@ test('T11 U17: weicht die Selbsteinschätzung um 2 oder mehr ab, bleibt die Begr
   await expect(sec.getByTestId('comp-card')).toHaveCount(10, { timeout: 20000 });
   await expect(sec.getByTestId('legend-self')).toHaveCount(0);
   await expect(sec.getByTestId('field-unfold')).toHaveCount(10);
+  // Nachbesserung K9: Die zehn Knöpfe lassen sich in Knopflisten von Vorlesern unterscheiden (Name nennt die Kompetenz)
+  const unfoldNames = await sec.getByTestId('field-unfold').allTextContents();
+  expect(new Set(unfoldNames).size).toBe(10);
+  for (const n of unfoldNames) expect(n).toMatch(/^Begründung hinzufügen: \S/);
   await expect(sec.getByLabel(/Begründung/)).toHaveCount(0);
   expect(await axe(page)).toEqual([]);
   expect(await snapshot()).toBe(before);
@@ -987,10 +993,12 @@ test('T11 U17: die Selbstreflexion bleibt, wie sie ist; das Feld „Kommentar“
   expect(guard.errors).toEqual([]);
 });
 
-// Am Handy klappte ein leeres Feld schon vorher ein. Neu: Der Knopf steht nicht im Druck, dort steht der leere Kasten.
+// Nachbesserung K9: Am Handy gilt dieselbe Regel wie am Rechner. Bisher klappte dort jedes leere Feld ein, jetzt nur bei
+// Stufe 3 ohne große Abweichung; eine andere Stufe öffnet das Feld auch am Handy. Der Knopf steht nicht im Druck, dort
+// steht der leere Kasten.
 test.describe('T11 U17 Handy', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  test('T11 U17 Handy: „Begründung hinzufügen“ mit Tippfläche von 44 px, im Druck statt des Knopfs ein leerer Kasten', async ({ page, guard }) => {
+  test('T11 U17 Handy: Stufe 3 eingeklappt mit Tippfläche von 44 px, andere Stufe offen, im Druck statt des Knopfs ein leerer Kasten', async ({ page, guard }) => {
     const before = await snapshot();
     await login(page, USERS.managerA);
     await page.goto(`/team/beurteilung?m=tm-clara&jahr=${YEAR}&id=ap-clara-review`);
@@ -998,21 +1006,30 @@ test.describe('T11 U17 Handy', () => {
     await page.getByTestId('step-open').click();
     await page.getByTestId('step-list').getByRole('button').nth(2).click();
     await expect(page.getByTestId('step-count')).toHaveText('Schritt 3 von 6');
-    // komm (Stufe 3) und prob (Stufe 4, am Handy wie bisher): eingeklappt; fach mit Text: offen
-    for (const id of ['komm', 'prob']) {
-      const unfold = comp(page, id).getByTestId('field-unfold');
-      await expect(unfold, id).toHaveText('Begründung hinzufügen');
-      expect((await unfold.boundingBox()).height, id).toBeGreaterThanOrEqual(44);
-    }
+    const komm = comp(page, 'komm'), prob = comp(page, 'prob'), adapt = comp(page, 'adapt');
+    // komm (Stufe 3, leer, Selbsteinschätzung 3): eingeklappt, Tippfläche mindestens 44 px
+    const unfold = komm.getByTestId('field-unfold');
+    await expect(unfold).toHaveAccessibleName(/^Begründung hinzufügen ?: Kommunikation & Zusammenarbeit$/);
+    expect((await unfold.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    // prob (Stufe 4, leer): offen wie am Rechner; fach mit Text: offen
+    await expect(prob.getByTestId('field-unfold')).toHaveCount(0);
+    await expect(prob.getByLabel('Begründung')).toBeVisible();
+    await expect(prob.getByLabel('Begründung')).toHaveValue('');
     await expect(comp(page, 'fach').getByLabel('Begründung')).toHaveValue('Sehr sicher');
     await page.emulateMedia({ media: 'print' });
-    for (const id of ['komm', 'prob']) {
-      await expect(comp(page, id).getByTestId('field-unfold'), id).toBeHidden();
-      await expect(comp(page, id).getByTestId('field-print'), id).toBeVisible();
-    }
+    await expect(unfold).toBeHidden();
+    await expect(komm.getByTestId('field-print')).toBeVisible();
+    await expect(prob.getByTestId('field-print')).toHaveCount(0);
     await page.emulateMedia({ media: 'screen' });
-    await comp(page, 'prob').getByTestId('field-unfold').click();
-    await expect(comp(page, 'prob').getByLabel('Begründung')).toBeFocused();
+    // Antippen klappt auf, das Textfeld bekommt den Fokus
+    await unfold.click();
+    await expect(komm.getByLabel('Begründung')).toBeFocused();
+    // adapt: Stufe 5 öffnet das Feld sofort, ohne Antippen von „Begründung hinzufügen“
+    await expect(adapt.getByTestId('field-unfold')).toBeVisible();
+    await level(adapt, 5).click();
+    await expect(adapt.getByTestId('field-unfold')).toHaveCount(0);
+    await expect(adapt.getByLabel('Begründung')).toBeVisible();
+    await expect(level(adapt, 5)).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     expect(await snapshot()).toBe(before);
     expect(guard.errors).toEqual([]);

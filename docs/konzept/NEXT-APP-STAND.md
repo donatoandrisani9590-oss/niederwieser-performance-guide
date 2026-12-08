@@ -1134,7 +1134,9 @@ Sammlungen**, nur eine neue Exportdatei und eine neue Anzeige-Spalte; beide schr
 - Betrag in ganzen Euro (Komma und Cent werden wie beim geplanten Bonus der bisherigen App nicht angenommen). Mehr als
   sechs Stellen übernimmt das Feld nicht; ein Hinweis nennt die Grenze (R5, `topUpTooLong`). Hinweis unter dem Feld:
   „unabhängig von den Zielen … Auch ohne geplanten Bonus möglich (dann als Sonderbonus). Ändert weder die Zielerreichung
-  noch den GPS.“
+  noch den GPS. Die beurteilte Person sieht Betrag und Begründung, sobald die Beurteilung freigegeben ist.“ Der letzte
+  Satz steht auch im Lesezweig; so weiß die Führungskraft vor dem Schreiben, dass die Begründung nicht intern bleibt.
+  Platzhalter und Freigabe-Dialoge bleiben, wie sie sind.
 - Mit Bonus-Berechnung (geplanter Bonus und Ziele, dieselbe Bedingung wie die Tabelle) stehen bei einem Betrag drei
   Zeilen untereinander: Auszahlung laut Zielen, Sonderaufstockung, Auszahlung inkl. Sonderaufstockung. Ohne
   Bonus-Berechnung steht nur die Zeile „Sonderaufstockung“, keine „Auszahlung laut Zielen 0 €“ und keine Summe (P4);

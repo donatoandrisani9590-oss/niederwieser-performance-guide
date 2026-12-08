@@ -255,6 +255,7 @@ test('Kasten bleibt beim Neutippen ohne geplanten Bonus; PDF-Ansicht zeigt die A
 // Sonderaufstockung P2: Eintragen und ändern darf nur die Führungskraft (Besitzer des Team-Eintrags). HR und
 // Mitbeurteilende lesen nur; auch „Fassung zurückholen“ und „Trotzdem speichern“ ändern für sie die Aufstockung nicht.
 const LEAD_ONLY = 'Eintragen und ändern kann nur die Führungskraft.';
+const SEEN = 'Die beurteilte Person sieht Betrag und Begründung, sobald die Beurteilung freigegeben ist.';
 
 test('Nur die Führungskraft: HR sieht die Aufstockung nur lesend und schließt trotz fehlender Begründung ab', async ({ page }) => {
   await on(page);
@@ -607,6 +608,8 @@ test('Ohne geplanten Bonus: Sonderbonus eintragen, begründen und abschließen, 
   const amount = box.getByLabel(/Sonderaufstockung in €/);
   await expect(amount).toBeFocused();
   await expect(box).toContainText('Auch ohne geplanten Bonus möglich (dann als Sonderbonus).');
+  // Seit P5 sieht die beurteilte Person Betrag und Begründung (freigegebene Fassung); das steht vorab am Feld
+  await expect(box).toContainText(SEEN);
   await page.keyboard.type('750');
   await expect(amount).toHaveValue('750');
   await expect(box.getByTestId('bonus-topup-line')).toHaveText(/^Sonderaufstockung\s*750 €$/);
@@ -648,6 +651,7 @@ test('Lesend ohne Bonus-Berechnung: Der Betrag steht einmal da, wie in der PDF-A
   await expect(page.getByRole('button', { name: 'Abschließen' })).toBeVisible({ timeout: 15000 }); // Bogen entsperrt (Bearbeiten)
   const box = page.getByTestId('bonus-topup');
   await expect(box.getByTestId('bonus-topup-lead-only')).toHaveText(LEAD_ONLY);
+  await expect(box).toContainText(SEEN); // der Hinweis steht auch lesend da
   await expect(page.getByTestId('bonus-calc')).toHaveCount(0); // kein geplanter Bonus, keine Bonus-Berechnung
   await expect(box.getByTestId('bonus-topup-value')).toHaveText('750 €');
   await expect(box.getByTestId('bonus-topup-line')).toHaveCount(0); // keine zweite Zeile mit demselben Betrag

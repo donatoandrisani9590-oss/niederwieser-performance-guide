@@ -68,6 +68,24 @@ export function keepTopUp(versionFd: Fd, currentFd: Fd): Record<string, unknown>
   return out
 }
 
+/** Sonderaufstockung P1: genau die vorhandenen Aufstockungs-Schlüssel, so wie gespeichert. Fehlende (auch undefined) bleiben weg. */
+export function topUpPair(fd: Fd): Partial<Record<(typeof TOPUP_KEYS)[number], unknown>> {
+  const out: Partial<Record<(typeof TOPUP_KEYS)[number], unknown>> = {}
+  if (fd) for (const k of TOPUP_KEYS) if (fd[k] !== undefined) out[k] = fd[k]
+  return out
+}
+
+/**
+ * Sonderaufstockung P1: target ohne seine Aufstockungs-Schlüssel, dafür das Paar aus source (topUpPair). Was in source
+ * fehlt, fehlt auch im Ergebnis; so bekommt eine alte Unterlage keine neuen Schlüssel. Alles andere bleibt aus target.
+ * Für Konten, die nicht aufstocken dürfen: Die Aufstockung kommt dann immer aus dem gespeicherten Stand.
+ */
+export function withTopUpOf<T extends Record<string, unknown>>(target: T, source: Fd): T {
+  const out: Record<string, unknown> = { ...target }
+  for (const k of TOPUP_KEYS) delete out[k]
+  return { ...out, ...topUpPair(source) } as T
+}
+
 /**
  * Tasten-Schutz wie nwBonusKeyGuard der bisherigen App: Ein getipptes Komma wird nicht angenommen, die bis zu zwei
  * Cent-Ziffern danach auch nicht (sonst hingen sie als weitere Stellen am Euro-Betrag). Jede andere Taste beendet den

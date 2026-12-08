@@ -14,3 +14,11 @@ export function managesMember(member: { userId?: unknown; sharedWith?: unknown }
   const mail = String(user.email || '').toLowerCase()
   return !!mail && Array.isArray(member.sharedWith) && (member.sharedWith as unknown[]).map((x) => String(x).toLowerCase()).includes(mail)
 }
+
+/**
+ * Sonderaufstockung P1: Ist dieses Konto die Führungskraft des Mitarbeiters, also Besitzer des Team-Eintrags
+ * (teamMembers.userId, dieselbe Zuordnung wie oben und in team.ts)? Geteilte Führungskräfte (sharedWith) und HR allein
+ * zählen nicht. Ohne uid nie.
+ */
+export const isSupervisorOf = (member: { userId?: unknown } | null | undefined, uid: string | null | undefined): boolean =>
+  !!uid && String(member?.userId || '') === uid

@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 import { bonusPayout } from './gps.ts'
-import { keepTopUp, topUpChange, topUpDigits, topUpHigh, topUpKeyGuard, topUpMissingReason, topUpOf, withTopUp } from './bonusTopUp.ts'
+import { keepTopUp, topUpChange, topUpDigits, topUpHigh, topUpKeyGuard, topUpMissingReason, topUpOf, topUpPair, withTopUp, withTopUpOf } from './bonusTopUp.ts'
 import { buildReviewDoc, reviewContentChanged, reviewStateFrom, reviewStateFromVersion, type FormContext } from './documents.ts'
 import type { AppraisalDoc } from './placement.ts'
 
@@ -144,4 +144,49 @@ test('Protokoll: nur bei geändertem Betrag oder geänderter Begründung, nicht 
   assert.deepEqual(topUpChange({ bonusTopUp: '500', bonusTopUpReason: 'alt alt alt' }, { bonusTopUp: '500', bonusTopUpReason: 'neu und besser' }), { from: 500, to: 500, reason: 'neu und besser' })
   // ohne Betrag zählt eine geänderte Begründung nicht (sie wird nirgends gezeigt)
   assert.equal(topUpChange({ bonusTopUpReason: 'a' }, { bonusTopUpReason: 'b' }), null)
+})
+
+test('Sonderaufstockung P1: topUpPair nimmt genau die vorhandenen Schlüssel, fehlende bleiben weg, leere bleiben leer', () => {
+  assert.deepEqual(topUpPair({ strengths1: 'x', bonusTopUp: '500', bonusTopUpReason: 'Messe allein betreut' }), { bonusTopUp: '500', bonusTopUpReason: 'Messe allein betreut' })
+  assert.deepEqual(topUpPair({ strengths1: 'x' }), {})
+  assert.deepEqual(topUpPair({ bonusTopUp: '' }), { bonusTopUp: '' })
+  assert.deepEqual(topUpPair({ bonusTopUp: '', bonusTopUpReason: '' }), { bonusTopUp: '', bonusTopUpReason: '' })
+  assert.deepEqual(topUpPair({ bonusTopUpReason: 'nur Begründung' }), { bonusTopUpReason: 'nur Begründung' })
+  assert.deepEqual(topUpPair({ bonusTopUp: undefined }), {}) // undefined gilt als fehlend (die Datenbank nimmt es nicht)
+  assert.deepEqual(topUpPair({ bonusTopUp: 250 }), { bonusTopUp: 250 }) // so übernommen, wie gespeichert
+  assert.deepEqual(topUpPair(null), {})
+  assert.deepEqual(topUpPair(undefined), {})
+})
+
+test('Sonderaufstockung P1: withTopUpOf ersetzt im Ziel genau das Paar durch das der Quelle', () => {
+  const target = { strengths1: 'neu', plannedBonus: '3000', bonusTopUp: '900', bonusTopUpReason: 'Neuer Grund im Ziel' }
+  const before = JSON.stringify(target)
+  // Quelle mit Paar: das Paar der Quelle, alles andere aus dem Ziel
+  assert.deepEqual(withTopUpOf(target, { strengths1: 'alt', bonusTopUp: '500', bonusTopUpReason: 'Messe allein betreut' }),
+    { strengths1: 'neu', plannedBonus: '3000', bonusTopUp: '500', bonusTopUpReason: 'Messe allein betreut' })
+  // Quelle ohne Schlüssel: auch das Ergebnis hat keine (alte Unterlage bekommt keine neuen Schlüssel)
+  const none = withTopUpOf(target, { strengths1: 'alt' })
+  assert.deepEqual(none, { strengths1: 'neu', plannedBonus: '3000' })
+  assert.equal('bonusTopUp' in none, false)
+  assert.equal('bonusTopUpReason' in none, false)
+  assert.deepEqual(withTopUpOf(target, null), { strengths1: 'neu', plannedBonus: '3000' })
+  assert.deepEqual(withTopUpOf(target, undefined), { strengths1: 'neu', plannedBonus: '3000' })
+  // Quelle mit nur einem Schlüssel: der andere fehlt im Ergebnis, statt aus dem Ziel übernommen zu werden
+  assert.deepEqual(withTopUpOf(target, { bonusTopUp: '500' }), { strengths1: 'neu', plannedBonus: '3000', bonusTopUp: '500' })
+  // leere Werte der Quelle bleiben leer (so lässt sich ein Leeren mit merge speichern)
+  assert.deepEqual(withTopUpOf(target, { bonusTopUp: '', bonusTopUpReason: '' }), { strengths1: 'neu', plannedBonus: '3000', bonusTopUp: '', bonusTopUpReason: '' })
+  // Ziel ohne Schlüssel, Quelle mit Paar
+  assert.deepEqual(withTopUpOf({ strengths1: 'neu' }, { bonusTopUp: '500', bonusTopUpReason: 'Messe allein betreut' }), { strengths1: 'neu', bonusTopUp: '500', bonusTopUpReason: 'Messe allein betreut' })
+  // weder Ziel noch Quelle werden verändert
+  assert.equal(JSON.stringify(target), before)
+  const source = { bonusTopUp: '500' }
+  withTopUpOf(target, source)
+  assert.deepEqual(source, { bonusTopUp: '500' })
+  // Score bleibt: gebaute Unterlage mit fremdem Paar hat dieselben Kennzahlen
+  const s = reviewStateFrom(ctx(null), NOW)
+  s.goals = [{ id: 1, name: 'A', weight: 100, achievement: 90 }]
+  const built = buildReviewDoc(ctx(null), { ...s, formData: withTopUpOf(s.formData, { bonusTopUp: '400', bonusTopUpReason: 'Einspringen im Lager' }) }, 'draft', NOW)
+  const plain = buildReviewDoc(ctx(null), s, 'draft', NOW)
+  for (const k of ['gpsScore', 'wasScore', 'wieCoreScore', 'wieLeaderScore']) assert.equal(built[k], plain[k], k)
+  assert.equal((built.formData as Record<string, unknown>).bonusTopUp, '400')
 })

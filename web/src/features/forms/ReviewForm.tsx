@@ -411,8 +411,6 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   // Geprüft wird die gewählte Ansicht (wie bei den Abschnitten), nicht flow.stepping: Das gilt erst, wenn der Ablauf seine
   // Schritte gezählt hat, und ließe den Kasten beim Öffnen kurz aufblitzen.
   const flow = useFlow(), stepping = flow.mode === 'steps'
-  // Selbstreflexion daneben: ab 1280 px (xl, wie body.nw-peek in globals.css) ohne rechte Spalte
-  const peekOpen = peek && !!linked?.self
   const resultStep = stepping && RESULT_STEPS.includes(flow.current)
   const resultMid = !stepping || (resultStep && flow.current <= 3)
   const resultEnd = resultStep && flow.current > 3
@@ -485,9 +483,9 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
 
       {comments.state === 'ready' && <CommentsBar threads={comments.threads} onOpen={() => setCommentAt('all')} />}
       <ReadOnlyContext.Provider value={readOnly}>
-      {/* Kompetenz-Karte, Feinschliff: Liegt die Selbstreflexion daneben (ab 1280 px rückt der Bogen zur Seite), entfällt die
-          rechte Spalte. Das Ergebnis steht dann wie unter 1024 px im Bogen, die Karten behalten Platz zum Lesen. */}
-      <div className={`grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px] ${peekOpen ? 'xl:grid-cols-1' : ''}`}>
+      {/* Kompetenz-Karte, Gesamtprüfung: Die rechte Spalte (Ergebnis und Inhalt) bleibt auch, wenn die Selbstreflexion
+          daneben liegt (Plan 11). Die Karte misst sich selbst und steht dann in der schmalen Fassung. */}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
         <div className="min-w-0">
           {/* „noch offen“ nur, solange sich der Bogen bearbeiten lässt: nicht im Lesemodus, (N2b) nicht im gesperrten Jahr und nicht in der Leseprobe */}
           <StepFlow steps={[f.sections.talk, f.sections.goals, r.sections.comps, r.sections.strengths, r.sections.career, r.sections.feedback]} open={readOnly || locked || isReadOnly() ? undefined : reviewOpenSteps(check).map((v, i) => (i === 1 ? v || topUpBlocked : v))}>
@@ -573,7 +571,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
           </Section>
 
           {/* UX U3: im Druck wie bisher hier (max-lg: ein breit gedrucktes Blatt zeigt es wie bisher in der Seitenleiste) */}
-          <div className={`mb-5 lg:hidden ${resultMid ? (peekOpen ? 'xl:block' : '') : 'hidden max-lg:print:block'}`}>{result}</div>
+          <div className={`mb-5 lg:hidden ${resultMid ? '' : 'hidden max-lg:print:block'}`}>{result}</div>
 
           <Section n={4} title={r.sections.strengths} testid="sec-strengths" tools={tools(4, r.sections.strengths)}>
             <div className="grid gap-3">
@@ -672,13 +670,13 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
             </div>
           </Section>
           {/* UX U3: im geführten Ablauf unter dem Abschnitt (Schritte ab 4, siehe RESULT_STEPS); gedruckt wird die Stelle oben */}
-          {resultEnd && <div className={`no-print mb-5 lg:hidden ${peekOpen ? 'xl:block' : ''}`}>{result}</div>}
+          {resultEnd && <div className="no-print mb-5 lg:hidden">{result}</div>}
           </StepFlow>
           {commentAt && <CommentsDialog threads={comments.threads} anchor={commentAt === 'all' ? null : commentAt} appraisalId={ctx.appraisalId} employeeId={employeeId} onClose={() => setCommentAt(null)} />}
           <InternalNote appraisalId={ctx.appraisalId} employeeId={String(ctx.employee.id || '')} saved={!!ctx.existing} />
         </div>
 
-        <aside className={`hidden lg:sticky lg:top-6 lg:block lg:self-start ${peekOpen ? 'xl:hidden' : ''}`}>{result}<FlowOutline /></aside>
+        <aside className="hidden lg:sticky lg:top-6 lg:block lg:self-start">{result}<FlowOutline /></aside>
       </div>
       </ReadOnlyContext.Provider>
 

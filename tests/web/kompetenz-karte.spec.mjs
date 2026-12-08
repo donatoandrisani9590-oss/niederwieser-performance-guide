@@ -223,11 +223,13 @@ test('T3 Breiten: breite und schmale Fassung, Tippflächen am Handy, kein Querla
   await expect(page.getByTestId('self-peek')).toBeVisible();
   await expect(fach).toHaveAttribute('data-layout', 'narrow');
   expect(await fach.evaluate((li) => li.scrollWidth - li.clientWidth)).toBeLessThanOrEqual(0);
-  // Feinschliff nach Sichtprüfung: Mit der Selbstreflexion daneben entfällt die rechte Spalte (Ergebnis und Inhalt); das
-  // Ergebnis steht einmal im Bogen, die Karte behält Platz zum Lesen
-  await expect(page.getByTestId('flow-outline')).toBeHidden();
+  // Gesamtprüfung (Feinschliff zurückgenommen, Test angepasst): Die rechte Spalte mit Ergebnis und „Inhalt“ (Sprungmarken,
+  // „Noch offen“) bleibt auch mit der Selbstreflexion daneben, wie vor der Kompetenz-Karte und wie im Plan (11); nur die
+  // Karte steht schmal. Das Ergebnis steht genau einmal da, in der Spalte.
+  const side = page.locator('aside').filter({ has: page.getByTestId('flow-outline') });
+  await expect(page.getByTestId('flow-outline')).toBeVisible();
+  await expect(side.getByTestId('review-gps')).toBeVisible();
   await expect(page.getByTestId('review-gps').filter({ visible: true })).toHaveCount(1);
-  await expect.poll(() => fach.evaluate((li) => li.clientWidth)).toBeGreaterThan(450);
   await levels.nth(4).hover();
   const tip = fach.getByTestId('level-tip');
   await expect(tip).toContainText('Herausragend');
@@ -236,6 +238,30 @@ test('T3 Breiten: breite und schmale Fassung, Tippflächen am Handy, kein Querla
   expect(box.y).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(1280);
   expect(box.y + box.height).toBeLessThanOrEqual(900);
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});
+
+// Gesamtprüfung: Auch im geführten Ablauf stehen Ergebnis und „Inhalt“ mit der Selbstreflexion daneben in jedem Schritt da
+// (zuvor war das Ergebnis dort in den Schritten 1 bis 5 nirgends zu sehen, „Inhalt“ in keinem Schritt).
+test('T3 Schritt für Schritt mit Selbstreflexion daneben (1280): Ergebnis und „Inhalt“ in jedem Schritt, das Ergebnis genau einmal', async ({ page, guard }) => {
+  const before = await snapshot();
+  await openReview(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByTestId('step-flow').getByRole('button', { name: 'Schritt für Schritt' }).click();
+  await page.getByRole('button', { name: 'Selbstreflexion danebenlegen' }).click();
+  await expect(page.getByTestId('self-peek')).toBeVisible();
+  const steps = page.getByTestId('step-flow').getByRole('list');
+  for (const [name, n] of [['Kompetenzen', 3], ['Ziele', 2], ['Feedback des Mitarbeiters', 6]]) {
+    await steps.getByRole('button', { name }).click();
+    await expect(page.getByTestId('step-count')).toHaveText(`Schritt ${n} von 6`);
+    await expect(page.getByTestId('review-gps').filter({ visible: true }), name).toHaveCount(1);
+    await expect(page.getByTestId('flow-outline'), name).toBeVisible();
+  }
+  await steps.getByRole('button', { name: 'Kompetenzen' }).click();
+  await expect(comp(page, 'fach')).toHaveAttribute('data-layout', 'narrow');
+  expect(await comp(page, 'fach').evaluate((li) => li.scrollWidth - li.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   expect(await snapshot()).toBe(before);
   expect(guard.errors).toEqual([]);
 });

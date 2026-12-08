@@ -39,9 +39,12 @@ test('Ohne Bonus-Berechnung keine „Auszahlung laut Zielen“; ohne Aufstockung
   // Sonderbonus ohne geplanten Bonus: nur Aufstockung, sie ist zugleich die Auszahlung
   const only = topUpCsvRow({ doc: review({ goals: [] }, { plannedBonus: '', bonusTopUp: '700', bonusTopUpReason: 'Einspringen im Lager' }) }, L)
   assert.deepEqual(only.slice(5, 10), ['', '', 700, 700, 'Einspringen im Lager'])
-  // geplanter Bonus, aber keine Ziele: keine Rechnung (wie im Bogen)
+  // geplanter Bonus, aber keine Ziele: keine Rechnung und keine Summe (wie im Bogen); sonst sähe die Aufstockung wie die
+  // ganze Auszahlung aus
   const noGoals = topUpCsvRow({ doc: review({ goals: [] }, { bonusTopUp: '300', bonusTopUpReason: 'Einspringen im Lager' }) }, L)
-  assert.deepEqual(noGoals.slice(5, 9), [5000, '', 300, 300])
+  assert.deepEqual(noGoals.slice(5, 10), [5000, '', 300, '', 'Einspringen im Lager'])
+  // dasselbe ohne Aufstockung: nur der geplante Bonus
+  assert.deepEqual(topUpCsvRow({ doc: review({ goals: [] }) }, L).slice(5, 10), [5000, '', '', '', ''])
   // Bonus-Berechnung ohne Aufstockung: Begründung bleibt leer, auch wenn eine gespeichert ist
   const plain = topUpCsvRow({ doc: review({}, { bonusTopUp: '', bonusTopUpReason: 'Übrig vom Entwurf' }) }, L)
   assert.deepEqual(plain.slice(5, 10), [5000, 4800, '', 4800, ''])

@@ -140,12 +140,19 @@ test('T2 Druck: Kachel, Vorjahr, Zeilen und Begründungen stehen nicht im Druck;
   const fach = comp(page, 'fach');
   await expect(fach.getByTestId('last-comp')).toBeVisible();
   await expect(fach.getByTestId('self-rating')).toBeVisible();
+  // Kompetenz-Karte K4, Nachbesserung: „Stufen erklärt“ offen und die Beschreibung der Vorjahresstufe offen (Tastaturfokus).
+  // Beide nennen die Vorjahresstufe („Beurteilung Vorjahr“ an Stufe 4) und dürfen deshalb nicht in den Druck (E5).
+  await fach.getByTestId('guide-toggle').click();
+  await expect(fach.getByTestId('level-guide')).toContainText('Beurteilung Vorjahr');
+  await fach.getByRole('button', { name: 'Stufe für Fachkompetenz & Anwendung: 4' }).focus();
+  await expect(fach.getByTestId('level-tip')).toContainText('Beurteilung Vorjahr');
   await page.emulateMedia({ media: 'print' });
-  for (const id of ['comp-icon', 'comp-rows', 'last-comp', 'self-rating', 'legend-last', 'last-mark', 'comment-mark']) await expect(fach.getByTestId(id), id).toBeHidden();
+  for (const id of ['comp-icon', 'comp-rows', 'last-comp', 'self-rating', 'legend-last', 'last-mark', 'comment-mark', 'level-guide', 'level-tip']) await expect(fach.getByTestId(id), id).toBeHidden();
   for (const id of ['comp-name', 'anchor', 'legend-self']) await expect(fach.getByTestId(id), id).toBeVisible();
   await expect(fach.getByRole('button', { name: 'Stufe für Fachkompetenz & Anwendung: 4' })).toBeVisible();
   await page.emulateMedia({ media: 'screen' });
   await expect(fach.getByTestId('comp-icon')).toBeVisible();
+  await expect(fach.getByTestId('level-guide')).toBeVisible();
   expect(await snapshot()).toBe(before);
   expect(guard.errors).toEqual([]);
 });
@@ -177,8 +184,13 @@ test('T3 Breiten: breite und schmale Fassung, Tippflächen am Handy, kein Querla
   expect(await fach.getByTestId('guide-toggle').evaluate((b) => parseFloat(getComputedStyle(b, '::before').height))).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   expect(await fach.evaluate((li) => li.scrollWidth - li.clientWidth)).toBeLessThanOrEqual(0);
-  // 1280 mit danebengelegter Selbstreflexion: schmal, nichts läuft aus der Karte, die Beschreibung der Stufe 5 bleibt im Fenster
+  // 1280 (Seitenleiste daneben, Inhaltsbreite nur knapp über der Grenze): breit, Stufen in einer Zeile, kein Querlauf
+  // (Kompetenz-Karte K4, Nachbesserung: sichert, dass die Karte hier nicht still auf die schmale Fassung kippt)
   await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(fach).toHaveAttribute('data-layout', 'wide');
+  expect(new Set(await tops()).size).toBe(1);
+  expect(await fach.evaluate((li) => li.scrollWidth - li.clientWidth)).toBeLessThanOrEqual(0);
+  // 1280 mit danebengelegter Selbstreflexion: schmal, nichts läuft aus der Karte, die Beschreibung der Stufe 5 bleibt im Fenster
   await page.getByRole('button', { name: 'Selbstreflexion danebenlegen' }).click();
   await expect(page.getByTestId('self-peek')).toBeVisible();
   await expect(fach).toHaveAttribute('data-layout', 'narrow');

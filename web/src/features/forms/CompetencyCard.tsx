@@ -108,9 +108,10 @@ export function CompetencyCard({ group, compId, name, anchors, value, onChange, 
                         {last === n && <span aria-hidden data-testid="last-mark" className="absolute -top-1 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full border-2 border-nw-blue bg-white print:hidden" />}
                       </button>
                     </Tooltip.Trigger>
-                    {/* ohne Portal: Die Beschreibung bleibt im Bogen bei ihrer Kompetenz (auch für Screenreader und Druck) */}
+                    {/* ohne Portal: Die Beschreibung bleibt im Bogen bei ihrer Kompetenz (auch für Screenreader).
+                        Kompetenz-Karte K4, Nachbesserung: nie im Druck, sie nennt die Vorjahresstufe (E5) */}
                     <Tooltip.Content side="bottom" align="end" sideOffset={8} collisionPadding={12} data-testid="level-tip"
-                      className="z-30 w-[min(420px,calc(100vw-48px))] animate-fade-in rounded-card border border-line bg-white p-3.5 text-left shadow-float">
+                      className="z-30 w-[min(420px,calc(100vw-48px))] animate-fade-in rounded-card border border-line bg-white p-3.5 text-left shadow-float print:hidden">
                       <LevelTipBody n={n} title={short(n) || g.level(n)} text={comp?.levels[n - 1]?.text} self={self === n} last={last === n} lastLabel={lastLabel} selfLabel={selfText} chosen={on} />
                     </Tooltip.Content>
                   </Tooltip.Root>
@@ -130,7 +131,8 @@ export function CompetencyCard({ group, compId, name, anchors, value, onChange, 
 
       {/* Abweichung von der Selbsteinschätzung: eine ruhige Live-Hülle je Karte, nur hierfür */}
       {alert !== undefined && <div aria-live="polite">{alert}</div>}
-      {guideOpen && <LevelGuidePanel id={panelId} group={group} comp={comp} set={set} choose={choose} value={value} onChange={onChange} short={short} self={self} last={last} lastLabel={lastLabel} />}
+      {/* Kompetenz-Karte K4, Nachbesserung: „Stufen erklärt“ nie im Druck, das Panel markiert die Vorjahresstufe (E5, Plan 13) */}
+      {guideOpen && <div className="no-print"><LevelGuidePanel id={panelId} group={group} comp={comp} set={set} choose={choose} value={value} onChange={onChange} short={short} self={self} last={last} lastLabel={lastLabel} /></div>}
 
       {/* Unterteil: ohne Inhalt (Lesemodus, leeres Feld, nichts aufzuklappen) entfällt es samt Linie */}
       <div className="mt-4 border-t border-line-2 pt-1 empty:hidden">

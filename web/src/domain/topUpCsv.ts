@@ -44,3 +44,20 @@ export function topUpCsvRow(r: TopUpCsvInput, l: TopUpCsvLabels): unknown[] {
 
 export const topUpCsv = (rows: TopUpCsvInput[], l: TopUpCsvLabels, english: boolean) =>
   '﻿' + l.headers.map((h) => csvCell(h, english)).join(';') + '\n' + rows.map((r) => topUpCsvRow(r, l).map((c) => csvCell(c, english)).join(';')).join('\n')
+
+// Sonderaufstockung P8: Welche Zeilen der HR-Liste in die Datei kommen. Digitale Beurteilungen (Typ review oder ohne
+// Typ, wie überall in der App für ältere Beurteilungen; kein hochgeladenes PDF, keine andere Art) mit geplantem Bonus
+// oder Aufstockung über 0. Der geplante Bonus zählt wie in der Zeile (bonusPayout, auch sein parseFloat).
+const digitalReview = (a: AppraisalDoc) => (a.type === 'review' || !a.type) && !a.isPdfUpload
+
+/** Zeilen der Datei, in der Reihenfolge der übergebenen Liste; die Zeilen selbst bleiben unverändert. */
+export function topUpCsvRows<T extends TopUpCsvInput>(rows: T[]): T[] {
+  return rows.filter((r) => {
+    if (!digitalReview(r.doc)) return false
+    const fd = rec(r.doc.formData)
+    return bonusPayout([], fd.plannedBonus).planned > 0 || topUpOf(fd) > 0
+  })
+}
+
+/** Steht in einer digitalen Beurteilung dieser Liste eine Aufstockung über 0? Dann zeigt HR den Knopf auch ohne Schalter. */
+export const topUpStored = (rows: TopUpCsvInput[]) => rows.some((r) => digitalReview(r.doc) && topUpOf(rec(r.doc.formData)) > 0)

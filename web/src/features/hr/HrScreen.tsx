@@ -16,6 +16,8 @@ import { shareReview } from '@/data/members'
 import { trashAppraisal } from '@/data/trash'
 import { setYearClosed, useClosedYears } from '@/data/notes'
 import { hrCsv, hrKpis } from '@/domain/hrCsv'
+import { topUpCsv, topUpCsvRows, topUpStored } from '@/domain/topUpCsv'
+import { topUpInputOn } from '@/data/bonusTopUp'
 import { gpsText } from '@/domain/gpsText'
 import { StatCard } from '@/ui/components/Layout'
 import { TableScroll } from '@/ui/components/TableScroll'
@@ -99,6 +101,23 @@ export function HrScreen() {
     link.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8;' }))
     link.download = 'HR_Dashboard_Export_' + new Date().toISOString().split('T')[0] + '.csv'
     document.body.appendChild(link); link.click(); link.remove()
+  }
+  // Sonderaufstockung P8: eigene CSV-Datei für HR (Festlegung R1 vom 07.12.2026), exportCsv oben bleibt, wie er ist.
+  // Zeilen aus dem ganzen gewählten Geschäftsjahr (all, nicht docs: Suche und Filter wirken nicht), nur digitale
+  // Beurteilungen mit geplantem Bonus oder Aufstockung. Der Knopf steht mit Schalter oder wenn im Jahr eine Aufstockung
+  // gespeichert ist (wie die Spalte der Gehaltsrunde, P7). Ohne passende Zeile kommt statt einer leeren Datei ein Hinweis.
+  const topUpRows = topUpCsvRows(all)
+  const showTopUpCsv = topUpInputOn() || topUpStored(topUpRows)
+  const exportTopUpCsv = () => {
+    const m = h.more
+    const toast = useUiStore.getState().showToast
+    if (topUpRows.length === 0) { toast(m.topUpCsvNone(year), 'info'); return }
+    const text = topUpCsv(topUpRows, { headers: m.topUpCsvHead, done: m.csvDone, draft: m.csvDraft }, lang === 'en')
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8;' }))
+    link.download = `Sonderaufstockungen_${year}_${new Date().toISOString().split('T')[0]}.csv`
+    document.body.appendChild(link); link.click(); link.remove()
+    toast(m.topUpCsvDone(topUpRows.length, year), 'success')
   }
   const remove = async () => {
     if (!user || !del) return
@@ -249,7 +268,8 @@ export function HrScreen() {
                 <div className="min-w-[200px] flex-1"><label htmlFor="hr-search" className="dlg-label">{h.docs.search}</label><input id="hr-search" type="search" className="dlg-input w-full" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
                 <div><label htmlFor="hr-kind" className="dlg-label">{h.docs.kind}</label><select id="hr-kind" className="dlg-input w-auto" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}><option value="all">{h.docs.all}</option>{KINDS.map((k) => <option key={k} value={k}>{h.docs.kinds[k]}</option>)}</select></div>
                 <div><label htmlFor="hr-status" className="dlg-label">{h.docs.status}</label><select id="hr-status" className="dlg-input w-auto" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}><option value="all">{h.docs.all}</option><option value="draft">{t.form.status.draft}</option><option value="done">{t.form.status.completed}</option></select></div>
-                <div className="no-print flex gap-2"><Button icon="download" disabled={docs.length === 0} onClick={exportCsv}>{h.more.csv}</Button><Button onClick={() => window.print()}>{h.more.print}</Button></div>
+                {/* Sonderaufstockung P8: zweiter Export daneben; am Handy darf sein langer Name umbrechen (kein Querscrollen) */}
+                <div className="no-print flex flex-wrap gap-2"><Button icon="download" disabled={docs.length === 0} onClick={exportCsv}>{h.more.csv}</Button>{showTopUpCsv && <Button icon="download" className="max-w-full max-sm:h-auto max-sm:whitespace-normal max-sm:py-2 max-sm:text-left max-sm:leading-snug" onClick={exportTopUpCsv}>{h.more.topUpCsv}</Button>}<Button onClick={() => window.print()}>{h.more.print}</Button></div>
               </div>
               {docsState === 'nomatch' ? <NoMatch title={h.docs.empty} onReset={() => { setSearch(''); setKind('all'); setStatus('all') }} focusId="hr-search" /> : docs.length === 0 ? <EmptyState icon="search" title={h.docs.empty} /> : (
                 <TableScroll pinFirst>

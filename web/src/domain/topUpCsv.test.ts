@@ -4,7 +4,7 @@ process.env.TZ = 'Europe/Rome'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { bonusPayout } from './gps.ts'
-import { TOPUP_CSV_COLUMNS, topUpCsv, topUpCsvRow, type TopUpCsvLabels } from './topUpCsv.ts'
+import { TOPUP_CSV_COLUMNS, topUpCsv, topUpCsvRow, topUpCsvRows, topUpStored, type TopUpCsvLabels } from './topUpCsv.ts'
 import type { AppraisalDoc } from './placement.ts'
 
 const L: TopUpCsvLabels = {
@@ -68,4 +68,36 @@ test('Datei: BOM, Semikolon, Dezimalkomma (Englisch: Punkt), Schutz vor Formeln,
   assert.equal(topUpCsv([], L, false), '﻿' + L.headers.join(';') + '\n')
   // die Unterlage selbst bleibt unverändert
   assert.equal((doc.formData as Record<string, unknown>).bonusTopUpReason, '-5 Tage; Lager\nund Messe')
+})
+
+// Sonderaufstockung P8: Welche Zeilen der HR-Liste in die Datei kommen und wann der Knopf ohne Schalter steht
+test('Zeilen der Datei: digitale Beurteilungen mit geplantem Bonus oder Aufstockung, in der Reihenfolge der Liste', () => {
+  const rows = [
+    { doc: review({ id: 'plan' }), kind: 'review', employee: 'Anna' }, // geplanter Bonus, keine Aufstockung
+    { doc: review({ id: 'top', goals: [] }, { plannedBonus: '', bonusTopUp: '300', bonusTopUpReason: 'Einspringen im Lager' }), kind: 'review' }, // nur Aufstockung
+    { doc: review({ id: 'none' }, { plannedBonus: '' }), kind: 'review' }, // weder noch
+    { doc: review({ id: 'zero' }, { plannedBonus: '0', bonusTopUp: '0' }), kind: 'review' },
+    { doc: review({ id: 'old', type: undefined }), kind: 'review' }, // ältere Beurteilung ohne Typ zählt wie überall als Beurteilung
+    { doc: review({ id: 'pdf', isPdfUpload: true }, { bonusTopUp: '100' }), kind: 'pdf' }, // hochgeladenes PDF
+    { doc: review({ id: 'goals', type: 'goals' }), kind: 'goals' },
+    { doc: review({ id: 'self', type: 'self_assessment' }, { bonusTopUp: '100' }), kind: 'self' },
+    { doc: review({ id: 'other', type: 'review_pdf' }, { bonusTopUp: '100' }), kind: 'pdf' },
+  ]
+  const out = topUpCsvRows(rows)
+  assert.deepEqual(out.map((r) => r.doc.id), ['plan', 'top', 'old'])
+  // dieselben Objekte, die Zeile der HR-Liste bleibt erhalten (Name, Führungskraft, Jahr)
+  assert.equal(out[0], rows[0])
+  // „1.500“ zählt wie in der Zeile über bonusPayout (sein parseFloat bleibt unverändert): 1,5 € geplant, also dabei
+  assert.deepEqual(topUpCsvRows([{ doc: review({ id: 'dot' }, { plannedBonus: '1.500' }) }]).map((r) => r.doc.id), ['dot'])
+  assert.deepEqual(topUpCsvRows([]), [])
+})
+
+test('Gespeicherte Aufstockung im Jahr: nur ein Betrag über 0 in einer digitalen Beurteilung zählt', () => {
+  assert.equal(topUpStored([{ doc: review({}, { bonusTopUp: '300' }) }]), true)
+  assert.equal(topUpStored([{ doc: review({ type: undefined }, { bonusTopUp: '300' }) }]), true)
+  // nur geplanter Bonus, leere oder fehlende Schlüssel, Begründung ohne Betrag: keine Aufstockung
+  assert.equal(topUpStored([{ doc: review() }, { doc: review({}, { bonusTopUp: '', bonusTopUpReason: 'Übrig vom Entwurf' }) }, { doc: review({}, { bonusTopUp: '0' }) }]), false)
+  // in einem PDF oder einer anderen Art zählt sie nicht
+  assert.equal(topUpStored([{ doc: review({ isPdfUpload: true }, { bonusTopUp: '300' }) }, { doc: review({ type: 'self_assessment' }, { bonusTopUp: '300' }) }]), false)
+  assert.equal(topUpStored([]), false)
 })

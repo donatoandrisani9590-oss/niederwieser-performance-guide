@@ -627,3 +627,125 @@ test('Handy: Namensspalte in Stand und Unterlagen bleibt beim seitlichen Rollen 
   expect(await snapshot()).toBe(before);
   expect(guard.errors).toEqual([]);
 });
+
+// Sonderaufstockung P8: eigene CSV-Datei „Sonderaufstockungen“ für HR (Festlegung R1 vom 07.12.2026). Der bisherige
+// Export (HR_Dashboard_Export, 26 Spalten) bleibt Zeichen für Zeichen, wie er ist. Der Knopf steht nur mit Schalter
+// oder wenn im gewählten Jahr eine Aufstockung gespeichert ist. Schalter im Test über den Browser-Schlüssel
+// nw_web_sonderbonus (nur Emulator); Testdaten mit patchDoc, nicht im Seed.
+const topUpOn = (page) => page.addInitScript(() => { try { window.sessionStorage.setItem('nw_web_sonderbonus', '1'); } catch { /* ohne Speicher bleibt der Schalter aus */ } });
+const TOPUP_CSV = 'Sonderaufstockungen exportieren (CSV)';
+const TOPUP_HEAD = 'Mitarbeiter;Position;Führungskraft;Geschäftsjahr;Status;Geplanter Bonus €;Auszahlung laut Zielen €;Sonderaufstockung €;Auszahlung inkl. Sonderaufstockung €;Begründung;Zuletzt geändert';
+const csvText = async (file) => require('node:fs').readFileSync(await file.path(), 'utf8');
+const deDay = (v) => new Date(v).toLocaleDateString('de-DE'); // wie „Zuletzt geändert“ in beiden CSV-Dateien
+const withFd = async (id, fd) => { const d = await readDoc('teamAppraisals/' + id); await patchDoc('teamAppraisals/' + id, { formData: { ...d.formData, ...fd } }); return d; };
+
+test('Sonderaufstockungen: eigene CSV-Datei mit Betrag und Begründung; der bisherige Export bleibt Zeichen für Zeichen gleich', async ({ page, guard }) => {
+  await login(page, USERS.hr);
+  await page.goto('/hr');
+  const hrButton = page.getByRole('button', { name: 'CSV exportieren', exact: true });
+  await expect(hrButton).toBeVisible({ timeout: 15000 });
+  // ohne Schalter und ohne gespeicherte Aufstockung im Jahr: kein zweiter Knopf
+  await expect(page.getByRole('button', { name: TOPUP_CSV })).toHaveCount(0);
+  const first = page.waitForEvent('download');
+  await hrButton.click();
+  const plain = await csvText(await first);
+
+  // Clara: geplanter Bonus und Aufstockung; Frieda: nur geplanter Bonus; David: Begründung ohne Betrag und ohne Plan
+  // (gehört nicht in die Datei); Claras Vorjahr: anderes Geschäftsjahr. updatedAt bleibt, wie es ist.
+  const clara = await withFd('ap-clara-review', { plannedBonus: '5000', bonusTopUp: '500', bonusTopUpReason: 'Messe allein betreut; dazu Lager' });
+  const frieda = await withFd('ap-frieda-review', { plannedBonus: '3000' });
+  await withFd('ap-david-draft', { bonusTopUpReason: 'Übrig vom Entwurf' });
+  await withFd('ap-clara-review-prev', { plannedBonus: '4000', bonusTopUp: '900', bonusTopUpReason: 'Projekt Lagerumzug' });
+  const before = await snapshot();
+  await page.reload();
+  const button = page.getByRole('button', { name: TOPUP_CSV, exact: true });
+  await expect(button).toBeVisible({ timeout: 15000 }); // gespeicherte Aufstockung im Jahr: Knopf auch ohne Schalter
+
+  // der bisherige Export: trotz gespeicherter Aufstockung und geplantem Bonus Zeichen für Zeichen derselbe Inhalt
+  const second = page.waitForEvent('download');
+  await hrButton.click();
+  const again = await second;
+  expect(again.suggestedFilename()).toMatch(/^HR_Dashboard_Export_\d{4}-\d{2}-\d{2}\.csv$/);
+  expect(await csvText(again)).toBe(plain);
+  expect(plain.replace(/^﻿/, '').split('\n')[0].split(';')).toHaveLength(26);
+
+  // Die Datei umfasst das ganze gewählte Geschäftsjahr; Suche und Filter der Tabelle wirken nicht darauf
+  await page.getByLabel('Nach Name suchen').fill('frieda');
+  await page.locator('#hr-kind').selectOption('goals');
+  const third = page.waitForEvent('download');
+  await button.click();
+  const file = await third;
+  expect(file.suggestedFilename()).toMatch(new RegExp(`^Sonderaufstockungen_${YEAR}_\\d{4}-\\d{2}-\\d{2}\\.csv$`));
+  const text = await csvText(file);
+  expect(text.startsWith('﻿')).toBe(true);
+  const lines = text.slice(1).split('\n');
+  expect(lines[0]).toBe(TOPUP_HEAD);
+  expect(lines[0].split(';')).toHaveLength(11);
+  // Clara: Auszahlung laut Zielen 4.800 € (60 % von 5.000 € voll, 40 % zu 90 %), dazu 500 €; Begründung mit Semikolon in
+  // Anführungszeichen. Frieda: keine Aufstockung, keine Begründung, Summe gleich der Auszahlung laut Zielen
+  expect(lines.slice(1)).toEqual([
+    `Clara Beispiel;Sachbearbeiterin Einkauf;Anna Testleiterin;${YEAR};Fertig;5000;4800;500;5300;"Messe allein betreut; dazu Lager";${deDay(clara.updatedAt)}`,
+    `Frieda Geteilt;Controllerin;Bernd Testmann;${YEAR};Fertig;3000;3000;;3000;;${deDay(frieda.updatedAt)}`,
+  ]);
+  await expect(page.getByRole('status').filter({ hasText: `2 Beurteilungen ${YEAR} mit geplantem Bonus oder Sonderaufstockung exportiert.` })).toBeVisible();
+  expect(await axe(page)).toEqual([]);
+  expect(await snapshot()).toBe(before); // exportieren schreibt nichts
+  expect(guard.errors).toEqual([]);
+});
+
+test('Sonderaufstockungen: Knopf nur mit Schalter oder gespeicherter Aufstockung im gewählten Jahr; ohne passende Beurteilung kommt keine Datei', async ({ page, guard }) => {
+  const prev = await withFd('ap-clara-review-prev', { plannedBonus: '4000', bonusTopUp: '250', bonusTopUpReason: 'Projekt Lagerumzug' });
+  await login(page, USERS.hr);
+  await page.goto('/hr');
+  await expect(page.getByRole('button', { name: 'CSV exportieren', exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('button', { name: TOPUP_CSV })).toHaveCount(0); // laufendes Jahr: nichts gespeichert, Schalter aus
+  await page.getByRole('group', { name: 'Jahr' }).getByRole('button', { name: PREV_YEAR }).click();
+  const button = page.getByRole('button', { name: TOPUP_CSV, exact: true });
+  await expect(button).toBeVisible();
+  const download = page.waitForEvent('download');
+  await button.click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(new RegExp(`^Sonderaufstockungen_${PREV_YEAR}_\\d{4}-\\d{2}-\\d{2}\\.csv$`));
+  // Davids Vorjahres-Beurteilung hat keinen geplanten Bonus und keine Aufstockung: nicht in der Datei
+  expect((await csvText(file)).slice(1).split('\n').slice(1)).toEqual([
+    `Clara Beispiel;Sachbearbeiterin Einkauf;Anna Testleiterin;${PREV_YEAR};Fertig;4000;3800;250;4050;Projekt Lagerumzug;${deDay(prev.updatedAt)}`,
+  ]);
+  await expect(page.getByRole('status').filter({ hasText: `1 Beurteilung ${PREV_YEAR} mit geplantem Bonus oder Sonderaufstockung exportiert.` })).toBeVisible();
+
+  // Mit Schalter steht der Knopf auch im laufenden Jahr. Dort hat keine Beurteilung einen geplanten Bonus oder eine
+  // Aufstockung: statt einer leeren Datei sagt ein Hinweis, warum nichts kommt (kein gesperrter Knopf ohne Grund)
+  await topUpOn(page);
+  await page.reload();
+  const now = page.getByRole('button', { name: TOPUP_CSV, exact: true });
+  await expect(now).toBeVisible({ timeout: 15000 });
+  await expect(now).toBeEnabled();
+  let downloads = 0;
+  page.on('download', () => { downloads++; });
+  await now.click();
+  await expect(page.getByRole('status').filter({ hasText: `Keine Beurteilung ${YEAR} mit geplantem Bonus oder Sonderaufstockung. Es gibt nichts zu exportieren.` })).toBeVisible();
+  expect(downloads).toBe(0);
+  expect(guard.errors).toEqual([]);
+});
+
+test('Sonderaufstockungen: Knopf am Handy (320 px) in drei Sprachen ohne Querscrollen; englische Datei mit englischer Kopfzeile', async ({ page, guard }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  const clara = await withFd('ap-clara-review', { plannedBonus: '5000', bonusTopUp: '500', bonusTopUpReason: 'Messe allein betreut' });
+  await login(page, USERS.hr);
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  for (const [lang, name] of [['de', TOPUP_CSV], ['it', 'Esporta integrazioni straordinarie (CSV)'], ['en', 'Export special top-ups (CSV)']]) {
+    await page.evaluate((l) => localStorage.setItem('nw_web_lang', l), lang);
+    await page.goto('/hr');
+    const button = page.getByRole('button', { name, exact: true });
+    await expect(button).toBeVisible({ timeout: 15000 });
+    expect((await button.boundingBox()).height, lang).toBeGreaterThanOrEqual(44);
+    expect(await overflow(), lang).toBe(0);
+    if (lang !== 'en') continue;
+    const download = page.waitForEvent('download');
+    await button.click();
+    const lines = (await csvText(await download)).slice(1).split('\n');
+    expect(lines[0]).toBe('Employee;Position;Manager;Business year;Status;Planned bonus €;Payout based on goals €;Special top-up €;Payout incl. special top-up €;Reason;Last changed');
+    expect(lines.slice(1)).toEqual([`Clara Beispiel;Sachbearbeiterin Einkauf;Anna Testleiterin;${YEAR};Completed;5000;4800;500;5300;Messe allein betreut;${deDay(clara.updatedAt)}`]);
+  }
+  expect(await axe(page)).toEqual([]);
+  expect(guard.errors).toEqual([]);
+});

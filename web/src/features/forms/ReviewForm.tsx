@@ -279,6 +279,10 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   // nur über die Team-Liste; deshalb zählt der Stand beim Öffnen (initial.existing). ctx.existing trägt nach dem Speichern
   // die Freigabe-Felder nicht (buildReviewDoc schreibt sie nicht, merge lässt sie in der Unterlage stehen).
   const stale = supervisor ? sharedTopUpStale(initial.existing, s.formData) : null
+  // Sonderaufstockung P5 (Nachbesserung): Neu freigeben geht erst, wenn die Beurteilung abgeschlossen ist (Team-Liste). Ist sie
+  // ein Entwurf oder hat ungespeicherte Änderungen, nennt der Hinweis zuerst „speichern und abschließen“. Sonst würde die
+  // Führungskraft die Freigabe zurücknehmen, die Person verlöre den Zugriff, und neu teilen ginge noch nicht.
+  const staleReady = ctx.existing?.status === 'completed' && !dirty
   const selfWish = String(((linked?.self?.formData || {}) as Record<string, unknown>).wishesNextYear || '').trim()
   // Vorjahr: die Beurteilung des Jahres davor, nur zum Nachlesen neben den Feldern
   const prevYear = String(Number(year) - 1)
@@ -511,7 +515,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
             )}
             <BonusTopUp fd={s.formData as unknown as Record<string, unknown>} onChange={(patch) => fd(patch)} planned={bonus.planned} goalTotal={bonus.total} hasCalc={hasCalc}
               editable={topUpEditable} leadOnly={topUpOn && !supervisor} showMissing={topUpAsked} note={by('fd:bonusTopUp', 'fd:bonusTopUpReason')}
-              stale={stale ? f.bonusCalc.topUpStale(stale.kind, eur(stale.shown)) : undefined} />
+              stale={stale ? f.bonusCalc.topUpStale(stale.kind, eur(stale.shown), staleReady) : undefined} />
           </Section>
 
           <Section n={3} title={r.sections.comps} hint={r.hints.comps} testid="sec-comps" tools={tools(3, r.sections.comps)}>

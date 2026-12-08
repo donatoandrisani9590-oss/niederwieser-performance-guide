@@ -622,7 +622,11 @@ test('Mehr als sechs Stellen: Eingabe wird nicht übernommen, ein Hinweis ersche
 // Sonderaufstockung P5: Die beurteilte Person sieht nur die freigegebene Fassung (Stand vom Tag des Teilens, sharedSnapshot).
 // Weicht die Aufstockung im Bogen davon ab, sagt der Kasten das der Führungskraft, und nur ihr. Der Hinweis bleibt nach
 // dem Speichern und nach dem Entfernen der Aufstockung stehen, solange die Freigabe den alten Stand zeigt.
+// Sonderaufstockung P5 (Nachbesserung, Test angepasst): Neu freigeben geht nur bei einer abgeschlossenen Beurteilung (Team-
+// Liste: „Erst abschließen, dann freigeben.“). Mit ungespeicherten Änderungen oder als Entwurf nennt der Hinweis deshalb
+// zuerst „speichern und abschließen“ (STALE_TAIL_SAVE); nur abgeschlossen und unverändert die kurze Fassung (STALE_TAIL).
 const STALE_TAIL = 'Damit die Person den neuen Stand sieht: Freigabe zurücknehmen und erneut freigeben.';
+const STALE_TAIL_SAVE = 'Damit die Person den neuen Stand sieht: speichern und abschließen, dann Freigabe zurücknehmen und erneut freigeben.';
 test('Freigegebene Beurteilung: Hinweis an die Führungskraft, wenn die freigegebene Fassung eine andere Aufstockung zeigt', async ({ page }) => {
   await on(page);
   const id = 'teamAppraisals/ap-clara-review';
@@ -638,21 +642,21 @@ test('Freigegebene Beurteilung: Hinweis an die Führungskraft, wenn die freigege
   await expect(amount).toHaveValue('400'); // „Bearbeiten“ klicken die Test-Hilfen (form-edit)
   await expect(stale).toHaveCount(0); // gleicher Stand wie freigegeben: kein Hinweis
   await amount.fill('600');
-  await expect(stale).toHaveText(`Die freigegebene Fassung zeigt 400 €. ${STALE_TAIL}`);
-  await expect(box.getByRole('status').filter({ hasText: STALE_TAIL })).toHaveCount(1);
+  await expect(stale).toHaveText(`Die freigegebene Fassung zeigt 400 €. ${STALE_TAIL_SAVE}`);
+  await expect(box.getByRole('status').filter({ hasText: STALE_TAIL_SAVE })).toHaveCount(1);
   expect(await axe(page)).toEqual([]);
   // gleicher Betrag, andere Begründung
   await amount.fill('400');
   await expect(stale).toHaveCount(0);
   await box.getByLabel(/Begründung/).fill('Messe allein betreut und Kunden gewonnen');
-  await expect(stale).toHaveText(`Die freigegebene Fassung zeigt eine andere Begründung. ${STALE_TAIL}`);
+  await expect(stale).toHaveText(`Die freigegebene Fassung zeigt eine andere Begründung. ${STALE_TAIL_SAVE}`);
   await amount.fill('600');
   await page.getByRole('button', { name: 'Entwurf speichern' }).first().click();
   await expect(page.getByRole('dialog')).toBeVisible(); // abgeschlossen: Rückfrage „zurück auf Entwurf“
   await page.getByRole('dialog').getByRole('button').last().click();
   await expect.poll(async () => (await readDoc(id)).formData.bonusTopUp, { timeout: 10000 }).toBe('600');
   await expect(page.getByTestId('form-dirty')).toHaveCount(0);
-  await expect(stale).toHaveText(`Die freigegebene Fassung zeigt 400 €. ${STALE_TAIL}`); // bleibt nach dem Speichern
+  await expect(stale).toHaveText(`Die freigegebene Fassung zeigt 400 €. ${STALE_TAIL_SAVE}`); // bleibt nach dem Speichern
   const saved = await readDoc(id);
   expect([saved.sharedWithEmployee, saved.sharedSnapshot.formData.bonusTopUp, saved.sharedSnapshot.formData.bonusTopUpReason]).toEqual([true, '400', 'Messe allein betreut']);
 
@@ -670,11 +674,43 @@ test('Freigegebene Beurteilung: Hinweis an die Führungskraft, wenn die freigege
   await login(page, USERS.managerA);
   await openClara(page);
   await expect(amount).toHaveValue('600');
-  await expect(stale).toHaveText(`Die freigegebene Fassung zeigt 400 €. ${STALE_TAIL}`);
+  await expect(stale).toHaveText(`Die freigegebene Fassung zeigt 400 €. ${STALE_TAIL_SAVE}`);
   await box.getByRole('button', { name: REMOVE }).click();
   await page.getByRole('dialog', { name: 'Sonderaufstockung entfernen?' }).getByRole('button', { name: 'Entfernen' }).click();
   await expect(box).toHaveCount(0);
   await expect(addButton(page)).toBeFocused();
-  await expect(stale).toHaveText(`Die freigegebene Fassung zeigt 400 €. ${STALE_TAIL}`);
+  await expect(stale).toHaveText(`Die freigegebene Fassung zeigt 400 €. ${STALE_TAIL_SAVE}`);
   expect(await axe(page)).toEqual([]);
+});
+
+// Sonderaufstockung P5 (Nachbesserung): Im Lesemodus der abgeschlossenen Beurteilung lässt sich neu freigeben, der Hinweis
+// nennt nur „Freigabe zurücknehmen und erneut freigeben“. Nach einer Änderung im Bogen kommt „speichern und abschließen“ dazu.
+test.describe('Freigegebene Beurteilung im Lesemodus', () => {
+  test.use({ readMode: 'keep' }); // „Bearbeiten“ klickt hier der Test selbst
+  test('abgeschlossen und unverändert: kurzer Hinweis; nach einer Änderung zuerst speichern und abschließen', async ({ page }) => {
+    await on(page);
+    const id = 'teamAppraisals/ap-clara-review';
+    const doc = await readDoc(id);
+    expect(doc.status).toBe('completed');
+    const sharedFd = { ...doc.formData, plannedBonus: '5000', bonusTopUp: '400', bonusTopUpReason: 'Messe allein betreut' };
+    const shared = { ...doc, formData: sharedFd }; delete shared.versionHistory; delete shared.id;
+    await patchDoc(id, { formData: { ...sharedFd, bonusTopUp: '600' }, sharedWithEmployee: true, sharedWithEmployeeAt: `${YEAR}-11-21T10:00:00.000Z`, sharedEmployeeEmail: 'test.c.beispiel@niederwiesergroup.com', sharedSnapshot: shared });
+    await login(page, USERS.managerA);
+    await openClara(page);
+    const box = page.getByTestId('bonus-topup');
+    const stale = page.getByTestId('bonus-topup-stale');
+    await expect(page.getByTestId('form-edit')).toBeVisible(); // Lesemodus
+    await expect(box.getByTestId('bonus-topup-value')).toHaveText('600 €');
+    await expect(stale).toHaveText(`Die freigegebene Fassung zeigt 400 €. ${STALE_TAIL}`);
+    expect(await axe(page)).toEqual([]);
+    await page.getByTestId('form-edit').click();
+    const amount = box.getByLabel(/Sonderaufstockung in €/);
+    await expect(amount).toHaveValue('600');
+    await expect(stale).toHaveText(`Die freigegebene Fassung zeigt 400 €. ${STALE_TAIL}`); // nur entsperrt, nichts geändert
+    await amount.fill('700');
+    await expect(stale).toHaveText(`Die freigegebene Fassung zeigt 400 €. ${STALE_TAIL_SAVE}`);
+    await expect(box.getByRole('status').filter({ hasText: STALE_TAIL_SAVE })).toHaveCount(1);
+    expect(await axe(page)).toEqual([]);
+    expect((await readDoc(id)).formData.bonusTopUp).toBe('600'); // nur angezeigt, nichts gespeichert
+  });
 });

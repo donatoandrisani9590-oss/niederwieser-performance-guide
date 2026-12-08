@@ -19,8 +19,8 @@ import { CommentMark, CommentsBar, CommentsDialog, type CommentAnchor } from './
 import { useComments } from '@/data/comments'
 import { FlowNumber } from '@/ui/components/FlowNumber'
 import { ResultBand } from '@/ui/components/ResultBand'
-import { CompetencyRating } from './LevelGuide'
-import { HintToggle, LastYear, useSectionHints } from './LastYear'
+import { CompetencyCard, type CardRow } from './CompetencyCard'
+import { HintToggle, LastYear, useSectionHints, type HintKind } from './LastYear'
 import { SelfPeek, type PeekRating } from './SelfPeek'
 import { useAuth } from '@/features/auth/auth'
 import { formTexts } from '@/content/formTexts'
@@ -311,17 +311,27 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   // UX U4: Führungswerte des Vorjahres gelten nur, wenn das Vorjahr mit Führung beurteilt wurde. Beide Apps speichern
   // leaderScores auch ohne Führung (Standardwert 3); die Lese-Ansicht (DocReader) prüft es genauso.
   const prevLead = (d?: AppraisalDoc) => !!(d?.includeLeadership || d?.isManager)
-  // Vorjahr an den Kompetenzen: dieselben Kennungen wie in der Anzeige (dort erscheint der Kommentar nur mit Stufe)
-  const prevCompIn = (key: 'core' | 'lead') => !!prevDoc && (key === 'core' || prevLead(prevDoc)) && s[key].some((c) => Number(map(key === 'core' ? prevDoc.coreScores : prevDoc.leaderScores)[c.id]) > 0)
-  const selfNoteIn = (key: 'core' | 'lead') => s[key].some((c) => Number(selfScores(key === 'core' ? 'selfCoreScores' : 'selfLeaderScores')[c.id]) > 0 && !!textOf(selfComments(key === 'core' ? 'selfCoreComments' : 'selfLeaderComments')[c.id]))
+  // Kompetenz-Karte K4: Die Vorjahresstufe steht an jeder Kompetenz immer da (Entscheidung des Auftraggebers vom 08.12.2026).
+  // Auf- und zuklappen lassen sich nur die Begründungen: Kennungen der Kompetenzen, an denen es eine gibt (die Begründung
+  // zählt nur mit Stufe, wie bisher). Nur sie zählen für den Knopf im Abschnitt und den Schalter oben.
+  const scoreOf = (d: AppraisalDoc, key: 'core' | 'lead') => map(key === 'core' ? d.coreScores : d.leaderScores)
+  const noteOf = (d: AppraisalDoc, key: 'core' | 'lead') => map(key === 'core' ? d.coreComments : d.leaderComments)
+  const selfScoreOf = (key: 'core' | 'lead') => selfScores(key === 'core' ? 'selfCoreScores' : 'selfLeaderScores')
+  const selfNoteOf = (key: 'core' | 'lead') => selfComments(key === 'core' ? 'selfCoreComments' : 'selfLeaderComments')
+  // Vorjahr an den Kompetenzen: Führungswerte nur, wenn das Vorjahr mit Führung beurteilt wurde (UX U4)
+  const prevFor = (key: 'core' | 'lead') => (prevDoc && (key === 'core' || prevLead(prevDoc)) ? prevDoc : undefined)
+  const shownKeys = (['core', 'lead'] as const).filter((k) => k === 'core' || s.isLeader)
+  const prevKeys = shownKeys.flatMap((key) => { const d = prevFor(key); return d ? s[key].filter((c) => Number(scoreOf(d, key)[c.id]) > 0 && !!textOf(noteOf(d, key)[c.id])).map((c) => `${key}:${c.id}`) : [] })
+  const selfKeys = shownKeys.flatMap((key) => s[key].filter((c) => Number(selfScoreOf(key)[c.id]) > 0 && !!textOf(selfNoteOf(key)[c.id])).map((c) => `${key}:${c.id}`))
+  const hintIds: Record<HintKind, Partial<Record<number, string[]>>> = { prev: { 3: prevKeys }, self: { 3: selfKeys } }
   const hasPrev: Record<number, boolean> = {
-    3: prevCompIn('core') || (s.isLeader && prevCompIn('lead')),
+    3: prevKeys.length > 0,
     4: !!prevDoc && (!!textOf(prevFd.strengths1) || !!textOf(prevFd.strengths2) || prevMeasures.length > 0),
     5: !!prevDoc && (prevCareer.length > 0 || !!textOf(prevFd.careerComment) || !!textOf(prevFd.wishesNextYear)),
   }
   const hasSelf: Record<number, boolean> = {
     2: selfGoals.length > 0,
-    3: selfNoteIn('core') || (s.isLeader && selfNoteIn('lead')),
+    3: selfKeys.length > 0,
     4: [selfFd.strengths1, selfFd.strengths2, selfFd.development1, selfFd.development2].some((x) => !!textOf(x)),
     5: !!selfWish && !readOnly && selfWish !== String(s.formData.wishesNextYear || ''),
     // UX U5: nur die Fragen, die auch die Beurteilung hat (das Feedback an die Führungskraft steht weiter in der Seitenleiste)
@@ -331,8 +341,9 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const selfSections = HINT_SECTIONS.filter((n) => hasSelf[n])
   const tools = (n: number, where: string) => (hasPrev[n] || hasSelf[n] ? (
     <>
-      {hasPrev[n] && <HintToggle kind="prev" on={hints.shown('prev', n)} onChange={(v) => hints.set('prev', n, v)} label={t.form.lastYear.section(prevYear)} where={where} title={t.form.lastYear.here} />}
-      {hasSelf[n] && <HintToggle kind="self" on={hints.shown('self', n)} onChange={(v) => hints.set('self', n, v)} label={t.form.selfPeek.section} where={where} title={t.form.lastYear.here} />}
+      {/* Kompetenz-Karte K4: in Abschnitt 3 auch „teilweise“ (nur ein Teil der Kompetenzen aufgeklappt); ein Klick setzt den ganzen Abschnitt */}
+      {hasPrev[n] && <HintToggle kind="prev" on={hints.state('prev', n, hintIds.prev[n])} onChange={(v) => hints.set('prev', n, v)} label={t.form.lastYear.section(prevYear)} where={where} title={t.form.lastYear.here} />}
+      {hasSelf[n] && <HintToggle kind="self" on={hints.state('self', n, hintIds.self[n])} onChange={(v) => hints.set('self', n, v)} label={t.form.selfPeek.section} where={where} title={t.form.lastYear.here} />}
     </>
   ) : undefined)
 
@@ -353,31 +364,33 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
 
   useKiForm(kiDraft, true, String(ctx.employee.id || ''), String(year))
 
+  // Kompetenz-Karte K4: je Kompetenz eine Karte. Vorjahresstufe und Selbsteinschätzung stehen immer an der Stufenwahl; die
+  // Begründungen (Selbst vor Vorjahr) klappen je Kompetenz einzeln auf, der Knopf im Abschnitt und der Schalter oben alle.
+  // Das eigene Feld „Begründung“, Vermerk und „Kommentieren“ bleiben, wie sie waren. Nur Anzeige, nichts wird gespeichert.
+  const cc = t.form.compCard
   const competencies = (key: 'core' | 'lead', names: string[]) => (
-    <ol className="divide-y divide-line" data-testid={`comp-${key}`}>
+    <ol className="grid gap-3" data-testid={`comp-${key}`}>
       {s[key].map((c, i) => {
-        const self = Number(selfScores(key === 'core' ? 'selfCoreScores' : 'selfLeaderScores')[c.id]) || 0
-        const selfNote = String(selfComments(key === 'core' ? 'selfCoreComments' : 'selfLeaderComments')[c.id] || '').trim()
-        const prev = key === 'core' || prevLead(prevAt(3)) ? prevAt(3) : undefined
-        const last = prev ? Number(map(key === 'core' ? prev.coreScores : prev.leaderScores)[c.id]) || 0 : 0
-        const lastNote = prev ? String(map(key === 'core' ? prev.coreComments : prev.leaderComments)[c.id] || '').trim() : ''
+        const id = `${key}:${c.id}`
+        const self = Number(selfScoreOf(key)[c.id]) || 0
+        const selfNote = textOf(selfNoteOf(key)[c.id])
+        const d = prevFor(key)
+        const last = d ? Number(scoreOf(d, key)[c.id]) || 0 : 0
+        const lastNote = d ? textOf(noteOf(d, key)[c.id]) : ''
+        const dev = self > 0 ? Math.abs(c.rating - self) : 0
+        const rows: CardRow[] = []
+        if (self > 0 && selfNote) rows.push({ kind: 'self', label: cc.rowSelf, open: hints.item('self', 3, id), onToggle: () => hints.toggleItem('self', 3, id, selfKeys),
+          children: <LastYear icon="user" label={`${r.self.label}: ${t.form.lastYear.level(self)}`} text={selfNote} testid="self-rating" /> })
+        if (last > 0 && lastNote) rows.push({ kind: 'prev', label: cc.rowPrev, open: hints.item('prev', 3, id), onToggle: () => hints.toggleItem('prev', 3, id, prevKeys),
+          children: <LastYear label={`${prevTag}: ${t.form.lastYear.level(last)}`} text={lastNote} testid="last-comp" /> })
         return (
-          <li key={c.id} data-comp={c.id} className="py-4 first:pt-0 last:pb-0">
-            <CompetencyRating group={key} compId={c.id} name={names[i]} anchors={labels.anchors[c.id as keyof typeof labels.anchors]} value={c.rating} onChange={(n) => rate(key, i, { rating: n })}
-              pickerLabel={r.rating(names[i])} self={self} last={last} lastLabel={t.form.lastYear.marker} />
-            {self > 0 && selfNote && selfAt(3) && (
-              <p className="no-print mt-2 inline-flex flex-wrap items-center gap-2 text-sm text-ink-60" data-testid="self-rating">
-                <span className="font-medium text-ink">{r.self.label}:</span><span className="min-w-0">„{selfNote}“</span>
-              </p>
-            )}
-            {self > 0 && Math.abs(c.rating - self) >= 2 && <p className="mt-1 text-xs text-warn" data-testid="deviation">{f.deviation(Math.abs(c.rating - self))}</p>}
-            {/* UX U4: Die Vorjahresstufe steht schon als Marke an den Stufenknöpfen und in der Legende. Den Kasten gibt es nur mit
-                einer Begründung aus dem Vorjahr, wie in der Selbstreflexion. */}
-            {last > 0 && lastNote && <LastYear label={`${prevTag}: ${t.form.lastYear.level(last)}`} text={lastNote} testid="last-comp" />}
-            <Field foldable className="mt-2" label={r.comment} optional={f.fields.optional} rows={2} value={c.comment} onChange={(v) => rate(key, i, { comment: v })} />
-            {by(`${key}:${c.id}`, `${key}Note:${c.id}`)}
-            <div>{cm(`${key}:${c.id}`, names[i], c.rating ? f.comments.anchors.level(c.rating) : '', true)}</div>
-          </li>
+          <CompetencyCard key={c.id} group={key} compId={c.id} name={names[i]} anchors={labels.anchors[c.id as keyof typeof labels.anchors]}
+            value={c.rating} onChange={(n) => rate(key, i, { rating: n })} pickerLabel={r.rating(names[i])}
+            self={self} selfLabel={t.form.levelGuide.self} last={last} lastLabel={cc.lastReview} rows={rows}
+            alert={dev >= 2 ? <p className="mt-3 text-xs text-warn" data-testid="deviation">{f.deviation(dev)}</p> : null}
+            field={<Field foldable className="mt-1" label={r.comment} optional={f.fields.optional} rows={2} value={c.comment} onChange={(v) => rate(key, i, { comment: v })} />}
+            note={by(id, `${key}Note:${c.id}`)}
+            mark={cm(id, names[i], c.rating ? f.comments.anchors.level(c.rating) : '', true)} />
         )
       })}
     </ol>
@@ -445,8 +458,9 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       {(linked?.self || prevSections.length > 0) && (
         <div className="no-print mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-card border border-line bg-white px-3 py-2 shadow-card" data-testid="context-bar">
           {linked?.self && <Button size="sm" icon="panel-right" aria-pressed={peek} onClick={() => setPeek((v) => !v)}>{t.form.selfPeek.open}</Button>}
-          {prevSections.length > 0 && <Toggle className="max-sm:min-h-11" checked={hints.all('prev', prevSections)} onChange={(v) => hints.setAll('prev', v)} label={t.form.lastYear.toggle(prevYear)} />}
-          {selfSections.length > 0 && <Toggle className="max-sm:min-h-11" checked={hints.all('self', selfSections)} onChange={(v) => hints.setAll('self', v)} label={t.form.selfPeek.toggleAll} />}
+          {/* Kompetenz-Karte K4: an nur, wenn alle Abschnitte ganz offen sind (in Abschnitt 3 alle Kompetenzen mit Begründung) */}
+          {prevSections.length > 0 && <Toggle className="max-sm:min-h-11" checked={hints.all('prev', prevSections, hintIds.prev)} onChange={(v) => hints.setAll('prev', v)} label={t.form.lastYear.toggle(prevYear)} />}
+          {selfSections.length > 0 && <Toggle className="max-sm:min-h-11" checked={hints.all('self', selfSections, hintIds.self)} onChange={(v) => hints.setAll('self', v)} label={t.form.selfPeek.toggleAll} />}
         </div>
       )}
       {team.length > 0 && (
@@ -525,17 +539,17 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
           </Section>
 
           <Section n={3} title={r.sections.comps} hint={r.hints.comps} testid="sec-comps" tools={tools(3, r.sections.comps)}>
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-nw-blue">{t.gps.core}</h3>
               <Link href="/wissen/kompetenzen" target="_blank" className="rounded-sm text-sm font-medium text-nw-blue underline-offset-2 hover:underline">{r.anchors}</Link>
             </div>
             {competencies('core', t.gps.coreNames)}
-            <div className="mt-4 border-t border-line pt-4">
+            <div className="mt-6 border-t border-line pt-4">
               <Toggle checked={s.isLeader} disabled={readOnly} onChange={setLeader} label={t.gps.leader} />
               <p className="mt-1 text-xs text-ink-60">{t.gps.leaderHint}</p>
               {leaderAuto && s.isLeader && <p className="mt-1 text-xs text-ink-60" data-testid="leader-auto">{t.gps.leaderAuto(who)}</p>}
               {leadsATeam && !s.isLeader && !leaderChosen && !readOnly && <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink" data-testid="leader-off"><Icon name="info" size={16} className="shrink-0 text-nw-blue" /><span>{t.gps.leaderOff(who)}</span><Button size="sm" onClick={() => setLeader(true)}>{t.gps.leaderOn}</Button></p>}
-              {s.isLeader && <div className="mt-4"><h3 className="mb-2 text-sm font-semibold text-nw-blue">{t.gps.lead2}</h3>{competencies('lead', t.gps.leadNames)}</div>}
+              {s.isLeader && <div className="mt-6"><h3 className="mb-3 text-sm font-semibold text-nw-blue">{t.gps.lead2}</h3>{competencies('lead', t.gps.leadNames)}</div>}
             </div>
           </Section>
 

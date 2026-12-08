@@ -32,9 +32,10 @@ test('Stufen erklärt: Beschreibung beim Überfahren und mit der Tastatur; alle 
   await expect(fach.getByTestId('level-tip')).toContainText('Erfüllt nicht');
   await page.keyboard.press('Escape');
   await expect(fach.getByTestId('level-tip')).toHaveCount(0);
-  // Legende: Selbsteinschätzung und Vorjahr stehen an der Stufenwahl. Hinweise je Abschnitt sind beim Öffnen aus (Wunsch des Auftraggebers vom 07.12.2026); der Knopf im Abschnitt blendet es ein
+  // Legende: Selbsteinschätzung und Vorjahr stehen an der Stufenwahl. Kompetenz-Karte K4 (Test angepasst): Die Vorjahresstufe
+  // steht immer da (Entscheidung des Auftraggebers vom 08.12.2026); der Knopf im Abschnitt klappt nur die Begründungen auf
   await expect(fach.getByTestId('level-legend')).toContainText('Selbsteinschätzung: 4');
-  await expect(fach.getByTestId('level-legend')).not.toContainText('Vorjahr');
+  await expect(fach.getByTestId('level-legend')).toContainText('Beurteilung Vorjahr: 4');
   await page.getByTestId('sec-comps').getByTestId('hint-prev').click();
   await expect(fach.getByTestId('level-legend')).toContainText('Vorjahr: 4');
   // Alle Stufen vergleichen und eine wählen
@@ -216,7 +217,8 @@ test('Hinweise je Abschnitt: Knöpfe nur, wo es etwas gibt; je Abschnitt ein- un
   await bar.getByText(`Vorjahr ${PREV_YEAR} einblenden`).click();
   await expect(prevAll).not.toBeChecked();
   for (const id of ['last-year', 'last-comp', 'last-measures', 'last-career']) await expect(page.getByTestId(id)).toHaveCount(0);
-  await expect(fach.getByTestId('level-legend')).not.toContainText('Vorjahr');
+  // Kompetenz-Karte K4 (Test angepasst): Abschalten blendet nur die Begründungen aus, die Vorjahresstufe bleibt stehen
+  await expect(fach.getByTestId('level-legend')).toContainText('Beurteilung Vorjahr: 4');
   for (const id of ['sec-comps', 'sec-strengths', 'sec-career']) await expect(sec(id).getByTestId('hint-prev')).toHaveAttribute('aria-pressed', 'false');
   await bar.getByText('Selbstreflexion im Bogen einblenden').click();
   await expect(selfAll).toBeChecked();
@@ -304,25 +306,28 @@ test('Hinweise je Abschnitt: fehlt in einem Abschnitt etwas, gibt es dort keinen
 test('Vereinbarte Entwicklungsziele stehen in der Beurteilung immer da, unabhängig von den Schaltern', async ({ page, guard }) => {
   await login(page, USERS.managerA);
   await page.goto(`/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`);
-  await expect(page.getByTestId('context-bar')).toBeVisible({ timeout: 20000 });
+  // Kompetenz-Karte K4 (Test angepasst): Davids Vorjahr hat keine Begründungen, Stärken und Karriere, es gibt also nichts
+  // aufzuklappen und damit auch keine Leiste mit den Schaltern oben (die Selbstreflexion ist nur ein Entwurf)
+  await expect(page.getByTestId('sec-comps')).toBeVisible({ timeout: 20000 });
+  await expect(page.getByTestId('context-bar')).toHaveCount(0);
   const agreed = page.getByTestId('sec-strengths').getByTestId('agreed-dev');
   await expect(agreed).toContainText('Führung');
   await expect(page.getByTestId('sec-strengths').getByTestId('hint-prev')).toHaveCount(0); // im Vorjahr keine Stärken eingetragen
-  const prevAll = page.getByTestId('context-bar').getByText(`Vorjahr ${PREV_YEAR} einblenden`);
-  await prevAll.click();
   // UX U4 (Test umgestellt): Davids Vorjahr hat Stufen, aber keine Begründungen. Die Stufe steht deshalb nur als Marke an den
   // Stufenknöpfen und in der Legende; den grauen Kasten mit derselben Stufe noch einmal gibt es nicht mehr.
+  // Kompetenz-Karte K4: Marke und Legende stehen immer da, ohne vorher etwas einzuschalten
   const fach = page.locator('[data-comp="fach"]');
   await expect(fach.getByRole('button', { name: /: 4$/ }).getByTestId('last-mark')).toBeVisible();
   await expect(fach.getByTestId('level-legend')).toContainText('Vorjahr: 4');
   await expect(page.getByTestId('last-comp')).toHaveCount(0);
   await expect(agreed).toBeVisible();
-  // UX U5: Die vereinbarten Entwicklungsziele hängen an keinem Schalter und bleiben deshalb auch im Druck
+  // UX U5: Die vereinbarten Entwicklungsziele hängen an keinem Schalter und bleiben deshalb auch im Druck.
+  // Kompetenz-Karte K4: Die Vorjahresstufe steht nie im Druck, wie im PDF (Entscheidung E5)
   await page.emulateMedia({ media: 'print' });
   await expect(agreed).toBeVisible();
+  await expect(fach.getByTestId('last-mark')).toBeHidden();
+  await expect(fach.getByTestId('legend-last')).toBeHidden();
   await page.emulateMedia({ media: 'screen' });
-  await prevAll.click();
-  await expect(page.getByTestId('last-mark')).toHaveCount(0);
   await expect(agreed).toContainText('Führung');
   expect(guard.errors).toEqual([]);
 });
@@ -336,7 +341,8 @@ test('Vorjahr bei den Kompetenzen: die Marke an jeder Kompetenz, der Kasten nur 
   const before = await snapshot();
   await openReview(page);
   const comp = (id) => page.getByTestId('comp-core').locator(`[data-comp="${id}"]`);
-  await expect(page.getByTestId('last-mark')).toHaveCount(0);
+  // Kompetenz-Karte K4 (Test angepasst): die Marke steht immer da (Clara ohne Führung: fünf Kernkompetenzen)
+  await expect(page.getByTestId('last-mark')).toHaveCount(5);
   await page.getByTestId('sec-comps').getByTestId('hint-prev').click();
   // mit Begründung: Marke an der Stufe des Vorjahres und Kasten mit dem Text
   await expect(comp('fach').getByRole('button', { name: /: 4$/ }).getByTestId('last-mark')).toBeVisible();

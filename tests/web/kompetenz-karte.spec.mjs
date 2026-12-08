@@ -647,13 +647,56 @@ test('T9 U21: Knopf der Selbstreflexion heißt bei den Kompetenzen „Begründun
     await expect(goals).toHaveAccessibleName(goalsName);
     expect(await overflow(), `neben der Selbstreflexion, ${lang}`).toBe(0);
   }
-  // Handy (Englisch, Leiste zu): Tippfläche mindestens 44 px, kein Querlauf
+  // 390 px in der Ansicht „Alles auf einer Seite“ (Englisch, Leiste zu): Die Ansicht wird nur beim Laden bestimmt und bleibt
+  // beim Verkleinern stehen, der Knopf sitzt also weiter im Abschnittskopf, wie bei einer Person, die am Handy diese Ansicht
+  // gewählt hat. Die Vorgabe am Handy („Schritt für Schritt“) prüft der nächste Test.
   await page.getByTestId('self-peek').getByRole('button', { name: 'Close self-reflection' }).click();
   await expect(page.getByTestId('self-peek')).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(comps).toBeVisible();
   expect((await comps.boundingBox()).height).toBeGreaterThanOrEqual(44);
-  expect(await overflow(), 'Handy').toBe(0);
+  expect(await overflow(), '390 px, alles auf einer Seite').toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});
+
+// Kompetenz-Karte K7, Nachbesserung: Ein Handy öffnet den Bogen „Schritt für Schritt“. Dort stehen „Vorjahr“ und der längste
+// der drei Texte (Deutsch) in der eigenen Leiste über dem Inhalt (section-tools). Die Fenstergröße wird vor dem Laden gesetzt,
+// denn die Ansicht wird nur beim Laden bestimmt.
+test('T9 U21 Handy: „Begründungen (Selbstreflexion)“ passt Schritt für Schritt in die Leiste über dem Inhalt', async ({ page, guard }) => {
+  const before = await snapshot();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, USERS.managerA);
+  await page.goto(`/team/beurteilung?m=tm-clara&jahr=${YEAR}&id=ap-clara-review`);
+  await expect(page.getByTestId('step-count')).toHaveText('Schritt 1 von 6', { timeout: 20000 });
+  await page.getByTestId('step-open').click();
+  await page.getByTestId('step-list').getByRole('button').nth(2).click();
+  await expect(page.getByTestId('step-count')).toHaveText('Schritt 3 von 6');
+  const tools = page.getByTestId('sec-comps').getByTestId('section-tools');
+  const self = tools.getByTestId('hint-self');
+  await expect(self).toHaveText('Begründungen (Selbstreflexion)');
+  await expect(self).toHaveAccessibleName('Begründungen (Selbstreflexion): Kompetenzen');
+  // Überstand in px (0 = passt) je Knopf der Leiste: Knopf im Abschnitt, Text im Knopf
+  const overflow = (b) => b.evaluate((k) => {
+    const s = k.closest('[data-testid="sec-comps"]').getBoundingClientRect(), r = k.getBoundingClientRect();
+    const range = document.createRange(); range.selectNodeContents(k);
+    const t = range.getBoundingClientRect();
+    const out = (a, c) => Math.max(0, Math.ceil(a - c - 0.5));
+    return out(r.right, s.right) + out(s.left, r.left) + out(t.right, r.right) + out(r.left, t.left);
+  });
+  for (const kind of ['hint-prev', 'hint-self']) {
+    const b = tools.getByTestId(kind);
+    expect((await b.boundingBox()).height, kind).toBeGreaterThanOrEqual(44);
+    expect(await overflow(b), kind).toBe(0);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  // der Knopf tut auch hier, was er sagt: er klappt die Begründung aus der Selbstreflexion auf
+  await self.click();
+  await expect(self).toHaveAttribute('aria-pressed', 'true');
+  await expect(comp(page, 'fach').getByTestId('self-rating')).toContainText('Ich kenne mich gut aus');
+  await expect(self).toHaveText('Begründungen (Selbstreflexion)');
+  expect(await overflow(self), 'gedrückt').toBe(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   expect(await snapshot()).toBe(before);
   expect(guard.errors).toEqual([]);

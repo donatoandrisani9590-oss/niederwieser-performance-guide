@@ -53,6 +53,65 @@ test('Stufen erklärt: Beschreibung beim Überfahren und mit der Tastatur; alle 
   expect(guard.errors).toEqual([]);
 });
 
+// Kompetenz-Karte K3, Nachbesserung: In schmalen Spalten (neben der Selbstreflexion, am Handy) liefen in „Stufen erklärt“
+// die Leitfaden-Wahl und lange Wörter der Stufen seitlich aus der Kompetenz. Jetzt stehen die beiden Leitfäden dort
+// untereinander, und ein zu langes Wort wird geteilt, in jeder Sprache.
+test('Stufen erklärt in schmaler Spalte: Leitfaden-Wahl und Stufen bleiben in der Kompetenz (neben der Selbstreflexion und am Handy, de/it/en)', async ({ page, guard }) => {
+  const before = await snapshot();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openReview(page);
+  await page.getByRole('button', { name: 'Selbstreflexion danebenlegen' }).click();
+  await expect(page.getByTestId('self-peek')).toBeVisible();
+  const fach = page.locator('[data-comp="fach"]');
+  await fach.getByTestId('guide-toggle').click();
+  // Überstand in px (0 = passt): Kompetenz, Leitfaden-Wahl im Panel, Text in jedem Knopf (Breite und Höhe)
+  const overflow = () => fach.evaluate((li) => {
+    const guide = li.querySelector('[data-testid="level-guide"]');
+    const seg = guide.querySelector('[role="group"]');
+    const g = guide.getBoundingClientRect(), s = seg.getBoundingClientRect();
+    const out = (a, b) => Math.max(0, Math.ceil(a - b - 0.5));
+    return {
+      li: Math.max(0, li.scrollWidth - li.clientWidth),
+      seg: out(s.right, g.right) + out(g.left, s.left),
+      btns: [...seg.querySelectorAll('button')].map((b) => {
+        const r = document.createRange(); r.selectNodeContents(b);
+        const t = r.getBoundingClientRect(), k = b.getBoundingClientRect();
+        return out(t.right, k.right) + out(k.left, t.left) + out(t.bottom, k.bottom) + out(k.top, t.top);
+      }),
+    };
+  });
+  const fits = { li: 0, seg: 0, btns: [0, 0] };
+  // Sprache, Name der Leitfaden-Wahl, Knopf der Sprachwahl vorher
+  const langs = [['Deutsch', 'Leitfaden'], ['Italiano', 'Guida', 'Sprache: Deutsch'], ['English', 'Guide', 'Lingua: Italiano']];
+  const sets = (name) => fach.getByTestId('level-guide').getByRole('group', { name, exact: true });
+  for (const [lang, set, from] of langs) {
+    if (from) {
+      const sw = page.getByTestId('lang-switch').filter({ visible: true }).first();
+      await sw.getByRole('button', { name: from }).click();
+      await sw.getByRole('menuitemradio', { name: lang }).click();
+    }
+    await expect(page.getByTestId('self-peek')).toBeVisible();
+    await expect(sets(set)).toBeVisible();
+    expect(await overflow(), `neben der Selbstreflexion, ${lang}`).toEqual(fits);
+  }
+  // Wahl des Leitfadens geht weiter (Englisch: längste Beschriftungen)
+  await fach.getByTestId('level-guide').getByRole('button', { name: 'Production and logistics' }).click();
+  await expect(fach.getByTestId('level-guide').getByRole('button', { name: 'Production and logistics' })).toHaveAttribute('aria-pressed', 'true');
+  expect(await axe(page)).toEqual([]);
+  // Handy (die Sprache bleibt gemerkt): Schritt Kompetenzen, gleiche Prüfung
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/team/beurteilung?m=tm-clara&jahr=${YEAR}&id=ap-clara-review`);
+  await expect(page.getByTestId('step-open')).toBeVisible({ timeout: 20000 });
+  await page.getByTestId('step-open').click();
+  await page.getByTestId('step-list').getByRole('button').nth(2).click();
+  await fach.getByTestId('guide-toggle').click();
+  await expect(sets('Guide')).toBeVisible();
+  expect(await overflow(), 'Handy, English').toEqual(fits);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});
+
 test('Selbstreflexion danebenlegen und Vorjahr je Feld: nur Anzeige, abschaltbar, am Handy ohne Querlauf', async ({ page, guard }) => {
   const before = await snapshot();
   await openReview(page);

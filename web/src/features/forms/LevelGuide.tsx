@@ -88,10 +88,13 @@ export function LevelGuidePanel({ id, group, comp, set, choose, value, onChange,
   const g = all.form.levelGuide
   const ro = useReadOnly()
   return (
-    <div id={id} data-testid="level-guide" className="mt-3 animate-fade-in rounded-card border border-nw-blue-25 bg-nw-blue-06/60 p-3">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    // Kompetenz-Karte K3: In schmalen Spalten (neben der Selbstreflexion, am Handy) bleibt alles im Panel. Die Leitfaden-Wahl
+    // darf umbrechen, und ein Wort, das allein nicht in die Zeile passt (etwa „(Sulzberg/Bozen/Campogalliano)“), wird
+    // geteilt, statt die Stufen breiter als das Panel zu machen. Bei normaler Breite ändert sich nichts.
+    <div id={id} data-testid="level-guide" className="mt-3 animate-fade-in rounded-card border border-nw-blue-25 bg-nw-blue-06/60 p-3 [overflow-wrap:anywhere]">
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
         <p className="min-w-0 flex-1 text-sm text-ink">{comp?.definition || g.loading}</p>
-        {group === 'core' && <Segmented ariaLabel={all.comp.set} value={set} onChange={choose} options={[{ value: 'standard', label: all.comp.sets.standard }, { value: 'production', label: all.comp.sets.production }]} />}
+        {group === 'core' && <div className="flex max-w-full"><Segmented wrap ariaLabel={all.comp.set} value={set} onChange={choose} options={[{ value: 'standard', label: all.comp.sets.standard }, { value: 'production', label: all.comp.sets.production }]} /></div>}
       </div>
       <ol className="mt-3 grid gap-1.5">
         {[5, 4, 3, 2, 1].map((n) => {

@@ -4,7 +4,7 @@
 // geschrieben wird mit „merge“, und Ziele, Maßnahmen und Formulardaten werden als Ganzes durchgereicht.
 import { CORE_IDS, LEAD_IDS, gpsScore, wasScore, wieScore } from './gps.ts'
 import { currentCycleYear, docCycle, type AppraisalDoc, type MemberDoc } from './placement.ts'
-import { keepTopUp } from './bonusTopUp.ts'
+import { keepTopUp, withTopUpOf } from './bonusTopUp.ts'
 
 export type DocStatus = 'draft' | 'completed'
 
@@ -287,6 +287,17 @@ export function completionCheck(kind: 'review' | 'goals', goals: Goal[], devItem
 export function withSaveMeta(doc: AppraisalDoc, stored: AppraisalDoc | null, user: { uid: string; email?: string | null }, now = new Date()): AppraisalDoc {
   const owner = str(stored?.userId) || str(doc.managerId) || user.uid
   return { ...doc, type: doc.type || 'review', userId: owner, managerId: doc.managerId || owner, lastEditedBy: user.email || user.uid, lastEditedAt: now.toISOString() }
+}
+
+/**
+ * Sonderaufstockung P2: Speichert ein Konto, das nicht Führungskraft ist (HR, Mitbeurteilende), kommt das
+ * Aufstockungs-Paar einer Beurteilung immer aus dem gespeicherten Stand (withTopUpOf). So schreiben weder „Fassung
+ * zurückholen“ noch „Trotzdem speichern“ einen anderen Betrag, und das Protokoll meldet nichts. Fehlt das Paar dort, fehlt
+ * es auch hier (merge lässt dann alles, wie es ist). Andere Unterlagen und eine Beurteilung ohne formData bleiben, wie sie sind.
+ */
+export function withStoredTopUp(doc: AppraisalDoc, stored: AppraisalDoc | null): AppraisalDoc {
+  if ((doc.type || 'review') !== 'review' || !doc.formData || typeof doc.formData !== 'object') return doc
+  return { ...doc, formData: withTopUpOf(doc.formData as Record<string, unknown>, stored?.formData as Record<string, unknown> | undefined) }
 }
 
 /**

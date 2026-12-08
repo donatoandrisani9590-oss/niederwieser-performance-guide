@@ -10,14 +10,18 @@ import { PrintText, printSwap, useGrow, useReadOnly } from './parts'
 // Engagement, unabhängig von den Zielen. Steht unter der Bonus-Berechnung, die selbst Zeichen für Zeichen bleibt, wie sie
 // ist. Die Auszahlung laut Zielen, die Aufstockung und die Summe stehen je in eigener Zeile; GPS und Zielerreichung
 // ändern sich nicht. Ohne Schalter (editable false) zeigt der Kasten einen gespeicherten Betrag nur lesend.
+// Sonderaufstockung P2: Eintragen und ändern darf nur die Führungskraft. Für HR und Mitbeurteilende (leadOnly) sagt der
+// Lesezweig das, und eine fehlende Begründung steht dort nur als Hinweis (keine Sperre, ergänzen kann nur die Führungskraft).
 // Keine KI-Formulierungshilfe an der Begründung und kein Kommentar-Anker: Bonus-Themen bleiben in der Unterlage.
-export function BonusTopUp({ fd, onChange, planned, goalTotal, editable, showMissing, note }: {
+export function BonusTopUp({ fd, onChange, planned, goalTotal, editable, leadOnly = false, showMissing, note }: {
   fd: Record<string, unknown>
   onChange: (patch: Record<string, string>) => void
   planned: number
   goalTotal: number
   /** Eingabe frei: Schalter an, Bogen nicht im Lesemodus */
   editable: boolean
+  /** Sonderaufstockung P2: Schalter an, aber dieses Konto ist nicht die Führungskraft (HR, Mitbeurteilende): nur lesen */
+  leadOnly?: boolean
   /** Fehlende Begründung deutlich zeigen (nach dem Versuch abzuschließen) */
   showMissing: boolean
   /** „Eingetragen von …“ */
@@ -75,7 +79,9 @@ export function BonusTopUp({ fd, onChange, planned, goalTotal, editable, showMis
         <>
           <p className="text-sm text-ink-60">{t.amount}: <span className="font-semibold tnum text-ink" data-testid="bonus-topup-value">{eur(topUp)}</span></p>
           {reason.trim() && <div className="mt-2"><div className="text-xs font-medium text-ink-60">{t.topUpReason}</div><p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-ink">{reason}</p></div>}
+          {leadOnly && topUpMissingReason(fd) && <p data-testid="bonus-topup-reason-open" className="mt-1 flex items-start gap-1.5 text-xs text-warn"><Icon name="info" size={14} className="mt-px shrink-0" />{t.topUpReasonOpen}</p>}
           <p className="mt-1 text-xs text-ink-60">{t.topUpHint}</p>
+          {leadOnly && <p data-testid="bonus-topup-lead-only" className="mt-1 text-xs text-ink-60">{t.topUpLeadOnly}</p>}
         </>
       )}
       {note}

@@ -1,7 +1,8 @@
 'use client'
 import { cleanReason, reviewContentChanged, reviewStateFromVersion } from '@/domain/documents'
 import { logHrChange } from '@/data/documents'
-import { topUpMissingReason, topUpOf } from '@/domain/bonusTopUp'
+import { topUpMissingReason, topUpOf, withTopUpOf } from '@/domain/bonusTopUp'
+import { isSupervisorOf } from '@/domain/roles'
 import { topUpInputOn } from '@/data/bonusTopUp'
 import { BonusTopUp } from './BonusTopUp'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
@@ -78,6 +79,9 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const { user, roles } = useAuth()
   const [ctx, setCtx] = useState(initial)
   const [s, setS] = useState<ReviewState>(() => reviewStateFrom(initial))
+  // Sonderaufstockung P2: eintragen und ändern darf nur die Führungskraft (Besitzer des Team-Eintrags, teamMembers.userId).
+  // HR und Mitbeurteilende (sharedWith) sehen sie nur lesend; auch beim Speichern bleibt für sie das gespeicherte Paar.
+  const supervisor = isSupervisorOf(ctx.employee, user?.uid)
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
   const [savedAt, setSavedAt] = useState('')
@@ -183,7 +187,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const [restored, setRestored] = useState<string | null>(null)
   const restore = (v: Record<string, unknown>) => {
     setRestoreAsk(null)
-    setS((old) => reviewStateFromVersion(ctx, old, v))
+    // Sonderaufstockung P2: Wer nicht Führungskraft ist, holt die Aufstockung der Fassung nicht zurück, es bleibt die aktuelle
+    setS((old) => { const next = reviewStateFromVersion(ctx, old, v); return supervisor ? next : { ...next, formData: withTopUpOf(next.formData, old.formData) } })
     setDirty(true)
     setRestored(String(v.savedAt || ''))
     useUiStore.getState().showToast(f.versions.loaded(day(v.savedAt)), 'success')
@@ -198,14 +203,18 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     setReasonFor(null)
     setSaving(true)
     try {
-      const saved = await saveDocument(buildReviewDoc(ctx, s, status, new Date(), why ? { reason: why, by: user.email || '' } : undefined, restored || undefined), user, { opened: ctx.existing, force, hrReason: !!why })
+      const saved = await saveDocument(buildReviewDoc(ctx, s, status, new Date(), why ? { reason: why, by: user.email || '' } : undefined, restored || undefined), user, { opened: ctx.existing, force, hrReason: !!why, topUpFromStored: !supervisor })
       if (why) void logHrChange(user, saved, why, ctx.existing)
       const keys = changedKeys(opened.current, s)
       if (keys.length > 0) {
         const next = nextAuthors(authors, keys, { email: user.email, name: displayNameOf(user) })
         if (await saveAuthors(saved.id, String(ctx.employee.id || ''), next)) setAuthors(next)
       }
-      opened.current = s
+      // Sonderaufstockung P2: Ohne Führungsrolle zeigt der Bogen danach das gespeicherte Paar (z. B. nach „Trotzdem speichern“).
+      // Die Vermerke oben vergleichen bewusst mit s: Wer nur gespeichert hat, wird nicht als Autor der Aufstockung vermerkt.
+      const storedFd = saved.formData as Record<string, unknown> | undefined
+      opened.current = supervisor ? s : { ...s, formData: withTopUpOf(s.formData, storedFd) }
+      if (!supervisor) setS((old) => ({ ...old, formData: withTopUpOf(old.formData, storedFd) }))
       setDirty(false)
       setRestored(null)
       if (status === 'draft') {
@@ -259,9 +268,11 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   // schon kennt (Schlüssel vorhanden, auch leer: so verschwindet der Kasten nicht, während man den Betrag neu tippt, und
   // eine Begründung bleibt löschbar). Ohne Schalter zeigt der Bogen einen gespeicherten Betrag nur lesend. Abschließen
   // sperrt nur, wenn man ergänzen kann.
+  // Sonderaufstockung P2: nur für die Führungskraft, nicht im gesperrten Jahr und nicht in der Leseprobe. HR und
+  // Mitbeurteilende sehen den Kasten lesend mit Hinweis (topUpLeadOnly) und dürfen trotz fehlender Begründung abschließen.
   const topUpOn = topUpInputOn()
   const topUpKnown = s.formData.bonusTopUp !== undefined || s.formData.bonusTopUpReason !== undefined
-  const topUpEditable = topUpOn && ((bonus.planned > 0 && s.goals.length > 0) || topUpKnown)
+  const topUpEditable = topUpOn && supervisor && !locked && !isReadOnly() && ((bonus.planned > 0 && s.goals.length > 0) || topUpKnown)
   const topUpBlocked = topUpEditable && topUpMissingReason(s.formData)
   const selfWish = String(((linked?.self?.formData || {}) as Record<string, unknown>).wishesNextYear || '').trim()
   // Vorjahr: die Beurteilung des Jahres davor, nur zum Nachlesen neben den Feldern
@@ -494,7 +505,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
               </div>
             )}
             <BonusTopUp fd={s.formData as unknown as Record<string, unknown>} onChange={(patch) => fd(patch)} planned={bonus.planned} goalTotal={bonus.total}
-              editable={topUpEditable} showMissing={topUpAsked} note={by('fd:bonusTopUp', 'fd:bonusTopUpReason')} />
+              editable={topUpEditable} leadOnly={topUpOn && !supervisor} showMissing={topUpAsked} note={by('fd:bonusTopUp', 'fd:bonusTopUpReason')} />
           </Section>
 
           <Section n={3} title={r.sections.comps} hint={r.hints.comps} testid="sec-comps" tools={tools(3, r.sections.comps)}>

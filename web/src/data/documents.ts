@@ -5,7 +5,7 @@
 import { addDoc, setDoc, updateDoc } from '@/data/write'
 import { collection, doc, getDoc } from 'firebase/firestore'
 import { firebase } from './firebase'
-import { displayNameOf, scheduleFromForm, withSaveMeta } from '@/domain/documents'
+import { displayNameOf, scheduleFromForm, withSaveMeta, withStoredTopUp } from '@/domain/documents'
 import type { AppraisalDoc, MemberDoc } from '@/domain/placement'
 import { topUpChange } from '@/domain/bonusTopUp'
 
@@ -32,8 +32,10 @@ const audit = async (user: { uid: string; email?: string | null }, entry: Record
  * Speichert eine Unterlage. `opened` ist der Stand, den der Bogen beim Öffnen geladen hat (null bei einer neuen
  * Unterlage): Hat sich die gespeicherte Unterlage seither geändert, wird nicht überschrieben, sondern
  * `ChangedMeanwhile` gemeldet; erst mit `force` wird trotzdem gespeichert. Ohne `opened` gilt das alte Verhalten.
+ * Sonderaufstockung P2: `topUpFromStored` (Beurteilung, Konto ist nicht Führungskraft) übernimmt das Aufstockungs-Paar
+ * aus dem gespeicherten Stand, auch nach „Trotzdem speichern“. Der zurückgegebene Stand trägt dann genau dieses Paar.
  */
-export async function saveDocument(built: AppraisalDoc, user: { uid: string; email?: string | null; displayName?: string | null }, opts: { opened?: AppraisalDoc | null; force?: boolean; hrReason?: boolean } = {}): Promise<AppraisalDoc> {
+export async function saveDocument(built: AppraisalDoc, user: { uid: string; email?: string | null; displayName?: string | null }, opts: { opened?: AppraisalDoc | null; force?: boolean; hrReason?: boolean; topUpFromStored?: boolean } = {}): Promise<AppraisalDoc> {
   const { db } = firebase()
   const ref = doc(db, 'teamAppraisals', built.id)
   const snap = await getDoc(ref)
@@ -42,7 +44,7 @@ export async function saveDocument(built: AppraisalDoc, user: { uid: string; ema
     const then = String(opts.opened?.lastEditedAt || ''), now = String(stored.lastEditedAt || '')
     if (now && now !== then) throw new ChangedMeanwhile(String(stored.lastEditedBy || ''), now)
   }
-  const saved = withSaveMeta(built, stored, user)
+  const saved = withSaveMeta(opts.topUpFromStored ? withStoredTopUp(built, stored) : built, stored, user)
   if (stored) await setDoc(ref, saved, { merge: true })
   else await setDoc(ref, saved)
 

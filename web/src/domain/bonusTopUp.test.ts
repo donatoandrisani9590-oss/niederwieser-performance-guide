@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 import { bonusPayout } from './gps.ts'
 import { keepTopUp, topUpChange, topUpDigits, topUpHigh, topUpKeyGuard, topUpMissingReason, topUpOf, topUpPair, withTopUp, withTopUpOf } from './bonusTopUp.ts'
-import { buildReviewDoc, reviewContentChanged, reviewStateFrom, reviewStateFromVersion, type FormContext } from './documents.ts'
+import { buildReviewDoc, reviewContentChanged, reviewStateFrom, reviewStateFromVersion, withSaveMeta, withStoredTopUp, type FormContext } from './documents.ts'
 import type { AppraisalDoc } from './placement.ts'
 
 const NOW = new Date('2026-12-07T10:00:00.000Z')
@@ -189,4 +189,47 @@ test('Sonderaufstockung P1: withTopUpOf ersetzt im Ziel genau das Paar durch das
   const plain = buildReviewDoc(ctx(null), s, 'draft', NOW)
   for (const k of ['gpsScore', 'wasScore', 'wieCoreScore', 'wieLeaderScore']) assert.equal(built[k], plain[k], k)
   assert.equal((built.formData as Record<string, unknown>).bonusTopUp, '400')
+})
+
+test('Sonderaufstockung P2: Speicherpfad ohne Führungsrolle nimmt das Paar aus dem gespeicherten Stand', () => {
+  // gespeichert: die Führungskraft hat inzwischen 800 € eingetragen; im Bogen von HR stehen noch 500 € (oder eine zurückgeholte Fassung)
+  const storedFd = { employee: 'Clara Beispiel', strengths1: 'alt', plannedBonus: '5000', bonusTopUp: '800', bonusTopUpReason: 'Messe und Kundentag allein betreut' }
+  const stored: AppraisalDoc = { id: 'rev_1', type: 'review', status: 'draft', userId: 'uidA', formData: storedFd, lastEditedAt: '2026-12-07T09:00:00.000Z' }
+  const s = reviewStateFrom(ctx(stored), NOW)
+  s.formData = { ...s.formData, strengths1: 'neu von HR', bonusTopUp: '500', bonusTopUpReason: 'Messe allein betreut' }
+  const built = buildReviewDoc(ctx(stored), s, 'draft', NOW)
+  const before = JSON.stringify(built)
+  const kept = withStoredTopUp(built, stored)
+  const fd = kept.formData as Record<string, unknown>
+  assert.deepEqual([fd.bonusTopUp, fd.bonusTopUpReason, fd.strengths1, fd.plannedBonus], ['800', 'Messe und Kundentag allein betreut', 'neu von HR', '5000'])
+  assert.equal(JSON.stringify(built), before) // die gebaute Unterlage selbst bleibt unverändert
+  // alles außer formData bleibt; GPS und Kennzahlen hängen nicht an der Aufstockung
+  for (const k of Object.keys(built)) if (k !== 'formData') assert.deepEqual(kept[k], built[k], k)
+  // das Protokoll vergleicht wie saveDocument (Stand davor gegen Stand nach dem merge): keine Änderung
+  const saved = withSaveMeta(kept, stored, { uid: 'uidHR', email: 'hr@test' }, NOW)
+  assert.equal(topUpChange(storedFd, { ...storedFd, ...(saved.formData as Record<string, unknown>) }), null)
+  // nach dem merge steht in der Unterlage das gespeicherte Paar, die übrigen Änderungen kommen an
+  const merged = { ...storedFd, ...(saved.formData as Record<string, unknown>) }
+  assert.deepEqual([merged.bonusTopUp, merged.bonusTopUpReason, merged.strengths1], ['800', 'Messe und Kundentag allein betreut', 'neu von HR'])
+
+  // gespeicherte Unterlage ohne Aufstockung (alt): auch die geschriebene hat keine Schlüssel, eine Fassung bringt keine mit
+  const old: AppraisalDoc = { id: 'rev_1', type: 'review', formData: { employee: 'Clara Beispiel' } }
+  const fromVersion = buildReviewDoc(ctx(old), { ...reviewStateFrom(ctx(old), NOW), formData: { ...reviewStateFrom(ctx(old), NOW).formData, bonusTopUp: '900', bonusTopUpReason: 'Alter Grund aus der Fassung' } }, 'draft', NOW)
+  const oldFd = withStoredTopUp(fromVersion, old).formData as Record<string, unknown>
+  assert.equal('bonusTopUp' in oldFd, false)
+  assert.equal('bonusTopUpReason' in oldFd, false)
+  // neue Unterlage (nichts gespeichert): keine Aufstockung
+  const fresh = withStoredTopUp(fromVersion, null).formData as Record<string, unknown>
+  assert.equal('bonusTopUp' in fresh, false)
+  // nur eine Hälfte gespeichert: genau diese, die andere fehlt
+  const half = withStoredTopUp(built, { id: 'rev_1', type: 'review', formData: { bonusTopUp: '' } }).formData as Record<string, unknown>
+  assert.deepEqual([half.bonusTopUp, 'bonusTopUpReason' in half], ['', false])
+
+  // Zielvereinbarung und Beurteilung ohne formData: unverändert (dasselbe Objekt)
+  const goals: AppraisalDoc = { id: 'goal_1', type: 'goals', formData: { bonusTopUp: '1' } }
+  assert.equal(withStoredTopUp(goals, stored), goals)
+  const bare: AppraisalDoc = { id: 'rev_2', type: 'review' }
+  assert.equal(withStoredTopUp(bare, stored), bare)
+  // ohne Typ gilt wie in withSaveMeta: Beurteilung
+  assert.equal((withStoredTopUp({ id: 'rev_3', formData: { bonusTopUp: '1' } }, stored).formData as Record<string, unknown>).bonusTopUp, '800')
 })

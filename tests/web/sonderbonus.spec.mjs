@@ -197,3 +197,123 @@ test('Kasten bleibt beim Neutippen ohne geplanten Bonus; PDF-Ansicht zeigt die A
   await expect(page.getByTestId('reader-topup')).toContainText('Einspringen im Lager');
   await expect(page.getByTestId('reader-goals')).toHaveCount(0); // kein benanntes Ziel, kein Block „Ziele“
 });
+
+// Sonderaufstockung P2: Eintragen und ändern darf nur die Führungskraft (Besitzer des Team-Eintrags). HR und
+// Mitbeurteilende lesen nur; auch „Fassung zurückholen“ und „Trotzdem speichern“ ändern für sie die Aufstockung nicht.
+const LEAD_ONLY = 'Eintragen und ändern kann nur die Führungskraft.';
+
+test('Nur die Führungskraft: HR sieht die Aufstockung nur lesend und schließt trotz fehlender Begründung ab', async ({ page }) => {
+  await on(page);
+  const id = 'teamAppraisals/ap-clara-review';
+  const doc = await readDoc(id);
+  await patchDoc(id, { status: 'draft', formData: { ...doc.formData, plannedBonus: '5000', bonusTopUp: '400' } });
+  await login(page, USERS.hr);
+  await openClara(page);
+  const box = page.getByTestId('bonus-topup');
+  await expect(box.getByTestId('bonus-topup-value')).toHaveText('400 €');
+  await expect(box.getByRole('textbox')).toHaveCount(0);
+  await expect(box.getByTestId('bonus-topup-lead-only')).toHaveText(LEAD_ONLY);
+  await expect(box.getByTestId('bonus-topup-reason-open')).toHaveText('Begründung fehlt, nur die Führungskraft kann sie ergänzen.');
+  await expect(page.getByTestId('bonus-grand-total')).toHaveText(/5\.200 €$/);
+  // keine Sperre für HR: Schritt „Ziele“ nicht offen, Abschließen geht (nur Hinweis)
+  await expect(page.getByTestId('flow-outline').getByRole('listitem').nth(1).getByTestId('open-mark')).toHaveCount(0);
+  expect(await axe(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Abschließen' }).click();
+  const dlg = page.getByRole('dialog');
+  await expect(dlg).not.toContainText('Begründung fehlt');
+  await dlg.getByRole('button', { name: /abschließen/i }).click();
+  await expect(page).toHaveURL(/\/team$/);
+  const done = await readDoc(id);
+  expect([done.status, done.formData.plannedBonus, done.formData.bonusTopUp, done.formData.bonusTopUpReason]).toEqual(['completed', '5000', '400', undefined]);
+  expect(await topUpLog()).toEqual([]);
+});
+
+test('Nur die Führungskraft: Die geteilte Führungskraft liest nur, die eigene Führungskraft trägt ein', async ({ page }) => {
+  await on(page);
+  const id = 'teamAppraisals/ap-frieda-review';
+  const doc = await readDoc(id);
+  await patchDoc(id, { formData: { ...doc.formData, plannedBonus: '5000', bonusTopUp: '300', bonusTopUpReason: 'Jahresabschluss allein gestemmt' } });
+  const url = `/team/beurteilung?m=tm-frieda&jahr=${YEAR}&id=ap-frieda-review`;
+  // Anna: Frieda ist mit ihr geteilt (sharedWith), sie ist nicht die Führungskraft
+  await login(page, USERS.managerA);
+  await page.goto(url);
+  await expect(page.getByRole('button', { name: 'Abschließen' })).toBeVisible({ timeout: 15000 }); // Bogen entsperrt (Bearbeiten)
+  const box = page.getByTestId('bonus-topup');
+  await expect(box.getByTestId('bonus-topup-value')).toHaveText('300 €');
+  await expect(box).toContainText('Jahresabschluss allein gestemmt');
+  await expect(box.getByRole('textbox')).toHaveCount(0);
+  await expect(box.getByTestId('bonus-topup-lead-only')).toHaveText(LEAD_ONLY);
+  await expect(box.getByTestId('bonus-topup-reason-open')).toHaveCount(0); // Begründung vorhanden
+  expect(await axe(page)).toEqual([]);
+
+  // Bernd: Besitzer des Team-Eintrags, er darf eintragen
+  await page.getByRole('button', { name: 'Abmelden' }).click();
+  await expect(page).toHaveURL(/\/anmelden$/);
+  await login(page, USERS.managerB);
+  await page.goto(url);
+  const amount = page.getByTestId('bonus-topup').getByLabel(/Sonderaufstockung in €/);
+  await expect(amount).toHaveValue('300', { timeout: 15000 });
+  await expect(page.getByTestId('bonus-topup').getByLabel(/Begründung/)).toHaveValue('Jahresabschluss allein gestemmt');
+  await expect(page.getByTestId('bonus-topup-lead-only')).toHaveCount(0);
+  await amount.fill('350');
+  await page.getByRole('button', { name: 'Abschließen' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /abschließen/i }).click();
+  await expect(page).toHaveURL(/\/team$/);
+  const done = await readDoc(id);
+  expect([done.status, done.formData.bonusTopUp, done.formData.bonusTopUpReason]).toEqual(['completed', '350', 'Jahresabschluss allein gestemmt']);
+  await expect.poll(async () => (await topUpLog()).map((e) => [e.target, e.from, e.to]), { timeout: 10000 }).toEqual([['ap-frieda-review', '300 €', '350 €']]);
+});
+
+test('Nur die Führungskraft: HR holt eine Fassung mit anderem Betrag zurück, die Aufstockung bleibt', async ({ page }) => {
+  await on(page);
+  const id = 'teamAppraisals/ap-david-draft';
+  const doc = await readDoc(id);
+  const fd = { ...doc.formData, plannedBonus: '5000', bonusTopUp: '400', bonusTopUpReason: 'Einspringen im Lager' };
+  await patchDoc(id, { formData: fd, versionHistory: [{ savedAt: `${YEAR}-11-20T10:00:00.000Z`, gpsScore: 0, goals: doc.goals, formData: { ...fd, strengths1: 'Aus der alten Fassung', bonusTopUp: '900', bonusTopUpReason: 'Alter Grund aus der Fassung' } }] });
+  await login(page, USERS.hr);
+  await page.goto(`/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`);
+  const box = page.getByTestId('bonus-topup');
+  await expect(box.getByTestId('bonus-topup-value')).toHaveText('400 €', { timeout: 15000 });
+  const visible = (tid) => page.getByTestId(tid).filter({ visible: true }).first();
+  await visible('review-versions').locator('summary').click();
+  await visible('version-restore').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Fassung zurückholen' }).click();
+  const strength = page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ });
+  await expect(strength).toHaveValue('Aus der alten Fassung'); // die Fassung steht im Bogen
+  await expect(box.getByTestId('bonus-topup-value')).toHaveText('400 €'); // die Aufstockung nicht
+  await expect(box).toContainText('Einspringen im Lager');
+  await expect(box).not.toContainText('Alter Grund aus der Fassung');
+  await page.getByRole('button', { name: 'Entwurf speichern' }).first().click();
+  await expect.poll(async () => (await readDoc(id)).formData.strengths1, { timeout: 10000 }).toBe('Aus der alten Fassung');
+  const after = await readDoc(id);
+  expect([after.formData.bonusTopUp, after.formData.bonusTopUpReason, after.versionHistory.length]).toEqual(['400', 'Einspringen im Lager', 2]);
+  await expect(page.getByTestId('form-dirty')).toHaveCount(0);
+  await page.waitForTimeout(1000); // das Protokoll wird nach dem Speichern geschrieben: kurz warten, dann darf keins da sein
+  expect(await topUpLog()).toEqual([]);
+});
+
+test('Nur die Führungskraft: „Trotzdem speichern“ durch HR lässt den neuen Betrag der Führungskraft stehen', async ({ page }) => {
+  await on(page);
+  const id = 'teamAppraisals/ap-david-draft';
+  const doc = await readDoc(id);
+  await patchDoc(id, { formData: { ...doc.formData, plannedBonus: '5000', bonusTopUp: '500', bonusTopUpReason: 'Messe allein betreut' } });
+  await login(page, USERS.hr);
+  await page.goto(`/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`);
+  const box = page.getByTestId('bonus-topup');
+  await expect(box.getByTestId('bonus-topup-value')).toHaveText('500 €', { timeout: 15000 });
+  // inzwischen ändert die Führungskraft in einem anderen Fenster die Aufstockung (ohne Protokoll, nur zum Prüfen)
+  const mid = await readDoc(id);
+  await patchDoc(id, { formData: { ...mid.formData, bonusTopUp: '800', bonusTopUpReason: 'Messe und Kundentag allein betreut' }, lastEditedAt: new Date().toISOString(), lastEditedBy: USERS.managerA.email });
+  await page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ }).fill('Ruhig unter Druck');
+  await page.getByRole('button', { name: 'Entwurf speichern' }).first().click();
+  await page.getByRole('dialog', { name: 'Inzwischen geändert' }).getByRole('button', { name: 'Trotzdem speichern' }).click();
+  await expect.poll(async () => (await readDoc(id)).formData.strengths1, { timeout: 10000 }).toBe('Ruhig unter Druck');
+  const after = await readDoc(id);
+  expect([after.formData.bonusTopUp, after.formData.bonusTopUpReason]).toEqual(['800', 'Messe und Kundentag allein betreut']);
+  // die Anzeige zieht auf den gespeicherten Stand nach
+  await expect(box.getByTestId('bonus-topup-value')).toHaveText('800 €');
+  await expect(box).toContainText('Messe und Kundentag allein betreut');
+  await expect(page.getByTestId('form-dirty')).toHaveCount(0);
+  await page.waitForTimeout(1000);
+  expect(await topUpLog()).toEqual([]);
+});

@@ -2,9 +2,11 @@
 // Unterlagen lesen und speichern. Geschrieben wird wie in der bisherigen App: bestehende Unterlagen mit „merge“
 // (Felder, die dieser Bogen nicht kennt, bleiben stehen), der Eigentümer bleibt, das Gesprächsdatum wird als
 // Termin am Mitarbeiter-Eintrag nachgezogen.
-import { addDoc, setDoc, updateDoc } from '@/data/write'
-import { collection, doc, getDoc } from 'firebase/firestore'
+import { ReadOnlyError, addDoc, isReadOnly, setDoc, updateDoc } from '@/data/write'
+import { collection, doc, getDoc, getDocFromServer } from 'firebase/firestore'
 import { firebase } from './firebase'
+import { deletedNoticeOn } from './deletedFlag'
+import { saveMode } from '@/domain/deletedMeanwhile'
 import { displayNameOf, scheduleFromForm, topUpSource, withSaveMeta, withStoredTopUp } from '@/domain/documents'
 import type { AppraisalDoc, MemberDoc } from '@/domain/placement'
 import { topUpChange } from '@/domain/bonusTopUp'
@@ -24,6 +26,11 @@ export class ChangedMeanwhile extends Error {
   code = 'nw/changed'
   constructor(public by: string, public at: string) { super('Unterlage inzwischen geändert') }
 }
+/** Inzwischen gelöscht G1: Die geöffnete Unterlage gibt es nicht mehr (Papierkorb oder endgültig gelöscht). Es wurde nichts gespeichert. */
+export class DeletedMeanwhile extends Error {
+  code = 'nw/deleted'
+  constructor(public id: string) { super('Unterlage inzwischen gelöscht') }
+}
 const audit = async (user: { uid: string; email?: string | null }, entry: Record<string, unknown>) => {
   try { await addDoc(collection(firebase().db, 'auditLog'), { at: new Date().toISOString(), by: user.email || '', byUid: user.uid, ...entry }) } catch (err) { console.warn('Protokoll nicht gespeichert:', err) }
 }
@@ -34,13 +41,27 @@ const audit = async (user: { uid: string; email?: string | null }, entry: Record
  * `ChangedMeanwhile` gemeldet; erst mit `force` wird trotzdem gespeichert. Ohne `opened` gilt das alte Verhalten.
  * Sonderaufstockung P2: `topUpFromStored` (Beurteilung, Konto ohne Eingaberecht) übernimmt das Aufstockungs-Paar
  * aus dem gespeicherten Stand, auch nach „Trotzdem speichern“. Der zurückgegebene Stand trägt dann genau dieses Paar.
- * Ist die Unterlage inzwischen gelöscht, kommt das Paar aus `opened` (topUpSource).
+ * Inzwischen gelöscht G1: Mit dem Schalter NEXT_PUBLIC_NW_GELOESCHT (data/deletedFlag.ts) wird eine geöffnete, inzwischen
+ * gelöschte Unterlage nicht mehr neu angelegt: Es wird nichts geschrieben (auch mit `force`), sondern `DeletedMeanwhile`
+ * gemeldet; in der Leseprobe bleibt es bei `ReadOnlyError`. Ohne Schalter wird sie wie bisher mit derselben ID neu
+ * angelegt, das Aufstockungs-Paar kommt dann aus `opened` (topUpSource).
  */
 export async function saveDocument(built: AppraisalDoc, user: { uid: string; email?: string | null; displayName?: string | null }, opts: { opened?: AppraisalDoc | null; force?: boolean; hrReason?: boolean; topUpFromStored?: boolean } = {}): Promise<AppraisalDoc> {
   const { db } = firebase()
   const ref = doc(db, 'teamAppraisals', built.id)
   const snap = await getDoc(ref)
-  const stored = snap.exists() ? ({ ...snap.data(), id: snap.id } as AppraisalDoc) : null
+  let stored = snap.exists() ? ({ ...snap.data(), id: snap.id } as AppraisalDoc) : null
+  // Inzwischen gelöscht G1: Fehlt die geöffnete Unterlage (oder kommt ihr Stand ohne Netz nur aus dem Zwischenspeicher),
+  // erst beim Server nachfragen. Fehlt sie dort, wird nichts geschrieben: kein Neuanlegen, kein Protokoll, kein Termin.
+  // Ohne Netz schlägt die Nachfrage mit 'unavailable' fehl (Meldung „keine Verbindung“).
+  if (saveMode({ stored: !!stored, cached: snap.metadata.fromCache, openedId: opts.opened?.id, builtId: built.id, check: deletedNoticeOn() }) === 'check') {
+    const fresh = await getDocFromServer(ref)
+    if (!fresh.exists()) {
+      if (isReadOnly()) throw new ReadOnlyError()
+      throw new DeletedMeanwhile(built.id)
+    }
+    stored = { ...fresh.data(), id: fresh.id } as AppraisalDoc
+  }
   if (stored && opts.opened !== undefined && !opts.force) {
     const then = String(opts.opened?.lastEditedAt || ''), now = String(stored.lastEditedAt || '')
     if (now && now !== then) throw new ChangedMeanwhile(String(stored.lastEditedBy || ''), now)
@@ -56,8 +77,9 @@ export async function saveDocument(built: AppraisalDoc, user: { uid: string; ema
   if (action) void audit(user, { action, target: saved.id, employeeId: saved.employeeId || '', employeeName: String(saved.employeeName || (saved.formData as Record<string, unknown> | undefined)?.employee || ''), docType: saved.type || 'review', year: String(saved.period || '') })
   // Sonderaufstockung geändert: verglichen wird mit dem Stand direkt vor dem Schreiben (auch nach „Trotzdem speichern“)
   // und mit dem, was nach dem merge in der Unterlage steht. Eigener Eintrag, weil eine reine Änderung der Aufstockung
-  // keinen Eintrag im Versionsverlauf erzeugt. Legt ein Konto ohne Eingaberecht eine inzwischen gelöschte Unterlage neu an,
-  // zählt wie beim Paar selbst der Stand beim Öffnen (topUpSource): Es hat an der Aufstockung nichts geändert.
+  // keinen Eintrag im Versionsverlauf erzeugt. Legt ein Konto ohne Eingaberecht eine inzwischen gelöschte Unterlage neu an
+  // (nur noch ohne Schalter NEXT_PUBLIC_NW_GELOESCHT, Inzwischen gelöscht G1), zählt wie beim Paar selbst der Stand beim
+  // Öffnen (topUpSource): Es hat an der Aufstockung nichts geändert.
   if (saved.type === 'review') {
     const before = source?.formData as Record<string, unknown> | undefined
     const tc = topUpChange(before, { ...(before || {}), ...((saved.formData as Record<string, unknown> | undefined) || {}) })

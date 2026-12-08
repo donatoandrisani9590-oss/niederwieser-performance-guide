@@ -1114,7 +1114,8 @@ Sammlungen**, nur eine neue Exportdatei und eine neue Anzeige-Spalte; beide schr
 - Speicherpfad: Für alle ohne Eingaberecht (HR, Mitbeurteilende, ohne Schalter auch die Führungskraft) speichert die
   neue App das Aufstockungs-Paar aus dem gespeicherten Stand (`topUpFromStored` in `data/documents.ts`,
   `withStoredTopUp` in `domain/documents.ts`; ist die Unterlage inzwischen gelöscht, aus dem Stand beim Öffnen,
-  `topUpSource`). So schreiben weder „Fassung zurückholen“ noch „Trotzdem speichern“ einen alten Betrag zurück, und das
+  `topUpSource`; das gilt nur noch ohne Schalter `NEXT_PUBLIC_NW_GELOESCHT`, mit Schalter wird eine inzwischen
+  gelöschte Unterlage nicht mehr neu angelegt, siehe „Inzwischen gelöscht“). So schreiben weder „Fassung zurückholen“ noch „Trotzdem speichern“ einen alten Betrag zurück, und das
   Protokoll meldet nichts. Danach zeigt der Bogen das gespeicherte Paar; als Autor der Aufstockung wird dabei niemand
   vermerkt. Alles andere am Speichern bleibt.
 - Steht am Team-Eintrag eine veraltete `userId` (das Konto der Führungskraft gibt es nicht mehr), kann niemand
@@ -1226,11 +1227,13 @@ auch eine fehlende Begründung nicht, weil man sie dann nicht eintragen könnte.
   `bonus_topup_changed`; die bisherige App protokolliert dabei nichts. Das Wiederherstellen (`backupRestore`, Format
   der Sicherung) ist Schutzbereich und bleibt, wie es ist.
 - Der Papierkorb beider Apps überschreibt nie eine vorhandene Unterlage. Eine gelöschte Unterlage kommt mit der
-  Aufstockung zurück, die sie beim Löschen hatte. Speichert jemand vor dem Wiederherstellen einen noch offenen Bogen
-  dieser Unterlage, legt das Speichern sie wie bisher neu an, und das Wiederherstellen überspringt sie dann. Die
-  Aufstockung kommt dabei aus dem Stand beim Öffnen mit, auch wenn HR oder Mitbeurteilende speichern (ohne
-  Protokolleintrag). Freigabe und Lesebestätigung trägt der Bogen nicht; sie fehlen dann wie schon vorher. Der
-  vollständige Stand bleibt im Papierkorb.
+  Aufstockung zurück, die sie beim Löschen hatte. Ohne Schalter `NEXT_PUBLIC_NW_GELOESCHT` (und in der bisherigen
+  App) gilt weiter: Speichert jemand vor dem Wiederherstellen einen noch offenen Bogen dieser Unterlage, legt das
+  Speichern sie neu an, und das Wiederherstellen überspringt sie dann. Die Aufstockung kommt dabei aus dem Stand beim
+  Öffnen mit, auch wenn HR oder Mitbeurteilende speichern (ohne Protokolleintrag). Freigabe und Lesebestätigung trägt
+  der Bogen nicht; sie fehlen dann wie schon vorher. Der vollständige Stand bleibt im Papierkorb. Mit Schalter
+  speichert der Bogen der neuen App nichts („Inzwischen gelöscht“); nach dem Zurückholen wird mit merge in die
+  zurückgeholte Unterlage gespeichert, und die Aufstockung kommt aus dem zurückgeholten Stand.
 - Die bisherige App kennt die Pflicht-Begründung nicht: Ein Entwurf mit Betrag ohne Begründung lässt sich dort
   abschließen. Eine Prüfung dort wäre eine Änderung der bisherigen App (nur nach Rückfrage).
 - „Wiederherstellen“ einer Fassung in der bisherigen App holt auch die Aufstockung dieser Fassung zurück (wie alle
@@ -1399,3 +1402,71 @@ und Feedback.
 Marke), `web/src/domain/sectionHints.ts` mit Test, `Icon.tsx`, `Tabs.tsx`, Texte in de, it, en. Tests:
 `tests/web/kompetenz-karte.spec.mjs` (neu, 28 Tests), angepasst `bogen-hilfen.spec.mjs`, `selbst.spec.mjs`,
 `bogen-details.spec.mjs` (klappt „komm“ vor dem Ausfüllen auf).
+
+## Inzwischen gelöscht (Entscheidung vom 08.12.2026)
+
+Entscheidung des Auftraggebers vom 08.12.2026 (Antwort 2 „ja“): Wird eine offene Unterlage währenddessen gelöscht,
+legt Speichern sie nicht mehr still neu an. Eingaben dürfen dabei nicht verloren gehen. Nur in der neuen App (`web/`);
+die bisherige App bleibt unverändert (Interview Runde 3, Antwort 9). Umsetzung in Schritten G1 bis G4.
+
+**Stand G1 (Beurteilung und Zielvereinbarung, `saveDocument`):**
+
+- Hatte der Bogen eine vorhandene Unterlage geöffnet und fehlt sie beim Speichern, fragt `saveDocument`
+  (`web/src/data/documents.ts`) zuerst beim Server nach (`getDocFromServer`, nur lesen; der Zwischenspeicher kann alt
+  sein). Fehlt sie dort auch, wird nichts geschrieben: kein Neuanlegen, kein Protokoll, kein Termin am
+  Mitarbeiter-Eintrag. Das gilt für „Entwurf speichern“, Abschließen, „Wieder öffnen“, „Trotzdem speichern“, HR mit
+  Begründung, „Fassung zurückholen“ und „Speichern und schließen“. Gemeldet wird `DeletedMeanwhile` (Code
+  `nw/deleted`); in der Leseprobe bleibt es bei der Leseprobe-Meldung.
+- Der Bogen zeigt in G1 die vorhandene Meldung „Nicht gespeichert: Es ist ein Fehler aufgetreten. Deine Eingaben stehen
+  noch im Bogen. …“ und bleibt mit allen Eingaben offen. Der eigene Hinweis „Inzwischen gelöscht“ folgt in G2, die
+  Selbstreflexion in G3.
+- Ohne Netz: Kommt der Stand der geöffneten Unterlage nur aus dem Zwischenspeicher, wird ebenso beim Server nachgefragt.
+  Die Nachfrage schlägt fehl, der Bogen meldet „Nicht gespeichert: keine Verbindung …“, und es liegt kein Schreiben in
+  der Warteschlange. Vorher wartete das Speichern ohne Netz („Speichert …“) und schrieb beim Wiederverbinden; eine
+  inzwischen gelöschte Unterlage wäre dabei still neu angelegt worden (mit merge, nur mit den Feldern des Bogens).
+  Dieser Weg stand nicht im Plan; er zeigte sich im Test f und ist für „kein stilles Neuanlegen“ nötig.
+- Wie bisher: neue, noch nie gespeicherte Unterlagen (auch ohne Netz), vorhandene Unterlagen mit der Prüfung
+  „Inzwischen geändert“, Leseprobe, fehlende Rechte.
+- Rückweg ohne Datenverlust: HR holt die Unterlage aus dem Papierkorb zurück (gleiche ID, alle Felder wie beim
+  Löschen), danach speichert der Bogen mit merge hinein. Freigabe, Lesebestätigung, Zwischenstand, Aufstockung und
+  Felder der bisherigen App bleiben; es entsteht keine Dublette. Die Prüfung „Inzwischen geändert“ gilt wie immer.
+- Code: Entscheidung `saveMode` und Schalter-Regel `deletedCheckOn` in `web/src/domain/deletedMeanwhile.ts` (rein, mit
+  Einheitentests), Schalter `deletedNoticeOn` in `web/src/data/deletedFlag.ts`, `DeletedMeanwhile` in
+  `web/src/data/documents.ts`. `topUpSource`, `withStoredTopUp`, `withSaveMeta`, `buildReviewDoc` und
+  `buildGoalsDoc` sind unverändert; der Rückfall von `topUpSource` auf den Stand beim Öffnen greift nur noch ohne
+  Schalter.
+
+**Schalter:** neue Umgebungsvariable `NEXT_PUBLIC_NW_GELOESCHT=on`. Standardmäßig aus; ohne Schalter speichert die
+App genau wie bisher (auch das stille Neuanlegen samt Aufstockung aus `topUpSource`). Im Teststand ohne echte Daten
+immer an. Kein Browser-Schlüssel. Der Schalter wird mit dem Ausrollen eingeschaltet (Entscheidung vom 08.12.2026,
+Interview Runde 2, Antwort 8) und ist nur ein Notaus: Variable löschen, neu veröffentlichen, dann verhält sich die App
+wie vorher. Eingeschaltet in Production: Datum folgt.
+
+**Daten:** keine neuen Felder, Sammlungen, Protokoll-Aktionen, Browser-Schlüssel oder Routen. Es fällt nur ein Schreiben
+weg (dazu nur lesende Nachfragen beim Server). Rechte, Berechnungen, Firestore-Regeln und Testdaten sind unverändert.
+Die Platz-Prüfung gegen die Sicherung ist nicht nötig, weil nichts zusätzlich geschrieben wird und Datenmodell,
+Jahres-Zuordnung und Status-Logik unberührt bleiben; der Selbsttest läuft.
+
+**Grenzen:**
+- Die bisherige App (`index.html`) bleibt unverändert und legt eine inzwischen gelöschte Unterlage beim Speichern
+  weiterhin still neu an. Die neue App sieht sie danach als vorhanden und meldet „Inzwischen geändert“.
+- „Inzwischen verschoben“ (HR führt doppelte Einträge zusammen, während ein Bogen des alten Eintrags offen ist)
+  gehört nicht in diese Reihe; das kommt später als eigener Schritt (Interview Runde 3, Antwort 10).
+- Restfenster: Löscht jemand genau zwischen dem Lesen und dem Schreiben mit merge (Bruchteil einer Sekunde), legt das
+  Schreiben die Unterlage weiter als Bogenstand an. Schließen ginge nur mit einer Transaktion in `data/write.ts`.
+- Endgültig oder ohne Papierkorb gelöscht: Zurückholen geht nicht; die Eingaben stehen nur im offenen Bogen (Drucken
+  als Sicherung folgt mit G2).
+- Hat inzwischen jemand eine neue Unterlage für Person und Jahr angelegt, schreibt erneutes Speichern nicht dort
+  hinein, und das Zurückholen durch HR erzeugt eine zweite (`restoreTrash` prüft nur die ID).
+
+**Geändert gegenüber vorher (zur Kenntnis, nur mit Schalter):** Speichern ohne Netz meldet bei einer geöffneten
+Unterlage „keine Verbindung“, statt zu warten und beim Wiederverbinden zu schreiben (siehe oben). Der Browser-Test
+„Nur die Führungskraft: HR speichert eine inzwischen gelöschte Beurteilung …“ in `sonderbonus.spec.mjs` prüfte das
+stille Neuanlegen und ist begründet umgedreht: nichts wird angelegt, nach dem Zurückholen kommt die Aufstockung mit,
+kein Protokolleintrag. Der Weg ohne Schalter ist unveränderter Code; abgedeckt durch die Einheitentests von
+`topUpSource` und `saveMode` mit ausgeschaltetem Schalter (im Browser lässt sich der Schalter nicht ausschalten).
+
+**Tests:** `web/src/domain/deletedMeanwhile.test.ts` (neu), `tests/web/geloescht.spec.mjs` (neu, Block „Kein stilles
+Neuanlegen“ a bis f: Beurteilung, Zielvereinbarung mit Abschließen, „Trotzdem speichern“, neue Unterlage nach dem
+ersten Speichern, Rückweg mit Freigabe und Lesebestätigung, ohne Netz; läuft unter den Regeln Stufe 2 und unter den
+live eingespielten Regeln), `tests/web/sonderbonus.spec.mjs` (ein Test umgedreht, siehe oben).

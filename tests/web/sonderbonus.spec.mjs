@@ -3,7 +3,7 @@
 // Gespeichert wird in formData.bonusTopUp und formData.bonusTopUpReason. GPS und die bisherige Zeile
 // „Tatsächliche Auszahlung“ bleiben unverändert; die Summe steht in einer eigenen Zeile.
 import { test, expect, seed, USERS, login, axe, readDoc, patchDoc, openOldApp, oldMemberRow } from './helpers.mjs';
-import { YEAR, PROJECT, listDocs } from '../e2e/seed.mjs';
+import { YEAR, PROJECT, listDocs, setDoc } from '../e2e/seed.mjs';
 
 const on = (page) => page.addInitScript(() => { try { window.sessionStorage.setItem('nw_web_sonderbonus', '1'); } catch { /* ohne Speicher bleibt der Schalter aus */ } });
 const openClara = async (page) => {
@@ -438,14 +438,19 @@ test('Nur die Führungskraft: „Trotzdem speichern“ durch HR lässt den neuen
   expect(await topUpLog()).toEqual([]);
 });
 
-// Sonderaufstockung (Gesamtprüfung): Ist die Beurteilung inzwischen gelöscht (Papierkorb in einem anderen Fenster) und
-// speichert HR den noch offenen Bogen, legt das Speichern sie wie bisher neu an. Die Aufstockung kommt dabei aus dem Stand
-// beim Öffnen mit, so wie der Bogen sie gezeigt hat, und das Protokoll meldet nichts (HR hat sie nicht geändert).
-test('Nur die Führungskraft: HR speichert eine inzwischen gelöschte Beurteilung, die Aufstockung kommt mit', async ({ page }) => {
+// Sonderaufstockung (Gesamtprüfung), Test umgedreht mit „Inzwischen gelöscht G1“: Früher legte das Speichern eine
+// inzwischen gelöschte Beurteilung (Papierkorb in einem anderen Fenster) still neu an, die Aufstockung kam aus dem Stand
+// beim Öffnen mit. Seit der Entscheidung vom 08.12.2026 (Antwort 2 „ja“) wird mit dem Schalter NEXT_PUBLIC_NW_GELOESCHT
+// nichts mehr angelegt; im Teststand ist er immer an. Nach dem Zurückholen (gleiche ID, alle Felder) speichert HR mit
+// merge hinein, die Aufstockung kommt aus dem zurückgeholten Stand, und das Protokoll meldet nichts (HR hat sie nicht
+// geändert). Der Weg ohne Schalter (stilles Neuanlegen samt topUpSource) ist unveränderter Code und bleibt durch die
+// Einheitentests von topUpSource abgedeckt; im Browser lässt sich der Schalter nicht ausschalten (kein Browser-Schlüssel).
+test('Nur die Führungskraft: HR speichert eine inzwischen gelöschte Beurteilung, nichts wird neu angelegt; nach dem Zurückholen kommt die Aufstockung mit', async ({ page }) => {
   await on(page);
   const id = 'teamAppraisals/ap-clara-review';
   const doc = await readDoc(id);
   await patchDoc(id, { status: 'draft', formData: { ...doc.formData, plannedBonus: '5000', bonusTopUp: '400', bonusTopUpReason: 'Messe allein betreut' } });
+  const kept = await readDoc(id);
   await login(page, USERS.hr);
   await openClara(page);
   const box = page.getByTestId('bonus-topup');
@@ -456,6 +461,13 @@ test('Nur die Führungskraft: HR speichert eine inzwischen gelöschte Beurteilun
   expect(await readDoc(id)).toBeNull();
   await page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ }).fill('Ruhig unter Druck');
   await page.getByRole('button', { name: 'Entwurf speichern' }).first().click();
+  await expect(page.getByText(/^Nicht gespeichert: Es ist ein Fehler aufgetreten\./)).toBeVisible({ timeout: 15000 });
+  expect(await readDoc(id)).toBeNull();
+  expect(await topUpLog()).toEqual([]);
+  // HR holt die Beurteilung zurück (gleiche ID, alle Felder wie beim Löschen) und speichert erneut
+  await setDoc(id, kept);
+  await page.getByRole('button', { name: 'Entwurf speichern' }).first().click();
+  await expect(page.getByText(/Beurteilung für Clara Beispiel als Entwurf gespeichert/)).toBeVisible({ timeout: 15000 });
   await expect.poll(async () => (await readDoc(id))?.formData?.strengths1, { timeout: 10000 }).toBe('Ruhig unter Druck');
   const after = await readDoc(id);
   expect([after.formData.bonusTopUp, after.formData.bonusTopUpReason, after.formData.plannedBonus]).toEqual(['400', 'Messe allein betreut', '5000']);

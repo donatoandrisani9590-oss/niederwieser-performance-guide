@@ -307,6 +307,9 @@ export function withStoredTopUp(doc: AppraisalDoc, stored: AppraisalDoc | null):
  * fehlte die Aufstockung in der neu angelegten Unterlage, und der Papierkorb überspringt sie, weil sie wieder existiert).
  * Bei einer neuen Unterlage (opened leer) gibt es keins. Für die Führungskraft mit Eingaberecht bleibt es der gespeicherte
  * Stand (nur für den Vergleich im Protokoll).
+ * Inzwischen gelöscht G1: Der Rückfall auf `opened` greift nur noch ohne Schalter NEXT_PUBLIC_NW_GELOESCHT. Mit Schalter
+ * legt saveDocument eine geöffnete, inzwischen gelöschte Unterlage nicht mehr an; für eine geöffnete Unterlage ist stored
+ * dort beim Speichern nie null.
  */
 export function topUpSource(stored: AppraisalDoc | null, opened: AppraisalDoc | null | undefined, fromStored: boolean): AppraisalDoc | null {
   return fromStored ? (stored ?? opened ?? null) : stored

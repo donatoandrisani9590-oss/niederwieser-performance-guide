@@ -1134,7 +1134,9 @@ Sammlungen**, nur eine neue Exportdatei und eine neue Anzeige-Spalte; beide schr
   noch den GPS.“
 - Mit Bonus-Berechnung (geplanter Bonus und Ziele, dieselbe Bedingung wie die Tabelle) stehen bei einem Betrag drei
   Zeilen untereinander: Auszahlung laut Zielen, Sonderaufstockung, Auszahlung inkl. Sonderaufstockung. Ohne
-  Bonus-Berechnung steht nur die Zeile „Sonderaufstockung“, keine „Auszahlung laut Zielen 0 €“ und keine Summe (P4).
+  Bonus-Berechnung steht nur die Zeile „Sonderaufstockung“, keine „Auszahlung laut Zielen 0 €“ und keine Summe (P4);
+  lesend (HR, Mitbeurteilende, ohne Schalter, Lesemodus) entfällt auch diese Zeile, der Betrag steht dann nur einmal
+  oben im Kasten, wie in der PDF-Ansicht.
 - Begründung: Pflicht bei einem Betrag über 0, mindestens 10 Zeichen (wie bei Begründungen für HR-Änderungen). Für die
   Führungskraft ist „Abschließen“ ohne sie gesperrt; „Verstanden“ führt direkt zum Feld, auch im geführten Ablauf am
   Handy, und der Schritt „Ziele“ ist in der Gliederung und im Handy-Ablauf als offen markiert. Als Entwurf speichern

@@ -18,8 +18,9 @@ import { Confirm, PrintText, printSwap, useGrow, useReadOnly } from './parts'
 // „Sonderaufstockung hinzufügen“ drückt. Öffnen schreibt nichts (alte Unterlagen bekommen ohne Eingabe keine neuen
 // Schlüssel). „Sonderaufstockung entfernen“ leert Betrag und Begründung nach einer Rückfrage.
 // Sonderaufstockung P4: Auch ohne geplanten Bonus möglich (dann als Sonderbonus). Ohne Bonus-Berechnung (hasCalc false)
-// steht unten nur die Zeile „Sonderaufstockung“, keine „Auszahlung laut Zielen“ und keine Summe. Mehr als sechs Stellen
-// übernimmt das Feld nicht und sagt das in einem Hinweis, statt still zu kürzen (R5, nur Schutz gegen Tippfehler).
+// steht unten nur die Zeile „Sonderaufstockung“, keine „Auszahlung laut Zielen“ und keine Summe; im Lesezweig entfällt
+// auch diese Zeile, weil der Betrag dort schon oben steht (wie in der PDF-Ansicht). Mehr als sechs Stellen übernimmt das
+// Feld nicht und sagt das in einem Hinweis, statt still zu kürzen (R5, nur Schutz gegen Tippfehler).
 // Sonderaufstockung P5: Die beurteilte Person sieht die Aufstockung in der freigegebenen Fassung (Stand vom Tag des
 // Teilens). Zeigt diese einen anderen Stand, steht für die Führungskraft ein Hinweis da (stale), auch wenn der Kasten zu
 // ist oder sie die Aufstockung entfernt hat; unten im Kasten, damit beim Tippen nichts über dem Feld springt.
@@ -149,7 +150,8 @@ export function BonusTopUp({ fd, onChange, planned, goalTotal, hasCalc, editable
         </>
       )}
       {note}
-      {topUp > 0 && (
+      {/* Lesezweig ohne Bonus-Berechnung: Der Betrag steht schon oben (bonus-topup-value), eine zweite Zeile wirkte wie ein zweiter Betrag */}
+      {topUp > 0 && (hasCalc || can) && (
         <div className="mt-3 border-t border-line pt-3 text-sm">
           {hasCalc ? (
             <>

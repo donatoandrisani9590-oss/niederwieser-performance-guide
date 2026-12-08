@@ -577,6 +577,29 @@ test('Ohne geplanten Bonus: Sonderbonus eintragen, begründen und abschließen, 
     .toEqual([['ap-clara-review', '0 €', '750 €', 'Inventur am Wochenende allein vorbereitet']]);
 });
 
+// Sonderaufstockung (Gesamtprüfung): Lesend ohne Bonus-Berechnung steht der Betrag nur einmal da (oben im Kasten), wie in
+// der PDF-Ansicht. Die Zeile „Sonderaufstockung“ unten gibt es ohne Bonus-Berechnung nur im Eingabezweig (Test oben).
+test('Lesend ohne Bonus-Berechnung: Der Betrag steht einmal da, wie in der PDF-Ansicht', async ({ page }) => {
+  await on(page);
+  const id = 'teamAppraisals/ap-frieda-review';
+  const doc = await readDoc(id);
+  await patchDoc(id, { formData: { ...doc.formData, plannedBonus: '', bonusTopUp: '750', bonusTopUpReason: 'Jahresabschluss allein gestemmt' } });
+  await login(page, USERS.managerA); // Frieda ist mit Anna geteilt: Sie liest nur
+  await page.goto(`/team/beurteilung?m=tm-frieda&jahr=${YEAR}&id=ap-frieda-review`);
+  await expect(page.getByRole('button', { name: 'Abschließen' })).toBeVisible({ timeout: 15000 }); // Bogen entsperrt (Bearbeiten)
+  const box = page.getByTestId('bonus-topup');
+  await expect(box.getByTestId('bonus-topup-lead-only')).toHaveText(LEAD_ONLY);
+  await expect(page.getByTestId('bonus-calc')).toHaveCount(0); // kein geplanter Bonus, keine Bonus-Berechnung
+  await expect(box.getByTestId('bonus-topup-value')).toHaveText('750 €');
+  await expect(box.getByTestId('bonus-topup-line')).toHaveCount(0); // keine zweite Zeile mit demselben Betrag
+  await expect(page.getByTestId('bonus-grand-total')).toHaveCount(0);
+  await expect(box).not.toContainText('Auszahlung laut Zielen');
+  await expect(page.getByTestId('form-dirty')).toHaveCount(0);
+  await page.getByTestId('form-pdf').click();
+  await expect(page.getByTestId('reader-topup')).toContainText('Sonderaufstockung: 750 €');
+  await expect(page.getByTestId('reader-payout')).toHaveCount(0);
+});
+
 // Sonderaufstockung P4 (R5): Die sechs Stellen bleiben nur als Schutz gegen Tippfehler. Eine längere Eingabe wird
 // nicht mehr still gekürzt („1.200.000“ ergab früher 120.000 €), sondern nicht übernommen, und ein Hinweis erscheint.
 test('Mehr als sechs Stellen: Eingabe wird nicht übernommen, ein Hinweis erscheint', async ({ page }) => {

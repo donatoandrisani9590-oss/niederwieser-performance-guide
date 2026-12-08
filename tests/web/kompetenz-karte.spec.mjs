@@ -253,6 +253,8 @@ test.describe('Lesemodus', () => {
     await expect(fach.getByRole('button', { name: 'Stufe für Fachkompetenz & Anwendung: 4' })).toHaveAttribute('aria-pressed', 'true');
     await expect(fach.getByTestId('legend-last')).toHaveText('Beurteilung Vorjahr: 4');
     await expect(fach.getByLabel('Begründung')).toHaveJSProperty('readOnly', true);
+    // Kompetenz-Karte K9: Ein leeres Feld fehlt im Lesemodus wie bisher ganz, also auch ohne „Begründung hinzufügen“
+    await expect(page.getByTestId('sec-comps').getByTestId('field-unfold')).toHaveCount(0);
     await expect(page.getByTestId('form-dirty')).toHaveCount(0);
     expect(await axe(page)).toEqual([]);
     expect(await snapshot()).toBe(before);
@@ -874,6 +876,143 @@ test.describe('T10 U6 Handy', () => {
       expect((await mark.boundingBox()).height, id).toBeGreaterThanOrEqual(44);
     }
     await expect(comp(page, 'fach').getByTestId('comment-mark')).toHaveAccessibleName(`Kommentieren: Fachkompetenz & Anwendung ${WHO}`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    expect(await snapshot()).toBe(before);
+    expect(guard.errors).toEqual([]);
+  });
+});
+
+// Kompetenz-Karte K9 (U17): Die eigene Begründung der Führungskraft bleibt eingeklappt („Begründung hinzufügen“), solange sie
+// leer ist, Stufe 3 gewählt ist und die Selbsteinschätzung nicht um 2 oder mehr abweicht (ohne Selbsteinschätzung keine
+// Abweichung). Eine andere Stufe öffnet sie, einmal offen bleibt sie offen. Im Druck steht statt des Knopfs ein leerer Kasten.
+// Die Selbstreflexion bleibt, wie sie ist. Nur Darstellung: Werte, Speichern und Prüfungen bleiben unverändert.
+const level = (card, n) => card.getByRole('group').getByRole('button', { name: new RegExp(`: ${n}$`) });
+
+test('T11 U17: leere Begründung bei Stufe 3 eingeklappt, andere Stufe öffnet, einmal offen bleibt offen, im Druck ein leerer Kasten', async ({ page, guard }) => {
+  const before = await snapshot();
+  await openReview(page);
+  const fach = comp(page, 'fach'), komm = comp(page, 'komm'), prob = comp(page, 'prob'), adapt = comp(page, 'adapt');
+  await expect(komm.getByTestId('legend-self')).toHaveText('Selbsteinschätzung: 3');
+  // komm: Stufe 3, Begründung leer, Selbsteinschätzung 3: nur der Knopf, kein Textfeld
+  const unfold = komm.getByTestId('field-unfold');
+  await expect(unfold).toHaveText('Begründung hinzufügen');
+  await expect(komm.getByLabel(/Begründung/)).toHaveCount(0);
+  await expect(komm.getByRole('textbox')).toHaveCount(0);
+  await expect(adapt.getByTestId('field-unfold')).toBeVisible();
+  // andere Stufe oder Text: offen wie bisher (fach 4 mit Text, prob 4 leer, orga 5 mit Text)
+  for (const card of [fach, prob, comp(page, 'orga')]) {
+    await expect(card.getByTestId('field-unfold')).toHaveCount(0);
+    await expect(card.getByLabel('Begründung')).toBeVisible();
+  }
+  // Druck: der Knopf fehlt, dafür ein leerer Kasten mit Beschriftung, so hoch wie ein leeres offenes Feld
+  const box = komm.getByTestId('field-print');
+  await expect(box).toBeHidden();
+  await page.emulateMedia({ media: 'print' });
+  await expect(unfold).toBeHidden();
+  await expect(box).toBeVisible();
+  await expect(box).toContainText('Begründung');
+  const height = async (loc) => (await loc.boundingBox()).height;
+  expect(Math.abs((await height(box.locator('textarea'))) - (await height(prob.getByLabel('Begründung'))))).toBeLessThanOrEqual(2);
+  await page.emulateMedia({ media: 'screen' });
+  await expect(box).toBeHidden();
+  await expect(unfold).toBeVisible();
+
+  // Aufklappen: das Textfeld bekommt den Fokus
+  await unfold.click();
+  const field = komm.getByLabel('Begründung');
+  await expect(field).toBeFocused();
+  await expect(komm.getByTestId('field-unfold')).toHaveCount(0);
+  // Text tippen und wieder löschen: das Feld klappt nicht unter dem Cursor weg und bleibt offen
+  await field.fill('Klar und verbindlich');
+  await field.fill('');
+  await expect(field).toBeFocused();
+  await away(page);
+  await expect(field).toBeVisible();
+
+  // adapt: eine andere Stufe öffnet sofort, ohne Klick und ohne den Fokus von der Stufe zu nehmen; zurück auf 3 bleibt es offen
+  await level(adapt, 4).click();
+  await expect(adapt.getByLabel('Begründung')).toBeVisible();
+  await expect(adapt.getByTestId('field-unfold')).toHaveCount(0);
+  await expect(level(adapt, 4)).toBeFocused();
+  await level(adapt, 3).click();
+  await expect(level(adapt, 3)).toHaveAttribute('aria-pressed', 'true');
+  await expect(adapt.getByLabel('Begründung')).toBeVisible();
+  await expect(adapt.getByTestId('field-unfold')).toHaveCount(0);
+  expect(await axe(page)).toEqual([]);
+  // nichts gespeichert
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});
+
+test('T11 U17: weicht die Selbsteinschätzung um 2 oder mehr ab, bleibt die Begründung bei Stufe 3 offen; ohne Selbsteinschätzung eingeklappt', async ({ page, guard }) => {
+  const self = await readDoc('teamAppraisals/ap-clara-self');
+  await patchDoc('teamAppraisals/ap-clara-self', { selfCoreScores: { ...self.selfCoreScores, komm: 5, adapt: 4 } });
+  const before = await snapshot();
+  await openReview(page);
+  const komm = comp(page, 'komm'), adapt = comp(page, 'adapt');
+  await expect(komm.getByTestId('legend-self')).toHaveText('Selbsteinschätzung: 5');
+  // komm: Stufe 3, Selbsteinschätzung 5 (Abweichung 2): offen, damit die Abweichung begründet werden kann
+  await expect(komm.getByTestId('deviation')).toBeVisible();
+  await expect(komm.getByLabel('Begründung')).toBeVisible();
+  await expect(komm.getByTestId('field-unfold')).toHaveCount(0);
+  // adapt: Stufe 3, Selbsteinschätzung 4 (Abweichung 1): eingeklappt
+  await expect(adapt.getByTestId('legend-self')).toHaveText('Selbsteinschätzung: 4');
+  await expect(adapt.getByTestId('deviation')).toHaveCount(0);
+  await expect(adapt.getByTestId('field-unfold')).toBeVisible();
+
+  // David: Selbstreflexion nur als Entwurf, also keine Selbsteinschätzung und keine Abweichung. Alle Stufen stehen auf 3,
+  // alle Begründungen sind leer: alle zehn eingeklappt (Kern und Führung)
+  await page.goto(`/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`);
+  const sec = page.getByTestId('sec-comps');
+  await expect(sec.getByTestId('comp-card')).toHaveCount(10, { timeout: 20000 });
+  await expect(sec.getByTestId('legend-self')).toHaveCount(0);
+  await expect(sec.getByTestId('field-unfold')).toHaveCount(10);
+  await expect(sec.getByLabel(/Begründung/)).toHaveCount(0);
+  expect(await axe(page)).toEqual([]);
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});
+
+test('T11 U17: die Selbstreflexion bleibt, wie sie ist; das Feld „Kommentar“ steht auch bei Stufe 3 offen', async ({ page, guard }) => {
+  await account(DAVID);
+  const before = await snapshot();
+  await openSelf(page, DAVID);
+  const komm = selfComp(page, 'komm');
+  await expect(level(komm, 3)).toHaveAttribute('aria-pressed', 'true');
+  await expect(komm.getByLabel('Kommentar')).toBeVisible();
+  await expect(komm.getByLabel('Kommentar')).toHaveValue('');
+  await expect(page.getByTestId('self-core').getByTestId('field-unfold')).toHaveCount(0);
+  await expect(page.getByTestId('self-state')).toHaveText('');
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});
+
+// Am Handy klappte ein leeres Feld schon vorher ein. Neu: Der Knopf steht nicht im Druck, dort steht der leere Kasten.
+test.describe('T11 U17 Handy', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  test('T11 U17 Handy: „Begründung hinzufügen“ mit Tippfläche von 44 px, im Druck statt des Knopfs ein leerer Kasten', async ({ page, guard }) => {
+    const before = await snapshot();
+    await login(page, USERS.managerA);
+    await page.goto(`/team/beurteilung?m=tm-clara&jahr=${YEAR}&id=ap-clara-review`);
+    await expect(page.getByTestId('step-count')).toHaveText('Schritt 1 von 6', { timeout: 20000 });
+    await page.getByTestId('step-open').click();
+    await page.getByTestId('step-list').getByRole('button').nth(2).click();
+    await expect(page.getByTestId('step-count')).toHaveText('Schritt 3 von 6');
+    // komm (Stufe 3) und prob (Stufe 4, am Handy wie bisher): eingeklappt; fach mit Text: offen
+    for (const id of ['komm', 'prob']) {
+      const unfold = comp(page, id).getByTestId('field-unfold');
+      await expect(unfold, id).toHaveText('Begründung hinzufügen');
+      expect((await unfold.boundingBox()).height, id).toBeGreaterThanOrEqual(44);
+    }
+    await expect(comp(page, 'fach').getByLabel('Begründung')).toHaveValue('Sehr sicher');
+    await page.emulateMedia({ media: 'print' });
+    for (const id of ['komm', 'prob']) {
+      await expect(comp(page, id).getByTestId('field-unfold'), id).toBeHidden();
+      await expect(comp(page, id).getByTestId('field-print'), id).toBeVisible();
+    }
+    await page.emulateMedia({ media: 'screen' });
+    await comp(page, 'prob').getByTestId('field-unfold').click();
+    await expect(comp(page, 'prob').getByLabel('Begründung')).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     expect(await snapshot()).toBe(before);
     expect(guard.errors).toEqual([]);

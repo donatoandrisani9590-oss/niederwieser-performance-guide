@@ -384,6 +384,9 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
         const last = d ? Number(scoreOf(d, key)[c.id]) || 0 : 0
         const lastNote = d ? textOf(noteOf(d, key)[c.id]) : ''
         const dev = self > 0 ? Math.abs(c.rating - self) : 0
+        // Kompetenz-Karte K9 (U17): leere Begründung bei Stufe 3 ohne große Abweichung eingeklappt (ohne Selbsteinschätzung
+        // keine Abweichung); eine andere Stufe öffnet sie. Wert, Speichern und Prüfungen bleiben, wie sie sind.
+        const fold = c.rating === 3 && dev < 2
         const rows: CardRow[] = []
         if (self > 0 && selfNote) rows.push({ kind: 'self', label: cc.rowSelf, open: hints.item('self', 3, id), onToggle: () => hints.toggleItem('self', 3, id, selfKeys),
           children: <LastYear icon="user" label={`${r.self.label}: ${t.form.lastYear.level(self)}`} text={selfNote} testid="self-rating" /> })
@@ -394,7 +397,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
             value={c.rating} onChange={(n) => rate(key, i, { rating: n })} pickerLabel={r.rating(names[i])}
             self={self} selfLabel={t.form.levelGuide.self} last={last} lastLabel={cc.lastReview} rows={rows}
             alert={dev >= 2 ? <p className="mt-3 text-xs text-warn" data-testid="deviation">{f.deviation(dev)}</p> : null}
-            field={<Field foldable className="mt-1" label={r.comment} optional={f.fields.optional} rows={2} value={c.comment} onChange={(v) => rate(key, i, { comment: v })} />}
+            field={<Field foldable fold={fold} className="mt-1" label={r.comment} optional={f.fields.optional} rows={2} value={c.comment} onChange={(v) => rate(key, i, { comment: v })} />}
             note={by(id, `${key}Note:${c.id}`)}
             mark={cm(id, names[i], c.rating ? f.comments.anchors.level(c.rating) : '', true, true)} />
         )

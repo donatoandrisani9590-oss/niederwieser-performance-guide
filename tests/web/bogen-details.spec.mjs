@@ -70,6 +70,9 @@ test('HR ändert eine abgeschlossene Beurteilung: Begründung ist Pflicht und st
     const d = page.getByRole('dialog');
     await d.getByRole('button').last().click();
   };
+  // Kompetenz-Karte K9 (U17): komm steht auf Stufe 3 mit leerer Begründung und gleicher Selbsteinschätzung, das Feld ist
+  // deshalb eingeklappt und wird erst aufgeklappt (Plan 14.1). Gespeichert wird weiter dasselbe Feld.
+  await page.locator('[data-comp="komm"]').getByTestId('field-unfold').click();
   await page.locator('[data-comp="komm"]').getByLabel(/Begründung/).fill('Klar und verbindlich im Lieferantengespräch');
   await complete();
   const dialog = page.getByRole('dialog');

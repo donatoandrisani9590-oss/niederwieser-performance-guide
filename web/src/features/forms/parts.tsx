@@ -337,11 +337,14 @@ export function PrintText({ value }: { value: string }) {
 /** UX U1: Das Textfeld selbst weicht im Druck der Druckfassung, sobald es Text enthält. */
 export const printSwap = (value: string) => (value.trim() ? ' print:hidden' : '')
 
-export function Field({ label, optional, value, onChange, type = 'text', placeholder, className, inputMode, rows, min, max, foldable }: {
+export function Field({ label, optional, value, onChange, type = 'text', placeholder, className, inputMode, rows, min, max, foldable, fold }: {
   label: string; optional?: string; value: string | number; onChange: (v: string) => void
   type?: 'text' | 'date' | 'number'; placeholder?: string; className?: string; inputMode?: 'decimal' | 'numeric'; rows?: number; min?: number; max?: number
   /** Am Handy erst auf Antippen zeigen, solange das Feld leer ist (spart je Kompetenz einen Bildschirm Höhe). */
   foldable?: boolean
+  /** Kompetenz-Karte K9 (U17): auch am Rechner erst auf Antippen zeigen, solange das Feld leer ist. Einmal offen zu sehen,
+   *  bleibt das Feld offen, auch wenn fold danach wieder gilt oder der Text gelöscht wird. */
+  fold?: boolean
 }) {
   const id = useId()
   const t = useTexts().form.flow
@@ -350,14 +353,27 @@ export function Field({ label, optional, value, onChange, type = 'text', placeho
   // die vorgegebene Zeilenzahl bleibt die Mindesthöhe. Reine Darstellung; der Wert bleibt, wie er ist.
   const grow = useGrow()
   const [opened, setOpened] = useState(false)
+  const [kept, setKept] = useState(false)
   const ro = useReadOnly()
-  if (ro && foldable && !String(value ?? '').trim()) return null
-  if (foldable && phone && !opened && !String(value ?? '').trim()) {
+  const empty = !String(value ?? '').trim()
+  if (ro && (foldable || fold) && empty) return null
+  const folded = !opened && !kept && empty && (fold || (foldable && phone))
+  // Kompetenz-Karte K9: Ein Feld mit fold, das einmal offen zu sehen war (Text, andere Stufe, aufgeklappt), bleibt offen.
+  // So klappt es weder beim Löschen des Texts unter dem Cursor weg noch beim Zurück auf Stufe 3. Den Fokus bekommt es
+  // nur nach dem Aufklappen per Knopf (opened), nicht nach der Wahl einer Stufe.
+  if (fold !== undefined && !folded && !kept) setKept(true)
+  if (folded) {
     return (
       <div className={className}>
-        <button type="button" data-testid="field-unfold" onClick={() => setOpened(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg text-sm font-medium text-nw-blue">
+        {/* Kompetenz-Karte K9: Der Knopf steht nicht im Druck (auch am Handy nicht mehr); dort steht das leere Feld als
+            Kasten in der Mindesthöhe, mit Beschriftung. Der Kasten ist nur Bild: nicht bedienbar, für Vorleser verborgen. */}
+        <button type="button" data-testid="field-unfold" onClick={() => setOpened(true)} className="no-print inline-flex min-h-11 items-center gap-1.5 rounded-lg text-sm font-medium text-nw-blue underline-offset-2 hover:underline pointer-fine:min-h-8">
           <Icon name="plus" size={16} />{t.addField(label)}
         </button>
+        <div aria-hidden data-testid="field-print" className="hidden print:block">
+          <p className="dlg-label">{label}{optional && <span className="ml-1 font-normal text-ink-60">{optional}</span>}</p>
+          {rows ? <textarea tabIndex={-1} readOnly rows={rows} className="dlg-input w-full resize-none overflow-hidden" /> : <input tabIndex={-1} readOnly className="dlg-input w-full" />}
+        </div>
       </div>
     )
   }
@@ -365,7 +381,7 @@ export function Field({ label, optional, value, onChange, type = 'text', placeho
     <div className={rows ? `group relative ${className ?? ''}` : className}>
       <label htmlFor={id} className={rows ? 'dlg-label pr-7' : 'dlg-label'}>{label}{optional && <span className="ml-1 font-normal text-ink-60">{optional}</span>}</label>
       {rows
-        ? <><textarea ref={grow} id={id} rows={rows} autoFocus={foldable && opened} value={value} placeholder={placeholder} readOnly={ro} onChange={(e) => onChange(e.target.value)} className={`dlg-input w-full resize-none overflow-hidden${printSwap(String(value ?? ''))}`} /><PrintText value={String(value ?? '')} />{!ro && <KiWrite value={String(value ?? '')} onApply={onChange} />}</>
+        ? <><textarea ref={grow} id={id} rows={rows} autoFocus={(foldable || fold) && opened} value={value} placeholder={placeholder} readOnly={ro} onChange={(e) => onChange(e.target.value)} className={`dlg-input w-full resize-none overflow-hidden${printSwap(String(value ?? ''))}`} /><PrintText value={String(value ?? '')} />{!ro && <KiWrite value={String(value ?? '')} onApply={onChange} />}</>
         : <input id={id} type={type} inputMode={inputMode} min={min} max={max} value={value} placeholder={placeholder} readOnly={ro} onChange={(e) => onChange(e.target.value)} className="dlg-input w-full" />}
     </div>
   )

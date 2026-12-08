@@ -221,7 +221,7 @@ export const en: Texts = {
     pdf: { button: 'PDF / Print', hint: 'View the saved form, print it or save it as PDF', needsSave: 'Available once the form has been saved.', dirty: 'Please save first. The PDF shows the saved state.' }, flow: { outline: 'Contents', overview: 'All steps', more: 'More actions', done: 'Done', title: (x: number, n: number, s: string) => `${x} of ${n} · ${s}`, resultEmpty: 'The result appears as soon as a goal or a competency has been rated.', resultExplain: 'GPS is the overall result from 1 to 5. It combines WHAT (goal achievement) and HOW (competencies).', addField: (l: string) => `Add ${l.toLowerCase()}`, label: 'Form view', all: 'All on one page', steps: 'Step by step', count: (x: number, n: number) => `Step ${x} of ${n}`, back: 'Back', next: 'Next', openMark: 'still open', openCount: (n: number) => (n === 1 ? 'Still open: 1 section' : `Still open: ${n} sections`) },
     comments: {
       add: 'Comment', open: (n: number) => (n === 1 ? '1 open comment' : `${n} open comments`), done: (n: number) => (n === 1 ? '1 comment, resolved' : `${n} comments, resolved`), unread: 'New for you',
-      markLabel: (label: string, n: number) => `Comments on ${label}${n ? `, ${n} open` : ''}`,
+      markLabel: (label: string, shown: string) => `${shown}: ${label} (only for this person's managers and HR)`,
       barOpen: (n: number) => (n === 1 ? '1 open comment' : `${n} open comments`), barDone: (n: number) => (n === 1 ? '1 comment, resolved' : `${n} comments, all resolved`), barUnread: (n: number) => `${n} new for you`,
       barHint: 'Comments do not change the appraisal.', showAll: 'View all',
       titleAt: (label: string) => `Comments: ${label}`, titleAll: 'All comments on this appraisal',

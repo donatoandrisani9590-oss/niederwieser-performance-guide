@@ -22,17 +22,27 @@ const when = (iso: string) => (iso ? new Date(iso).toLocaleString(locale(), { da
 const toast = (text: string, tone: 'success' | 'error' = 'success') => useUiStore.getState().showToast(text, tone)
 
 /** Kleine Marke an einer Stelle des Bogens: zeigt offene Kommentare und öffnet sie. */
-export function CommentMark({ threads, anchor, onOpen }: { threads: CommentThread[]; anchor: CommentAnchor; onOpen: (a: CommentAnchor) => void }) {
+export function CommentMark({ threads, anchor, onOpen, quiet = false }: { threads: CommentThread[]; anchor: CommentAnchor; onOpen: (a: CommentAnchor) => void; quiet?: boolean }) {
   const c = useTexts().form.comments
   const { user } = useAuth()
   const here = threadsAt(threads, anchor.key)
   const open = openThreads(here).length
   const unread = !!user && here.some((t) => isUnread(t, user.uid))
+  const shown = open > 0 ? c.open(open) : here.length > 0 ? c.done(here.length) : c.add
+  // Kompetenz-Karte K8 (U6): leise in der Fußzeile der Karte. Ohne Kommentar erscheint die Marke am Rechner nur bei Zeiger
+  // über der Karte oder Fokus in ihr, ohne Zeiger (Handy) immer; mit Kommentar steht sie wie bisher immer da.
+  const calm = quiet && here.length === 0
+  // Offen: gelbe Plakette. Kompetenz-Karte K8: Schrift dunkel statt Amber (Amber auf dem gelben Grund nur 4,45:1, WCAG AA
+  // verlangt 4,5:1), das Symbol bleibt Amber, wie in der Zeile über dem Bogen (CommentsBar)
+  const look = open > 0 ? 'border-warn bg-warn-bg text-ink'
+    : calm ? 'border-transparent text-ink-60 hover:bg-nw-blue-06 hover:text-nw-blue [@media(hover:hover)]:opacity-0 group-hover/card:opacity-100 group-focus-within/card:opacity-100 focus-visible:opacity-100'
+      : 'border-line bg-white text-ink-60 hover:border-nw-blue-25 hover:text-nw-blue'
   return (
-    <button type="button" data-testid="comment-mark" data-anchor={anchor.key} data-open={open} onClick={() => onOpen(anchor)} aria-label={c.markLabel(anchor.label, open)}
-      className={`no-print mt-2 inline-flex min-h-7 items-center gap-1.5 rounded-lg border px-2 text-xs font-medium transition-colors duration-150 max-sm:min-h-11 ${open > 0 ? 'border-warn bg-warn-bg text-warn' : 'border-line bg-white text-ink-60 hover:border-nw-blue-25 hover:text-nw-blue'}`}>
-      <Icon name="message" size={13} />
-      <span>{open > 0 ? c.open(open) : here.length > 0 ? c.done(here.length) : c.add}</span>
+    // Kompetenz-Karte K8: Der Name beginnt mit dem sichtbaren Text (WCAG 2.5.3) und sagt, wer Kommentare sieht
+    <button type="button" data-testid="comment-mark" data-anchor={anchor.key} data-open={open} onClick={() => onOpen(anchor)} aria-label={c.markLabel(anchor.label, shown)}
+      className={`no-print inline-flex min-h-7 items-center gap-1.5 rounded-lg border px-2 text-xs font-medium duration-150 max-sm:min-h-11 ${quiet ? '' : 'mt-2'} ${calm ? 'transition' : 'transition-colors'} ${look}`}>
+      <Icon name="message" size={13} className={open > 0 ? 'text-warn' : undefined} />
+      <span>{shown}</span>
       {unread && <span data-testid="comment-unread" className="h-2 w-2 rounded-full bg-nw-blue" title={c.unread}><span className="sr-only">{c.unread}</span></span>}
     </button>
   )

@@ -267,7 +267,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const employeeId = String(ctx.employee.id || '')
   const comments = useComments(ctx.appraisalId, employeeId, !!ctx.existing)
   const [commentAt, setCommentAt] = useState<CommentAnchor | 'all' | null>(null)
-  const cm = (key: string, label: string, value = '', scale = false) => (comments.state === 'ready' ? <CommentMark threads={comments.threads} anchor={{ key, label, value, scale }} onOpen={setCommentAt} /> : null)
+  // Kompetenz-Karte K8: quiet = leise Marke in der Fußzeile der Kompetenz-Karte (U6)
+  const cm = (key: string, label: string, value = '', scale = false, quiet = false) => (comments.state === 'ready' ? <CommentMark threads={comments.threads} anchor={{ key, label, value, scale }} onOpen={setCommentAt} quiet={quiet} /> : null)
 
   const selfScores = (key: 'selfCoreScores' | 'selfLeaderScores') => ((linked?.self?.[key] && typeof linked.self[key] === 'object' ? linked.self[key] : {}) as Record<string, unknown>)
   const selfComments = (key: 'selfCoreComments' | 'selfLeaderComments') => ((linked?.self?.[key] && typeof linked.self[key] === 'object' ? linked.self[key] : {}) as Record<string, unknown>)
@@ -395,7 +396,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
             alert={dev >= 2 ? <p className="mt-3 text-xs text-warn" data-testid="deviation">{f.deviation(dev)}</p> : null}
             field={<Field foldable className="mt-1" label={r.comment} optional={f.fields.optional} rows={2} value={c.comment} onChange={(v) => rate(key, i, { comment: v })} />}
             note={by(id, `${key}Note:${c.id}`)}
-            mark={cm(id, names[i], c.rating ? f.comments.anchors.level(c.rating) : '', true)} />
+            mark={cm(id, names[i], c.rating ? f.comments.anchors.level(c.rating) : '', true, true)} />
         )
       })}
     </ol>

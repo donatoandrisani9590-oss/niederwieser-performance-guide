@@ -701,3 +701,115 @@ test('T9 U21 Handy: „Begründungen (Selbstreflexion)“ passt Schritt für Sch
   expect(await snapshot()).toBe(before);
   expect(guard.errors).toEqual([]);
 });
+
+// Kompetenz-Karte K8 (U6, Entscheidung E4): „Kommentieren“ steht leise rechts in der Fußzeile der Karte, nach dem Feld
+// „Begründung“. Am Rechner erscheint es, sobald der Zeiger über der Karte ist oder der Fokus in ihr steht (Tastatur), am
+// Handy ohne Zeiger immer. Gibt es an der Kompetenz schon Kommentare, steht die Marke wie bisher immer da (offen gelb).
+// Der Name beginnt mit dem sichtbaren Text und sagt, wer Kommentare sieht; das gilt für alle Marken, auch Ziele und Stärken.
+// Nur Darstellung: Kommentare liegen in ihrer eigenen Sammlung, der Bogen bleibt unverändert.
+const opacity = (loc) => () => loc.evaluate((el) => getComputedStyle(el).opacity);
+const WHO = '(nur für Führungskräfte dieser Person und HR)';
+// Kommentar an einer Stelle von Claras Beurteilung (synthetisch, in der eigenen Sammlung)
+const claraThread = (id, key, label, status) => setDoc(`reviewComments/${id}`, {
+  appraisalId: 'ap-clara-review', employeeId: 'tm-clara', anchor: { key, label }, valueAtCreate: 'Stufe 3', kind: 'note', status,
+  createdByUid: 'uid-test-kommentar', createdBy: USERS.managerA.email, createdByName: 'Anna Testleiterin', createdAt: `${YEAR}-11-20T10:00:00.000Z`, updatedAt: `${YEAR}-11-20T10:00:00.000Z`,
+  posts: [{ id: 'p1', uid: 'uid-test-kommentar', by: USERS.managerA.email, name: 'Anna Testleiterin', text: 'Synthetischer Testkommentar', at: `${YEAR}-11-20T10:00:00.000Z` }],
+  readBy: { 'uid-test-kommentar': `${YEAR}-11-20T10:00:00.000Z` },
+  ...(status === 'resolved' ? { resolvedAt: `${YEAR}-11-21T10:00:00.000Z`, resolvedBy: USERS.managerA.email } : {}),
+});
+
+test('T10 U6: „Kommentieren“ leise in der Fußzeile, erscheint bei Zeiger oder Fokus in der Karte; Name sagt, wer Kommentare sieht', async ({ page, guard }) => {
+  await claraThread('k8-offen', 'core:komm', 'Kommunikation & Zusammenarbeit', 'open');
+  await claraThread('k8-erledigt', 'core:prob', 'Problemlösekompetenz', 'resolved');
+  const before = await snapshot();
+  await openReview(page);
+  const fach = comp(page, 'fach');
+  const mark = fach.getByTestId('comment-mark');
+  const field = fach.getByLabel(/Begründung/);
+  // Ort: rechts in der Fußzeile der Karte, nach dem Feld „Begründung“
+  await expect(fach.getByTestId('comp-foot').getByTestId('comment-mark')).toHaveCount(1);
+  expect(await follows(field, mark)).toBe(true);
+  // Text bleibt, der Name beginnt mit dem sichtbaren Text und sagt, wer Kommentare sieht
+  await expect(mark).toHaveText('Kommentieren');
+  await expect(mark).toHaveAccessibleName(`Kommentieren: Fachkompetenz & Anwendung ${WHO}`);
+
+  // Zeiger weg und kein Fokus in der Karte: leise ausgeblendet
+  await page.mouse.move(1, 1);
+  await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+  await expect.poll(opacity(mark)).toBe('0');
+  // Zeiger über der Karte: erscheint, nur an dieser Karte
+  await fach.getByTestId('comp-name').hover();
+  await expect.poll(opacity(mark)).toBe('1');
+  await expect.poll(opacity(comp(page, 'adapt').getByTestId('comment-mark'))).toBe('0');
+  await page.mouse.move(1, 1);
+  await expect.poll(opacity(mark)).toBe('0');
+  // Tastatur: Fokus im Feld zeigt die Marke, mit Tab erreicht bleibt sie sichtbar und trägt den Fokusrahmen
+  await field.focus();
+  await expect.poll(opacity(mark)).toBe('1');
+  for (let i = 0; i < 4 && !(await mark.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
+  await expect(mark).toBeFocused();
+  expect(await mark.evaluate((el) => el.matches(':focus-visible'))).toBe(true);
+  await expect.poll(opacity(mark)).toBe('1');
+  // weiter zur nächsten Karte: die Marke geht wieder, die der nächsten Karte erscheint
+  await page.keyboard.press('Tab');
+  await expect(comp(page, 'komm').getByTestId('guide-toggle')).toBeFocused();
+  await expect.poll(opacity(mark)).toBe('0');
+
+  // Mit Kommentar steht die Marke immer da, wie bisher: offen als gelbe Plakette, erledigt als umrandeter Knopf
+  const open = comp(page, 'komm').getByTestId('comment-mark');
+  const done = comp(page, 'prob').getByTestId('comment-mark');
+  await page.mouse.move(1, 1);
+  await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+  // (die Testdaten tragen eine fremde Kennung, deshalb gilt der Kommentar zusätzlich als „Neu für dich“)
+  await expect(open).toHaveText(/^1 offener Kommentar/);
+  await expect(open).toHaveAccessibleName(`1 offener Kommentar: Kommunikation & Zusammenarbeit ${WHO}`);
+  await expect(open).toHaveClass(/border-warn/);
+  await expect.poll(opacity(open)).toBe('1');
+  await expect(done).toHaveText(/^1 Kommentar, erledigt/);
+  await expect(done).toHaveAccessibleName(`1 Kommentar, erledigt: Problemlösekompetenz ${WHO}`);
+  await expect.poll(opacity(done)).toBe('1');
+
+  // Ziele und Stärken: neuer Name, Aussehen und Ort wie bisher (immer sichtbar)
+  const goal = page.locator('[data-testid="comment-mark"][data-anchor="goal:1"]');
+  await expect(goal).toHaveAccessibleName(`Kommentieren: Ziel: Lieferantenbasis erweitern ${WHO}`);
+  await expect.poll(opacity(goal)).toBe('1');
+  const strength = page.locator('[data-testid="comment-mark"][data-anchor="fd:strengths1"]');
+  await expect(strength).toHaveText('Kommentieren');
+  await expect(strength).toHaveAccessibleName(new RegExp(`^Kommentieren: .+ \\(nur für Führungskräfte dieser Person und HR\\)$`));
+  await expect.poll(opacity(strength)).toBe('1');
+
+  // der Knopf tut weiter, was er sagt: der Zeiger dorthin genügt, um ihn zu treffen
+  await mark.click();
+  await expect(page.getByTestId('comments-dialog')).toBeVisible();
+  await expect(page.getByTestId('comments-dialog').getByTestId('comments-empty')).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Schließen' }).last().click();
+  await expect(page.getByTestId('comments-dialog')).toHaveCount(0);
+  expect(await axe(page)).toEqual([]);
+  await expect(page.getByTestId('form-dirty')).toHaveCount(0);
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});
+
+test.describe('T10 U6 Handy', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  test('T10 U6 Handy: ohne Zeiger steht „Kommentieren“ immer da, Tippfläche mindestens 44 px', async ({ page, guard }) => {
+    const before = await snapshot();
+    await login(page, USERS.managerA);
+    await page.goto(`/team/beurteilung?m=tm-clara&jahr=${YEAR}&id=ap-clara-review`);
+    await expect(page.getByTestId('step-count')).toHaveText('Schritt 1 von 6', { timeout: 20000 });
+    expect(await page.evaluate(() => matchMedia('(hover: hover)').matches)).toBe(false);
+    await page.getByTestId('step-open').click();
+    await page.getByTestId('step-list').getByRole('button').nth(2).click();
+    await expect(page.getByTestId('step-count')).toHaveText('Schritt 3 von 6');
+    for (const id of Object.keys(CORE)) {
+      const mark = comp(page, id).getByTestId('comment-mark');
+      await expect(mark, id).toHaveText('Kommentieren');
+      await expect.poll(opacity(mark), id).toBe('1');
+      expect((await mark.boundingBox()).height, id).toBeGreaterThanOrEqual(44);
+    }
+    await expect(comp(page, 'fach').getByTestId('comment-mark')).toHaveAccessibleName(`Kommentieren: Fachkompetenz & Anwendung ${WHO}`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    expect(await snapshot()).toBe(before);
+    expect(guard.errors).toEqual([]);
+  });
+});

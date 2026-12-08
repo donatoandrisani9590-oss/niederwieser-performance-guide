@@ -54,6 +54,7 @@ Einzelheiten, Grenzen und offene Entscheidungen stehen in `NEXT-APP-STAND.md` im
 
 **U6.** Unter jedem Ziel, jeder Kompetenz und jeder Stärke steht ein umrandeter Knopf „Kommentieren“ in einer eigenen Zeile. Das sind bis zu 14 Knöpfe, auch wenn niemand kommentiert. Sie wiegen optisch so viel wie die eigentliche Bewertung. Ohne Kommentar wird daraus ein leiser Textknopf rechts in der Kopfzeile des Eintrags. Am Rechner erscheint er erst, wenn der Mauszeiger oder der Tastatur-Fokus auf dem Eintrag liegt (wie der Papierkorb in Punkt 32). Am Handy ist er immer zu sehen. Sein Name sagt dazu, dass nur Mitbeurteilende und HR die Kommentare sehen. Mit Kommentar bleibt die gelbe Plakette wie heute.
 *Beleg:* review-desk-off-sec-comps.png, review-leader-on-sec-comps.png, review-phone-step2-off.png, review-phone-step3-on.png. Code: Comments.tsx:32-35; ReviewForm.tsx:324, :427, :481, :488. Der Text „Kommentieren“ und die Kennungen bleiben (kommentare.spec.mjs:40/46/61).
+*Stand 08.12.2026:* für die Kompetenzen umgesetzt (Kompetenz-Karte K8): leise in der Fußzeile jeder Karte, nicht in der Kopfzeile, damit es in jeder Karte am selben Ort zuletzt steht. Offen für Ziele und Stärken. Einzelheiten: `NEXT-APP-STAND.md`, Abschnitt „Kompetenz-Karte“.
 
 **U7.** Bei Frage 7 gibt es dieselbe Auswahl zweimal: runde Knöpfe ohne Beschreibung und darunter eine Liste mit Beschreibung, die man nicht anklicken kann. Künftig gibt es nur noch die Liste. Man klickt die passende Zeile direkt an. Gespeichert wird weiter die Zahl 1 bis 5.
 *Beleg:* review-desk-full-off.png und self-desk-full-off.png (Frage 7). Code: parts.tsx:354-370. Der Test fuehrung-vorbelegt.spec.mjs:123-128 bleibt gültig.
@@ -69,12 +70,14 @@ Einzelheiten, Grenzen und offene Entscheidungen stehen in `NEXT-APP-STAND.md` im
 
 **U11 (neu).** Der Schalter „Mit Führungsverantwortung“ steht erst nach der fünften Kompetenz. Dabei ändert er die Gewichtung des ganzen Ergebnisses (Ziele 50 %, Kern 25 %, Führung 25 %) und fügt fünf Kompetenzen hinzu. Auch der Hinweis mit „Einschalten“ bei gespeicherten Bögen steht erst dort unten. Künftig stehen Schalter, Erklärung und Hinweise am Anfang des Abschnitts Kompetenzen. Die Führungskompetenzen folgen wie heute nach den Kernkompetenzen.
 *Beleg:* review-desk-full-off.png, self-desk-full-off.png. Code: ReviewForm.tsx:464-471, SelfForm.tsx:342-346. Die Tests finden den Schalter über seinen Namen (fuehrung-vorbelegt.spec.mjs:9-10).
+*Stand 08.12.2026:* ganz umgesetzt (Kompetenz-Karte K6), in beiden Bögen.
 
 **U12.** Die Selbsteinschätzung der Ziele steht als Sammelkasten unter allen Zielen und unter der Gewichtsleiste. Die Führungskraft muss jeden Wert im Kopf dem richtigen Ziel zuordnen. Ist „Selbstreflexion“ an, steht künftig an jeder Zielkarte direkt bei der Erreichung eine ruhige Zeile wie „Selbsteinschätzung: 105 %“. Zugeordnet wird über den Zielnamen. Nur Ziele ohne passendes Gegenstück bleiben im Sammelkasten.
 *Beleg:* review-desk-on-sec-goals.png, review-phone-step2-on.png. Code: ReviewForm.tsx:428-433 und :150; parts.tsx:298 und :328. Die Zeile bekommt einen eigenen Platz unter Gewicht und Erreichung, nicht am Ende der Karte. Vorgesehen ist der Vergleich schon in NEXT-APP-PLAN.md:92-93. Die Tests bogen-hilfen.spec.mjs:76, :143, :147, :164 und :173 werden mit Begründung umgestellt.
 
 **U13.** Ein Hinweis steht mal über, mal unter dem Feld, mal vor und mal nach „Kommentieren“. Alle Kästen tragen das Uhr-Symbol, auch die aus der Selbstreflexion und die aus der laufenden Zielvereinbarung. Künftig gilt überall dieselbe Reihenfolge: zuerst die Beschriftung, dann die Hinweise (Selbstreflexion vor Vorjahr), dann das Eingabefeld, zuletzt Vermerk und „Kommentieren“. Jede Quelle bekommt ein festes Symbol: Vorjahr eine Uhr, Selbstreflexion eine Person, Zielvereinbarung ein Dokument. Damit ist der offene Punkt 15 aus UX-OPTIMIERUNG erledigt.
 *Beleg:* review-desk-on-sec-strengths.png, review-desk-on-sec-career.png, self-desk-on-sec-goals.png, self-phone-step4-off.png. Code: LastYear.tsx:16; ReviewForm.tsx:479-490 und :538-553 gegenüber SelfForm.tsx:393-401; SelfForm.tsx:333-337 (die Vorjahresziele rücken vor die Zielliste). Die Kästen bei den Entwicklungsmaßnahmen bleiben über der Liste. Der gedrückte Knopf zeigt weiter das Auge, damit man den Zustand nicht nur an der Farbe erkennt (LastYear.tsx:28).
+*Stand 08.12.2026:* für die Kompetenzen umgesetzt (Kompetenz-Karte K4, K5 und K8): Hinweise je Kompetenz aufklappbar (Selbstreflexion vor Vorjahr), dann Feld, Vermerk und „Kommentieren“; Symbole Person und Uhr. Offen für Ziele (Dokument-Symbol), Stärken, Karriere und Feedback, damit auch Punkt 15 aus UX-OPTIMIERUNG.
 
 **U14.** Ist nur ein Teil der Abschnitte eingeblendet, steht der Schalter oben auf „aus“, obwohl man Hinweise sieht. Die Knöpfe „Vorjahr 2025“ und „Selbstreflexion“ sagen nicht, dass sie etwas einblenden. Am Handy belegt die Leiste vor Schritt 1 rund 180 px, und ab Schritt 2 erreicht man sie nicht mehr. Deshalb ändern wir fünf Dinge:
 - Der Schalter zeigt den Zusatz „teilweise“.
@@ -104,6 +107,7 @@ Knopftexte und Kennungen bleiben.
 
 **U17.** Am Rechner steht unter jeder Kompetenz ein leeres, zweizeiliges Feld „Begründung“, auch bei Stufe 3, wo es meist nichts zu begründen gibt. Am Handy ist das schon als „+ Begründung hinzufügen“ gelöst. Der Vorschlag gilt nur für die Beurteilung: Das Feld ist eingeklappt, wenn es leer ist, Stufe 3 gewählt ist und die Selbsteinschätzung nicht um 2 oder mehr Stufen abweicht. Sonst bleibt es offen wie heute. Das musst du entscheiden, weil die Begründung im Gespräch das wichtigste Feld der Führungskraft ist.
 *Beleg:* review-desk-off-sec-comps.png, review-leader-on-sec-comps.png, review-phone-step3-on.png. Code: parts.tsx:239 und :257; ReviewForm.tsx:322; analytics.ts:59-67 (die HR-Prüfung verlangt Begründungen nur bei Stufe ungleich 3). Ein Test (bogen-details.spec.mjs:73) muss das Feld vorher aufklappen. In der Selbstreflexion schlagen wir das nicht vor, weil dort ein fehlender Kommentar als offen zählt.
+*Stand 08.12.2026:* umgesetzt nach Entscheidung E6 (Kompetenz-Karte K9), am Rechner und am Handy nach derselben Regel, einzeln rücknehmbar (`git revert 1266056 7ef3d26`).
 
 **U18.** In der Selbstreflexion heißt der Kommentar zur Kompetenz „(optional)“. Trotzdem gilt der Abschnitt als „noch offen“, solange ein Kommentar fehlt. Der Mitarbeiter versteht nicht, warum. Du entscheidest, ob die Markierung bei freiwilligen Feldern weiter „noch offen“ heißen soll oder besser „noch leer“. Die Prüfung selbst bleibt, wie sie ist.
 *Beleg:* self-desk-full-off.png, self-phone-step3-on.png. Code: SelfForm.tsx:249; flowOpen.ts:18; selfDoc.ts:209; de.ts:304. U16 aus UX-REFERENZEN.md:191 wurde fachlich abgenommen, deshalb ist hier deine Entscheidung nötig.
@@ -116,6 +120,7 @@ Knopftexte und Kennungen bleiben.
 
 **U21.** Bei den Kompetenzen ist die Selbsteinschätzung immer zu sehen. Der Knopf „Selbstreflexion“ blendet dort nur die Kommentare dazu ein, deshalb ändert sich nach dem Drücken oft kaum etwas. Nur hier bekommt der Knopf einen genaueren Namen, etwa „Kommentare (Selbstreflexion)“, in Deutsch, Englisch und Italienisch.
 *Beleg:* review-desk-off-sec-comps.png gegenüber review-desk-on-sec-comps.png. Code: ReviewForm.tsx:273 und :314-315; LastYear.tsx:31-36. Vorher prüfen wir, ob bogen-hilfen.spec.mjs:118 diesen Knopf betrifft.
+*Stand 08.12.2026:* umgesetzt (Kompetenz-Karte K7) mit dem Namen „Begründungen (Selbstreflexion)“ (Entscheidung E1).
 
 **Diese Punkte passen gut zusammen:** U3 mit U9 (Beurteilung am Handy), U5 mit U8 (Feedback), U12 mit U13 (Hinweise).
 

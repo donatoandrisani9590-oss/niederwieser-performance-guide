@@ -1325,3 +1325,77 @@ eine Begründung gibt („Beurteilung 2025: Stufe 4“); U5 Knopf „Übernehmen
 Selbstreflexion daneben, Druck), `schritt-oben.spec.mjs`, `ergebnis-ablauf.spec.mjs`, `feedback-selbst.spec.mjs`;
 erweitert: `bogen-hilfen.spec.mjs` (U4, Vorjahr ohne Führung, Druck), `selbst.spec.mjs` (Druck). Jeder neue Test war
 vor der Änderung rot.
+
+## Kompetenz-Karte (08.12.2026, Entscheidung des Auftraggebers, nur Anzeige)
+
+Wunsch vom 08.12.2026: Der Abschnitt Kompetenzen soll aufgeräumter und intuitiver werden, mit Begründung aus dem
+Vorjahr und Erklärung des Mitarbeiters je Kompetenz einzeln einblendbar (Muster als Bild, nicht im Repository).
+Umgesetzt in den Commits K1 bis K10 und der Gesamtprüfung danach, nur in der neuen App (`web/`). Die bisherige App
+(`index.html`) und das PDF (DocReader) sind unverändert.
+
+**Daten:** kein neues Feld, keine neue Sammlung, kein Browser-Schlüssel, nichts wird geschrieben. Gespeichert wird wie
+bisher nur Stufe 1 bis 5 und Begründung über die bisherigen Handler (`rate`, `setLeader`, `onChange`). Was aufgeklappt
+ist, lebt nur im offenen Bogen. Berechnungen (GPS, WAS, WIE, Bonus), Prüfungen, Rollen und Routen bleiben, wie sie sind.
+
+**Beurteilung:** Jede Kompetenz ist eine weiße Karte. Links Symbol, Name, „Stufen erklärt“ und der Kurztext der
+gewählten Stufe. Rechts hinter einer feinen Linie die fünf Stufen, darunter „Selbsteinschätzung: N“ (grüner Punkt) und
+„Beurteilung Vorjahr: N“ (blauer Ring, immer, wenn es eine Vorjahresstufe gibt). Die Karte misst sich selbst: ab
+544 px Inhalt stehen die Stufen rechts, sonst darunter (neben der Selbstreflexion oder mit Seitenleiste auch am großen
+Bildschirm). Darunter je Kompetenz aufklappbar „Begründung Selbsteinschätzung“ und „Begründung Bewertung Vorjahr“, nur
+wenn es Text gibt. Dann das eigene Feld „Begründung“, zuletzt Vermerk und „Kommentieren“. Die Knöpfe im Kopf des
+Abschnitts („Vorjahr 2025“, „Begründungen (Selbstreflexion)“) klappen alle Karten auf einmal auf; bei Teilauswahl
+melden sie „teilweise“ (`aria-pressed="mixed"`). Kern und Führung zählen dabei zusammen, Führung nur mit
+Führungsverantwortung.
+
+**Selbstreflexion:** dieselbe Karte, aber nur mit der eigenen Vorjahres-Selbstreflexion (eigene Stufe und eigener
+Kommentar vom letzten Mal). Werte oder Begründungen der Führungskraft erscheinen dort nie; `SelfForm.tsx` liest
+`coreScores`, `coreComments`, `leaderScores` und `leaderComments` nicht.
+
+**UX-Punkte für die Kompetenzen:** U6 („Kommentieren“ leise in der Fußzeile), U11 (Schalter „Mit
+Führungsverantwortung“ am Anfang des Abschnitts, beide Bögen), U13 (Reihenfolge Hinweise, Feld, Vermerk,
+„Kommentieren“; Symbole Person für Selbstreflexion, Uhr für Vorjahr), U17 (leere Begründung bei Stufe 3 eingeklappt),
+U21 (Knopf „Begründungen (Selbstreflexion)“). Stand je Punkt: `UX-BEREICHE.md`.
+
+**Druck:** Vorjahresstufe und Vorjahres-Begründungen, „Stufen erklärt“, die Beschreibung je Stufe, „Alle
+Verhaltensanker ansehen“ und „Begründung hinzufügen“ drucken nicht. Ein eingeklapptes leeres Feld druckt als leerer
+Kasten mit Beschriftung. Selbsteinschätzung und eigene Begründung drucken wie bisher.
+
+**Entscheidungen (08.12.2026):**
+- E1: Der Knopf heißt „Begründungen (Selbstreflexion)“, damit Knopf und Zeile dasselbe Wort tragen.
+- E2: Texte wie im Muster („Begründung Selbsteinschätzung“, „Begründung Bewertung Vorjahr“, „Beurteilung Vorjahr“).
+- E3: Führungswerte der eigenen Vorjahres-Selbstreflexion nur, wenn diese mit Führung war (`isManager`). Fehlt das
+  Merkmal, erscheinen nicht leere Werte.
+- E4: „Kommentieren“ ohne Kommentar erscheint am Rechner bei Zeiger über der Karte oder Tastatur-Fokus in ihr, am
+  Handy und mit Touch immer (Tippfläche 44 px). Mit Kommentar steht die Plakette immer da.
+- E5: Vorjahresstufe und Vorjahres-Begründungen drucken nie, wie im PDF.
+- E6: U17 steht in eigenen Commits (K9: `7ef3d26`, Nachbesserung `1266056`) und ist einzeln rücknehmbar.
+
+**Geändert gegenüber vorher (zur Kenntnis):**
+- Handy: Die leere Begründung der Beurteilung ist nur noch bei Stufe 3 ohne Abweichung von 2 oder mehr eingeklappt
+  (vorher jede leere, auch bei Stufe 1, 2, 4 oder 5). Selbstreflexion und Ziele bleiben am Handy wie bisher.
+- E3 als neue Anzeige-Regel (siehe oben), E5 für den Druck.
+- Feinschliff nach Sichtprüfung (`a0410f9`), in der Gesamtprüfung teils zurückgenommen: „Kommentieren“ steht wieder in
+  jeder Karte zuletzt in der Fußzeile (nicht beim Feld oder im Kopf), und die rechte Spalte mit Ergebnis und
+  Inhaltsübersicht bleibt auch bei danebengelegter Selbstreflexion (vorher fehlte das Ergebnis dann ab 1280 px in den
+  meisten Schritten). Aus dem Feinschliff bleiben: Name 14 px, Gruppen als Zwischenzeile, Lesemodus ohne Hover an den
+  Stufen, schmal folgt jeder Zeile ihre Begründung direkt, Hinweis zur Führung, „Stufen erklärt“ nicht im Druck.
+- Beim Schrittwechsel erscheint die Karte gleich in der breiten Fassung, ohne Zwischenbild (Messung mit `flushSync`).
+
+**Rückweg für U17:** `git revert 1266056 7ef3d26` (diese Reihenfolge). Am 08.12.2026 auf Stand `c9a84f3` in einer
+eigenen Arbeitskopie geprüft: läuft ohne Konflikt. Vor der Gesamtprüfung gab es Konflikte in `parts.tsx` und
+`ReviewForm.tsx`, weil der Feinschliff `Field` erweitert hatte; das ist zurückgenommen. Den Feinschliff-Commit
+nachträglich zu teilen hätte die schon hochgeladene Geschichte umgeschrieben und ist deshalb unterblieben.
+
+**Grenzen:** Mit danebengelegter Selbstreflexion steht die Karte am Rechner in der schmalen Fassung (bei 1280 px rund
+214 px Inhalt). Wer aus der Schritt-Ansicht druckt, kann Karten aus nicht besuchten Abschnitten in der schmalen Fassung
+sehen; Inhalt und Werte sind vollständig.
+
+**Offene Entscheidungen:** Rechte Spalte schmaler, solange die Selbstreflexion daneben liegt (220 statt 260 px gibt
+der Karte rund 252 px, eine Zeile der Inhaltsübersicht wird dann gekürzt). U6 und U13 für Ziele, Stärken, Karriere
+und Feedback.
+
+**Code und Tests:** `web/src/features/forms/CompetencyCard.tsx` (neu), `compIcons.ts` (neu), `LevelGuide.tsx`,
+`LastYear.tsx`, `ReviewForm.tsx`, `SelfForm.tsx`, `parts.tsx` (`Field` mit `fold`, `context`), `Comments.tsx` (leise
+Marke), `web/src/domain/sectionHints.ts` mit Test, `Icon.tsx`, `Tabs.tsx`, Texte in de, it, en. Tests:
+`tests/web/kompetenz-karte.spec.mjs` (neu, 28 Tests), angepasst `bogen-hilfen.spec.mjs`, `selbst.spec.mjs`,
+`bogen-details.spec.mjs` (klappt „komm“ vor dem Ausfüllen auf).

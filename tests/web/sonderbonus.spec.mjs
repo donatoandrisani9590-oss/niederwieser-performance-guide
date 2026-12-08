@@ -379,6 +379,38 @@ test('Nur die Führungskraft: HR holt eine Fassung mit anderem Betrag zurück, d
   expect(await topUpLog()).toEqual([]);
 });
 
+// Sonderaufstockung (Gesamtprüfung): Ohne Schalter (Rückfall) bleibt eine gespeicherte Aufstockung auch für die
+// Führungskraft nur lesend. „Fassung zurückholen“ holt deren Aufstockung dann nicht zurück, gespeichert wird das
+// gespeicherte Paar, und das Protokoll meldet nichts.
+test('Ohne Schalter: Die Führungskraft holt eine Fassung mit anderem Betrag zurück, die Aufstockung bleibt', async ({ page }) => {
+  const id = 'teamAppraisals/ap-david-draft';
+  const doc = await readDoc(id);
+  const fd = { ...doc.formData, plannedBonus: '5000', bonusTopUp: '400', bonusTopUpReason: 'Einspringen im Lager' };
+  await patchDoc(id, { formData: fd, versionHistory: [{ savedAt: `${YEAR}-11-20T10:00:00.000Z`, gpsScore: 0, goals: doc.goals, formData: { ...fd, strengths1: 'Aus der alten Fassung', bonusTopUp: '900', bonusTopUpReason: 'Alter Grund aus der Fassung' } }] });
+  await login(page, USERS.managerA);
+  await page.goto(`/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`);
+  const box = page.getByTestId('bonus-topup');
+  await expect(box.getByTestId('bonus-topup-value')).toHaveText('400 €', { timeout: 15000 });
+  await expect(box.getByRole('textbox')).toHaveCount(0); // ohne Schalter nur lesend
+  const visible = (tid) => page.getByTestId(tid).filter({ visible: true }).first();
+  await visible('review-versions').locator('summary').click();
+  await visible('version-restore').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Fassung zurückholen' }).click();
+  const strength = page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ });
+  await expect(strength).toHaveValue('Aus der alten Fassung'); // die Fassung steht im Bogen
+  await expect(box.getByTestId('bonus-topup-value')).toHaveText('400 €'); // die Aufstockung nicht
+  await expect(box).toContainText('Einspringen im Lager');
+  await expect(box).not.toContainText('Alter Grund aus der Fassung');
+  await page.getByRole('button', { name: 'Entwurf speichern' }).first().click();
+  await expect.poll(async () => (await readDoc(id)).formData.strengths1, { timeout: 10000 }).toBe('Aus der alten Fassung');
+  const after = await readDoc(id);
+  expect([after.formData.bonusTopUp, after.formData.bonusTopUpReason, after.versionHistory.length]).toEqual(['400', 'Einspringen im Lager', 2]);
+  await expect(page.getByTestId('form-dirty')).toHaveCount(0);
+  await expect(box.getByTestId('bonus-topup-value')).toHaveText('400 €');
+  await page.waitForTimeout(1000); // das Protokoll wird nach dem Speichern geschrieben: kurz warten, dann darf keins da sein
+  expect(await topUpLog()).toEqual([]);
+});
+
 test('Nur die Führungskraft: „Trotzdem speichern“ durch HR lässt den neuen Betrag der Führungskraft stehen', async ({ page }) => {
   await on(page);
   const id = 'teamAppraisals/ap-david-draft';

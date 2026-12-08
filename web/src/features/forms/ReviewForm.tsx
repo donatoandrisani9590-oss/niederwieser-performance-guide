@@ -178,6 +178,12 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   // HR ändert eine abgeschlossene Beurteilung einer anderen Führungskraft: Bei inhaltlicher Änderung ist eine Begründung Pflicht
   // Abgeschlossenes Jahr: ansehen ja, ändern nur HR
   const locked = !canWriteYear(year, useClosedYears(user?.uid).years, roles.includes('hr'))
+  // Sonderaufstockung: eintragen und ändern nur mit Schalter, nur die Führungskraft, nicht im gesperrten Jahr und nicht in
+  // der Leseprobe (mehr beim Kasten unten). Wer das nicht darf, holt beim Zurückholen einer Fassung die Aufstockung nicht
+  // mit und speichert immer das gespeicherte Paar: HR, Mitbeurteilende und ohne Schalter auch die Führungskraft (Rückfall:
+  // gespeicherte Beträge bleiben nur lesend).
+  const topUpOn = topUpInputOn()
+  const topUpEditable = topUpOn && supervisor && !locked && !isReadOnly()
   const hrEdit = roles.includes('hr') && !!ctx.existing && ctx.existing.status === 'completed' && ctx.existing.userId !== user?.uid
   const [reasonFor, setReasonFor] = useState<DocStatus | null>(null)
   const [reason, setReason] = useState('')
@@ -187,8 +193,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const [restored, setRestored] = useState<string | null>(null)
   const restore = (v: Record<string, unknown>) => {
     setRestoreAsk(null)
-    // Sonderaufstockung P2: Wer nicht Führungskraft ist, holt die Aufstockung der Fassung nicht zurück, es bleibt die aktuelle
-    setS((old) => { const next = reviewStateFromVersion(ctx, old, v); return supervisor ? next : { ...next, formData: withTopUpOf(next.formData, old.formData) } })
+    // Sonderaufstockung P2: Wer sie nicht ändern darf (topUpEditable), holt die Aufstockung der Fassung nicht zurück, es bleibt die aktuelle
+    setS((old) => { const next = reviewStateFromVersion(ctx, old, v); return topUpEditable ? next : { ...next, formData: withTopUpOf(next.formData, old.formData) } })
     setDirty(true)
     setRestored(String(v.savedAt || ''))
     useUiStore.getState().showToast(f.versions.loaded(day(v.savedAt)), 'success')
@@ -203,18 +209,18 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     setReasonFor(null)
     setSaving(true)
     try {
-      const saved = await saveDocument(buildReviewDoc(ctx, s, status, new Date(), why ? { reason: why, by: user.email || '' } : undefined, restored || undefined), user, { opened: ctx.existing, force, hrReason: !!why, topUpFromStored: !supervisor })
+      const saved = await saveDocument(buildReviewDoc(ctx, s, status, new Date(), why ? { reason: why, by: user.email || '' } : undefined, restored || undefined), user, { opened: ctx.existing, force, hrReason: !!why, topUpFromStored: !topUpEditable })
       if (why) void logHrChange(user, saved, why, ctx.existing)
       const keys = changedKeys(opened.current, s)
       if (keys.length > 0) {
         const next = nextAuthors(authors, keys, { email: user.email, name: displayNameOf(user) })
         if (await saveAuthors(saved.id, String(ctx.employee.id || ''), next)) setAuthors(next)
       }
-      // Sonderaufstockung P2: Ohne Führungsrolle zeigt der Bogen danach das gespeicherte Paar (z. B. nach „Trotzdem speichern“).
+      // Sonderaufstockung P2: Ohne Eingaberecht zeigt der Bogen danach das gespeicherte Paar (z. B. nach „Trotzdem speichern“).
       // Die Vermerke oben vergleichen bewusst mit s: Wer nur gespeichert hat, wird nicht als Autor der Aufstockung vermerkt.
       const storedFd = saved.formData as Record<string, unknown> | undefined
-      opened.current = supervisor ? s : { ...s, formData: withTopUpOf(s.formData, storedFd) }
-      if (!supervisor) setS((old) => ({ ...old, formData: withTopUpOf(old.formData, storedFd) }))
+      opened.current = topUpEditable ? s : { ...s, formData: withTopUpOf(s.formData, storedFd) }
+      if (!topUpEditable) setS((old) => ({ ...old, formData: withTopUpOf(old.formData, storedFd) }))
       setDirty(false)
       setRestored(null)
       if (status === 'draft') {
@@ -270,8 +276,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   // Mitbeurteilende sehen den Kasten lesend mit Hinweis (topUpLeadOnly) und dürfen trotz fehlender Begründung abschließen.
   // Sonderaufstockung P4: auch ohne geplanten Bonus oder Ziele (dann als Sonderbonus). hasCalc ist dieselbe Bedingung wie
   // die Bonus-Berechnung (bonus-calc); ohne sie zeigt der Kasten keine Auszahlung laut Zielen und keine Summe.
-  const topUpOn = topUpInputOn()
-  const topUpEditable = topUpOn && supervisor && !locked && !isReadOnly()
+  // topUpOn und topUpEditable stehen weiter oben (Zurückholen und Speichern brauchen sie).
   const hasCalc = bonus.planned > 0 && s.goals.length > 0
   const topUpBlocked = topUpEditable && topUpMissingReason(s.formData)
   // Sonderaufstockung P5: Die beurteilte Person sieht die freigegebene Fassung (Stand vom Tag des Teilens). Weicht das Paar

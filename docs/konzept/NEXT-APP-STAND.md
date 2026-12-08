@@ -1098,10 +1098,11 @@ Sammlungen**, nur eine neue Exportdatei und eine neue Anzeige-Spalte; beide schr
 - Alte Unterlagen: Der Bogen übernimmt die Schlüssel nur, wenn sie gespeichert sind. Eine Unterlage ohne Aufstockung
   bekommt beim erneuten Speichern keine neuen Schlüssel, auch nicht nach „Sonderaufstockung hinzufügen“ ohne Eingabe
   (Unit-Test und Browser-Test).
-- Frühere Fassung zurückholen (nur die Führungskraft holt die Aufstockung mit zurück): Eine Fassung ohne Aufstockung
+- Frühere Fassung zurückholen (nur die Führungskraft mit Schalter holt die Aufstockung mit zurück): Eine Fassung ohne Aufstockung
   lässt die aktuelle Aufstockung stehen; sie hängt nicht an den Zielen. Trägt die Fassung eine Aufstockung, kommen
   Betrag und Begründung als Paar zurück (fehlt in der Fassung die Begründung, wird sie geleert, statt die neuere zu
-  behalten). Für HR und Mitbeurteilende bleibt beim Zurückholen immer die aktuelle Aufstockung im Bogen.
+  behalten). Für HR und Mitbeurteilende, ohne Schalter auch für die Führungskraft, bleibt beim Zurückholen immer die
+  aktuelle Aufstockung im Bogen.
 
 **Wer eintragen darf (P2):**
 
@@ -1110,8 +1111,9 @@ Sammlungen**, nur eine neue Exportdatei und eine neue Anzeige-Spalte; beide schr
 - HR und Mitbeurteilende sehen den Kasten lesend mit dem Satz „Eintragen und ändern kann nur die Führungskraft.“ Fehlt
   bei einem Betrag die Begründung, steht dort zusätzlich „Begründung fehlt, nur die Führungskraft kann sie ergänzen.“
   Abschließen bleibt möglich (R6). Einen Knopf „Sonderaufstockung hinzufügen“ sehen sie nicht.
-- Speicherpfad: Für alle außer der Führungskraft speichert die neue App das Aufstockungs-Paar aus dem gespeicherten Stand
-  (`topUpFromStored` in `data/documents.ts`, `withStoredTopUp` in `domain/documents.ts`). So schreiben weder „Fassung
+- Speicherpfad: Für alle ohne Eingaberecht (HR, Mitbeurteilende, ohne Schalter auch die Führungskraft) speichert die
+  neue App das Aufstockungs-Paar aus dem gespeicherten Stand (`topUpFromStored` in `data/documents.ts`,
+  `withStoredTopUp` in `domain/documents.ts`). So schreiben weder „Fassung
   zurückholen“ noch „Trotzdem speichern“ einen alten Betrag zurück, und das Protokoll meldet nichts. Danach zeigt der
   Bogen das gespeicherte Paar; als Autor der Aufstockung wird dabei niemand vermerkt. Alles andere am Speichern bleibt.
 - Steht am Team-Eintrag eine veraltete `userId` (das Konto der Führungskraft gibt es nicht mehr), kann niemand
@@ -1182,7 +1184,8 @@ frei und zeigt HR die Spalte in der Gehaltsrunde und den Knopf für die eigene C
 gespeichert ist. Im Teststand zusätzlich der Browser-Schlüssel `nw_web_sonderbonus` (nur ohne echte Daten). Der Wert
 wird beim Bauen eingesetzt, Einschalten und Ausschalten heißt neu veröffentlichen. Ohne Schalter bleibt eine schon
 gespeicherte Aufstockung überall nur lesend sichtbar (Bogen, Lese- und PDF-Ansicht, „Mein Bereich“, Spalte und
-CSV-Knopf, sobald ein Betrag gespeichert ist), damit kein Betrag unbemerkt in der Unterlage steht. Ohne Schalter sperrt
+CSV-Knopf, sobald ein Betrag gespeichert ist), damit kein Betrag unbemerkt in der Unterlage steht. Auch „Fassung
+zurückholen“ und „Trotzdem speichern“ ändern sie dann nicht, auch nicht für die Führungskraft. Ohne Schalter sperrt
 auch eine fehlende Begründung nicht, weil man sie dann nicht eintragen könnte.
 
 **Grenzen:**

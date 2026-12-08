@@ -600,6 +600,33 @@ test('Lesend ohne Bonus-Berechnung: Der Betrag steht einmal da, wie in der PDF-A
   await expect(page.getByTestId('reader-payout')).toHaveCount(0);
 });
 
+// Sonderaufstockung (Gesamtprüfung): Geplanter Bonus ohne Ziele ist die andere Hälfte von „keine Bonus-Berechnung“
+// (hasCalc im Bogen, calc.rows in der PDF-Ansicht, wie bei der eigenen CSV-Datei). Auch dann keine „Auszahlung laut Zielen
+// 0 €“ und keine Summe; der Hinweis „höher als der geplante Bonus“ vergleicht weiter mit dem Plan. An der abgeschlossenen
+// Beurteilung (ein Entwurf ohne Ziele übernähme beim Öffnen die Ziele aus der Zielvereinbarung).
+test('Geplanter Bonus ohne Ziele: keine Auszahlung laut Zielen und keine Summe, im Bogen und in der PDF-Ansicht', async ({ page }) => {
+  await on(page);
+  const id = 'teamAppraisals/ap-clara-review';
+  const doc = await readDoc(id);
+  await patchDoc(id, { goals: [], formData: { ...doc.formData, plannedBonus: '5000', bonusTopUp: '6000', bonusTopUpReason: 'Messe allein betreut' } });
+  await login(page, USERS.managerA);
+  await openClara(page);
+  const box = page.getByTestId('bonus-topup');
+  await expect(box.getByTestId('bonus-topup-amount')).toHaveValue('6000'); // „Bearbeiten“ klicken die Test-Hilfen (form-edit)
+  await expect(page.getByTestId('bonus-calc')).toHaveCount(0);
+  await expect(box.getByTestId('bonus-topup-line')).toHaveText(/^Sonderaufstockung\s*6\.000 €$/);
+  await expect(page.getByTestId('bonus-grand-total')).toHaveCount(0);
+  await expect(box).not.toContainText('Auszahlung laut Zielen');
+  await expect(page.getByTestId('bonus-topup-high')).toBeVisible(); // mit Plan vergleicht der Hinweis weiter
+  await expect(page.getByTestId('form-dirty')).toHaveCount(0);
+  await page.getByTestId('form-pdf').click();
+  const reader = page.getByTestId('doc-reader');
+  await expect(reader.getByTestId('reader-topup')).toContainText('Sonderaufstockung: 6.000 €');
+  await expect(reader.getByTestId('reader-payout')).toHaveCount(0);
+  await expect(reader).not.toContainText('Auszahlung');
+  expect((await readDoc(id)).goals).toEqual([]); // Öffnen hat keine Ziele übernommen
+});
+
 // Sonderaufstockung P4 (R5): Die sechs Stellen bleiben nur als Schutz gegen Tippfehler. Eine längere Eingabe wird
 // nicht mehr still gekürzt („1.200.000“ ergab früher 120.000 €), sondern nicht übernommen, und ein Hinweis erscheint.
 test('Mehr als sechs Stellen: Eingabe wird nicht übernommen, ein Hinweis erscheint', async ({ page }) => {

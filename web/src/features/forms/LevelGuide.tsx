@@ -42,6 +42,90 @@ function examples(raw: string): { area: string; text: string }[] {
   })
 }
 
+type Comp = Content[SetKey][number]
+
+// Kompetenz-Karte K3: Beschreibung der Kompetenz für die Stufenwahl (Leitfaden, Definition und Texte je Stufe)
+export function useLevelComp(group: 'core' | 'lead', compId: string): { comp: Comp | undefined; set: SetKey; choose: (set: SetKey) => void } {
+  const content = useCompetencyContent()
+  const { set, choose } = useGuideSet()
+  // Führungskompetenzen gibt es nur im Leitfaden „Büro und Verwaltung“
+  const source = group === 'lead' ? content?.standard.filter((c) => c.category === 'leadership') : content?.[set].filter((c) => c.category === 'core')
+  const index = (group === 'lead' ? LEAD_IDS : CORE_IDS).indexOf(compId as never)
+  const comp = index >= 0 ? source?.[index] : undefined
+  return { comp, set, choose }
+}
+
+// Kompetenz-Karte K3: Inhalt des Tooltips einer Stufe (Kurztext, Beschreibung, Fußzeile mit Selbst, Vorjahr und Hinweis)
+export function LevelTipBody({ n, title, text, self, last, lastLabel, selfLabel, chosen }: {
+  n: number; title: string; text?: string
+  /** diese Stufe ist die Selbsteinschätzung bzw. die Stufe aus dem Vorjahr bzw. die gewählte Stufe */
+  self: boolean; last: boolean; lastLabel: string; selfLabel: string; chosen: boolean
+}) {
+  const g = useTexts().form.levelGuide
+  return (
+    <>
+      <div className="flex items-center gap-2">
+        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-nw-blue text-xs font-semibold tnum text-white">{n}</span>
+        <span className="min-w-0 text-sm font-semibold text-nw-blue">{title}</span>
+      </div>
+      {text && <p className="mt-2 text-xs leading-relaxed text-ink">{text}</p>}
+      <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-60">
+        {self && <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-nw-green" />{selfLabel}</span>}
+        {last && <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-2 w-2 rounded-full border-2 border-nw-blue bg-white" />{lastLabel}</span>}
+        <span>{chosen ? g.chosen : g.hint}</span>
+      </p>
+    </>
+  )
+}
+
+// Kompetenz-Karte K3: aufgeklappte Erklärung aller fünf Stufen; ein Klick auf eine Stufe wählt sie (außer im Lesemodus)
+export function LevelGuidePanel({ id, group, comp, set, choose, value, onChange, short, self, last, lastLabel }: {
+  id: string; group: 'core' | 'lead'; comp: Comp | undefined; set: SetKey; choose: (set: SetKey) => void
+  value: number; onChange: (n: number) => void; short: (n: number) => string
+  self: number; last: number; lastLabel: string
+}) {
+  const all = useTexts()
+  const g = all.form.levelGuide
+  const ro = useReadOnly()
+  return (
+    <div id={id} data-testid="level-guide" className="mt-3 animate-fade-in rounded-card border border-nw-blue-25 bg-nw-blue-06/60 p-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="min-w-0 flex-1 text-sm text-ink">{comp?.definition || g.loading}</p>
+        {group === 'core' && <Segmented ariaLabel={all.comp.set} value={set} onChange={choose} options={[{ value: 'standard', label: all.comp.sets.standard }, { value: 'production', label: all.comp.sets.production }]} />}
+      </div>
+      <ol className="mt-3 grid gap-1.5">
+        {[5, 4, 3, 2, 1].map((n) => {
+          const on = value === n
+          const level = comp?.levels[n - 1]
+          const ex = level?.example ? examples(level.example) : []
+          return (
+            <li key={n} className={`rounded-lg border bg-white transition-colors duration-150 ${on ? 'border-nw-blue shadow-card' : 'border-line hover:border-nw-blue-25'}`}>
+              <button type="button" aria-pressed={on} aria-label={g.choose(n)} aria-describedby={`${id}-${n}`} aria-disabled={ro || undefined} onClick={() => { if (!ro) onChange(n) }} className="flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left">
+                <span className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full border text-sm font-semibold tnum ${on ? 'border-nw-blue bg-nw-blue text-white' : 'border-line text-ink-60'}`}>{n}</span>
+                <span className="min-w-0 flex-1" id={`${id}-${n}`}>
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold text-ink">{short(n) || g.level(n)}</span>
+                    {on && <Chip tone="brand" icon="check">{g.chosen}</Chip>}
+                    {self === n && <Chip tone="ok">{g.self}</Chip>}
+                    {last === n && <Chip tone="neutral" icon="history">{lastLabel}</Chip>}
+                  </span>
+                  {level?.text && <span className="mt-1 block text-xs leading-relaxed text-ink-60">{level.text}</span>}
+                </span>
+              </button>
+              {ex.length > 0 && (
+                <details className="border-t border-line px-3 py-2 pl-[52px] text-xs text-ink-60">
+                  <summary className="cursor-pointer rounded-sm font-medium text-nw-blue">{g.examples}</summary>
+                  <ul className="mt-1.5 grid gap-1">{ex.map((e, i) => <li key={i}>{e.area && <span className="font-medium text-ink">{e.area}: </span>}{e.text}</li>)}</ul>
+                </details>
+              )}
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}
+
 export function CompetencyRating({ group, compId, name, anchors, value, onChange, pickerLabel, self = 0, last = 0, lastLabel = '', children }: {
   group: 'core' | 'lead'; /** Kennung der Kompetenz (fach, komm, …): die Beschreibung hängt an ihr, nicht an der Position */ compId: string; name: string; anchors: readonly string[] | undefined
   value: number; onChange: (n: number) => void; pickerLabel: string
@@ -51,16 +135,10 @@ export function CompetencyRating({ group, compId, name, anchors, value, onChange
   last?: number; lastLabel?: string
   children?: ReactNode
 }) {
-  const all = useTexts()
-  const g = all.form.levelGuide
-  const content = useCompetencyContent()
-  const { set, choose } = useGuideSet()
+  const g = useTexts().form.levelGuide
+  const { comp, set, choose } = useLevelComp(group, compId)
   const [open, setOpen] = useState(false)
   const panelId = useId()
-  // Führungskompetenzen gibt es nur im Leitfaden „Büro und Verwaltung“
-  const source = group === 'lead' ? content?.standard.filter((c) => c.category === 'leadership') : content?.[set].filter((c) => c.category === 'core')
-  const index = (group === 'lead' ? LEAD_IDS : CORE_IDS).indexOf(compId as never)
-  const comp = index >= 0 ? source?.[index] : undefined
   const short = (n: number) => anchors?.[n - 1] || ''
   const ro = useReadOnly()
 
@@ -95,16 +173,7 @@ export function CompetencyRating({ group, compId, name, anchors, value, onChange
                   {/* ohne Portal: Die Beschreibung bleibt im Bogen bei ihrer Kompetenz (auch für Screenreader und Druck) */}
                   <Tooltip.Content side="bottom" align="end" sideOffset={8} collisionPadding={12} data-testid="level-tip"
                     className="z-30 w-[min(420px,calc(100vw-48px))] animate-fade-in rounded-card border border-line bg-white p-3.5 text-left shadow-float">
-                    <div className="flex items-center gap-2">
-                      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-nw-blue text-xs font-semibold tnum text-white">{n}</span>
-                      <span className="min-w-0 text-sm font-semibold text-nw-blue">{short(n) || g.level(n)}</span>
-                    </div>
-                    {comp?.levels[n - 1]?.text && <p className="mt-2 text-xs leading-relaxed text-ink">{comp.levels[n - 1].text}</p>}
-                    <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-60">
-                      {self === n && <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-nw-green" />{g.self}</span>}
-                      {last === n && <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-2 w-2 rounded-full border-2 border-nw-blue bg-white" />{lastLabel}</span>}
-                      <span>{value === n ? g.chosen : g.hint}</span>
-                    </p>
+                    <LevelTipBody n={n} title={short(n) || g.level(n)} text={comp?.levels[n - 1]?.text} self={self === n} last={last === n} lastLabel={lastLabel} selfLabel={g.self} chosen={value === n} />
                   </Tooltip.Content>
                 </Tooltip.Root>
               ))}
@@ -119,43 +188,7 @@ export function CompetencyRating({ group, compId, name, anchors, value, onChange
         </div>
       </div>
 
-      {open && (
-        <div id={panelId} data-testid="level-guide" className="mt-3 animate-fade-in rounded-card border border-nw-blue-25 bg-nw-blue-06/60 p-3">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <p className="min-w-0 flex-1 text-sm text-ink">{comp?.definition || g.loading}</p>
-            {group === 'core' && <Segmented ariaLabel={all.comp.set} value={set} onChange={choose} options={[{ value: 'standard', label: all.comp.sets.standard }, { value: 'production', label: all.comp.sets.production }]} />}
-          </div>
-          <ol className="mt-3 grid gap-1.5">
-            {[5, 4, 3, 2, 1].map((n) => {
-              const on = value === n
-              const level = comp?.levels[n - 1]
-              const ex = level?.example ? examples(level.example) : []
-              return (
-                <li key={n} className={`rounded-lg border bg-white transition-colors duration-150 ${on ? 'border-nw-blue shadow-card' : 'border-line hover:border-nw-blue-25'}`}>
-                  <button type="button" aria-pressed={on} aria-label={g.choose(n)} aria-describedby={`${panelId}-${n}`} aria-disabled={ro || undefined} onClick={() => { if (!ro) onChange(n) }} className="flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left">
-                    <span className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full border text-sm font-semibold tnum ${on ? 'border-nw-blue bg-nw-blue text-white' : 'border-line text-ink-60'}`}>{n}</span>
-                    <span className="min-w-0 flex-1" id={`${panelId}-${n}`}>
-                      <span className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-ink">{short(n) || g.level(n)}</span>
-                        {on && <Chip tone="brand" icon="check">{g.chosen}</Chip>}
-                        {self === n && <Chip tone="ok">{g.self}</Chip>}
-                        {last === n && <Chip tone="neutral" icon="history">{lastLabel}</Chip>}
-                      </span>
-                      {level?.text && <span className="mt-1 block text-xs leading-relaxed text-ink-60">{level.text}</span>}
-                    </span>
-                  </button>
-                  {ex.length > 0 && (
-                    <details className="border-t border-line px-3 py-2 pl-[52px] text-xs text-ink-60">
-                      <summary className="cursor-pointer rounded-sm font-medium text-nw-blue">{g.examples}</summary>
-                      <ul className="mt-1.5 grid gap-1">{ex.map((e, i) => <li key={i}>{e.area && <span className="font-medium text-ink">{e.area}: </span>}{e.text}</li>)}</ul>
-                    </details>
-                  )}
-                </li>
-              )
-            })}
-          </ol>
-        </div>
-      )}
+      {open && <LevelGuidePanel id={panelId} group={group} comp={comp} set={set} choose={choose} value={value} onChange={onChange} short={short} self={self} last={last} lastLabel={lastLabel} />}
       {children}
     </>
   )

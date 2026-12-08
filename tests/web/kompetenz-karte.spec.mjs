@@ -266,6 +266,31 @@ test('T3 Schritt für Schritt mit Selbstreflexion daneben (1280): Ergebnis und �
   expect(guard.errors).toEqual([]);
 });
 
+// Gesamtprüfung: Im geführten Ablauf sind die Abschnitte außerhalb des Schritts ausgeblendet; ihre Karten messen dort 0 und
+// stehen schmal. Beim Wechsel auf Schritt 3 muss die Karte die breite Fassung haben, bevor das erste Bild gemalt wird, sonst
+// springt sie von schmal auf breit. Geprüft mit einem eigenen ResizeObserver: Er meldet nach dem der Karte (später angelegt)
+// und vor dem Malen; in diesem Moment muss die Karte schon „wide“ sein.
+test('T3 Schrittwechsel am Rechner: die Karte erscheint gleich in der breiten Fassung, ohne Zwischenbild', async ({ page, guard }) => {
+  await openReview(page);
+  await page.getByTestId('step-flow').getByRole('button', { name: 'Schritt für Schritt' }).click();
+  const steps = page.getByTestId('step-flow').getByRole('list');
+  const fach = comp(page, 'fach');
+  const atFirstSight = () => fach.evaluate((li) => new Promise((done) => {
+    const ro = new ResizeObserver(([e]) => { if (e.contentRect.width > 0) { ro.disconnect(); done(li.dataset.layout); } });
+    ro.observe(li);
+    requestAnimationFrame(() => [...document.querySelectorAll('[data-testid="step-flow"] ol button')].find((b) => b.textContent.includes('Kompetenzen')).click());
+  }));
+  for (const name of ['Gesprächsdaten', 'Ziele']) {
+    await steps.getByRole('button', { name }).click();
+    await expect(fach, name).toBeHidden();
+    await expect(fach, name).toHaveAttribute('data-layout', 'narrow');
+    expect(await atFirstSight(), name).toBe('wide');
+    await expect(page.getByTestId('step-count')).toHaveText('Schritt 3 von 6');
+    await expect(fach).toHaveAttribute('data-layout', 'wide');
+  }
+  expect(guard.errors).toEqual([]);
+});
+
 test('T4 Ruhige Bewegung: mit reduzierter Bewegung blendet das Panel ohne Animation ein und der Pfeil dreht ohne Übergang', async ({ page, guard }) => {
   await openReview(page);
   const fach = comp(page, 'fach');

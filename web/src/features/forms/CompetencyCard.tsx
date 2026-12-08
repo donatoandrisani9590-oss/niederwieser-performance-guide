@@ -1,5 +1,6 @@
 'use client'
 import { useCallback, useId, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { Tooltip } from 'radix-ui'
 import { useTexts } from '@/i18n'
 import { Icon } from '@/ui/components/Icon'
@@ -31,8 +32,10 @@ function useWide() {
     const cs = getComputedStyle(el)
     setWide(el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) >= WIDE_FROM)
     if (typeof ResizeObserver === 'undefined') return
-    // Der Wechsel der Fassung ändert nur die Höhe, nicht die Breite: keine Schleife
-    const ro = new ResizeObserver(([e]) => setWide(e.contentRect.width >= WIDE_FROM))
+    // Der Wechsel der Fassung ändert nur die Höhe, nicht die Breite: keine Schleife.
+    // Kompetenz-Karte, Gesamtprüfung: Ein verborgener Schritt misst 0 px und steht schmal. Beim Schrittwechsel wird die Karte
+    // sichtbar; flushSync rendert die breite Fassung noch vor dem nächsten Bild, sonst blitzt kurz die schmale auf.
+    const ro = new ResizeObserver(([e]) => { const w = e.contentRect.width >= WIDE_FROM; flushSync(() => setWide(w)) })
     ro.observe(el)
     return () => ro.disconnect()
   }, [])

@@ -1113,9 +1113,10 @@ Sammlungen**, nur eine neue Exportdatei und eine neue Anzeige-Spalte; beide schr
   Abschließen bleibt möglich (R6). Einen Knopf „Sonderaufstockung hinzufügen“ sehen sie nicht.
 - Speicherpfad: Für alle ohne Eingaberecht (HR, Mitbeurteilende, ohne Schalter auch die Führungskraft) speichert die
   neue App das Aufstockungs-Paar aus dem gespeicherten Stand (`topUpFromStored` in `data/documents.ts`,
-  `withStoredTopUp` in `domain/documents.ts`). So schreiben weder „Fassung
-  zurückholen“ noch „Trotzdem speichern“ einen alten Betrag zurück, und das Protokoll meldet nichts. Danach zeigt der
-  Bogen das gespeicherte Paar; als Autor der Aufstockung wird dabei niemand vermerkt. Alles andere am Speichern bleibt.
+  `withStoredTopUp` in `domain/documents.ts`; ist die Unterlage inzwischen gelöscht, aus dem Stand beim Öffnen,
+  `topUpSource`). So schreiben weder „Fassung zurückholen“ noch „Trotzdem speichern“ einen alten Betrag zurück, und das
+  Protokoll meldet nichts. Danach zeigt der Bogen das gespeicherte Paar; als Autor der Aufstockung wird dabei niemand
+  vermerkt. Alles andere am Speichern bleibt.
 - Steht am Team-Eintrag eine veraltete `userId` (das Konto der Führungskraft gibt es nicht mehr), kann niemand
   aufstocken, bis HR die Person neu zuordnet („Neu zuordnen“ unter Berichtslinien).
 
@@ -1209,7 +1210,11 @@ auch eine fehlende Begründung nicht, weil man sie dann nicht eintragen könnte.
   `bonus_topup_changed`; die bisherige App protokolliert dabei nichts. Das Wiederherstellen (`backupRestore`, Format
   der Sicherung) ist Schutzbereich und bleibt, wie es ist.
 - Der Papierkorb beider Apps überschreibt nie eine vorhandene Unterlage. Eine gelöschte Unterlage kommt mit der
-  Aufstockung zurück, die sie beim Löschen hatte.
+  Aufstockung zurück, die sie beim Löschen hatte. Speichert jemand vor dem Wiederherstellen einen noch offenen Bogen
+  dieser Unterlage, legt das Speichern sie wie bisher neu an, und das Wiederherstellen überspringt sie dann. Die
+  Aufstockung kommt dabei aus dem Stand beim Öffnen mit, auch wenn HR oder Mitbeurteilende speichern (ohne
+  Protokolleintrag). Freigabe und Lesebestätigung trägt der Bogen nicht; sie fehlen dann wie schon vorher. Der
+  vollständige Stand bleibt im Papierkorb.
 - Die bisherige App kennt die Pflicht-Begründung nicht: Ein Entwurf mit Betrag ohne Begründung lässt sich dort
   abschließen. Eine Prüfung dort wäre eine Änderung der bisherigen App (nur nach Rückfrage).
 - „Wiederherstellen“ einer Fassung in der bisherigen App holt auch die Aufstockung dieser Fassung zurück (wie alle

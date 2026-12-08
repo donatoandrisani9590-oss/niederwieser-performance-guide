@@ -3,7 +3,7 @@
 // Gespeichert wird in formData.bonusTopUp und formData.bonusTopUpReason. GPS und die bisherige Zeile
 // „Tatsächliche Auszahlung“ bleiben unverändert; die Summe steht in einer eigenen Zeile.
 import { test, expect, seed, USERS, login, axe, readDoc, patchDoc, openOldApp, oldMemberRow } from './helpers.mjs';
-import { YEAR, listDocs } from '../e2e/seed.mjs';
+import { YEAR, PROJECT, listDocs } from '../e2e/seed.mjs';
 
 const on = (page) => page.addInitScript(() => { try { window.sessionStorage.setItem('nw_web_sonderbonus', '1'); } catch { /* ohne Speicher bleibt der Schalter aus */ } });
 const openClara = async (page) => {
@@ -434,6 +434,33 @@ test('Nur die Führungskraft: „Trotzdem speichern“ durch HR lässt den neuen
   await expect(box).toContainText('Messe und Kundentag allein betreut');
   await expect(page.getByTestId('form-dirty')).toHaveCount(0);
   await page.waitForTimeout(1000);
+  expect(await topUpLog()).toEqual([]);
+});
+
+// Sonderaufstockung (Gesamtprüfung): Ist die Beurteilung inzwischen gelöscht (Papierkorb in einem anderen Fenster) und
+// speichert HR den noch offenen Bogen, legt das Speichern sie wie bisher neu an. Die Aufstockung kommt dabei aus dem Stand
+// beim Öffnen mit, so wie der Bogen sie gezeigt hat, und das Protokoll meldet nichts (HR hat sie nicht geändert).
+test('Nur die Führungskraft: HR speichert eine inzwischen gelöschte Beurteilung, die Aufstockung kommt mit', async ({ page }) => {
+  await on(page);
+  const id = 'teamAppraisals/ap-clara-review';
+  const doc = await readDoc(id);
+  await patchDoc(id, { status: 'draft', formData: { ...doc.formData, plannedBonus: '5000', bonusTopUp: '400', bonusTopUpReason: 'Messe allein betreut' } });
+  await login(page, USERS.hr);
+  await openClara(page);
+  const box = page.getByTestId('bonus-topup');
+  await expect(box.getByTestId('bonus-topup-value')).toHaveText('400 €');
+  // inzwischen ist die Unterlage gelöscht (nur im Emulator)
+  const res = await fetch(`http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/(default)/documents/${id}`, { method: 'DELETE', headers: { Authorization: 'Bearer owner' } });
+  expect(res.ok).toBe(true);
+  expect(await readDoc(id)).toBeNull();
+  await page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ }).fill('Ruhig unter Druck');
+  await page.getByRole('button', { name: 'Entwurf speichern' }).first().click();
+  await expect.poll(async () => (await readDoc(id))?.formData?.strengths1, { timeout: 10000 }).toBe('Ruhig unter Druck');
+  const after = await readDoc(id);
+  expect([after.formData.bonusTopUp, after.formData.bonusTopUpReason, after.formData.plannedBonus]).toEqual(['400', 'Messe allein betreut', '5000']);
+  await expect(box.getByTestId('bonus-topup-value')).toHaveText('400 €');
+  await expect(page.getByTestId('form-dirty')).toHaveCount(0);
+  await page.waitForTimeout(1000); // das Protokoll wird nach dem Speichern geschrieben: kurz warten, dann darf keins da sein
   expect(await topUpLog()).toEqual([]);
 });
 

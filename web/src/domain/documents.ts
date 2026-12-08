@@ -301,6 +301,18 @@ export function withStoredTopUp(doc: AppraisalDoc, stored: AppraisalDoc | null):
 }
 
 /**
+ * Sonderaufstockung (Gesamtprüfung): Woher das Aufstockungs-Paar beim Speichern kommt. Speichert ein Konto ohne
+ * Eingaberecht (fromStored), ist es der gespeicherte Stand. Ist die Unterlage inzwischen gelöscht (stored null), legt das
+ * Speichern sie wie bisher neu an; das Paar kommt dann aus dem Stand beim Öffnen, so wie der Bogen es gezeigt hat (sonst
+ * fehlte die Aufstockung in der neu angelegten Unterlage, und der Papierkorb überspringt sie, weil sie wieder existiert).
+ * Bei einer neuen Unterlage (opened leer) gibt es keins. Für die Führungskraft mit Eingaberecht bleibt es der gespeicherte
+ * Stand (nur für den Vergleich im Protokoll).
+ */
+export function topUpSource(stored: AppraisalDoc | null, opened: AppraisalDoc | null | undefined, fromStored: boolean): AppraisalDoc | null {
+  return fromStored ? (stored ?? opened ?? null) : stored
+}
+
+/**
  * Gesprächsdatum des Bogens als Termin am Mitarbeiter-Eintrag: nur im laufenden Beurteilungsjahr, und nur wenn dort
  * kein von Hand gesetzter Termin steht oder das Datum im Bogen geändert wurde. Gibt den Termin zurück oder null.
  */

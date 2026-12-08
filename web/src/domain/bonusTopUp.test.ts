@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 import { bonusPayout } from './gps.ts'
 import { TOPUP_MAX_DIGITS, keepTopUp, sharedTopUpStale, topUpChange, topUpDigits, topUpHigh, topUpKeyGuard, topUpMissingReason, topUpOf, topUpPair, topUpTooLong, withTopUp, withTopUpOf } from './bonusTopUp.ts'
-import { buildReviewDoc, reviewContentChanged, reviewStateFrom, reviewStateFromVersion, withSaveMeta, withStoredTopUp, type FormContext } from './documents.ts'
+import { buildReviewDoc, reviewContentChanged, reviewStateFrom, reviewStateFromVersion, topUpSource, withSaveMeta, withStoredTopUp, type FormContext } from './documents.ts'
 import type { AppraisalDoc } from './placement.ts'
 import { shareUpdate } from './memberActions.ts'
 
@@ -244,6 +244,37 @@ test('Sonderaufstockung P2: Speicherpfad ohne Führungsrolle nimmt das Paar aus 
   assert.equal(withStoredTopUp(bare, stored), bare)
   // ohne Typ gilt wie in withSaveMeta: Beurteilung
   assert.equal((withStoredTopUp({ id: 'rev_3', formData: { bonusTopUp: '1' } }, stored).formData as Record<string, unknown>).bonusTopUp, '800')
+})
+
+test('Sonderaufstockung: Inzwischen gelöschte Unterlage, Konto ohne Eingaberecht speichert, das Paar kommt aus dem Stand beim Öffnen', () => {
+  // geöffnet mit 400 €; inzwischen hat HR die Unterlage in den Papierkorb gelegt (stored null), gespeichert wird neu angelegt
+  const openedFd = { employee: 'Clara Beispiel', strengths1: 'alt', plannedBonus: '5000', bonusTopUp: '400', bonusTopUpReason: 'Messe allein betreut' }
+  const opened: AppraisalDoc = { id: 'rev_1', type: 'review', status: 'draft', userId: 'uidA', formData: openedFd, lastEditedAt: '2026-12-07T09:00:00.000Z' }
+  const s = reviewStateFrom(ctx(opened), NOW)
+  s.formData = { ...s.formData, strengths1: 'neu von HR' }
+  const built = buildReviewDoc(ctx(opened), s, 'draft', NOW)
+  const source = topUpSource(null, opened, true)
+  assert.equal(source, opened)
+  const saved = withSaveMeta(withStoredTopUp(built, source), null, { uid: 'uidHR', email: 'hr@test' }, NOW)
+  const fd = saved.formData as Record<string, unknown>
+  assert.deepEqual([fd.bonusTopUp, fd.bonusTopUpReason, fd.strengths1], ['400', 'Messe allein betreut', 'neu von HR'])
+  // das Protokoll vergleicht mit derselben Quelle: keine Änderung durch dieses Konto
+  assert.equal(topUpChange(source!.formData as Record<string, unknown>, { ...(source!.formData as Record<string, unknown>), ...fd }), null)
+  // gespeichert ist die Unterlage noch: der gespeicherte Stand gewinnt (wie bisher)
+  const stored: AppraisalDoc = { ...opened, formData: { ...openedFd, bonusTopUp: '800' } }
+  assert.equal(topUpSource(stored, opened, true), stored)
+  // neue Unterlage (nichts geöffnet, nichts gespeichert): kein Paar, also auch keine neuen Schlüssel
+  assert.equal(topUpSource(null, undefined, true), null)
+  assert.equal(topUpSource(null, null, true), null)
+  const fresh = withStoredTopUp(built, topUpSource(null, undefined, true)).formData as Record<string, unknown>
+  assert.deepEqual(['bonusTopUp' in fresh, 'bonusTopUpReason' in fresh], [false, false])
+  // geöffnete alte Unterlage ohne Aufstockung: auch neu angelegt ohne Schlüssel
+  const oldOpened: AppraisalDoc = { id: 'rev_1', type: 'review', formData: { employee: 'Clara Beispiel' } }
+  const oldFd = withStoredTopUp(built, topUpSource(null, oldOpened, true)).formData as Record<string, unknown>
+  assert.deepEqual(['bonusTopUp' in oldFd, 'bonusTopUpReason' in oldFd], [false, false])
+  // mit Eingaberecht (Führungskraft mit Schalter) bleibt die Quelle der gespeicherte Stand, auch wenn er fehlt
+  assert.equal(topUpSource(stored, opened, false), stored)
+  assert.equal(topUpSource(null, opened, false), null)
 })
 
 test('Sonderaufstockung P5: Hinweis, wenn die freigegebene Fassung eine andere Aufstockung zeigt', () => {

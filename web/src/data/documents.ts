@@ -5,7 +5,7 @@
 import { addDoc, setDoc, updateDoc } from '@/data/write'
 import { collection, doc, getDoc } from 'firebase/firestore'
 import { firebase } from './firebase'
-import { displayNameOf, scheduleFromForm, withSaveMeta, withStoredTopUp } from '@/domain/documents'
+import { displayNameOf, scheduleFromForm, topUpSource, withSaveMeta, withStoredTopUp } from '@/domain/documents'
 import type { AppraisalDoc, MemberDoc } from '@/domain/placement'
 import { topUpChange } from '@/domain/bonusTopUp'
 
@@ -32,8 +32,9 @@ const audit = async (user: { uid: string; email?: string | null }, entry: Record
  * Speichert eine Unterlage. `opened` ist der Stand, den der Bogen beim Öffnen geladen hat (null bei einer neuen
  * Unterlage): Hat sich die gespeicherte Unterlage seither geändert, wird nicht überschrieben, sondern
  * `ChangedMeanwhile` gemeldet; erst mit `force` wird trotzdem gespeichert. Ohne `opened` gilt das alte Verhalten.
- * Sonderaufstockung P2: `topUpFromStored` (Beurteilung, Konto ist nicht Führungskraft) übernimmt das Aufstockungs-Paar
+ * Sonderaufstockung P2: `topUpFromStored` (Beurteilung, Konto ohne Eingaberecht) übernimmt das Aufstockungs-Paar
  * aus dem gespeicherten Stand, auch nach „Trotzdem speichern“. Der zurückgegebene Stand trägt dann genau dieses Paar.
+ * Ist die Unterlage inzwischen gelöscht, kommt das Paar aus `opened` (topUpSource).
  */
 export async function saveDocument(built: AppraisalDoc, user: { uid: string; email?: string | null; displayName?: string | null }, opts: { opened?: AppraisalDoc | null; force?: boolean; hrReason?: boolean; topUpFromStored?: boolean } = {}): Promise<AppraisalDoc> {
   const { db } = firebase()
@@ -44,7 +45,8 @@ export async function saveDocument(built: AppraisalDoc, user: { uid: string; ema
     const then = String(opts.opened?.lastEditedAt || ''), now = String(stored.lastEditedAt || '')
     if (now && now !== then) throw new ChangedMeanwhile(String(stored.lastEditedBy || ''), now)
   }
-  const saved = withSaveMeta(opts.topUpFromStored ? withStoredTopUp(built, stored) : built, stored, user)
+  const source = topUpSource(stored, opts.opened, !!opts.topUpFromStored)
+  const saved = withSaveMeta(opts.topUpFromStored ? withStoredTopUp(built, source) : built, stored, user)
   if (stored) await setDoc(ref, saved, { merge: true })
   else await setDoc(ref, saved)
 
@@ -54,9 +56,10 @@ export async function saveDocument(built: AppraisalDoc, user: { uid: string; ema
   if (action) void audit(user, { action, target: saved.id, employeeId: saved.employeeId || '', employeeName: String(saved.employeeName || (saved.formData as Record<string, unknown> | undefined)?.employee || ''), docType: saved.type || 'review', year: String(saved.period || '') })
   // Sonderaufstockung geändert: verglichen wird mit dem Stand direkt vor dem Schreiben (auch nach „Trotzdem speichern“)
   // und mit dem, was nach dem merge in der Unterlage steht. Eigener Eintrag, weil eine reine Änderung der Aufstockung
-  // keinen Eintrag im Versionsverlauf erzeugt.
+  // keinen Eintrag im Versionsverlauf erzeugt. Legt ein Konto ohne Eingaberecht eine inzwischen gelöschte Unterlage neu an,
+  // zählt wie beim Paar selbst der Stand beim Öffnen (topUpSource): Es hat an der Aufstockung nichts geändert.
   if (saved.type === 'review') {
-    const before = stored?.formData as Record<string, unknown> | undefined
+    const before = source?.formData as Record<string, unknown> | undefined
     const tc = topUpChange(before, { ...(before || {}), ...((saved.formData as Record<string, unknown> | undefined) || {}) })
     if (tc) void logTopUpChange(user, saved, tc)
   }

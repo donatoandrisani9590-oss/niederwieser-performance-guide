@@ -1198,10 +1198,24 @@ auch eine fehlende Begründung nicht, weil man sie dann nicht eintragen könnte.
   der Team-Liste zurückgenommen und erneut erteilt wird (nur bei einer abgeschlossenen Beurteilung). Der Hinweis im
   Kasten erinnert daran; ein eigenes „Freigabe erneuern“ gibt es nicht.
 - „Nur die Führungskraft“ gilt nur in der neuen App, in Oberfläche und Speicherpfad des Bogens (Ausnahme in der neuen
-  App selbst: Wiederherstellen aus einer Sicherung, siehe unten). Die eingespielten Firestore-Regeln
-  prüfen keine Felder (jedes angemeldete Konto darf jede Beurteilung ändern, `tests/rules/eingespielt-2026-11-23.rules`),
-  und die bisherige App kennt die Regel nicht. Wer an der neuen App vorbei schreibt, wird nicht aufgehalten und nicht
-  protokolliert. Eine Prüfung in den Regeln wäre eine Änderung am Schutzbereich (nur nach Rückfrage).
+  App selbst: Wiederherstellen aus einer Sicherung, siehe unten). Die eingespielten Firestore-Regeln prüfen keine Felder
+  (jedes eigene Konto, nicht der Mitarbeiter-Link, darf jede Beurteilung ändern; `tests/rules/vorschlag.rules`,
+  eingespielt seit 02.12.2026), und die bisherige App kennt die Regel nicht. Wer an der neuen App vorbei schreibt, wird
+  nicht aufgehalten und nicht protokolliert. Eine Prüfung in den Regeln wäre eine Änderung am Schutzbereich (nur nach
+  Rückfrage).
+- Auch das Lesen ist nur in der Oberfläche begrenzt. Bis die Regeln Stufe 1c und 2 eingespielt sind, liest jede
+  Anmeldung, auch eine anonyme über den Mitarbeiter-Link, über direkte Anfragen Betrag und Begründung aller
+  Beurteilungen, und zwar den Arbeitsstand, nicht nur die freigegebene Fassung (`docs/SICHERHEIT.md`, Befund 1). „Nur
+  die freigegebene Fassung“ und „keine Auszahlung“ (R3) gelten also nur in der Oberfläche. Auch nach Stufe 2
+  (`tests/rules/vorschlag-2.rules`) lesen HR, wer zur Gehaltsrunde eingeladen ist, Mitbeurteilende und die beurteilte
+  Person einer freigegebenen Beurteilung die ganze Unterlage samt Arbeitsstand, und Mitbeurteilende dürfen sie weiter
+  schreiben. Für die übrigen Felder der Beurteilung (geplanter Bonus, Ziele, Bewertungen, Freitexte) gilt das schon heute
+  genauso; die Aufstockung kommt als weiteres Feld dazu.
+- Für die Auszahlung gleicht HR die Datei „Sonderaufstockungen“ mit dem Protokoll ab (HR → Protokoll, Eintrag
+  „Sonderaufstockung zum Bonus geändert“, `bonus_topup_changed`). Fehlt zu einem Betrag ein Eintrag, kam er aus einer
+  Sicherung, aus einer zurückgeholten Fassung der bisherigen App oder wurde an der neuen App vorbei geschrieben; dann
+  bei der Führungskraft nachfragen. Ein Eintrag beweist umgekehrt nicht sicher, wer den Betrag gesetzt hat: Das
+  Protokoll lässt sich über direkte Anfragen ergänzen (`docs/SICHERHEIT.md`, Befund 8).
 - Die bisherige App kennt die Felder nicht. Sie zeigt im Bogen und im PDF die „Tatsächliche Auszahlung“ ohne
   Aufstockung und kann sie nicht bearbeiten; sie lässt sie beim Speichern aber stehen.
 - Wiederherstellen aus einer Sicherung ersetzt die ganze Unterlage samt Aufstockung, in beiden Apps: in der bisherigen

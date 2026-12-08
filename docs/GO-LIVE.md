@@ -53,7 +53,7 @@ des Auftraggebers (Stand von PR #7, dazu die Glocke).
 | Was | Stand |
 |---|---|
 | Live-Adresse | `https://nw-performance-next.vercel.app`, Stand `75d3586` (Branch `claude/gifted-planck-ttiz4v`), Deployment `dpl_GJbocNG9rcaBG6wpb6JcjaTtMSxx` (07.12.2026); zuvor `cb2f3a6`, Deployment `dpl_9FKbvADtibzquQ1StH83bq3fuqdb` (03.12.2026) |
-| Schalter in Produktion | `NEXT_PUBLIC_NW_BACKEND=live`, `NEXT_PUBLIC_NW_WRITE=on`, seit 07.12.2026 auch `NEXT_PUBLIC_NW_GLOCKE=on` (Glocke); geplant: `NEXT_PUBLIC_NW_SONDERBONUS=on` (Sonderaufstockung zum Bonus, Entscheidung vom 07.12.2026, noch nicht gesetzt) |
+| Schalter in Produktion | `NEXT_PUBLIC_NW_BACKEND=live`, `NEXT_PUBLIC_NW_WRITE=on`, seit 07.12.2026 auch `NEXT_PUBLIC_NW_GLOCKE=on` (Glocke); geplant: `NEXT_PUBLIC_NW_SONDERBONUS=on` (Sonderaufstockung zum Bonus, Entscheidung vom 07.12.2026, noch nicht gesetzt; „nur die Führungskraft“ und „nur die freigegebene Fassung“ gelten nur in der Oberfläche, das Lesen fremder Beträge über direkte Anfragen schließt erst Regeln Stufe 2, siehe Abschnitt 3 und `docs/SICHERHEIT.md` Befund 1) |
 | Lesende Prüfung nach dem Ausrollen | 07.12.2026: Glocke einmal sichtbar bei 1440 und 390 px, Abruf der Mitteilungen 200, ohne Anmeldung 401, Adressen erreichbar, keine Konsolenfehler. Nur lesend, nichts geändert. |
 | Vorheriger Stand (für den Rückfall) | `d72a9c7`, Deployment `dpl_4disME2bqXMo52nKCqwvyzPPaPgc` |
 | Browser-Tests | Stand `75d3586`: 262 bestanden, 2 bewusst übersprungen, 0 rot; `npm run check` grün (227 Einheitentests). Stand 03.12.2026 in `docs/TESTMATRIX.md` |

@@ -471,6 +471,90 @@ test('T1b Ohne Vorjahr: keine Vorjahresstufe und keine Zeile zum Vorjahr; Stufe 
   expect(guard.errors).toEqual([]);
 });
 
+// Gesamtprüfung: Vorjahres-Begründungen an Führungskompetenzen (Davids Vorjahr ist mit Führung beurteilt, sein Entwurf hat
+// Führung an). Die Zeile erscheint an der Führungskarte; Abschnittsknopf und Schalter oben zählen die Führungskompetenzen mit.
+// Nach dem Ausschalten der Führung zählt eine Wahl an einer Führungskompetenz nicht mehr, nach dem Einschalten ist sie wieder
+// da. Nur Anzeige: Der Entwurf wird dabei nicht gespeichert.
+const LEAD_PREV = 'Synthetisch: führt ruhig und klar';
+async function openDavid(page) {
+  await login(page, USERS.managerA);
+  await page.goto(`/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`);
+  const sec = page.getByTestId('sec-comps');
+  await expect(sec.getByTestId('comp-card')).toHaveCount(10, { timeout: 20000 });
+  return {
+    sec, hintPrev: sec.getByTestId('hint-prev'), leadCard: page.getByTestId('comp-lead').locator('[data-comp="lead"]'),
+    prevAll: page.getByTestId('context-bar').getByRole('checkbox', { name: `Vorjahr ${PREV_YEAR} einblenden` }),
+    sw: sec.getByTestId('leader-block').getByRole('checkbox', { name: 'Mit Führungsverantwortung' }),
+    flip: () => sec.getByTestId('leader-block').getByText('Mit Führungsverantwortung', { exact: true }).click(),
+  };
+}
+
+test('T1c Führung: die Begründung an einer Führungskompetenz hat ihre Zeile und zählt für Knopf und Schalter, nur mit Führung', async ({ page, guard }) => {
+  await patchDoc('teamAppraisals/ap-david-review-legacy', { leaderComments: { lead: LEAD_PREV } });
+  const before = await snapshot();
+  const { sec, hintPrev, leadCard, prevAll, sw, flip } = await openDavid(page);
+  // nur die Führungskompetenz „Führung“ hat eine Begründung: dort die Zeile, sonst keine; Knopf im Abschnitt und Schalter da
+  await expect(sec.getByTestId('row-prev')).toHaveCount(1);
+  await expect(leadCard.getByTestId('row-prev')).toHaveAccessibleName(/^Begründung Bewertung Vorjahr ?: Mitarbeiterführung/);
+  await expect(leadCard.getByTestId('legend-last')).toHaveText('Beurteilung Vorjahr: 4');
+  await expect(hintPrev).toHaveAttribute('aria-pressed', 'false');
+  await expect(prevAll).not.toBeChecked();
+  // einzeln aufklappen: einzige Begründung, also gilt der Abschnitt als ganz offen, der Schalter oben ebenso
+  await leadCard.getByTestId('row-prev').click();
+  await expect(leadCard.getByTestId('last-comp')).toContainText(LEAD_PREV);
+  await expect(hintPrev).toHaveAttribute('aria-pressed', 'true');
+  await expect(prevAll).toBeChecked();
+  // Führung aus: keine Führungskarten, nichts mehr aufzuklappen, also weder Knopf noch Leiste oben
+  await flip();
+  await expect(sw).not.toBeChecked();
+  await expect(page.getByTestId('comp-lead')).toHaveCount(0);
+  await expect(hintPrev).toHaveCount(0);
+  await expect(page.getByTestId('context-bar')).toHaveCount(0);
+  // wieder an: die Begründung steht offen wie vorher
+  await flip();
+  await expect(sw).toBeChecked();
+  await expect(leadCard.getByTestId('row-prev')).toHaveAttribute('aria-expanded', 'true');
+  await expect(leadCard.getByTestId('last-comp')).toContainText(LEAD_PREV);
+  await expect(hintPrev).toHaveAttribute('aria-pressed', 'true');
+  expect(await axe(page)).toEqual([]);
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});
+
+test('T1c Führung gemischt: Kern und Führung zählen zusammen; ohne Führung zählt die offene Führungskompetenz nicht mehr', async ({ page, guard }) => {
+  await patchDoc('teamAppraisals/ap-david-review-legacy', { leaderComments: { lead: LEAD_PREV }, coreComments: { fach: 'Synthetisch: sicher an der Linie' } });
+  const before = await snapshot();
+  const { sec, hintPrev, leadCard, prevAll, flip } = await openDavid(page);
+  const fach = page.getByTestId('comp-core').locator('[data-comp="fach"]');
+  await expect(sec.getByTestId('row-prev')).toHaveCount(2);
+  // nur die Führungskompetenz offen: teilweise
+  await leadCard.getByTestId('row-prev').click();
+  await expect(hintPrev).toHaveAttribute('aria-pressed', 'mixed');
+  await expect(prevAll).not.toBeChecked();
+  // dazu die Kernkompetenz: alle offen; wieder zu: teilweise
+  await fach.getByTestId('row-prev').click();
+  await expect(hintPrev).toHaveAttribute('aria-pressed', 'true');
+  await expect(prevAll).toBeChecked();
+  await fach.getByTestId('row-prev').click();
+  await expect(fach.getByTestId('last-comp')).toHaveCount(0);
+  await expect(hintPrev).toHaveAttribute('aria-pressed', 'mixed');
+  // Führung aus: es zählt nur noch die (geschlossene) Kernkompetenz; die offene Führungskompetenz zählt nicht mehr
+  await flip();
+  await expect(page.getByTestId('comp-lead')).toHaveCount(0);
+  await expect(hintPrev).toHaveAttribute('aria-pressed', 'false');
+  await expect(prevAll).not.toBeChecked();
+  // wieder an: die Einzelwahl an der Führungskompetenz ist noch da, also wieder teilweise
+  await flip();
+  await expect(leadCard.getByTestId('row-prev')).toHaveAttribute('aria-expanded', 'true');
+  await expect(fach.getByTestId('row-prev')).toHaveAttribute('aria-expanded', 'false');
+  await expect(hintPrev).toHaveAttribute('aria-pressed', 'mixed');
+  // Abschnittsknopf aus „teilweise“: alle offen, Kern und Führung
+  await hintPrev.click();
+  await expect(sec.getByTestId('last-comp')).toHaveCount(2);
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});
+
 // Kompetenz-Karte K5: Selbstreflexion. Dieselbe Karte, aber nur die eigene Vorjahresstufe („Meine Einschätzung Vorjahr“, immer
 // sichtbar) und der eigene Kommentar vom letzten Mal (aufklappbar). Werte oder Begründungen der Führungskraft erscheinen nie.
 // Hilfen aus selbst.spec.mjs übernommen (dort nicht exportiert)

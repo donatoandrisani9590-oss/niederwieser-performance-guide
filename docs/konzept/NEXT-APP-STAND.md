@@ -1438,8 +1438,9 @@ die bisherige App bleibt unverändert (Interview Runde 3, Antwort 9). Umsetzung 
 
 **Schalter:** neue Umgebungsvariable `NEXT_PUBLIC_NW_GELOESCHT=on`. Standardmäßig aus; ohne Schalter speichert die
 App genau wie bisher (auch das stille Neuanlegen samt Aufstockung aus `topUpSource`). Im Teststand ohne echte Daten
-immer an. Kein Browser-Schlüssel. Der Schalter wird mit dem Ausrollen eingeschaltet (Entscheidung vom 08.12.2026,
-Interview Runde 2, Antwort 8) und ist nur ein Notaus: Variable löschen, neu veröffentlichen, dann verhält sich die App
+immer an. Kein Browser-Schlüssel. Eingeschaltet wird erst, wenn G1 bis G3 ausgerollt sind (G1 allein zeigt nur die
+allgemeine Meldung „Es ist ein Fehler aufgetreten“ ohne Weg zurück); danach sofort (Entscheidung vom 08.12.2026,
+Interview Runde 2, Antwort 8). Löschen der Variable und neu veröffentlichen ist der Notaus, dann verhält sich die App
 wie vorher. Eingeschaltet in Production: Datum folgt.
 
 **Daten:** keine neuen Felder, Sammlungen, Protokoll-Aktionen, Browser-Schlüssel oder Routen. Es fällt nur ein Schreiben

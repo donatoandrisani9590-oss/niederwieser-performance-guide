@@ -398,29 +398,48 @@ test('T6 Selbstreflexion über den Link: eigene Vorjahresstufe und eigener Komme
 test('T7 Datenschutz-Gegenprobe: Stufen und Begründungen der Führungskraft erscheinen nie in der Selbstreflexion', async ({ page, guard }) => {
   const SECRET = 'Nur für die Führungskraft sichtbar', SECRET_LEAD = 'Führung: nur für die Führungskraft';
   await account(DAVID);
-  // Beurteilung mit Begründungen der Führungskraft (fach 4, Führung 4) und eingeschaltete Führung im eigenen Bogen
-  await patchDoc('teamAppraisals/ap-david-review-legacy', { coreComments: { fach: SECRET }, leaderComments: { lead: SECRET_LEAD } });
+  // Vorjahres-Beurteilung der Führungskraft mit eigenen Stufen (überall 5, also weder Davids Vorjahr 2/3 noch sein Entwurf)
+  // und Begründungen. Davids Seed-Beurteilung „legacy“ steht trotz period YEAR im Vorjahr (angelegt im Januar, cycleYear),
+  // die Beurteilung zeigt sie als Vorjahr (T1b). Dazu eine regulär im Vorjahr gespeicherte, damit der Test nicht an der
+  // Januar-Regel hängt. Eingeschaltete Führung im eigenen Bogen, damit auch die Führungskarten da sind.
+  const fromLead = {
+    coreScores: { fach: 5, komm: 5, prob: 5, adapt: 5, orga: 5 }, coreComments: { fach: SECRET, prob: SECRET },
+    leaderScores: { lead: 5, strat: 5, decide: 5, exec: 5, stake: 5 }, leaderComments: { lead: SECRET_LEAD },
+  };
+  const legacy = await readDoc('teamAppraisals/ap-david-review-legacy');
+  await patchDoc('teamAppraisals/ap-david-review-legacy', fromLead);
+  await setDoc('teamAppraisals/ap-david-review-prev', {
+    ...legacy, ...fromLead, id: 'ap-david-review-prev', period: PREV_YEAR,
+    createdAt: `${PREV_YEAR}-11-20T10:00:00.000Z`, updatedAt: `${PREV_YEAR}-11-20T10:00:00.000Z`,
+  });
   await patchDoc('teamAppraisals/ap-david-self-draft', { isManager: true });
   // ohne eigenes Vorjahr: keine Vorjahresstufe, kein Knopf, kein Text aus der Beurteilung
   await openSelf(page, DAVID);
   await expect(page.getByTestId('self-lead').getByTestId('comp-card')).toHaveCount(5);
   await expect(page.getByTestId('level-legend')).toHaveCount(0);
   await expect(page.getByTestId('last-mark')).toHaveCount(0);
+  await expect(page.getByTestId('comp-rows')).toHaveCount(0);
   await expect(page.getByTestId('sec-comps').getByTestId('hint-prev')).toHaveCount(0);
   await expect(page.getByTestId('context-bar')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText(SECRET);
   await expect(page.locator('body')).not.toContainText(SECRET_LEAD);
 
-  // mit eigenem Vorjahr: nur die eigenen Stufen (fach 2 statt 4 aus der Beurteilung), Führung ohne eigene Werte bleibt leer
+  // mit eigenem Vorjahr: nur die eigenen Stufen (fach 2, nirgends die 5 der Führungskraft), nur der eigene Kommentar
+  // (fach ja, prob nein), Führung ohne eigene Werte bleibt leer
   await lastYearSelf('tm-david', DAVID.name);
   await page.reload();
   await expect(page.getByTestId('sec-about')).toBeVisible({ timeout: 15000 });
-  const fach = selfComp(page, 'fach');
+  const core = page.getByTestId('self-core'), fach = selfComp(page, 'fach');
   await expect(fach.getByTestId('legend-last')).toHaveText('Meine Einschätzung Vorjahr: 2');
-  await expect(fach.getByTestId('level-legend')).not.toContainText('Vorjahr: 4');
+  await expect(core.getByTestId('legend-last')).toHaveText(Object.values(SELF_PREV).map((n) => `Meine Einschätzung Vorjahr: ${n}`));
+  await expect(core).not.toContainText('Vorjahr: 5');
+  await expect(core.getByTestId('row-prev')).toHaveCount(1);
+  await expect(selfComp(page, 'prob').getByTestId('row-prev')).toHaveCount(0);
   await expect(page.getByTestId('self-lead').getByTestId('level-legend')).toHaveCount(0);
+  await expect(page.getByTestId('self-lead').getByTestId('comp-rows')).toHaveCount(0);
   await page.getByTestId('context-bar').getByText(`Vorjahr ${PREV_YEAR} einblenden`).click();
   await expect(fach.getByTestId('last-comp')).toContainText('Damals noch neu an der Anlage');
+  await expect(page.getByTestId('last-comp')).toHaveCount(1);
   await expect(page.locator('body')).not.toContainText(SECRET);
   await expect(page.locator('body')).not.toContainText(SECRET_LEAD);
   expect(guard.errors).toEqual([]);

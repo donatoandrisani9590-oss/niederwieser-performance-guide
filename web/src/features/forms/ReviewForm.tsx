@@ -24,7 +24,7 @@ import { HintToggle, LastYear, useSectionHints, type HintKind } from './LastYear
 import { SelfPeek, type PeekRating } from './SelfPeek'
 import { useAuth } from '@/features/auth/auth'
 import { formTexts } from '@/content/formTexts'
-import { ChangedMeanwhile, saveDocument } from '@/data/documents'
+import { ChangedMeanwhile, DeletedMeanwhile, saveDocument } from '@/data/documents'
 import { fetchMemberDocs } from '@/data/memberDocs'
 import { leadsTeam } from '@/data/leads'
 import {
@@ -44,6 +44,7 @@ import { useTeamHref } from '@/state/teamNav'
 import { DocReader } from '@/features/reader/DocReader'
 import { PdfButton, AuthorNote, Confirm, Field, FormBar, FormNotice, GoalsEditor, WlbScale, ResultHint, FlowOutline, Section, StatusChip, gapTexts, leaveForm, useDirtyGuard, useFlow, useLeaveSave, StepFlow, ReadOnlyContext, revealField } from './parts'
 import { useFormContext } from './useFormContext'
+import { DeletedDialog } from './DeletedDialog'
 import { KiOpen, KiProvider, useKiForm } from '@/features/ki/Ki'
 import { isSelfSubmitted, selfReadable } from '@/domain/selfDoc'
 import { wlbAnswer } from '@/domain/wlb'
@@ -192,6 +193,10 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const [reasonFor, setReasonFor] = useState<DocStatus | null>(null)
   const [reason, setReason] = useState('')
   const [conflict, setConflict] = useState<{ status: DocStatus; why?: string; by: string; at: string } | null>(null)
+  // Inzwischen gelöscht G2: Die geöffnete Unterlage war beim Speichern nicht mehr da (nichts gespeichert). Der Stand bleibt
+  // für die Fußleiste, bis wieder gespeichert ist; open zeigt den Hinweis. why: die schon gegebene Begründung (HR), damit
+  // „Erneut speichern“ nicht noch einmal danach fragt. Beim erneuten Speichern bleibt der Hinweis offen.
+  const [deleted, setDeleted] = useState<{ status: DocStatus; why?: string; open: boolean } | null>(null)
   // Frühere Fassung zurückholen: erst in den Bogen, übernommen wird sie mit dem nächsten Speichern
   const [restoreAsk, setRestoreAsk] = useState<Record<string, unknown> | null>(null)
   const [restored, setRestored] = useState<string | null>(null)
@@ -227,6 +232,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       if (!topUpEditable) setS((old) => ({ ...old, formData: withTopUpOf(old.formData, storedFd) }))
       setDirty(false)
       setRestored(null)
+      setDeleted(null)
       if (status === 'draft') {
         setCtx({ ...ctx, appraisalId: saved.id, existing: saved })
         const at = new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
@@ -239,8 +245,13 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       }
       return true
     } catch (err) {
-      if (err instanceof ChangedMeanwhile) { setConflict({ status, why, by: err.by, at: new Date(err.at).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) }); return false }
+      // Inzwischen gelöscht G2: Hinweis statt Meldung, die Eingaben bleiben (dirty und eine zurückgeholte Fassung bleiben)
+      if (err instanceof DeletedMeanwhile) { setDeleted({ status, why, open: true }); return false }
+      // Die Unterlage gibt es nachweislich (wieder): kein „Inzwischen gelöscht“ mehr in der Fußleiste
+      if (err instanceof ChangedMeanwhile) { setDeleted(null); setConflict({ status, why, by: err.by, at: new Date(err.at).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) }); return false }
       const code = (err as { code?: string }).code
+      // Andere Fehler: Hinweis zu, damit die Meldung zu sehen ist; der Stand in der Fußleiste bleibt
+      setDeleted((d) => (d ? { ...d, open: false } : d))
       useUiStore.getState().showToast(code === 'permission-denied' ? f.denied : code === 'unavailable' || (typeof navigator !== 'undefined' && navigator.onLine === false) ? f.offline : f.notSaved, 'error')
       return false
     } finally { setSaving(false) }
@@ -680,7 +691,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       </div>
       </ReadOnlyContext.Provider>
 
-      <FormBar readOnly={readOnly ? { note: locked ? f.read.locked : f.read.note, onEdit: locked ? undefined : () => setUnlocked(true) } : undefined} dirty={dirty} saving={saving} savedText={savedAt ? t.selfForm.savedDraft(savedAt) : undefined} onDraft={() => (ctx.existing?.status === 'completed' ? setAsk('reopen') : save('draft'))} onComplete={() => setAsk(check.blockedTotal !== null ? 'blocked' : topUpBlocked ? 'topup' : 'complete')} onClose={() => leaveForm(dirty, teamHref, (h) => router.push(h))} />
+      <FormBar readOnly={readOnly ? { note: locked ? f.read.locked : f.read.note, onEdit: locked ? undefined : () => setUnlocked(true) } : undefined} dirty={dirty} saving={saving} stateText={deleted ? f.deleted.state : undefined} savedText={savedAt ? t.selfForm.savedDraft(savedAt) : undefined} onDraft={() => (ctx.existing?.status === 'completed' ? setAsk('reopen') : save('draft'))} onComplete={() => setAsk(check.blockedTotal !== null ? 'blocked' : topUpBlocked ? 'topup' : 'complete')} onClose={() => leaveForm(dirty, teamHref, (h) => router.push(h))} />
 
       {ask === 'blocked' && <Confirm title={f.check.blockedTitle} text={f.check.blockedText(check.blockedTotal ?? 0)} note={f.check.blockedNote} okLabel={f.check.understood} cancelLabel={f.check.keep} onOk={() => setAsk(null)} onCancel={() => setAsk(null)} />}
       {ask === 'topup' && <Confirm title={f.bonusCalc.blockTitle} text={f.bonusCalc.blockText(eur(topUpOf(s.formData)))} note={f.bonusCalc.blockNote} okLabel={f.check.understood} cancelLabel={f.check.keep} onOk={() => { setAsk(null); setTopUpAsked(true); revealField(2, '[data-testid="bonus-topup-reason"]') }} onCancel={() => { setAsk(null); setTopUpAsked(true) }} />}
@@ -695,6 +706,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
         </Modal>
       )}
       {conflict && <Confirm danger title={f.conflict.title} text={f.conflict.text(conflict.by, conflict.at)} okLabel={f.conflict.ok} cancelLabel={f.conflict.cancel} onOk={() => save(conflict.status, conflict.why, true)} onCancel={() => setConflict(null)} />}
+      {/* Inzwischen gelöscht G2: „Erneut speichern“ ohne force und mit der schon gegebenen Begründung */}
+      {deleted?.open && <DeletedDialog variant="team" hr={roles.includes('hr')} busy={saving} onRetry={() => void save(deleted.status, deleted.why)} onBack={() => setDeleted({ ...deleted, open: false })} />}
       {draftInfo && (
         <Modal title={f.draftInfo.title} onClose={() => setDraftInfo(false)}>
           <div data-testid="draft-info">

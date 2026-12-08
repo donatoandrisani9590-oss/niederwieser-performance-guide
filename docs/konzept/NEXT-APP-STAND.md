@@ -1417,9 +1417,9 @@ die bisherige App bleibt unverändert (Interview Runde 3, Antwort 9). Umsetzung 
   Mitarbeiter-Eintrag. Das gilt für „Entwurf speichern“, Abschließen, „Wieder öffnen“, „Trotzdem speichern“, HR mit
   Begründung, „Fassung zurückholen“ und „Speichern und schließen“. Gemeldet wird `DeletedMeanwhile` (Code
   `nw/deleted`); in der Leseprobe bleibt es bei der Leseprobe-Meldung.
-- Der Bogen zeigt in G1 die vorhandene Meldung „Nicht gespeichert: Es ist ein Fehler aufgetreten. Deine Eingaben stehen
-  noch im Bogen. …“ und bleibt mit allen Eingaben offen. Der eigene Hinweis „Inzwischen gelöscht“ folgt in G2, die
-  Selbstreflexion in G3.
+- Der Bogen zeigte in G1 die vorhandene Meldung „Nicht gespeichert: Es ist ein Fehler aufgetreten. Deine Eingaben stehen
+  noch im Bogen. …“ und blieb mit allen Eingaben offen. Seit G2 erscheint stattdessen der Hinweis „Inzwischen gelöscht“
+  (unten); die Selbstreflexion folgt in G3.
 - Ohne Netz: Kommt der Stand der geöffneten Unterlage nur aus dem Zwischenspeicher, wird ebenso beim Server nachgefragt.
   Die Nachfrage schlägt fehl, der Bogen meldet „Nicht gespeichert: keine Verbindung …“, und es liegt kein Schreiben in
   der Warteschlange. Vorher wartete das Speichern ohne Netz („Speichert …“) und schrieb beim Wiederverbinden; eine
@@ -1435,6 +1435,37 @@ die bisherige App bleibt unverändert (Interview Runde 3, Antwort 9). Umsetzung 
   `web/src/data/documents.ts`. `topUpSource`, `withStoredTopUp`, `withSaveMeta`, `buildReviewDoc` und
   `buildGoalsDoc` sind unverändert; der Rückfall von `topUpSource` auf den Stand beim Öffnen greift nur noch ohne
   Schalter.
+
+**Stand G2 (Hinweis in Beurteilung und Zielvereinbarung):**
+
+- Meldet `saveDocument` `DeletedMeanwhile`, öffnet der Bogen den Hinweis „Inzwischen gelöscht“ (Dialog, Du-Form, de, it,
+  en): „Diese Unterlage wurde gelöscht, während du sie offen hattest. Es wurde nichts gespeichert. Deine Eingaben stehen
+  noch im Bogen.“ Kein Toast; die Eingaben und eine zurückgeholte, noch nicht gespeicherte Fassung bleiben im Bogen.
+- Weg zurück, vorsichtig formuliert (nicht jede Löschung geht über den Papierkorb): Führungskraft und Mitbeurteilende
+  lesen „Liegt sie im Papierkorb, kann HR sie zurückholen. Sag HR Bescheid und lass dieses Fenster so lange offen.
+  Danach speicherst du einfach erneut.“ HR liest „Liegt sie im Papierkorb, kannst du sie dort zurückholen. …“ und
+  bekommt den Link „Papierkorb öffnen“ zur vorhandenen Seite `/hr/papierkorb` in einem neuen Fenster (der Bogen bleibt
+  offen; für Vorleser „öffnet ein neues Fenster“).
+- Knöpfe: „Zurück zum Bogen“ schließt den Hinweis, die Eingaben bleiben. „Erneut speichern“ speichert normal, ohne
+  „Trotzdem“: Ist die Unterlage noch weg, bleibt der Hinweis offen (Ladezustand, solange gefragt wird); ist sie
+  zurückgeholt, wird mit merge hineingespeichert und der Hinweis schließt; hat sie inzwischen jemand geändert, kommt wie
+  immer die Frage „Inzwischen geändert“. HR mit Begründung speichert erneut mit derselben Begründung (kein zweites
+  Begründungsfenster); `review_changed_by_hr` steht erst nach dem gelungenen Speichern im Protokoll. Bei anderen Fehlern
+  schließt der Hinweis, damit die bisherige Meldung zu sehen ist.
+- Darunter abgesetzt: „Zur Sicherheit: Druck den Bogen jetzt aus oder sichere ihn als PDF.“ mit „Drucken“. Der Knopf
+  schließt den Hinweis und öffnet dann den Druck des Browsers; die vorhandene Druckansicht zeigt die ungespeicherten
+  Texte (Druckfassung der Textfelder, auch Begründungen an den Kompetenzen).
+- Fußleiste: „Inzwischen gelöscht, nicht gespeichert“ (Live-Region des Stands), bis wieder gespeichert ist oder
+  „Inzwischen geändert“ kommt.
+- Fokus: Der Hinweis fokussiert zuerst „Zurück zum Bogen“ (sicherer Knopf; der Link zählt nicht). Escape, Schließen und
+  der Schleier wirken wie „Zurück zum Bogen“, nicht während gespeichert wird. Am Handy sind Knöpfe und Link mindestens
+  44 px hoch.
+- „Speichern und schließen“ beim Verlassen: Die Rückfrage schließt, die Seite bleibt, der Hinweis erscheint
+  (unverändert `useLeaveSave`). Ohne Netz und in der Leseprobe erscheint kein Hinweis (bisherige Meldungen).
+- Für den Hinweis selbst gibt es keinen Protokolleintrag. Keine neuen Felder, Sammlungen, Protokoll-Aktionen,
+  Browser-Schlüssel oder Routen; nur neue Texte (`form.deleted`).
+- Code: `web/src/features/forms/DeletedDialog.tsx` (neu), in `GoalsForm.tsx` und `ReviewForm.tsx` nur `save`, die Zeile
+  der Fußleiste und eine Dialogzeile neben „Inzwischen geändert“; Texte in `web/src/i18n/de.ts`, `it.ts`, `en.ts`.
 
 **Schalter:** neue Umgebungsvariable `NEXT_PUBLIC_NW_GELOESCHT=on`. Standardmäßig aus; ohne Schalter speichert die
 App genau wie bisher (auch das stille Neuanlegen samt Aufstockung aus `topUpSource`). Im Teststand ohne echte Daten
@@ -1455,8 +1486,10 @@ Jahres-Zuordnung und Status-Logik unberührt bleiben; der Selbsttest läuft.
   gehört nicht in diese Reihe; das kommt später als eigener Schritt (Interview Runde 3, Antwort 10).
 - Restfenster: Löscht jemand genau zwischen dem Lesen und dem Schreiben mit merge (Bruchteil einer Sekunde), legt das
   Schreiben die Unterlage weiter als Bogenstand an. Schließen ginge nur mit einer Transaktion in `data/write.ts`.
-- Endgültig oder ohne Papierkorb gelöscht: Zurückholen geht nicht; die Eingaben stehen nur im offenen Bogen (Drucken
-  als Sicherung folgt mit G2).
+- Endgültig oder ohne Papierkorb gelöscht: Zurückholen geht nicht; die Eingaben stehen nur im offenen Bogen. „Drucken“
+  im Hinweis sichert sie (Papier oder PDF).
+- Fokus nach dem Schließen des Hinweises: Wie bei der Frage „Inzwischen geändert“ ist „Entwurf speichern“ während des
+  Speicherns gesperrt und gibt den Fokus ab; nach dem Schließen steht der Fokus deshalb am Seitenanfang, nicht am Knopf.
 - Hat inzwischen jemand eine neue Unterlage für Person und Jahr angelegt, schreibt erneutes Speichern nicht dort
   hinein, und das Zurückholen durch HR erzeugt eine zweite (`restoreTrash` prüft nur die ID).
 
@@ -1469,5 +1502,10 @@ kein Protokolleintrag. Der Weg ohne Schalter ist unveränderter Code; abgedeckt 
 
 **Tests:** `web/src/domain/deletedMeanwhile.test.ts` (neu), `tests/web/geloescht.spec.mjs` (neu, Block „Kein stilles
 Neuanlegen“ a bis f: Beurteilung, Zielvereinbarung mit Abschließen, „Trotzdem speichern“, neue Unterlage nach dem
-ersten Speichern, Rückweg mit Freigabe und Lesebestätigung, ohne Netz; läuft unter den Regeln Stufe 2 und unter den
-live eingespielten Regeln), `tests/web/sonderbonus.spec.mjs` (ein Test umgedreht, siehe oben).
+ersten Speichern, Rückweg mit Freigabe und Lesebestätigung, ohne Netz; seit G2 erwarten a bis e den Hinweis statt der
+Meldung, f prüft, dass ohne Netz kein Hinweis erscheint. Block „Hinweis im Bogen“ (G2) a bis j: realistisch mit Löschen
+in `/hr` und Zurückholen in `/hr/papierkorb` in einem zweiten Fenster samt Protokoll, HR mit Link, Zielvereinbarung
+abschließen, „Speichern und schließen“, Leseprobe, Drucken mit Druckinhalt, axe, Fokus und 390 px, HR mit Begründung,
+Fassung zurückholen, Konflikt nach dem Zurückholen; läuft unter den Regeln Stufe 2 und unter den live eingespielten
+Regeln), `tests/web/sonderbonus.spec.mjs` (ein Test umgedreht, siehe oben; seit G2 mit dem Hinweis und „Zurück zum
+Bogen“ statt der Meldung).

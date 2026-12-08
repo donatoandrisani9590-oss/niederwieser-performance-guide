@@ -7,7 +7,7 @@ import { devGoalsFromMeasures, latestReview, measuresOf, type DevMeasure } from 
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/features/auth/auth'
-import { ChangedMeanwhile, saveDocument } from '@/data/documents'
+import { ChangedMeanwhile, DeletedMeanwhile, saveDocument } from '@/data/documents'
 import { buildGoalsDoc, completionCheck, goalsStateFrom, type DevGoal, type DocStatus, type FormContext, type GoalsState } from '@/domain/documents'
 import { docYear } from '@/domain/placement'
 import { goalsOpenSteps } from '@/domain/flowOpen'
@@ -19,6 +19,7 @@ import { useTeamHref } from '@/state/teamNav'
 import { DocReader } from '@/features/reader/DocReader'
 import { PdfButton, Confirm, Field, FormBar, FormNotice, GoalsEditor, Section, StatusChip, gapTexts, leaveForm, useDirtyGuard, useLeaveSave, StepFlow } from './parts'
 import { useFormContext } from './useFormContext'
+import { DeletedDialog } from './DeletedDialog'
 import { KiOpen, KiProvider, useKiForm } from '@/features/ki/Ki'
 import { isReadOnly } from '@/data/write'
 import { teamLeaveSave } from '@/domain/leaveSave'
@@ -61,6 +62,9 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
 
   const locked = !canWriteYear(year, useClosedYears(user?.uid).years, roles.includes('hr'))
   const [conflict, setConflict] = useState<{ status: DocStatus; by: string; at: string } | null>(null)
+  // Inzwischen gelöscht G2: Die geöffnete Unterlage war beim Speichern nicht mehr da (nichts gespeichert). Der Stand bleibt
+  // für die Fußleiste, bis wieder gespeichert ist; open zeigt den Hinweis. Beim erneuten Speichern bleibt er offen.
+  const [deleted, setDeleted] = useState<{ status: DocStatus; open: boolean } | null>(null)
   // true nur, wenn die Unterlage gespeichert ist (U19: „Speichern und schließen“ wechselt erst dann die Seite)
   async function save(status: DocStatus, force = false): Promise<boolean> {
     if (locked) { useUiStore.getState().showToast(f.locked.blocked(year), 'error'); return false }
@@ -70,6 +74,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     try {
       const saved = await saveDocument(buildGoalsDoc(ctx, s, status), user, { opened: ctx.existing, force })
       setDirty(false)
+      setDeleted(null)
       if (status === 'draft') {
         setCtx({ ...ctx, appraisalId: saved.id, existing: saved })
         const at = new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
@@ -81,8 +86,13 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       }
       return true
     } catch (err) {
-      if (err instanceof ChangedMeanwhile) { setConflict({ status, by: err.by, at: new Date(err.at).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) }); return false }
+      // Inzwischen gelöscht G2: Hinweis statt Meldung, die Eingaben bleiben (dirty bleibt)
+      if (err instanceof DeletedMeanwhile) { setDeleted({ status, open: true }); return false }
+      // Die Unterlage gibt es nachweislich (wieder): kein „Inzwischen gelöscht“ mehr in der Fußleiste
+      if (err instanceof ChangedMeanwhile) { setDeleted(null); setConflict({ status, by: err.by, at: new Date(err.at).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) }); return false }
       const code = (err as { code?: string }).code
+      // Andere Fehler: Hinweis zu, damit die Meldung zu sehen ist; der Stand in der Fußleiste bleibt
+      setDeleted((d) => (d ? { ...d, open: false } : d))
       useUiStore.getState().showToast(code === 'permission-denied' ? f.denied : code === 'unavailable' || (typeof navigator !== 'undefined' && navigator.onLine === false) ? f.offline : f.notSaved, 'error')
       return false
     } finally { setSaving(false) }
@@ -159,11 +169,13 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       </Section>
       </StepFlow>
 
-      <FormBar dirty={dirty} saving={saving} savedText={savedAt ? t.selfForm.savedDraft(savedAt) : undefined} onDraft={onDraft} onComplete={onComplete} onClose={onClose} />
+      <FormBar dirty={dirty} saving={saving} stateText={deleted ? f.deleted.state : undefined} savedText={savedAt ? t.selfForm.savedDraft(savedAt) : undefined} onDraft={onDraft} onComplete={onComplete} onClose={onClose} />
 
       {ask === 'blocked' && <Confirm title={f.check.blockedTitle} text={f.check.blockedText(check.blockedTotal ?? 0)} note={f.check.blockedNote} okLabel={f.check.understood} cancelLabel={f.check.keep} onOk={() => setAsk(null)} onCancel={() => setAsk(null)} />}
       {ask === 'complete' && (() => { const gaps = gapTexts(check, f.check); return <Confirm title={f.check.title(f.goalsName)} text={gaps.length ? f.check.open : undefined} items={gaps} okLabel={gaps.length ? f.check.anyway : f.complete} cancelLabel={f.check.keep} onOk={() => save('completed')} onCancel={() => setAsk(null)} /> })()}
       {conflict && <Confirm danger title={f.conflict.title} text={f.conflict.text(conflict.by, conflict.at)} okLabel={f.conflict.ok} cancelLabel={f.conflict.cancel} onOk={() => save(conflict.status, true)} onCancel={() => setConflict(null)} />}
+      {/* Inzwischen gelöscht G2: „Erneut speichern“ bewusst ohne force (eine erneute Konfliktfrage ist gewollt) */}
+      {deleted?.open && <DeletedDialog variant="team" hr={roles.includes('hr')} busy={saving} onRetry={() => void save(deleted.status)} onBack={() => setDeleted({ ...deleted, open: false })} />}
       {ask === 'reopen' && <Confirm danger title={f.reopen.title} text={f.reopen.text} okLabel={f.reopen.ok} onOk={() => save('draft')} onCancel={() => setAsk(null)} />}
     </>
   )

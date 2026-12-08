@@ -445,6 +445,7 @@ test('Nur die Führungskraft: „Trotzdem speichern“ durch HR lässt den neuen
 // merge hinein, die Aufstockung kommt aus dem zurückgeholten Stand, und das Protokoll meldet nichts (HR hat sie nicht
 // geändert). Der Weg ohne Schalter (stilles Neuanlegen samt topUpSource) ist unveränderter Code und bleibt durch die
 // Einheitentests von topUpSource abgedeckt; im Browser lässt sich der Schalter nicht ausschalten (kein Browser-Schlüssel).
+// Seit „Inzwischen gelöscht G2“ erscheint dabei der Hinweis „Inzwischen gelöscht“ statt der Meldung „Nicht gespeichert“.
 test('Nur die Führungskraft: HR speichert eine inzwischen gelöschte Beurteilung, nichts wird neu angelegt; nach dem Zurückholen kommt die Aufstockung mit', async ({ page }) => {
   await on(page);
   const id = 'teamAppraisals/ap-clara-review';
@@ -461,9 +462,13 @@ test('Nur die Führungskraft: HR speichert eine inzwischen gelöschte Beurteilun
   expect(await readDoc(id)).toBeNull();
   await page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ }).fill('Ruhig unter Druck');
   await page.getByRole('button', { name: 'Entwurf speichern' }).first().click();
-  await expect(page.getByText(/^Nicht gespeichert: Es ist ein Fehler aufgetreten\./)).toBeVisible({ timeout: 15000 });
+  // Inzwischen gelöscht G2: statt der allgemeinen Meldung „Nicht gespeichert“ der Hinweis „Inzwischen gelöscht“
+  const gone = page.getByRole('dialog', { name: 'Inzwischen gelöscht' });
+  await expect(gone).toBeVisible({ timeout: 15000 });
   expect(await readDoc(id)).toBeNull();
   expect(await topUpLog()).toEqual([]);
+  await gone.getByRole('button', { name: 'Zurück zum Bogen' }).click();
+  await expect(gone).toHaveCount(0);
   // HR holt die Beurteilung zurück (gleiche ID, alle Felder wie beim Löschen) und speichert erneut
   await setDoc(id, kept);
   await page.getByRole('button', { name: 'Entwurf speichern' }).first().click();

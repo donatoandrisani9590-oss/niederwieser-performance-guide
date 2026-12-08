@@ -2,8 +2,9 @@
 // Wird eine offene Beurteilung oder Zielvereinbarung währenddessen gelöscht, legt Speichern sie nicht mehr still mit
 // derselben ID neu an (nur mit den Feldern des Bogens; der Papierkorb übersprang sie danach). Es wird nichts
 // geschrieben, die Eingaben bleiben im Bogen. Schalter NEXT_PUBLIC_NW_GELOESCHT: im Teststand (Emulator) immer an.
-// Inzwischen gelöscht G1: Erkennung in saveDocument; die Bögen zeigen vorerst die vorhandene Meldung „Nicht gespeichert“.
-import { test, expect, seed, USERS, login, readDoc, patchDoc } from './helpers.mjs';
+// Inzwischen gelöscht G1: Erkennung in saveDocument. G2: Hinweis „Inzwischen gelöscht“ im Bogen (Dialog mit Weg zurück,
+// „Erneut speichern“, Drucken als Sicherung, Stand in der Fußleiste) statt der allgemeinen Meldung „Nicht gespeichert“.
+import { test, expect, seed, USERS, nav, login, axe, readDoc, patchDoc } from './helpers.mjs';
 import { YEAR, PROJECT, listDocs, setDoc } from '../e2e/seed.mjs';
 
 test.beforeEach(async () => { await seed(); });
@@ -22,11 +23,45 @@ const docIds = async (memberId) => (await listDocs('teamAppraisals')).filter((d)
 const auditCount = async (memberId) => (await listDocs('auditLog')).filter((d) => field(d, 'employeeId') === memberId).length;
 const strengths = (page) => page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ });
 const saveDraft = (page) => page.getByRole('button', { name: 'Entwurf speichern' }).first();
-// Vorhandene Meldung f.notSaved (G1); „Nicht gespeicherte Änderungen“ in der Fußleiste passt nicht darauf
+// Vorhandene Meldung f.notSaved; „Nicht gespeicherte Änderungen“ in der Fußleiste passt nicht darauf. Seit G2 nur noch in
+// der Leseprobe (dort bleibt es bei der bisherigen Meldung).
 const notSaved = (page) => page.getByText(/^Nicht gespeichert: Es ist ein Fehler aufgetreten\. Deine Eingaben stehen noch im Bogen\./);
+// Inzwischen gelöscht G2: der Hinweis im Bogen
+const deleted = (page) => page.getByRole('dialog', { name: 'Inzwischen gelöscht' });
+const back = (page) => deleted(page).getByRole('button', { name: 'Zurück zum Bogen' });
+const retry = (page) => deleted(page).getByRole('button', { name: 'Erneut speichern' });
 const DRAFT = 'teamAppraisals/ap-david-draft';
 const DAVID = `/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`;
+const REVIEW = 'teamAppraisals/ap-clara-review';
+const CLARA = `/team/beurteilung?m=tm-clara&jahr=${YEAR}&id=ap-clara-review`;
+const visible = (page, id) => page.getByTestId(id).filter({ visible: true }).first();
+/** Zählt, wie oft „Erneut speichern“ fertig gearbeitet hat (Ladezustand aria-busy kommt und geht wieder). So wird erst
+ *  nach dem sichtbaren Ende des Speicherns geprüft, nie nach einer festen Wartezeit. */
+const watchRetry = (page) => page.evaluate(() => {
+  window.__retryDone = 0;
+  new MutationObserver((list) => {
+    for (const m of list) if (m.oldValue === 'true' && !m.target.getAttribute('aria-busy') && /Erneut speichern/.test(m.target.textContent || '')) window.__retryDone += 1;
+  }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['aria-busy'], attributeOldValue: true });
+});
+const retryDone = (page) => page.evaluate(() => window.__retryDone);
+/** Zweites Fenster (eigener Kontext) mit derselben Sperre echter Server wie im guard, angemeldet als `user`. */
+async function secondWindow(browser, user) {
+  const context = await browser.newContext({ baseURL: 'http://127.0.0.1:5174', viewport: { width: 1440, height: 900 }, locale: 'de-DE' });
+  const real = [], errors = [];
+  await context.route((url) => /(^|\.)(googleapis\.com|firebaseio\.com|firebaseapp\.com|firebasestorage\.app)$/.test(url.hostname), (r) => { real.push(r.request().url()); return r.abort(); });
+  const page = await context.newPage();
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|auth\/|400 \(Bad Request\)/.test(m.text())) errors.push(m.text()); });
+  await login(page, user);
+  return { page, real, errors, close: () => context.close() };
+}
+/** Protokoll einer Person, nach Zeit geordnet */
+const auditOf = async (memberId) => (await listDocs('auditLog')).filter((d) => field(d, 'employeeId') === memberId)
+  .map((d) => ({ at: field(d, 'at'), action: field(d, 'action'), reason: field(d, 'reason') })).sort((a, b) => String(a.at).localeCompare(String(b.at)));
 
+// Inzwischen gelöscht G2: Statt der allgemeinen Meldung „Nicht gespeichert“ (G1) erscheint der Hinweis „Inzwischen
+// gelöscht“. Die Erwartungen in a bis e sind deshalb vom Toast auf den Dialog umgestellt; was geschrieben wird, prüfen sie
+// unverändert. f (ohne Netz) bleibt bei der Meldung „keine Verbindung“, dort darf kein Hinweis erscheinen.
 test.describe('Kein stilles Neuanlegen', () => {
   test('a) Beurteilung: Speichern nach dem Löschen legt nichts an, die Eingabe bleibt', async ({ page, guard }) => {
     await login(page, USERS.managerA);
@@ -37,7 +72,7 @@ test.describe('Kein stilles Neuanlegen', () => {
     await remove(DRAFT);
     await strengths(page).fill('Nach dem Löschen geschrieben');
     await saveDraft(page).click();
-    await expect(notSaved(page)).toBeVisible({ timeout: 15000 });
+    await expect(deleted(page)).toBeVisible({ timeout: 15000 });
     expect(await readDoc(DRAFT)).toBeNull();
     expect(await docIds('tm-david')).toEqual(ids.filter((id) => id !== 'ap-david-draft'));
     await expect(strengths(page)).toHaveValue('Nach dem Löschen geschrieben');
@@ -59,7 +94,7 @@ test.describe('Kein stilles Neuanlegen', () => {
     await page.getByRole('button', { name: 'Abschließen' }).click();
     const ask = page.getByRole('dialog', { name: 'Zielvereinbarung abschließen?' });
     await ask.getByRole('button', { name: /^(Trotzdem abschließen|Abschließen)$/ }).click();
-    await expect(notSaved(page)).toBeVisible({ timeout: 15000 });
+    await expect(deleted(page)).toBeVisible({ timeout: 15000 });
     expect(await readDoc(path)).toBeNull();
     expect(page.url()).toContain(`/team/ziele?m=tm-david&jahr=${YEAR}&id=ap-david-goals`); // kein Wechsel zur Team-Liste
     await expect(goal).toHaveValue('OEE auf 90 %');
@@ -78,7 +113,8 @@ test.describe('Kein stilles Neuanlegen', () => {
     await expect(conflict).toBeVisible();
     await remove(DRAFT);
     await conflict.getByRole('button', { name: 'Trotzdem speichern' }).click();
-    await expect(notSaved(page)).toBeVisible({ timeout: 15000 });
+    await expect(deleted(page)).toBeVisible({ timeout: 15000 });
+    await expect(conflict).toHaveCount(0);
     expect(await readDoc(DRAFT)).toBeNull();
     await expect(strengths(page)).toHaveValue('Meine Fassung');
     expect(guard.errors).toEqual([]);
@@ -98,7 +134,7 @@ test.describe('Kein stilles Neuanlegen', () => {
     await remove('teamAppraisals/' + id);
     await strengths(page).fill('Zweite Fassung');
     await saveDraft(page).click();
-    await expect(notSaved(page)).toBeVisible({ timeout: 15000 });
+    await expect(deleted(page)).toBeVisible({ timeout: 15000 });
     expect(await readDoc('teamAppraisals/' + id)).toBeNull();
     expect(await docIds('tm-emil')).toEqual(before);
     await expect(strengths(page)).toHaveValue('Zweite Fassung');
@@ -115,11 +151,12 @@ test.describe('Kein stilles Neuanlegen', () => {
     await remove(DRAFT);
     await strengths(page).fill('Bleibt erhalten');
     await saveDraft(page).click();
-    await expect(notSaved(page)).toBeVisible({ timeout: 15000 });
+    await expect(deleted(page)).toBeVisible({ timeout: 15000 });
     expect(await readDoc(DRAFT)).toBeNull();
-    // HR holt zurück: gleiche ID, alle Felder wie beim Löschen
+    // HR holt zurück: gleiche ID, alle Felder wie beim Löschen; gespeichert wird über „Erneut speichern“ im Hinweis
     await setDoc(DRAFT, kept);
-    await saveDraft(page).click();
+    await retry(page).click();
+    await expect(deleted(page)).toHaveCount(0, { timeout: 15000 });
     await expect.poll(async () => (await readDoc(DRAFT))?.formData?.strengths1, { timeout: 15000 }).toBe('Bleibt erhalten');
     const after = await readDoc(DRAFT);
     expect([after.id, after.sharedWithEmployee, after.employeeAcknowledgedAt]).toEqual(['ap-david-draft', true, '2026-01-10T10:00:00.000Z']);
@@ -128,7 +165,8 @@ test.describe('Kein stilles Neuanlegen', () => {
     expect(guard.errors).toEqual([]);
   });
 
-  test('f) Ohne Netz: Meldung „keine Verbindung“, nichts angelegt; danach mit Netz gespeichert', async ({ page, guard }) => {
+  // Zugleich G2 k): Ohne Netz ist nicht bewiesen, dass die Unterlage fehlt; deshalb kein Hinweis „Inzwischen gelöscht“
+  test('f) Ohne Netz: Meldung „keine Verbindung“, kein Hinweis, nichts angelegt; danach mit Netz gespeichert', async ({ page, guard }) => {
     test.setTimeout(90_000);
     await login(page, USERS.managerA);
     await page.goto(DAVID);
@@ -139,12 +177,334 @@ test.describe('Kein stilles Neuanlegen', () => {
     await page.context().setOffline(true);
     await saveDraft(page).click();
     await expect(page.getByText(/^Nicht gespeichert: keine Verbindung\./)).toBeVisible({ timeout: 20000 });
+    await expect(page.getByTestId('doc-deleted')).toHaveCount(0);
+    await expect(page.getByTestId('form-dirty')).toHaveText('Nicht gespeicherte Änderungen');
     expect(await readDoc(DRAFT)).toBeNull();
     await page.context().setOffline(false);
     await setDoc(DRAFT, kept);
     await saveDraft(page).click();
     await expect.poll(async () => (await readDoc(DRAFT))?.formData?.strengths1, { timeout: 20000 }).toBe('Offline geschrieben');
     await expect(page.getByTestId('form-dirty')).toHaveCount(0);
+    expect(guard.errors).toEqual([]);
+  });
+});
+
+// Inzwischen gelöscht G2: Hinweis im Bogen (Beurteilung und Zielvereinbarung). Es wurde nichts gespeichert, die Eingaben
+// stehen noch im Bogen; der Weg zurück ist vorsichtig formuliert („Liegt sie im Papierkorb …“). Knöpfe „Zurück zum Bogen“
+// (Anfangsfokus, sicher) und „Erneut speichern“ (ohne „Trotzdem“: eine erneute Konfliktfrage ist gewollt), darunter
+// „Drucken“ als Sicherung. Die Fußleiste zeigt „Inzwischen gelöscht, nicht gespeichert“, bis wieder gespeichert ist.
+test.describe('Hinweis im Bogen', () => {
+  test('a) Realistisch: HR löscht in /hr, Hinweis mit Weg, HR holt im Papierkorb zurück, danach speichert der Bogen hinein', async ({ page, browser, guard }) => {
+    test.setTimeout(120_000);
+    await patchDoc(DRAFT, { sharedWithEmployee: true, employeeAcknowledgedAt: '2026-01-10T10:00:00.000Z' });
+    await login(page, USERS.managerA);
+    await page.goto(DAVID);
+    await expect(strengths(page)).toBeVisible({ timeout: 15000 });
+    const ids = await docIds('tm-david');
+    // HR löscht in einem anderen Fenster über die HR-Seite
+    const hr = await secondWindow(browser, USERS.hr);
+    await nav(hr.page).getByRole('link', { name: 'HR', exact: true }).click();
+    const row = hr.page.getByTestId('hr-docs').locator('tr[data-doc="ap-david-draft"]');
+    await row.getByRole('button', { name: `Beurteilung ${YEAR} von David Muster löschen` }).click({ timeout: 15000 });
+    await hr.page.getByRole('dialog').getByRole('button', { name: 'In den Papierkorb' }).click();
+    await expect.poll(async () => await readDoc(DRAFT), { timeout: 15000 }).toBeNull();
+
+    await strengths(page).fill('Nach dem Löschen geschrieben');
+    await saveDraft(page).click();
+    const dialog = deleted(page);
+    await expect(dialog).toBeVisible({ timeout: 15000 });
+    await expect(dialog).toContainText('Es wurde nichts gespeichert');
+    await expect(dialog).toContainText('Liegt sie im Papierkorb, kann HR sie zurückholen');
+    await expect(dialog.getByTestId('doc-deleted')).toHaveAttribute('data-variant', 'team');
+    await expect(dialog.getByTestId('doc-deleted-trash')).toHaveCount(0); // der Link zum Papierkorb nur für HR
+    await expect(back(page)).toBeFocused();
+    expect(await readDoc(DRAFT)).toBeNull();
+    await expect(strengths(page)).toHaveValue('Nach dem Löschen geschrieben');
+    await expect(page.getByTestId('form-dirty')).toHaveText('Inzwischen gelöscht, nicht gespeichert');
+
+    // „Erneut speichern“, solange sie gelöscht ist: der Hinweis bleibt, nichts wird geschrieben
+    await watchRetry(page);
+    await retry(page).click();
+    await expect.poll(() => retryDone(page), { timeout: 15000 }).toBe(1);
+    await expect(dialog).toBeVisible();
+    expect(await readDoc(DRAFT)).toBeNull();
+    // „Zurück zum Bogen“: Hinweis zu, Eingabe bleibt, die Fußleiste sagt weiter, dass nichts gespeichert ist
+    await back(page).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(strengths(page)).toHaveValue('Nach dem Löschen geschrieben');
+    await expect(page.getByTestId('form-dirty')).toHaveText('Inzwischen gelöscht, nicht gespeichert');
+
+    // HR holt im Papierkorb zurück
+    await hr.page.getByTestId('hr-tools').getByRole('link', { name: 'Papierkorb' }).click();
+    await hr.page.getByTestId('trash-table').locator('tr[data-trash="tm-david"]').getByRole('button', { name: 'David Muster wiederherstellen' }).click({ timeout: 15000 });
+    await hr.page.getByRole('dialog').getByRole('button', { name: 'Wiederherstellen', exact: true }).click();
+    await expect.poll(async () => await readDoc(DRAFT), { timeout: 15000 }).not.toBeNull();
+
+    await saveDraft(page).click();
+    await expect.poll(async () => (await readDoc(DRAFT))?.formData?.strengths1, { timeout: 15000 }).toBe('Nach dem Löschen geschrieben');
+    await expect(page.getByTestId('form-dirty')).toHaveCount(0);
+    const after = await readDoc(DRAFT);
+    expect([after.id, after.sharedWithEmployee, after.employeeAcknowledgedAt]).toEqual(['ap-david-draft', true, '2026-01-10T10:00:00.000Z']);
+    // keine Dublette: dieselben Unterlagen wie vor dem Löschen, genau eine Beurteilung des Jahres (die zweite ist das Vorjahr)
+    expect(await docIds('tm-david')).toEqual(ids);
+    const reviews = (await listDocs('teamAppraisals')).filter((d) => field(d, 'employeeId') === 'tm-david' && field(d, 'type') === 'review').map(idOf).sort();
+    expect(reviews).toEqual(['ap-david-draft', 'ap-david-review-legacy']);
+    const heads = (await listDocs('trash')).filter((d) => field(d, 'appraisalId') === 'ap-david-draft');
+    expect(heads).toHaveLength(1);
+    expect(field(heads[0], 'restoredAt')).toBeTruthy();
+    // Protokoll: nur Löschen und Zurückholen, für den Hinweis selbst kein Eintrag
+    expect((await auditOf('tm-david')).map((e) => e.action)).toEqual(['appraisal_trashed', 'appraisal_restored']);
+    expect(hr.real).toEqual([]);
+    expect(hr.errors).toEqual([]);
+    await hr.close();
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('b) HR: Weg über den Papierkorb mit Link in einem neuen Fenster; axe und Handy', async ({ page, guard }) => {
+    await patchDoc(REVIEW, { status: 'draft' }); // als Entwurf: keine Begründung nötig (HR mit Begründung in h)
+    await login(page, USERS.hr);
+    await page.goto(CLARA);
+    await expect(page.getByTestId('sec-goals')).toBeVisible({ timeout: 15000 });
+    await remove(REVIEW);
+    await strengths(page).fill('HR schreibt nach');
+    await saveDraft(page).click();
+    const dialog = deleted(page);
+    await expect(dialog).toBeVisible({ timeout: 15000 });
+    await expect(dialog).toContainText('Liegt sie im Papierkorb, kannst du sie dort zurückholen');
+    await expect(dialog).not.toContainText('kann HR sie zurückholen');
+    const link = dialog.getByTestId('doc-deleted-trash');
+    await expect(link).toHaveAccessibleName('Papierkorb öffnen (öffnet ein neues Fenster)');
+    await expect(link).toHaveAttribute('href', '/hr/papierkorb');
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveAttribute('rel', /noopener/);
+    await expect(back(page)).toBeFocused(); // Links zählen beim Anfangsfokus nicht
+    expect(await axe(page)).toEqual([]);
+    // am Handy: der Link ist eine volle Tippfläche, nichts ragt heraus
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(dialog).toBeVisible();
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+    expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    expect(await axe(page)).toEqual([]);
+    expect(await readDoc(REVIEW)).toBeNull();
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('c) Zielvereinbarung: Hinweis beim Abschließen, die Seite bleibt; nach dem Zurückholen „Erneut speichern“ schließt ab', async ({ page, guard }) => {
+    const path = 'teamAppraisals/ap-david-goals';
+    const url = `/team/ziele?m=tm-david&jahr=${YEAR}&id=ap-david-goals`;
+    await login(page, USERS.managerA);
+    await page.goto(url);
+    const goal = page.getByTestId('goal-rows').getByRole('listitem').nth(0).getByLabel('Ziel', { exact: true });
+    await expect(goal).toHaveValue('OEE auf 85 %', { timeout: 15000 });
+    const kept = await readDoc(path);
+    await goal.fill('OEE auf 90 %');
+    await remove(path);
+    await page.getByRole('button', { name: 'Abschließen' }).click();
+    await page.getByRole('dialog', { name: 'Zielvereinbarung abschließen?' }).getByRole('button', { name: /^(Trotzdem abschließen|Abschließen)$/ }).click();
+    const dialog = deleted(page);
+    await expect(dialog).toBeVisible({ timeout: 15000 });
+    await expect(dialog).toContainText('Liegt sie im Papierkorb, kann HR sie zurückholen');
+    await expect(back(page)).toBeFocused();
+    expect(page.url()).toContain(url);
+    expect(await readDoc(path)).toBeNull();
+    await expect(page.getByTestId('form-dirty')).toHaveText('Inzwischen gelöscht, nicht gespeichert');
+    // HR holt zurück (gleiche ID, alle Felder), dann „Erneut speichern“: abgeschlossen, Wechsel zur Team-Liste
+    await setDoc(path, kept);
+    await retry(page).click();
+    await expect(page).toHaveURL(/\/team(\?[^/]*)?$/, { timeout: 15000 });
+    const after = await readDoc(path);
+    expect([after.status, after.goals[0].name, after.id]).toEqual(['completed', 'OEE auf 90 %', 'ap-david-goals']);
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('d) „Speichern und schließen“: Rückfrage zu, die Seite bleibt, der Hinweis erscheint, nichts geschrieben', async ({ page, guard }) => {
+    await login(page, USERS.managerA);
+    await page.goto(DAVID);
+    await expect(strengths(page)).toBeVisible({ timeout: 15000 });
+    await remove(DRAFT);
+    await strengths(page).fill('Ungespeichert beim Verlassen');
+    await nav(page).getByRole('link', { name: 'Mein Team', exact: true }).click();
+    const ask = page.getByRole('dialog', { name: 'Bogen schließen?' });
+    await expect(ask).toBeVisible();
+    await ask.getByTestId('leave-save').click();
+    await expect(deleted(page)).toBeVisible({ timeout: 15000 });
+    await expect(ask).toHaveCount(0);
+    await expect(back(page)).toBeFocused();
+    expect(page.url()).toContain(DAVID);
+    expect(await readDoc(DRAFT)).toBeNull();
+    await back(page).click();
+    await expect(strengths(page)).toHaveValue('Ungespeichert beim Verlassen');
+    await expect(page.getByTestId('form-dirty')).toHaveText('Inzwischen gelöscht, nicht gespeichert');
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('e) Leseprobe: kein Hinweis, die bisherige Meldung, nichts geschrieben', async ({ page, guard }) => {
+    await page.addInitScript(() => { try { window.sessionStorage.setItem('nw_web_readonly', '1'); } catch { /* ohne Speicher keine Leseprobe */ } });
+    await login(page, USERS.managerA);
+    await page.goto(DAVID);
+    await expect(strengths(page)).toBeVisible({ timeout: 15000 });
+    await remove(DRAFT);
+    await strengths(page).fill('Nur zur Probe');
+    await saveDraft(page).click();
+    await expect(notSaved(page)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('doc-deleted')).toHaveCount(0);
+    await expect(page.getByTestId('form-dirty')).toHaveText('Nicht gespeicherte Änderungen');
+    expect(await readDoc(DRAFT)).toBeNull();
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('f) Drucken: Hinweis zu, dann genau ein Druckaufruf; der Druck zeigt die ungespeicherten Texte', async ({ page, guard }) => {
+    // window.print zählt nur und merkt sich, ob beim Aufruf noch ein Dialog im Bild war
+    await page.addInitScript(() => { window.__prints = []; window.print = () => { window.__prints.push(Boolean(document.querySelector('[role="dialog"]'))); }; });
+    await login(page, USERS.managerA);
+    await page.goto(DAVID);
+    await expect(strengths(page)).toBeVisible({ timeout: 15000 });
+    await remove(DRAFT);
+    const fach = page.getByTestId('comp-core').locator('[data-comp="fach"]');
+    await strengths(page).fill('Ungespeichert im Druck');
+    // Kompetenz-Karte K9: Stufe 3 ohne Begründung ist eingeklappt, erst aufklappen (Textfeld mit Druckfassung)
+    await fach.getByTestId('field-unfold').click();
+    await fach.getByLabel('Begründung').fill('Begründung nur im Bogen');
+    await saveDraft(page).click();
+    const dialog = deleted(page);
+    await expect(dialog).toBeVisible({ timeout: 15000 });
+    await expect(dialog).toContainText('Zur Sicherheit: Druck den Bogen jetzt aus oder sichere ihn als PDF.');
+    await dialog.getByTestId('doc-deleted-print').click();
+    await expect.poll(() => page.evaluate(() => window.__prints), { timeout: 5000 }).toEqual([false]);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    // im Druck weicht das Textfeld seiner Druckfassung (Absatz), die Fußleiste fehlt
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.getByTestId('sec-strengths').locator('p').filter({ hasText: 'Ungespeichert im Druck' })).toBeVisible();
+    await expect(strengths(page)).toBeHidden();
+    await expect(fach.locator('p').filter({ hasText: 'Begründung nur im Bogen' })).toBeVisible();
+    await expect(page.getByTestId('form-bar')).toBeHidden();
+    await page.emulateMedia({ media: 'screen' });
+    expect(await page.evaluate(() => window.__prints)).toEqual([false]);
+    expect(await readDoc(DRAFT)).toBeNull();
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('g) Barrierefrei: Fokus auf „Zurück zum Bogen“, Escape schließt, axe ohne Befund, am Handy 44 px ohne Querscrollen', async ({ page, guard }) => {
+    await login(page, USERS.managerA);
+    await page.goto(DAVID);
+    await expect(strengths(page)).toBeVisible({ timeout: 15000 });
+    await remove(DRAFT);
+    await strengths(page).fill('Für die Prüfung');
+    await saveDraft(page).click();
+    const dialog = deleted(page);
+    await expect(dialog).toBeVisible({ timeout: 15000 });
+    await expect(back(page)).toBeFocused();
+    expect(await axe(page)).toEqual([]);
+    // Escape schließt wie „Zurück zum Bogen“; die Eingaben bleiben. Die Fokus-Rückgabe regelt Modal wie bei den anderen
+    // Rückfragen des Bogens (der Knopf „Entwurf speichern“ ist während des Speicherns gesperrt und gibt den Fokus ab).
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(strengths(page)).toHaveValue('Für die Prüfung');
+    await expect(page.getByTestId('form-dirty')).toHaveText('Inzwischen gelöscht, nicht gespeichert');
+    // wieder speichern: der Hinweis kommt wieder; am Handy volle Tippflächen, nichts ragt heraus
+    await saveDraft(page).click();
+    await expect(dialog).toBeVisible({ timeout: 15000 });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(dialog).toBeVisible();
+    // erst messen, wenn das Einblenden (leichtes Vergrößern) fertig ist
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+    for (const el of [back(page), retry(page), dialog.getByTestId('doc-deleted-print'), dialog.getByRole('button', { name: 'Schließen', exact: true })]) {
+      const box = await el.boundingBox();
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    expect(await axe(page)).toEqual([]);
+    expect(await readDoc(DRAFT)).toBeNull();
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('h) HR mit Begründung: Hinweis ohne Protokoll; nach dem Zurückholen „Erneut speichern“ ohne neues Begründungsfenster', async ({ page, guard }) => {
+    const why = 'Tippfehler in den Stärken korrigiert';
+    await login(page, USERS.hr);
+    await page.goto(CLARA);
+    await expect(page.getByTestId('sec-goals')).toBeVisible({ timeout: 15000 });
+    await strengths(page).fill('Verhandlungsgeschick, korrigiert');
+    const kept = await readDoc(REVIEW);
+    await remove(REVIEW);
+    await page.getByRole('button', { name: 'Abschließen' }).first().click();
+    await page.getByRole('dialog', { name: 'Beurteilung abschließen?' }).getByRole('button', { name: /^(Trotzdem abschließen|Abschließen)$/ }).click();
+    const reason = page.getByRole('dialog', { name: 'Warum änderst du diese abgeschlossene Beurteilung?' });
+    await reason.getByLabel('Begründung (mindestens 10 Zeichen)').fill(why);
+    await reason.getByRole('button', { name: 'Mit Begründung speichern' }).click();
+    const dialog = deleted(page);
+    await expect(dialog).toBeVisible({ timeout: 15000 });
+    await expect(reason).toHaveCount(0);
+    expect(await readDoc(REVIEW)).toBeNull();
+    expect((await auditOf('tm-clara')).filter((e) => e.action === 'review_changed_by_hr')).toEqual([]);
+    // HR holt zurück, dann „Erneut speichern“ mit derselben Begründung, ohne zweites Begründungsfenster
+    await setDoc(REVIEW, kept);
+    await retry(page).click();
+    await expect(page).toHaveURL(/\/team(\?[^/]*)?$/, { timeout: 15000 });
+    await expect(reason).toHaveCount(0);
+    const after = await readDoc(REVIEW);
+    expect([after.status, after.formData.strengths1, after.versionHistory[0].changeReason]).toEqual(['completed', 'Verhandlungsgeschick, korrigiert', why]);
+    await expect.poll(async () => (await auditOf('tm-clara')).filter((e) => e.action === 'review_changed_by_hr').map((e) => e.reason), { timeout: 10000 }).toEqual([why]);
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('i) Fassung zurückholen: Hinweis, die zurückgeholte Fassung bleibt im Bogen; nach dem Zurückholen mit Verweis im Verlauf', async ({ page, guard }) => {
+    const base = await readDoc(DRAFT);
+    const savedAt = `${YEAR}-11-10T09:00:00.000Z`;
+    await patchDoc(DRAFT, { versionHistory: [{ savedAt, savedStatus: 'draft', gpsScore: 0, wasScore: 0, wieCoreScore: 0, wieLeaderScore: 0, goals: base.goals,
+      coreScores: {}, coreComments: {}, leaderScores: {}, leaderComments: {}, formData: { ...base.formData, strengths1: 'Aus der früheren Fassung' }, careerChecks: null, devPlan: null }] });
+    await login(page, USERS.managerA);
+    await page.goto(DAVID);
+    await expect(strengths(page)).toBeVisible({ timeout: 15000 });
+    await visible(page, 'review-versions').locator('summary').click();
+    await visible(page, 'version-restore').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Fassung zurückholen' }).click();
+    await expect(strengths(page)).toHaveValue('Aus der früheren Fassung');
+    await expect(visible(page, 'version-pending')).toContainText('noch nicht gespeichert');
+    const kept = await readDoc(DRAFT);
+    await remove(DRAFT);
+    await saveDraft(page).click();
+    const dialog = deleted(page);
+    await expect(dialog).toBeVisible({ timeout: 15000 });
+    await expect(visible(page, 'version-pending')).toContainText('noch nicht gespeichert');
+    await expect(strengths(page)).toHaveValue('Aus der früheren Fassung');
+    expect(await readDoc(DRAFT)).toBeNull();
+    await setDoc(DRAFT, kept);
+    await retry(page).click();
+    await expect(dialog).toHaveCount(0, { timeout: 15000 });
+    await expect.poll(async () => (await readDoc(DRAFT))?.formData?.strengths1, { timeout: 15000 }).toBe('Aus der früheren Fassung');
+    const after = await readDoc(DRAFT);
+    expect([after.versionHistory.length, after.versionHistory[0].replacedByVersionOf, after.versionHistory[1].savedAt]).toEqual([2, savedAt, savedAt]);
+    await expect(page.getByTestId('version-pending')).toHaveCount(0);
+    await expect(page.getByTestId('form-dirty')).toHaveCount(0);
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('j) Konflikt nach dem Zurückholen: „Erneut speichern“ fragt „Inzwischen geändert“, nichts überschrieben', async ({ page, guard }) => {
+    await login(page, USERS.managerA);
+    await page.goto(DAVID);
+    await expect(strengths(page)).toBeVisible({ timeout: 15000 });
+    await strengths(page).fill('Meine Fassung');
+    const base = await readDoc(DRAFT);
+    await patchDoc(DRAFT, { lastEditedAt: new Date().toISOString(), lastEditedBy: 'jemand.anderes@niederwiesergroup.com', formData: { ...base.formData, strengths1: 'Fremde Fassung' } });
+    const kept = await readDoc(DRAFT);
+    await remove(DRAFT);
+    await saveDraft(page).click();
+    await expect(deleted(page)).toBeVisible({ timeout: 15000 });
+    await setDoc(DRAFT, kept);
+    await retry(page).click();
+    const conflict = page.getByRole('dialog', { name: 'Inzwischen geändert' });
+    await expect(conflict).toBeVisible({ timeout: 15000 });
+    await expect(deleted(page)).toHaveCount(0);
+    await expect(page.getByTestId('form-dirty')).toHaveText('Nicht gespeicherte Änderungen'); // nicht mehr „Inzwischen gelöscht“
+    expect((await readDoc(DRAFT)).formData.strengths1).toBe('Fremde Fassung');
+    await conflict.getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(strengths(page)).toHaveValue('Meine Fassung');
+    expect((await readDoc(DRAFT)).formData.strengths1).toBe('Fremde Fassung');
     expect(guard.errors).toEqual([]);
   });
 });

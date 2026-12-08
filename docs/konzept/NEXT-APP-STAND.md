@@ -1069,8 +1069,8 @@ Festlegungen zur Umsetzung (der Schutzbereich bleibt unberührt):
   Zeichen. Statt einer neuen Spalte gibt es eine eigene, zusätzliche CSV-Datei „Sonderaufstockungen“.
 - R2: In der Gehaltsrunde eine zusätzliche Spalte nur zur Anzeige, nur für HR.
 - R3: Die beurteilte Person sieht Betrag und Begründung, nie eine Auszahlung (weder laut Zielen noch als Summe).
-- R4: „Nur die Führungskraft“ setzt die neue App durch (Oberfläche und Speicherpfad). Firestore-Regeln und bisherige
-  App bleiben unverändert.
+- R4: „Nur die Führungskraft“ setzt die neue App im Bogen durch (Oberfläche und Speicherpfad). Firestore-Regeln,
+  bisherige App und das Wiederherstellen aus einer Sicherung bleiben unverändert (siehe „Grenzen“).
 - R5: Mehr als sechs Stellen werden nicht still gekürzt, sondern nicht übernommen, mit Hinweis.
 - R6: HR oder Mitbeurteilende dürfen eine Beurteilung mit Betrag ohne Begründung abschließen: nur Hinweis, keine Sperre
   (es sperrt nur, wer ergänzen kann).
@@ -1082,7 +1082,7 @@ Sammlungen**, nur eine neue Exportdatei und eine neue Anzeige-Spalte; beide schr
 
 | Was | Wo | Wer schreibt |
 |---|---|---|
-| `formData.bonusTopUp`: ganze Euro als Ziffern-Text (z. B. `"500"`), dasselbe Format wie `plannedBonus` in der bisherigen App; leer oder fehlend heißt „keine Aufstockung“ | `teamAppraisals/<id>.formData` | nur die Führungskraft, also der Besitzer des Team-Eintrags (`teamMembers.userId`), im Beurteilungsbogen der neuen App. HR und Mitbeurteilende (`sharedWith`) lesen nur; ist ein HR-Konto zugleich die Führungskraft, darf es eintragen |
+| `formData.bonusTopUp`: ganze Euro als Ziffern-Text (z. B. `"500"`), dasselbe Format wie `plannedBonus` in der bisherigen App; leer oder fehlend heißt „keine Aufstockung“ | `teamAppraisals/<id>.formData` | nur die Führungskraft, also der Besitzer des Team-Eintrags (`teamMembers.userId`), im Beurteilungsbogen der neuen App. HR und Mitbeurteilende (`sharedWith`) lesen nur; ist ein HR-Konto zugleich die Führungskraft, darf es eintragen. Wiederherstellen aus einer Sicherung (HR) ersetzt beide Felder mit der ganzen Unterlage (siehe „Grenzen“) |
 | `formData.bonusTopUpReason`: Text | `teamAppraisals/<id>.formData` | wie oben |
 | Protokoll-Aktion `bonus_topup_changed` (vorher, nachher, Begründung) | `auditLog` (vorhandene Sammlung, neue Einträge) | die Führungskraft beim Speichern; lesen nur HR. Speichert ein anderes Konto, bleibt das gespeicherte Paar, es entsteht kein Eintrag |
 | `fd:bonusTopUp`, `fd:bonusTopUpReason` im Vermerk „eingetragen von“ | `appraisalAuthors` (vorhandene Sammlung) | die Führungskraft; wirkt erst mit den Regeln ab Stufe 2 |
@@ -1189,14 +1189,22 @@ auch eine fehlende Begründung nicht, weil man sie dann nicht eintragen könnte.
   Teilen. Ändert die Führungskraft danach die Aufstockung, sieht die Person den neuen Stand erst, wenn die Freigabe in
   der Team-Liste zurückgenommen und erneut erteilt wird (nur bei einer abgeschlossenen Beurteilung). Der Hinweis im
   Kasten erinnert daran; ein eigenes „Freigabe erneuern“ gibt es nicht.
-- „Nur die Führungskraft“ gilt nur in der neuen App, in Oberfläche und Speicherpfad. Die eingespielten Firestore-Regeln
+- „Nur die Führungskraft“ gilt nur in der neuen App, in Oberfläche und Speicherpfad des Bogens (Ausnahme in der neuen
+  App selbst: Wiederherstellen aus einer Sicherung, siehe unten). Die eingespielten Firestore-Regeln
   prüfen keine Felder (jedes angemeldete Konto darf jede Beurteilung ändern, `tests/rules/eingespielt-2026-11-23.rules`),
   und die bisherige App kennt die Regel nicht. Wer an der neuen App vorbei schreibt, wird nicht aufgehalten und nicht
   protokolliert. Eine Prüfung in den Regeln wäre eine Änderung am Schutzbereich (nur nach Rückfrage).
 - Die bisherige App kennt die Felder nicht. Sie zeigt im Bogen und im PDF die „Tatsächliche Auszahlung“ ohne
   Aufstockung und kann sie nicht bearbeiten; sie lässt sie beim Speichern aber stehen.
-- „Backup laden und wiederherstellen“ der bisherigen App und der Papierkorb ersetzen die ganze Unterlage. Eine
-  Aufstockung, die in der Sicherung fehlt, ist danach weg (wie bei den anderen neuen Feldern).
+- Wiederherstellen aus einer Sicherung ersetzt die ganze Unterlage samt Aufstockung, in beiden Apps: in der bisherigen
+  App „Backup laden und wiederherstellen“, in der neuen App HR → Sicherung (`/hr/sicherung`, nur HR, einzeln oder
+  gesammelt, `restoreAppraisal` in `data/backup.ts`). Die Regel „nur die Führungskraft“ gilt dort auch in der neuen App
+  nicht: Betrag und Begründung kommen aus der Sicherung, und eine Aufstockung, die in der Sicherung fehlt, ist danach
+  weg (wie bei den anderen neuen Feldern). Die neue App protokolliert dabei nur `appraisal_restored_from_backup`, kein
+  `bonus_topup_changed`; die bisherige App protokolliert dabei nichts. Das Wiederherstellen (`backupRestore`, Format
+  der Sicherung) ist Schutzbereich und bleibt, wie es ist.
+- Der Papierkorb beider Apps überschreibt nie eine vorhandene Unterlage. Eine gelöschte Unterlage kommt mit der
+  Aufstockung zurück, die sie beim Löschen hatte.
 - Die bisherige App kennt die Pflicht-Begründung nicht: Ein Entwurf mit Betrag ohne Begründung lässt sich dort
   abschließen. Eine Prüfung dort wäre eine Änderung der bisherigen App (nur nach Rückfrage).
 - „Wiederherstellen“ einer Fassung in der bisherigen App holt auch die Aufstockung dieser Fassung zurück (wie alle

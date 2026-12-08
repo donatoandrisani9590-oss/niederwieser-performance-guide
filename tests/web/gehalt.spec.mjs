@@ -1,6 +1,7 @@
 // Neue App, Etappe 3: Gehaltsrunde. Dieselbe Unterlage wie in der bisherigen App (salaryReviewData/current),
 // dieselbe Rechnung, derselbe Schutz vor Überschreiben; Zugriffe vergibt nur HR.
 import { test, expect, seed, USERS, nav, login, axe, readDoc, patchDoc, openOldApp } from './helpers.mjs';
+import { YEAR, listDocs } from '../e2e/seed.mjs';
 
 test.beforeEach(async () => { await seed(); });
 const ACCESS_BERND = 'salaryReviewAccess/test_fk_bernd_niederwiesergroup_com';
@@ -147,4 +148,105 @@ test('Zugriffe: HR lädt ein und entfernt; die Führungskraft sieht nur zugewies
   await page.getByRole('dialog').getByRole('button', { name: 'Zugriff entfernen' }).click();
   await expect.poll(async () => await readDoc(ACCESS_BERND)).toBeNull();
   expect(await readDoc('salaryReviewAccess/test_fk_anna_niederwiesergroup_com')).not.toBeNull();
+});
+
+// Sonderaufstockung P7: Die einmalige Aufstockung aus der Beurteilung steht für HR als eigene Spalte am Ende der
+// Tabelle, nur zur Anzeige (Festlegung R2). Sie kommt nie in die gespeicherten Zeilen (salaryReviewData/current),
+// nicht in Erhöhung, Summen, Kennzahlen oder Budget. Werte setzt der Test selbst (keine neuen Felder in den Seeds).
+// Schalter wie in sonderbonus.spec.mjs: Browser-Schlüssel nw_web_sonderbonus (nur Emulator).
+const topUpOn = (page) => page.addInitScript(() => { try { window.sessionStorage.setItem('nw_web_sonderbonus', '1'); } catch { /* ohne Speicher bleibt der Schalter aus */ } });
+const TOPUP_COL = 'Sonderaufstockung (einmalig)';
+const topUpHead = (page) => page.getByTestId('salary-table').getByRole('columnheader', { name: TOPUP_COL });
+const topUpCell = (page, id) => row(page, id).locator('[data-col="topUp"]');
+const setTopUp = async (id, amount, reason, extra = {}) => {
+  const doc = await readDoc(`teamAppraisals/${id}`);
+  await patchDoc(`teamAppraisals/${id}`, { ...extra, formData: { ...doc.formData, bonusTopUp: amount, bonusTopUpReason: reason } });
+};
+const ROW_KEYS = ['baseSalary', 'currentBonus', 'gpsScore', 'id', 'increasePercent', 'name', 'newBonus', 'position'];
+
+test('Sonderaufstockung: HR sieht Betrag, Jahr und Entwurf in einer eigenen Spalte; gespeichert und gerechnet wird damit nie', async ({ page, guard }) => {
+  await setTopUp('ap-clara-review', '750', 'Projekt Lieferantenportal zusätzlich übernommen');
+  await setTopUp('ap-frieda-review', '300', 'Jahresabschluss allein vorbereitet', { status: 'draft' });
+  const before = await readDoc('salaryReviewData/current');
+  const historyBefore = (await listDocs('salaryReviewHistory')).length;
+  // ohne Schalter: Die gespeicherte Aufstockung ist trotzdem zu sehen (wie im Bogen, nur lesend)
+  await openSalary(page, USERS.hr);
+  await expect(topUpHead(page)).toBeVisible({ timeout: 15000 });
+  await expect(topUpHead(page)).not.toHaveAttribute('aria-sort', /.*/); // nicht sortierbar
+  await expect(topUpHead(page).getByRole('button')).toHaveCount(0);
+  const clara = topUpCell(page, 1);
+  await expect(clara).toContainText('750 €');
+  await expect(clara).toContainText(`Beurteilung ${YEAR}`);
+  await expect(clara).not.toContainText('Entwurf');
+  await expect(clara).toHaveAttribute('title', 'Projekt Lieferantenportal zusätzlich übernommen');
+  await expect(page.getByTestId('salary-topup-note')).toContainText('nur zur Ansicht');
+  // Rechnung, Budget und Kennzahlen wie ohne Aufstockung (siehe erster Test)
+  await expect(row(page, 1).locator('[data-col="newTotal"]')).toHaveText('44.460 €');
+  await expect(page.getByTestId('salary-budget')).toContainText('1.460 € geplant (15 %)');
+  await expect(page.getByTestId('salary-budget')).toContainText('8.540 € verfügbar');
+  await expect(page.getByTestId('salary-kpis')).toContainText('44.460 €');
+  expect(await axe(page)).toEqual([]);
+  expect(await readDoc('salaryReviewData/current')).toEqual(before); // Öffnen schreibt nichts
+
+  // Eine Gehaltseingabe speichert dieselben Zeilenschlüssel wie vorher, ohne Aufstockung
+  await row(page, 1).getByLabel('Erhöhung % für Clara Beispiel').fill('5');
+  await expect(page.getByTestId('salary-budget')).toContainText('2.300 € geplant (23 %)');
+  await expect(page.getByTestId('salary-state')).toHaveText('Gespeichert', { timeout: 10000 });
+  let now = await readDoc('salaryReviewData/current');
+  expect(now.employees).toEqual([{ ...before.employees[0], increasePercent: 5 }]);
+  expect(Object.keys(now.employees[0]).sort()).toEqual(Object.keys(before.employees[0]).sort());
+  expect(Object.keys(now).sort()).toEqual(['budget', 'employees', 'lastModifiedAt', 'lastModifiedBy']);
+
+  // Übernahme aus Beurteilungen: neue Zeilen ohne Aufstockung; Frieda (Entwurf) und David (ohne Aufstockung) in der Spalte
+  await page.getByRole('button', { name: 'Aus Beurteilungen übernehmen' }).click();
+  await expect.poll(async () => (await readDoc('salaryReviewData/current')).employees.length, { timeout: 10000 }).toBe(3);
+  await expect(page.getByTestId('salary-state')).toHaveText('Gespeichert', { timeout: 10000 });
+  now = await readDoc('salaryReviewData/current');
+  for (const e of now.employees) expect(Object.keys(e).sort()).toEqual(ROW_KEYS);
+  expect(JSON.stringify(now)).not.toMatch(/bonusTopUp|Lieferantenportal|Jahresabschluss/);
+  const byName = Object.fromEntries(now.employees.map((e) => [e.name, e.id]));
+  const frieda = topUpCell(page, byName['Frieda Geteilt']);
+  await expect(frieda).toContainText('300 €');
+  await expect(frieda).toContainText('Entwurf');
+  await expect(frieda).toHaveAttribute('title', 'Jahresabschluss allein vorbereitet');
+  await expect(topUpCell(page, byName['David Muster'])).toHaveText(/^–/);
+  await expect(page.getByTestId('salary-budget')).toContainText('2.300 € geplant (23 %)'); // Budget unverändert
+  expect((await listDocs('salaryReviewHistory')).length).toBe(historyBefore);
+
+  // Handy: Die Spalte bleibt in der Tabelle, die sich seitlich verschieben lässt; die Seite wird nicht breiter
+  await page.setViewportSize({ width: 390, height: 844 });
+  await frieda.scrollIntoViewIfNeeded();
+  await expect(frieda).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  expect(await axe(page)).toEqual([]);
+  expect(guard.errors).toEqual([]);
+});
+
+test('Sonderaufstockung: ohne Schalter und ohne gespeicherte Aufstockung keine Spalte; mit Schalter steht sie da, ohne Treffer „–“', async ({ page }) => {
+  await openSalary(page, USERS.hr);
+  await expect(page.getByTestId('salary-kpis')).toContainText('44.460 €');
+  await expect(topUpHead(page)).toHaveCount(0);
+  await expect(page.getByTestId('salary-topup-note')).toHaveCount(0);
+  await logout(page);
+  await topUpOn(page);
+  await openSalary(page, USERS.hr);
+  await expect(topUpHead(page)).toBeVisible({ timeout: 15000 });
+  await expect(topUpCell(page, 1)).toHaveText(/^–/);
+  expect(await axe(page)).toEqual([]);
+});
+
+test('Sonderaufstockung: Wer über salaryReviewAccess ohne HR in die Gehaltsrunde kommt, sieht die Spalte nicht', async ({ page, guard }) => {
+  // Anna (Führungskraft von Clara) hat im Seed einen Zugriff ohne Gehaltsrunde; hier mit Gehaltsrunde und Claras Zeile
+  await patchDoc('salaryReviewAccess/test_fk_anna_niederwiesergroup_com', { accessSalary: true, teamMemberIds: [1, 'tm-clara', 'tm-david'] });
+  await setTopUp('ap-clara-review', '750', 'Projekt Lieferantenportal zusätzlich übernommen');
+  await topUpOn(page);
+  await openSalary(page, USERS.managerA);
+  await expect(row(page, 1)).toBeVisible();
+  await expect(page.getByTestId('salary-count')).toHaveText('1 von 1');
+  await page.waitForTimeout(1000); // Zeit, in der eine Spalte nachladen könnte
+  await expect(topUpHead(page)).toHaveCount(0);
+  await expect(page.locator('[data-col="topUp"]')).toHaveCount(0);
+  await expect(page.getByTestId('salary-table')).not.toContainText('750 €');
+  await expect(page.getByTestId('salary-topup-note')).toHaveCount(0);
+  expect(guard.errors).toEqual([]);
 });

@@ -2,9 +2,11 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useAuth } from '@/features/auth/auth'
+import { topUpInputOn } from '@/data/bonusTopUp'
 import { useHrData } from '@/data/hr'
 import { grantAccess, loadSalary, revokeAccess, saveSalary, useSalaryAccess, useSalaryHistory, type Loaded, type SaveResult } from '@/data/salary'
 import { isEmail } from '@/domain/memberActions'
+import { topUpByName, topUpNameKey } from '@/domain/topUpView'
 import { accessFor, canEditSalary, importFromReviews, increase, recommendation, totals, updateRow, visibleRows, type Band, type SalaryAccessDoc, type SalaryRow, type Sort, type SortField } from '@/domain/salary'
 import { locale, useTexts } from '@/i18n'
 import { Chip, Tag } from '@/ui/components/Badge'
@@ -81,6 +83,13 @@ export function SalaryScreen() {
   const num = (n: number, digits: number) => n.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })
   const sum = totals(data.rows, data.budget)
   const rows = visibleRows(data.rows, access, filter, sort)
+  // Sonderaufstockung P7: Aufstockung je Person aus den Beurteilungen, die HR oben ohnehin lädt (useHrData). Nur zur
+  // Anzeige: nie in data.rows, buildSalaryDoc oder sanitizeRow, nie in increase, totals, Kennzahlen oder Budget.
+  const topUps = isHr && !hr.loading && !hr.error ? topUpByName(hr.appraisals) : null
+  // Spalte nur für HR, wenn der Schalter an ist oder eine Zeile eine gespeicherte Aufstockung hat
+  // (gespeicherte Werte sind wie im Bogen immer zu sehen). Geprüft über alle Zeilen, damit die Spalte beim Suchen bleibt.
+  const topUpFor = (emp: SalaryRow) => topUps?.get(topUpNameKey(emp.name))
+  const showTopUp = isHr && (topUpInputOn() || (!!topUps && data.rows.some((r) => (topUpFor(r)?.amount || 0) > 0)))
   const day = (raw: unknown) => { const d = new Date(String(raw || '')); return isNaN(d.getTime()) ? '' : d.toLocaleString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }
   const edit = (id: SalaryRow['id'], field: Parameters<typeof updateRow>[2], raw: string) => change({ budget: data.budget, rows: updateRow(data.rows, id, field, Math.min(Math.max(parseFloat(raw) || 0, 0), field === 'increasePercent' ? 100 : 9999999)) })
   const doImport = () => {
@@ -154,12 +163,14 @@ export function SalaryScreen() {
                   <th scope="col" className="px-2 py-2.5 text-right font-medium">{s.cols.bonus}</th><th scope="col" className="px-2 py-2.5 text-right font-medium">{s.cols.total}</th>
                   {head('increasePercent', s.cols.inc, 'text-right')}{head('newBaseSalary', s.cols.newBase, 'text-right')}
                   <th scope="col" className="px-2 py-2.5 text-right font-medium">{s.cols.newBonus}</th>{head('totalNew', s.cols.newTotal, 'text-right')}
+                  {showTopUp && <th scope="col" data-col="topUp" className="border-l border-line px-2 py-2.5 text-right font-medium">{s.topUp.col}</th>}
                   {isHr && <th scope="col" className="px-2 py-2.5 pr-4"><span className="sr-only">{t.team.cols.actions}</span></th>}
                 </tr>
               </thead>
               <tbody>
                 {rows.map((emp) => {
                   const c = increase(emp), gps = emp.gpsScore || 0, rec = recommendation(gps), name = emp.name || '–'
+                  const tu = showTopUp ? topUpFor(emp) : undefined, hasTopUp = !!tu && tu.amount > 0
                   const cell = (field: Parameters<typeof updateRow>[2], label: string, value: number | null | undefined, width: string, extra: Record<string, unknown> = {}) => canEdit
                     ? <input type="number" min={0} max={field === 'increasePercent' ? 100 : 9999999} aria-label={s.field(label, name)} data-field={field} className={`${input} ${width}`} value={value || ''} placeholder="0" onChange={(e) => edit(emp.id, field, e.target.value)} {...extra} />
                     : <span className="tnum">{field === 'increasePercent' ? `${num(value || 0, 1)} %` : eur(value || 0)}</span>
@@ -174,6 +185,17 @@ export function SalaryScreen() {
                       <td className="px-2 py-2 text-right font-medium tnum text-ink" data-col="newBase">{eur(c.newBaseSalary)}</td>
                       <td className="px-2 py-2 text-right">{cell('newBonus', s.cols.newBonus, c.newBonusAmount, 'w-24')}</td>
                       <td className="px-2 py-2 text-right font-semibold tnum text-nw-blue" data-col="newTotal">{eur(c.totalNew)}</td>
+                      {showTopUp && (
+                        <td data-col="topUp" className="whitespace-nowrap border-l border-line px-2 py-2 text-right" title={hasTopUp && tu.reason ? tu.reason : undefined}>
+                          {!topUps ? null : hasTopUp ? (
+                            <>
+                              <span className="block font-medium tnum text-ink">{eur(tu.amount)}</span>
+                              {(tu.year || !tu.done) && <span className="mt-0.5 flex items-center justify-end gap-1.5 text-xs text-ink-60">{tu.year ? s.topUp.from(tu.year) : null}{!tu.done && <Chip tone="warn" icon="pencil">{t.form.status.draft}</Chip>}</span>}
+                              {tu.reason && <span className="sr-only">{s.topUp.reason(tu.reason)}</span>}
+                            </>
+                          ) : <><span aria-hidden className="text-ink-60">–</span><span className="sr-only">{s.topUp.none}</span></>}
+                        </td>
+                      )}
                       {isHr && <td className="px-2 py-2 pr-4 text-right"><Button variant="ghost" size="sm" icon="trash" iconOnly aria-label={s.removeFor(name)} title={s.remove} onClick={() => setRemoveRow(emp)} /></td>}
                     </tr>
                   )
@@ -182,6 +204,7 @@ export function SalaryScreen() {
             </table>
           </div>
         )}
+        {showTopUp && rows.length > 0 && <p data-testid="salary-topup-note" className="border-t border-line px-4 py-2 text-xs text-ink-60">{s.topUp.note}</p>}
       </Pane>
 
       {access.canInvite && list && (

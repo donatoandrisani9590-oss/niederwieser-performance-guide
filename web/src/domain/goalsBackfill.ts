@@ -3,6 +3,7 @@
 // der Schalter steht in data/goalsBackfillFlag.ts, angewandt wird beim Öffnen des Bogens (features/forms/useFormContext.ts).
 // Besitzer Beurteilung B1: Die Besitzer-Regel (ownerForNewDoc) gilt auch für neue Beurteilungen, die HR anlegt.
 // Ziele-Nachtrag Z2: keine doppelte digitale Zielvereinbarung (goalsFor, goalsServerCheck, goalsRaceCheck), nur bei kind 'goals'.
+// Ziele-Nachtrag Z3: Einstieg „Nachträglich anlegen“ in der Akte (goalsBackfillEntry), nur HR, nur mit Schalter.
 import { displayNameOf } from './documents.ts'
 import { memberStatus, type AppraisalDoc, type MemberDoc } from './placement.ts'
 
@@ -151,4 +152,16 @@ export function goalsServerCheck(o: Pick<OwnerInput, 'kind' | 'on' | 'userUid' |
  */
 export function goalsRaceCheck(o: { kind: OwnerKind; existing: AppraisalDoc | null; onBehalf?: boolean }): boolean {
   return o.kind === 'goals' && !o.existing && o.onBehalf === true
+}
+
+/**
+ * Ziele-Nachtrag Z3: Zeigt die Akte in der Zeile „Zielvereinbarung Y“ den Einstieg „Nachträglich anlegen“? Nur für HR,
+ * nur mit Schalter, nicht in der Leseprobe, nur für ein Jahr bis zum laufenden Zyklusjahr (die Zielvereinbarung für das
+ * kommende Jahr läuft weiter über „Beginnen“) und nur, wenn es für Y keine DIGITALE Zielvereinbarung gibt (digital =
+ * memberStatus(member, Y).goalsForReview, auch ein Entwurf zählt; dann zeigt die Akte wie bisher „Öffnen“). Ein PDF
+ * verhindert den Einstieg nicht (Interview Runde 1, Antwort 1). Der Bogen dahinter fragt vor dem Anlegen den Server (Z2).
+ */
+export function goalsBackfillEntry(o: { on: boolean; isHr: boolean; readOnly: boolean; year: string; current: string; digital?: AppraisalDoc | null }): boolean {
+  if (!o.on || !o.isHr || o.readOnly || o.digital || !/^\d{4}$/.test(o.year) || !/^\d{4}$/.test(o.current)) return false
+  return Number(o.year) <= Number(o.current)
 }

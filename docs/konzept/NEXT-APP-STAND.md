@@ -1723,7 +1723,7 @@ der Akte, für jedes Jahr (heutige Führungskraft).
 - Standardmäßig aus. Mit echten Daten (Vorschauen, Produktion) nur mit genau `on`. Im Teststand ohne echte Daten
   (Emulator) zusätzlich über den Browser-Schlüssel `sessionStorage['nw_web_ziele_nachtrag'] = '1'`; der Schlüssel wirkt
   mit echten Daten nie. Der Wert wird beim Bauen eingesetzt: Ein- und Ausschalten heißt neu veröffentlichen. Die Zeile
-  in `docs/GO-LIVE.md` folgt mit dem Einstieg (Z3, abschließend Z10).
+  in `docs/GO-LIVE.md` steht seit Z3 dort („geplant, Standard aus“, Zurücknehmen; abschließend Z10).
 - Zurücknehmen: Variable löschen und neu veröffentlichen. Bereits gespeicherte Zielvereinbarungen bleiben gültig (es
   gibt keine neuen Felder, nur die vorhandenen sind anders belegt).
 
@@ -1901,6 +1901,87 @@ Lesen vom Server (`teamAppraisals` mit `employeeId` der Person) im oben genannte
 **Platz-Prüfung gegen die Sicherung (Z2, nur Zahlen):** Arbeitsstand gegen `origin/main`, 219 Unterlagen, 101
 Mitarbeiter-Einträge; Unterlagen mit anderem Platz 0, Felder der Team-Übersicht mit anderer Unterlage 0, neu aus allen
 Spalten gefallen 0: „Jede Unterlage steht an ihrem Platz.“ `placement.test.ts` mit der Sicherung: 4 von 4 bestanden.
+
+### Z3: Einstieg „Nachträglich anlegen“ in der Akte (09.12.2026)
+
+Auftrag vom 08.12.2026 („als HR will ich für personen auch im nachhinein ein Zielvereinbarungsdokument anlegen, damit
+im beurteilungsbogen die ziele drin stehen“); Interview Runde 1, Antwort 1 (ein PDF ist kein Hindernis) und Antwort 2
+(„HR schließt ab“).
+
+**Was sich ändert (nur mit Schalter, nur HR):**
+- In der Akte steht in der Zeile „Zielvereinbarung {Jahr}“ eines Beurteilungsjahres der Link „Nachträglich anlegen“
+  (`data-testid="file-goals-backfill"`; it „Crea a posteriori“, en „Create retroactively“), wenn alles zutrifft: Konto
+  mit HR-Rolle, Schalter an, keine Leseprobe, Jahr bis zum laufenden Zyklusjahr, und für das Jahr gibt es keine
+  digitale Zielvereinbarung (`memberStatus(member, Jahr).goalsForReview`; auch ein Entwurf zählt, dann steht wie bisher
+  „Öffnen“). Ein PDF verhindert den Einstieg nicht.
+- Der Link führt in den Zielvereinbarungsbogen ohne Kennung: `/team/ziele?m={Person}&jahr={Jahr}&von=akte`. Dort gelten
+  unverändert Z1 (die Zielvereinbarung gehört der Führungskraft, Infozeile) und Z2 (Prüfung vom Server, PDF-Hinweis,
+  erneute Prüfung vor dem ersten Schreiben). Der Parameter `von=akte` ist neu und optional; er merkt den Ausgangspunkt
+  für den Rücksprung (Z4) und hat bis dahin keine Wirkung (nach „Abschließen“ und „Schließen“ geht es wie bisher in
+  die Team-Liste).
+- Am Handy (unter sm) ist der Link wie die übrigen Zeilen-Links eine Tippfläche von mindestens 44 px, am Rechner ein
+  einfacher Textlink.
+- „Abschließen“ im HR-Weg: Im Bogen ist „Abschließen“ schon der einzige hervorgehobene Knopf (am Rechner in der
+  Fußleiste; am Handy im Schritt-für-Schritt-Modus im letzten Schritt, davor im Menü wie in jedem Bogen). „Entwurf
+  speichern“ bleibt verfügbar, die Gewichtsprüfung bleibt. Am Bogen ändert sich deshalb nichts; ein Browser-Test sichert
+  das im HR-Weg ab.
+
+**Was gleich bleibt:**
+- Ohne Schalter, für Führungskräfte und Mitbeurteilende, in der Leseprobe, bei vorhandener digitaler Zielvereinbarung
+  und für ein Jahr nach dem laufenden: kein Einstieg, die Akte wie bisher. Die Zielvereinbarung für das kommende Jahr
+  läuft weiter über „Beginnen“ (Zeile „Zielvereinbarung {Jahr+1}“).
+- „Öffnen“, „Beginnen“, Zwischenstand und alle anderen Links der Akte sind unverändert. Die Akte selbst schreibt nichts
+  (Browser-Test: `teamAppraisals` vorher und nachher gleich).
+- Beurteilungsbogen, `placement.ts`, `buildGoalsDoc`, `buildReviewDoc`, `withSaveMeta`, `saveDocument`, Regeln,
+  Testdaten, `DocReader` und `index.html` sind unverändert.
+
+**Wo im Code:**
+- `goalsBackfillEntry` in `web/src/domain/goalsBackfill.ts` (reine Funktion, Bedingung für den Einstieg).
+- `web/src/features/team/PersonFileScreen.tsx`: Link in der Zeile `file-goals`, Schalter `zieleNachtragOn`, Leseprobe
+  `isReadOnly`.
+- Text `file.backfill` in `web/src/i18n/de.ts`, `it.ts`, `en.ts`.
+- `docs/GO-LIVE.md`: Schalter-Zeile „geplant, Standard aus“ und Zeile zum Zurücknehmen.
+
+**Datenmodell:** keine neuen Felder, Sammlungen, Protokoll-Aktionen oder Browser-Schlüssel. Neu ist nur der optionale
+Adress-Parameter `von` am Zielvereinbarungsbogen (Wert `akte`, wird nie gespeichert); alte Adressen und Lesezeichen
+funktionieren unverändert.
+
+**Grenzen:**
+- Die Akte zeigt wie bisher frühere Jahre nur, wenn es für sie Unterlagen gibt (`reviewYears`). Für ein früheres Jahr
+  ganz ohne Unterlagen bleibt der Weg über die Adresse `/team/ziele?m=…&jahr=…` (mit Z1 und Z2).
+- Rücksprung in die Akte nach dem Abschließen folgt mit Z4.
+- Keine Glocke: Die Führungskraft erfährt nicht automatisch vom Nachtrag (nächster eigener Schritt nach dem Paket,
+  Interview Runde 1, Antwort 4).
+- Gleichzeitiges Anlegen in der bisherigen App (keine Transaktion): siehe Z2, hingenommen.
+
+**Tests:**
+- Einheitentests `web/src/domain/goalsBackfill.test.ts` (2 neue Tests): `goalsBackfillEntry` nur für HR, nur mit
+  Schalter, nicht in der Leseprobe, frühere Jahre ja, kommendes Jahr und ungültige Jahre nein; eine digitale
+  Zielvereinbarung des Jahres (abgeschlossen, Entwurf, alte Art `goal`) verhindert den Einstieg, ein PDF, andere Jahre,
+  andere Personen und andere Arten nicht (über `memberStatus` wie in der Akte).
+- Browser-Tests `tests/web/ziele-nachtrag.spec.mjs`, Block „Einstieg“ (5 Tests, Regeln Stufe 2): HR mit Schalter (Link
+  im laufenden und im Vorjahr, Adresse, übrige Links unverändert, axe am Rechner und bei 390 px, 44 px am Handy, die
+  Akte schreibt nichts; ein Klick öffnet den Bogen mit Infozeile; „Abschließen“ einziger hervorgehobener Knopf,
+  „Entwurf speichern“ verfügbar; Gewichtsprüfung bei 90 % ohne Schreiben; bei 100 % abgeschlossen, gehört Anna, steht
+  bei Person und Jahr, keine Laufzeit- oder Z5/Z6-Felder; danach „Öffnen“ statt des Einstiegs); kein Einstieg ohne
+  Schalter, bei vorhandener digitaler Zielvereinbarung (abgeschlossen und Entwurf), für ein Jahr nach dem laufenden und
+  in der Leseprobe; kein Einstieg für die Führungskraft und für Mitbeurteilende; nur ein PDF (Einstieg da, PDF-Hinweis
+  im Bogen, digitale angelegt, PDF vorher und nachher gleich); Italienisch und Englisch.
+- Gegenprobe gegen den Stand nach Z2: Einheitentests rot (1 Datei, 0 bestanden, 1 fehlgeschlagen: Export fehlt),
+  Browser-Block „Einstieg“ rot (5 Tests, 1 bestanden, 4 fehlgeschlagen; bestanden der Wächter „Führungskraft und
+  Mitbeurteilende“, der das unveränderte Verhalten zeigt).
+- Stand Z3 (09.12.2026): `npm run check` grün (303 Einheitentests, 299 bestanden, 4 übersprungen: die Prüfungen gegen
+  die Sicherung). Browser-Tests unter Regeln Stufe 2 `ziele-nachtrag`, `besitzer-beurteilung`, `akte`, `hr`: 71
+  bestanden (im ersten grünen Lauf 70 bestanden, 1 fehlgeschlagen: Fehler im neuen Test selbst, der neue Bogen hat zwei
+  vorbelegte Ziele mit 60 % und 40 %; die Gewichtsprüfung im Test darauf angepasst, am Code nichts geändert). Tests der
+  bisherigen App: 178 bestanden, 1 fehlgeschlagen (`zugaenge.spec.mjs`, Anmeldefeld nicht rechtzeitig da, wie schon in
+  Z1 und Z2), die Datei einzeln dreimal wiederholt: 9 von 9 bestanden. Schutzbereich unverändert, Platz-Prüfung
+  (Selbsttest) bestanden.
+
+**Platz-Prüfung gegen die Sicherung (Z3, nur Zahlen):** Z3 ändert weder Besitz noch Speichern noch Status; zur
+Sicherheit trotzdem gelaufen. Arbeitsstand gegen `origin/main`, 219 Unterlagen, 101 Mitarbeiter-Einträge; Unterlagen
+mit anderem Platz 0, Felder der Team-Übersicht mit anderer Unterlage 0, neu aus allen Spalten gefallen 0: „Jede
+Unterlage steht an ihrem Platz.“ `placement.test.ts` mit der Sicherung: 4 von 4 bestanden.
 
 ## Besitzer bei Beurteilungen, die HR anlegt (Entscheidung vom 08.12.2026)
 

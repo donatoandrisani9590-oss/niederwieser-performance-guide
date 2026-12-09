@@ -571,3 +571,170 @@ test.describe('Doppelt', () => {
     expect(guard.errors).toEqual([]);
   });
 });
+
+// Ziele-Nachtrag Z3: Einstieg „Nachträglich anlegen“ in der Akte, in der Zeile „Zielvereinbarung Y“. Nur HR, nur mit
+// Schalter, nicht in der Leseprobe, nur für ein Jahr bis zum laufenden Zyklusjahr und nur, wenn es für Y keine DIGITALE
+// Zielvereinbarung gibt (ein PDF verhindert den Einstieg nicht). Im Bogen ist „Abschließen“ der hervorgehobene Knopf,
+// „Entwurf speichern“ bleibt, die Gewichtsprüfung auch.
+const BACKFILL = 'file-goals-backfill';
+const PRIMARY = /(^|\s)bg-nw-blue(\s|$)/;
+const goalRow = (page, i) => page.getByTestId('goal-rows').locator('> li').nth(i);
+
+test.describe('Einstieg', () => {
+  test('HR mit Schalter: „Nachträglich anlegen“ bei jedem Jahr ohne digitale Zielvereinbarung; der Bogen gehört der Führungskraft, „Abschließen“ ist hervorgehoben', async ({ page, guard }) => {
+    const before = JSON.stringify(await listDocs('teamAppraisals'));
+    await on(page);
+    await login(page, USERS.hr);
+    await page.goto('/team/akte?m=tm-clara');
+    const cur = page.getByTestId('file-year-' + YEAR), prev = page.getByTestId('file-year-' + PREV_YEAR);
+    const link = cur.getByTestId('file-goals').getByTestId(BACKFILL);
+    await expect(link).toHaveText('Nachträglich anlegen', { timeout: 15000 });
+    await expect(link).toHaveAttribute('href', `/team/ziele?m=tm-clara&jahr=${YEAR}&von=akte`);
+    await expect(prev.getByTestId('file-goals').getByTestId(BACKFILL)).toHaveAttribute('href', `/team/ziele?m=tm-clara&jahr=${PREV_YEAR}&von=akte`);
+    await expect(page.getByTestId(BACKFILL)).toHaveCount(2);
+    // Die übrigen Links bleiben, wie sie sind: „Beginnen“ für das kommende Jahr, kein „Öffnen“ ohne Zielvereinbarung
+    await expect(cur.getByTestId('file-goals-next').getByRole('link', { name: 'Beginnen' })).toHaveAttribute('href', `/team/ziele?m=tm-clara&jahr=${NEXT_YEAR}`);
+    await expect(cur.getByTestId('file-goals').getByRole('link', { name: 'Öffnen' })).toHaveCount(0);
+    expect(await axe(page)).toEqual([]);
+    // Handy: Tippfläche mindestens 44 px hoch
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(Math.round((await link.boundingBox()).height)).toBeGreaterThanOrEqual(44);
+    expect(await axe(page)).toEqual([]);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    expect(JSON.stringify(await listDocs('teamAppraisals'))).toBe(before); // die Akte schreibt nichts
+
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`/team/ziele\\?m=tm-clara&jahr=${YEAR}&von=akte$`));
+    await expect(managerField(page)).toHaveValue('Anna Testleiterin', { timeout: 15000 });
+    await expect(page.getByTestId('goals-owner-note')).toHaveText('Du legst diese Zielvereinbarung im Namen von Anna Testleiterin an. Sie gehört danach Anna Testleiterin.');
+    await expect(page.getByTestId('form-notice-pdf')).toHaveCount(0);
+    await expect(page.getByTestId('goals-existing-opened')).toHaveCount(0);
+    // „Abschließen“ ist der einzige hervorgehobene Knopf, „Entwurf speichern“ bleibt verfügbar
+    const bar = page.getByTestId('form-bar');
+    const complete = bar.getByRole('button', { name: 'Abschließen', exact: true });
+    const draft = bar.getByRole('button', { name: 'Entwurf speichern', exact: true });
+    await expect(complete).toHaveClass(PRIMARY);
+    await expect(draft).toBeEnabled();
+    await expect(draft).not.toHaveClass(PRIMARY);
+    await expect(bar.locator('button.bg-nw-blue')).toHaveCount(1);
+    expect(await axe(page)).toEqual([]);
+    // Gewichtsprüfung bleibt: 50 % + 40 % (zweites Ziel mit vorbelegtem Gewicht) lassen sich nicht abschließen, es wird
+    // nichts geschrieben
+    await firstGoal(page).fill('Einkaufsvolumen bündeln');
+    await goalRow(page, 0).getByLabel('Gewicht in %').fill('50');
+    await goalRow(page, 1).getByLabel('Ziel', { exact: true }).fill('Lieferanten bewerten');
+    await complete.click();
+    const blocked = page.getByRole('dialog', { name: 'Abschließen noch nicht möglich' });
+    await expect(blocked).toContainText('Die Zielgewichte ergeben 90 % statt 100 %.');
+    await blocked.getByRole('button', { name: 'Verstanden' }).click();
+    await expect(blocked).toHaveCount(0);
+    expect(await goalDocs('tm-clara', YEAR)).toEqual([]);
+    // 60 % + 40 % = 100 %: HR schließt ab, die Zielvereinbarung gehört der Führungskraft und steht bei Person und Jahr
+    await goalRow(page, 0).getByLabel('Gewicht in %').fill('60');
+    await complete.click();
+    await page.getByRole('dialog', { name: 'Zielvereinbarung abschließen?' }).getByRole('button', { name: 'Trotzdem abschließen' }).click();
+    await expect.poll(async () => (await goalDocs('tm-clara', YEAR)).length, { timeout: 10000 }).toBe(1);
+    const [zv] = await goalDocs('tm-clara', YEAR);
+    expect([zv.type, zv.status, String(zv.period), zv.employeeId, zv.userId, zv.managerId, zv.managerName, zv._docId.startsWith('goal_')])
+      .toEqual(['goals', 'completed', YEAR, 'tm-clara', ids.uidA, ids.uidA, 'Anna Testleiterin', true]);
+    expect(zv.goals.map((g) => [g.name, Number(g.weight)])).toEqual([['Einkaufsvolumen bündeln', 60], ['Lieferanten bewerten', 40]]);
+    for (const k of ['onBehalf', 'noOwner', 'von', 'hrCreatedAt', 'hrCreatedBy', 'prefilledFromSelfId']) expect(k in zv, k).toBe(false);
+    // Zurück in der Akte: „Öffnen“ statt des Einstiegs; das Vorjahr behält ihn
+    await page.goto('/team/akte?m=tm-clara');
+    await expect(cur.getByTestId('file-goals').getByRole('link', { name: 'Öffnen' })).toHaveAttribute('href', `/team/ziele?m=tm-clara&jahr=${YEAR}&id=${zv._docId}`, { timeout: 15000 });
+    await expect(cur.getByTestId(BACKFILL)).toHaveCount(0);
+    await expect(prev.getByTestId(BACKFILL)).toBeVisible();
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('Kein Einstieg: ohne Schalter, bei vorhandener digitaler Zielvereinbarung (auch Entwurf), nach dem laufenden Jahr, in der Leseprobe', async ({ page, guard }) => {
+    // a) ohne Schalter: HR wie heute
+    await login(page, USERS.hr);
+    await page.goto('/team/akte?m=tm-clara');
+    await expect(page.getByTestId('file-year-' + YEAR).getByTestId('file-goals-next').getByRole('link', { name: 'Beginnen' })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId(BACKFILL)).toHaveCount(0);
+    // b) mit Schalter: Emils Zielvereinbarung für YEAR ist digital vorhanden, sein Vorjahr hat keine
+    await on(page);
+    await page.goto('/team/akte?m=tm-emil');
+    const emil = page.getByTestId('file-year-' + YEAR);
+    await expect(emil.getByTestId('file-goals').getByRole('link', { name: 'Öffnen' })).toHaveAttribute('href', `/team/ziele?m=tm-emil&jahr=${YEAR}&id=ap-emil-goals`, { timeout: 15000 });
+    await expect(emil.getByTestId(BACKFILL)).toHaveCount(0);
+    await expect(page.getByTestId('file-year-' + PREV_YEAR).getByTestId(BACKFILL)).toHaveAttribute('href', `/team/ziele?m=tm-emil&jahr=${PREV_YEAR}&von=akte`);
+    // auch ein Entwurf ist eine digitale Zielvereinbarung: öffnen statt eine zweite anlegen
+    await patchDoc('teamAppraisals/ap-emil-goals', { status: 'draft' });
+    await page.reload();
+    await expect(emil.getByTestId('file-goals')).toContainText('Entwurf', { timeout: 15000 });
+    await expect(emil.getByTestId('file-goals').getByRole('link', { name: 'Öffnen' })).toBeVisible();
+    await expect(emil.getByTestId(BACKFILL)).toHaveCount(0);
+    // c) Jahr nach dem laufenden: eine schon im nächsten Zyklus begonnene Beurteilung zeigt das Jahr in der Akte, ohne Einstieg
+    await setDoc('teamAppraisals/ap-clara-review-next', {
+      id: 'ap-clara-review-next', type: 'review', status: 'draft', period: NEXT_YEAR, employeeId: 'tm-clara', employeeName: 'Clara Beispiel', position: 'Sachbearbeiterin Einkauf',
+      userId: ids.uidA, managerId: ids.uidA, managerName: 'Anna Testleiterin', createdAt: `${NEXT_YEAR}-09-01T09:00:00.000Z`, updatedAt: `${NEXT_YEAR}-09-01T09:00:00.000Z`,
+      goals: [], formData: { employee: 'Clara Beispiel', position: 'Sachbearbeiterin Einkauf', manager: 'Anna Testleiterin', date: `${NEXT_YEAR}-09-01` },
+    });
+    await page.goto('/team/akte?m=tm-clara');
+    const next = page.getByTestId('file-year-' + NEXT_YEAR);
+    await expect(next.getByTestId('file-goals')).toBeVisible({ timeout: 15000 });
+    await expect(next.getByTestId(BACKFILL)).toHaveCount(0);
+    await expect(page.getByTestId('file-year-' + YEAR).getByTestId(BACKFILL)).toBeVisible();
+    // d) Leseprobe: kein Einstieg, die übrigen Links bleiben; nichts wird geschrieben
+    const before = JSON.stringify(await listDocs('teamAppraisals'));
+    await page.addInitScript(() => { try { window.sessionStorage.setItem('nw_web_readonly', '1'); } catch { /* ohne Speicher keine Leseprobe */ } });
+    await page.goto('/team/akte?m=tm-clara');
+    await expect(page.getByTestId('readonly-banner')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('file-year-' + YEAR).getByTestId('file-goals-next').getByRole('link', { name: 'Beginnen' })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId(BACKFILL)).toHaveCount(0);
+    expect(JSON.stringify(await listDocs('teamAppraisals'))).toBe(before);
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('Kein Einstieg für die Führungskraft und für Mitbeurteilende (mit Schalter); „Beginnen“ und „Öffnen“ wie bisher', async ({ page, guard }) => {
+    await on(page);
+    await login(page, USERS.managerA);
+    await page.goto('/team/akte?m=tm-clara');
+    await expect(page.getByTestId('file-year-' + YEAR).getByTestId('file-goals-next').getByRole('link', { name: 'Beginnen' })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId(BACKFILL)).toHaveCount(0);
+    // Anna steht in Friedas Teilen-Liste (Frieda gehört Bernd)
+    await page.goto('/team/akte?m=tm-frieda');
+    await expect(page.getByTestId('file-year-' + YEAR).getByTestId('file-review').getByRole('link', { name: 'Öffnen' })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId(BACKFILL)).toHaveCount(0);
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('Nur ein PDF: der Einstieg erscheint trotzdem, der Bogen weist auf das PDF hin, das PDF bleibt unverändert', async ({ page, guard }) => {
+    const pdfId = await goalsPdf('tm-clara', 'Clara Beispiel', YEAR, ids.uidA);
+    const pdfBefore = await readDoc('teamAppraisals/' + pdfId);
+    await on(page);
+    await login(page, USERS.hr);
+    await page.goto('/team/akte?m=tm-clara');
+    const cur = page.getByTestId('file-year-' + YEAR);
+    await cur.getByTestId(BACKFILL).click({ timeout: 15000 });
+    await expect(page).toHaveURL(new RegExp(`/team/ziele\\?m=tm-clara&jahr=${YEAR}&von=akte$`));
+    await expect(page.getByTestId('form-notice-pdf')).toHaveText(PDF_HINT, { timeout: 15000 });
+    await expect(page.getByTestId('goals-owner-note')).toBeVisible();
+    await expect(managerField(page)).toHaveValue('Anna Testleiterin');
+    await firstGoal(page).fill('Einkaufsvolumen bündeln');
+    await saveDraft(page);
+    await expect.poll(async () => (await goalDocs('tm-clara', YEAR)).length, { timeout: 10000 }).toBe(1);
+    const [zv] = await goalDocs('tm-clara', YEAR);
+    expect([zv.type, zv.userId, zv.managerId, zv.isPdfUpload]).toEqual(['goals', ids.uidA, ids.uidA, undefined]);
+    expect(await readDoc('teamAppraisals/' + pdfId)).toEqual(pdfBefore);
+    // Zurück in der Akte: „Öffnen“ statt des Einstiegs
+    await page.goto('/team/akte?m=tm-clara');
+    await expect(cur.getByTestId('file-goals').getByRole('link', { name: 'Öffnen' })).toHaveAttribute('href', `/team/ziele?m=tm-clara&jahr=${YEAR}&id=${zv._docId}`, { timeout: 15000 });
+    await expect(cur.getByTestId(BACKFILL)).toHaveCount(0);
+    expect(await readDoc('teamAppraisals/' + pdfId)).toEqual(pdfBefore);
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('Italienisch und Englisch: der Einstieg in der gewählten Sprache', async ({ page, guard }) => {
+    await on(page);
+    await login(page, USERS.hr);
+    for (const [lang, text] of [['it', 'Crea a posteriori'], ['en', 'Create retroactively']]) {
+      await page.evaluate((l) => localStorage.setItem('nw_web_lang', l), lang);
+      await page.goto('/team/akte?m=tm-clara');
+      await expect(page.getByTestId('file-year-' + YEAR).getByTestId(BACKFILL), lang).toHaveText(text, { timeout: 15000 });
+    }
+    expect(guard.errors).toEqual([]);
+  });
+});

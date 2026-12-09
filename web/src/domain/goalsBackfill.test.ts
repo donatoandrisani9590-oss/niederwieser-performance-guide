@@ -2,9 +2,9 @@
 // Reine Funktionen ohne Firebase (domain/goalsBackfill.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import type { AppraisalDoc } from './placement.ts'
+import { memberStatus, type AppraisalDoc } from './placement.ts'
 import { buildGoalsDoc, buildReviewDoc, goalsStateFrom, reviewStateFrom, withSaveMeta, type FormContext } from './documents.ts'
-import { CO_ASSESSOR_FIX_KINDS, OWNER_FIX_KINDS, coAssessorOf, featureOn, goalsFor, goalsRaceCheck, goalsServerCheck, keepEmptyManagerName, kiNames, ownerForNewDoc, ownerNameOf, type OwnerInput } from './goalsBackfill.ts'
+import { CO_ASSESSOR_FIX_KINDS, OWNER_FIX_KINDS, coAssessorOf, featureOn, goalsBackfillEntry, goalsFor, goalsRaceCheck, goalsServerCheck, keepEmptyManagerName, kiNames, ownerForNewDoc, ownerNameOf, type OwnerInput } from './goalsBackfill.ts'
 
 const ANNA = 'test.fk.anna@niederwiesergroup.com'
 const member = { id: 'tm-clara', name: 'Clara Beispiel', userId: 'uidA', ownerEmail: ANNA }
@@ -336,4 +336,33 @@ test('Ziele-Nachtrag Z2: erneute Prüfung vor dem ersten Schreiben nur bei einer
   assert.equal(goalsRaceCheck({ kind: 'goals', existing: null }), false)
   // onBehalf allein löst nie einen ZV-Weg aus: im Beurteilungsbogen nie
   assert.equal(goalsRaceCheck({ kind: 'review', existing: null, onBehalf: true }), false)
+})
+
+// ---------- Ziele-Nachtrag Z3: Einstieg „Nachträglich anlegen“ in der Akte ----------
+const entry = (extra: Partial<Parameters<typeof goalsBackfillEntry>[0]> = {}) =>
+  goalsBackfillEntry({ on: true, isHr: true, readOnly: false, year: '2026', current: '2026', digital: undefined, ...extra })
+
+test('Ziele-Nachtrag Z3: Einstieg nur für HR, nur mit Schalter, nicht in der Leseprobe, nur bis zum laufenden Zyklusjahr', () => {
+  assert.equal(entry(), true)
+  assert.equal(entry({ year: '2024' }), true) // frühere Jahre: ja (heutige Führungskraft, Z1)
+  assert.equal(entry({ on: false }), false) // ohne Schalter wie heute
+  assert.equal(entry({ isHr: false }), false) // Führungskraft und Mitbeurteilende: kein Einstieg
+  assert.equal(entry({ readOnly: true }), false) // Leseprobe: es ließe sich nichts anlegen
+  assert.equal(entry({ year: '2027' }), false) // kommendes Jahr läuft weiter über „Beginnen“
+  assert.equal(entry({ year: '' }), false)
+  assert.equal(entry({ year: '26' }), false)
+  assert.equal(entry({ current: '' }), false)
+})
+
+test('Ziele-Nachtrag Z3: eine digitale Zielvereinbarung des Jahres (auch ein Entwurf) verhindert den Einstieg, ein PDF nicht', () => {
+  // wie in der Akte: digital = memberStatus(member, Y).goalsForReview (Platz unverändert aus placement.ts)
+  const at = (docs: AppraisalDoc[]) => entry({ digital: memberStatus(member, '2026', docs).goalsForReview })
+  assert.equal(at([]), true)
+  assert.equal(at([zv('goals_pdf_tm-clara_2026', '2026', { type: 'goals_pdf', isPdfUpload: true, status: 'pdf_uploaded' })]), true)
+  assert.equal(at([zv('goal_1', '2026')]), false)
+  assert.equal(at([zv('goal_1', '2026', { status: 'draft' })]), false)
+  assert.equal(at([zv('goal_1', '2026', { type: 'goal' })]), false) // alte Art
+  // andere Jahre, andere Person, andere Arten zählen nicht
+  assert.equal(at([zv('goal_1', '2025'), zv('goal_2', '2027'), zv('goal_3', '2026', { employeeId: 'tm-david' })]), true)
+  assert.equal(at([zv('appr_1', '2026', { type: 'review', createdAt: '2026-11-01T00:00:00.000Z' }), zv('self_1', '2026', { type: 'self_assessment', createdAt: '2026-11-01T00:00:00.000Z' })]), true)
 })

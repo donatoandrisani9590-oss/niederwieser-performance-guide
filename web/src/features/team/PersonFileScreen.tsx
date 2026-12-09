@@ -21,6 +21,9 @@ import { EmptyState, PageHeader, Pane, PaneHeader, Sep, Skeleton } from '@/ui/co
 import { useMemberFile } from './useMemberFile'
 import { RowActions } from './TeamActions'
 import { useTeamHref } from '@/state/teamNav'
+import { goalsBackfillEntry } from '@/domain/goalsBackfill'
+import { zieleNachtragOn } from '@/data/goalsBackfillFlag'
+import { isReadOnly } from '@/data/write'
 
 // Akte je Person: alles zu einem Mitarbeiter auf einer Seite, Jahr für Jahr. Jede Zeile führt in den Bogen. Geschrieben
 // wird nur über die „Aktionen“ im Kopf (U21), dieselben wie in der Team-Liste.
@@ -57,6 +60,12 @@ export function PersonFileScreen() {
   // Selbstreflexion (U26): ein Entwurf des Mitarbeiters heißt „Begonnen“ wie in der Team-Liste, Vorleser hören „noch nicht abgeschickt“
   const state = (s: CellState, done: string, isSelf = false) => <Chip tone={TONE[s]} icon={s === 'done' || s === 'pdf' ? 'check' : undefined}>{s === 'done' ? done : s === 'pdf' ? all.team.state.pdf : s === 'draft' ? (isSelf ? all.team.state.selfDraft : all.team.state.draft) : all.team.state.open}{isSelf && s === 'draft' && <span className="sr-only">, {all.team.state.selfDraftSr}</span>}</Chip>
   const form = (kind: 'ziele' | 'beurteilung', year: string, docId?: string) => formHref(kind, member.id, year, docId)
+  // Ziele-Nachtrag Z3: Einstieg „Nachträglich anlegen“ in der Zeile „Zielvereinbarung Y“ (nur HR, nur mit Schalter, nicht in
+  // der Leseprobe, Jahr bis zum laufenden, ohne digitale Zielvereinbarung; ein PDF verhindert ihn nicht). Er führt in den
+  // Bogen ohne Kennung, der vor dem Anlegen den Server fragt (Z2) und der Führungskraft gehört (Z1). von=akte merkt den
+  // Ausgangspunkt für den Rücksprung (Z4). „Öffnen“ und „Beginnen“ bleiben, wie sie sind.
+  const backfillOn = zieleNachtragOn(), readOnly = isReadOnly()
+  const backfill = (y: FileYear) => goalsBackfillEntry({ on: backfillOn, isHr, readOnly, year: y.year, current: cur, digital: y.status.goalsForReview })
   // Kopf (U06, nur lesend): Stand des laufenden Jahres mit dem nächsten Schritt, dieselbe Regel und dieselben Ziele wie in
   // der Team-Liste (nextTarget). Der Knopf erscheint nur, wenn das Konto die Person selbst führt (eigenes Team oder mit
   // mir geteilt); HR sieht in fremden Teams nur den Stand. Die Links in den Jahres-Zeilen bleiben, wie sie sind.
@@ -98,6 +107,7 @@ export function PersonFileScreen() {
           <div role="list">
             <Row label={t.rows.goals(y.year)} chip={state(y.goalsThis, all.team.state.goalsDone)} testid="file-goals">
               {s.goalsForReview && !s.goalsForReview.isPdfUpload && <Link href={form('ziele', y.year, s.goalsForReview.id)} className={rowLinkCls}>{t.open}</Link>}
+              {backfill(y) && <Link href={`${form('ziele', y.year)}&von=akte`} data-testid="file-goals-backfill" className={rowLinkCls}>{t.backfill}</Link>}
               {y.goals.length > 0 && (
                 <ul className="mt-1.5 space-y-1">
                   {y.goals.map((g) => <li key={g.id} className="flex flex-wrap items-center gap-2"><span className="whitespace-pre-line break-words text-ink">{g.name}</span><span className="tnum">{g.weight} %</span>{g.last && <Chip tone={LIGHT[g.last.light]}>{all.progress.lights[g.last.light]}</Chip>}{g.pct !== null && <span className="tnum">{all.progress.pct(g.pct)}</span>}</li>)}

@@ -427,6 +427,8 @@ export const de = {
     meeting: (d: string) => (d ? `Gespräch geführt am ${d}` : 'Gespräch geführt'), goalMeeting: (d: string) => (d ? `Zielgespräch geführt am ${d}` : 'Zielgespräch geführt'), shared: 'Mit dem Mitarbeiter geteilt', acknowledged: (d: string) => `gelesen und besprochen am ${d}`,
     lineTitle: 'Berichtslinie', manager: 'Führungskraft', sharedWith: 'Geteilt mit', history: 'Verlauf', change: (from: string, to: string) => `von ${from} zu ${to}`,
     nextLabel: (y: string) => `Stand ${y}`,
+    // Ziele-Nachtrag Z3: Einstieg für HR in der Zeile „Zielvereinbarung Y“, wenn es für das Jahr keine digitale gibt
+    backfill: 'Nachträglich anlegen',
   },
   tour: {
     offer: 'Neu auf dieser Seite? Ein kurzer Rundgang zeigt dir das Wichtigste.', offerStart: 'Rundgang starten', offerClose: 'Hinweis schließen',

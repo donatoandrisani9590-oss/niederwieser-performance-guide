@@ -417,6 +417,7 @@ export const en: Texts = {
     meeting: (d: string) => (d ? `Meeting held on ${d}` : 'Meeting held'), goalMeeting: (d: string) => (d ? `Goal meeting held on ${d}` : 'Goal meeting held'), shared: 'Shared with the employee', acknowledged: (d: string) => `read and discussed on ${d}`,
     lineTitle: 'Reporting line', manager: 'Manager', sharedWith: 'Shared with', history: 'History', change: (from: string, to: string) => `from ${from} to ${to}`,
     nextLabel: (y: string) => `Status ${y}`,
+    backfill: 'Create retroactively',
   },
   tour: {
     offer: 'New to this page? A short tour shows you what matters.', offerStart: 'Start tour', offerClose: 'Close hint',

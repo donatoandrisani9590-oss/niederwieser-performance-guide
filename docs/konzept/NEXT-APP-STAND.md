@@ -1753,7 +1753,8 @@ unverändert.
 - Keine Glocke: Die Führungskraft erfährt nicht automatisch, dass in ihrem Namen angelegt wurde. Das kommt als nächster
   eigener Schritt nach dem Paket (Interview Runde 1, Antwort 4).
 - Legt jemand gleichzeitig in der bisherigen App für Person und Jahr eine Zielvereinbarung an, können zwei entstehen
-  (bewusst hingenommen; die Dubletten-Prüfung folgt in Z2).
+  (bewusst hingenommen; seit Z2 fragt der Weg im Namen der Führungskraft vor dem Anlegen und vor dem ersten Schreiben
+  den Server, Restrisiko siehe Z2).
 - Frühere Zielvereinbarungen, die HR vor Z1 angelegt hat, behalten `userId` HR und werden wie bisher von der bisherigen
   App repariert.
 - Maßgeblich ist die heutige Führungskraft am Team-Eintrag, auch für frühere Jahre. Ist `teamMembers.userId` veraltet,
@@ -1792,6 +1793,103 @@ unverändert.
   Datei einzeln wiederholt: 3 von 3 bestanden. Am Code nichts geändert.
 
 **Platz-Prüfung gegen die Sicherung (Z1, nur Zahlen):** Arbeitsstand gegen `origin/main`, 219 Unterlagen, 101
+Mitarbeiter-Einträge; Unterlagen mit anderem Platz 0, Felder der Team-Übersicht mit anderer Unterlage 0, neu aus allen
+Spalten gefallen 0: „Jede Unterlage steht an ihrem Platz.“ `placement.test.ts` mit der Sicherung: 4 von 4 bestanden.
+
+### Z2: Keine doppelte digitale Zielvereinbarung (09.12.2026)
+
+Entscheidungen vom 08.12.2026: Gibt es für Person und Jahr schon eine Zielvereinbarung, wird sie geöffnet statt eine
+zweite angelegt (vom Hauptagenten festgelegt, dem Auftraggeber mitgeteilt). Liegt nur ein PDF vor, darf HR trotzdem
+eine digitale anlegen und später bearbeiten, das PDF bleibt unverändert (Interview Runde 1, Antwort 1 „ja bzw dann
+anpassen auch möglich“; der im Plan vorgesehene PDF-Stopp entfällt).
+
+**Was sich ändert (nur mit Schalter, nur im Zielvereinbarungsbogen, nur im Namen der Führungskraft):**
+- Wann: Bogen ohne Kennung (`/team/ziele?m=…&jahr=…`, dahin führen „Beginnen“ und Lesezeichen), Schalter an, und eine
+  neue Zielvereinbarung entstünde im Namen der Führungskraft (`goalsServerCheck`, dieselbe Bedingung wie die
+  Besitzer-Korrektur aus Z1: HR, auch beim Altbestand ohne verknüpfte Führungskraft, und Mitbeurteilende). Dann kommen
+  die Unterlagen der Person vom Server (`findGoalsOnServer`, dieselbe Abfrage wie bisher, aber `getDocsFromServer`)
+  statt aus `fetchMemberDocs`.
+- Gibt es für Person und Jahr eine digitale Zielvereinbarung, öffnet der Bogen sie (wie bisher, jetzt mit dem Stand vom
+  Server) und zeigt die Infozeile „Für {Jahr} gibt es schon eine Zielvereinbarung. Du siehst hier die vorhandene, es
+  wird keine zweite angelegt.“ (`data-testid="goals-existing-opened"`, nicht im Druck). Über die Kennung geöffnet: keine
+  Infozeile.
+- Liegt nur ein PDF vor: kein Stopp. Über dem Bogen steht der Hinweis „Für dieses Jahr liegt die Zielvereinbarung schon
+  als PDF vor. Du kannst sie zusätzlich digital anlegen, das PDF bleibt unverändert.“ (`FormNotice` mit `kind="pdf"`,
+  `data-testid="form-notice-pdf"`; die Seite „Bogen nicht geöffnet“ behält `form-notice`). Nicht in der Leseprobe, nicht
+  im Druck; er entfällt, sobald die digitale gespeichert ist. Das PDF wird nur gelesen, nie geschrieben, es bleibt
+  Feld für Feld unverändert (Browser-Test mit `readDoc` vorher und nachher).
+- Vor dem ersten Schreiben einer neuen Zielvereinbarung („Entwurf speichern“, „Abschließen“, „Speichern und schließen“)
+  fragt die App den Server noch einmal (`goalsRaceCheck`). Gibt es inzwischen eine digitale für Person und Jahr (z. B.
+  aus der bisherigen App), wird nichts geschrieben, und die Rückfrage „Zielvereinbarung gibt es schon“ erscheint
+  (`goals-race`): „Vorhandene öffnen“ öffnet sie über die Kennung (der Text sagt, dass die Eingaben hier dabei nicht
+  übernommen werden), „Zurück“ lässt die Eingaben im Bogen stehen. Ein PDF stoppt auch hier nicht.
+- Lesefehler beim Öffnen: Der Bogen öffnet nicht („Der Bogen konnte nicht geladen werden“), es wird nichts angelegt.
+  Lesefehler vor dem ersten Schreiben: Meldung „nicht gespeichert“ bzw. „keine Verbindung“, es wird nichts geschrieben.
+
+**Was gleich bleibt:**
+- Ohne Schalter, im Weg der Führungskraft (auch wenn HR selbst den Team-Eintrag besitzt) und beim Öffnen über die
+  Kennung genau wie bisher, ohne zusätzliches Lesen vom Server (Einheitentests `goalsServerCheck`, Browser-Tests
+  „Führungskraft mit Schalter“ und „Ohne Schalter“).
+- Beurteilungsbogen: keine ZV-Logik. Server-Prüfung, PDF-Hinweis und Wettlauf-Prüfung hängen an `kind === 'goals'`,
+  nie allein an `onBehalf` (das seit B1 auch im Beurteilungsbogen gesetzt ist). Eine Zielvereinbarung wird nie als
+  vorhandene Unterlage in den Beurteilungsbogen geladen und umgekehrt (T11 und T11b in
+  `besitzer-beurteilung.spec.mjs`).
+- „Abschließen“ ist im Bogen schon der hervorgehobene Knopf, „Entwurf speichern“ bleibt; daran ändert Z2 nichts. Die
+  Gewichtsprüfung bleibt.
+- Inzwischen gelöscht: unberührt. Die erneute Prüfung läuft nur, solange noch nichts gespeichert ist (`ctx.existing`
+  leer); geöffnete Unterlagen speichern wie bisher über `saveDocument` mit `saveMode` (`geloescht.spec.mjs` grün).
+- `placement.ts`, `buildGoalsDoc`, `withSaveMeta`, `saveDocument`, Regeln, Testdaten, `DocReader` und `index.html` sind
+  unverändert. Den Platz bestimmt weiter `memberStatus` (`goalsFor` ruft es nur auf, keine eigene Logik).
+
+**Wo im Code:**
+- `web/src/domain/goalsBackfill.ts`: `goalsFor(docs, member, year, ownId?)` (digitale und PDF-Zielvereinbarung für
+  Jahr Y aus `memberStatus(member, Y-1)`, die eigene, noch nicht geschriebene Kennung zählt nicht), `goalsServerCheck`
+  und `goalsRaceCheck` (beide nur bei `kind === 'goals'`).
+- `web/src/data/goalsBackfill.ts`: `findGoalsOnServer(memberId)`, Fehler werden weitergegeben.
+- `web/src/features/forms/useFormContext.ts`: Zweig ohne Kennung; `FormLoad` „ready“ trägt dafür nur zur Laufzeit
+  `hint` (`'goals-opened'` oder `'goals-pdf'`), nichts davon wird gespeichert.
+- `web/src/features/forms/GoalsForm.tsx`: Hinweise unter der Infozeile aus Z1, erneute Prüfung in `save` vor
+  `saveDocument`, Rückfrage `GoalsRaceDialog`.
+- `web/src/features/forms/GoalsCheck.tsx` (Infozeile und Rückfrage), `FormNotice` in `web/src/features/forms/parts.tsx`
+  (`kind="pdf"`); Texte `form.goalsCheck` in `web/src/i18n/de.ts`, `it.ts`, `en.ts`.
+
+**Datenmodell:** keine neuen Felder, Sammlungen, Protokoll-Aktionen, Browser-Schlüssel oder Routen. Neu ist nur ein
+Lesen vom Server (`teamAppraisals` mit `employeeId` der Person) im oben genannten Weg.
+
+**Grenzen:**
+- Legt jemand im selben Augenblick in der bisherigen App (oder in einem zweiten Fenster zwischen der zweiten Prüfung
+  und dem Schreiben) für Person und Jahr eine Zielvereinbarung an, können weiter zwei entstehen: Es gibt keine
+  Transaktion (hingenommen, Entscheidung des Auftraggebers). Eine feste Kennung je Person und Jahr wurde verworfen,
+  weil das Kennungsschema `goal_` + Zeit zum Schutzbereich gehört.
+- Der Weg der Führungskraft fragt den Server nicht (wie bisher); er findet eine vorhandene Zielvereinbarung nur im
+  geladenen Bestand.
+- Nach einem Nachtrag stehen PDF und digitale Zielvereinbarung nebeneinander. Die Team-Übersicht zeigt wie bisher die
+  digitale als Zielvereinbarung und das PDF in der PDF-Spalte (`memberStatus` unverändert).
+- Keine Glocke für die Führungskraft (nächster eigener Schritt nach dem Paket, Interview Runde 1, Antwort 4).
+
+**Tests:**
+- Einheitentests `web/src/domain/goalsBackfill.test.ts` (6 neue Tests): `goalsFor` (Treffer Jahr Y, alte Art `goal`;
+  kein Treffer bei Y-1, Y+1, Beurteilung, Selbstreflexion, anderer Person und eigener Kennung; PDF getrennt; abgeschlossen
+  vor Entwurf); `goalsServerCheck` (HR, Altbestand, Mitbeurteilende ja; ohne Schalter, Führungskraft, HR als Besitzer,
+  Unbeteiligte, Beurteilung nein); `goalsRaceCheck` (nur neu, nur im Namen der Führungskraft, nie im Beurteilungsbogen).
+- Browser-Tests `tests/web/ziele-nachtrag.spec.mjs`, Block „Doppelt“ (7 Tests, Regeln Stufe 2): vorhandene digitale
+  Zielvereinbarung über die Adresse ohne Kennung (Infozeile, axe, nicht im Druck, Speichern in dieselbe Unterlage, über
+  die Kennung ohne Infozeile); Mitbeurteilende; nur PDF (Hinweis, axe, nicht im Druck, digitale angelegt, PDF vorher
+  und nachher gleich, erneut geöffnet die digitale); Wettlauf (Rückfrage, axe, nichts geschrieben, „Zurück“ behält die
+  Eingaben, „Vorhandene öffnen“, die andere Unterlage unverändert); Wettlauf mit PDF (kein Stopp, Wächter);
+  Führungskraft mit Schalter und HR ohne Schalter wie bisher. `tests/web/besitzer-beurteilung.spec.mjs`: T11 prüft
+  zusätzlich, dass im Beurteilungsbogen weder PDF-Hinweis noch Infozeile noch Rückfrage erscheinen und keine ZV-Felder
+  entstehen; neu T11b (digitale Zielvereinbarung desselben Jahres: neue Beurteilung, Zielvereinbarung unverändert).
+- Gegenprobe gegen den Stand nach B2: Einheitentests rot (1 Datei, 0 bestanden, 1 fehlgeschlagen: Exporte fehlen),
+  Browser-Tests rot (9 Tests, 5 bestanden, 4 fehlgeschlagen: vorhandene geöffnet, Mitbeurteilende, nur PDF, Wettlauf;
+  bestanden die Wächter T11, T11b, Wettlauf mit PDF, Führungskraft, ohne Schalter).
+- Stand Z2 (09.12.2026): `npm run check` grün (301 Einheitentests, 297 bestanden, 4 übersprungen: die Prüfungen gegen
+  die Sicherung). Browser-Tests unter Regeln Stufe 2 `ziele-nachtrag`, `besitzer-beurteilung`, `akte`, `zuordnung`,
+  `beurteilung`, `bogen-details`, `geloescht`: 87 bestanden (davor im ersten grünen Lauf ein Fehler im neuen Test selbst:
+  die Seed-Zielvereinbarung hat kein `formData`, Abfrage im Test korrigiert). Tests der bisherigen App: 179 bestanden.
+  Schutzbereich unverändert, Platz-Prüfung (Selbsttest) bestanden.
+
+**Platz-Prüfung gegen die Sicherung (Z2, nur Zahlen):** Arbeitsstand gegen `origin/main`, 219 Unterlagen, 101
 Mitarbeiter-Einträge; Unterlagen mit anderem Platz 0, Felder der Team-Übersicht mit anderer Unterlage 0, neu aus allen
 Spalten gefallen 0: „Jede Unterlage steht an ihrem Platz.“ `placement.test.ts` mit der Sicherung: 4 von 4 bestanden.
 
@@ -1840,8 +1938,8 @@ Die bisherige App bleibt unverändert. Umgesetzt in den Schritten B1 bis B3; die
   (eigenes Konto, eigener Name; nur bei der Zielvereinbarung gilt Interview Runde 1, Antwort 3). Ist HR selbst Besitzer
   des Team-Eintrags oder steht HR in der Teilen-Liste: HR zählt als HR, Besitzer wie heute bzw. die Führungskraft.
 - Art nie vertauscht: `onBehalf` ist jetzt auch im Beurteilungsbogen gesetzt, löst dort aber nur Name und KI-Namen aus.
-  In `useFormContext` liest kein Zweig `onBehalf` (Prüfung vom Server, PDF-Hinweis und Wettlauf-Prüfung folgen erst
-  mit Z2 und hängen dort an `kind === 'goals'`). Eine Zielvereinbarung wird nie in den Beurteilungsbogen geladen
+  In `useFormContext` liest kein Zweig `onBehalf` (Prüfung vom Server, PDF-Hinweis und Wettlauf-Prüfung kamen mit Z2
+  und hängen an `kind === 'goals'`: `goalsServerCheck`, `goalsRaceCheck`). Eine Zielvereinbarung wird nie in den Beurteilungsbogen geladen
   (Browser-Test mit einer Zielvereinbarung als PDF: der Bogen erscheint, kein Hinweis, die PDF-Unterlage unverändert).
 - `buildReviewDoc`, `withSaveMeta`, `reviewStateFrom`, `saveDocument`, `Form`/`save`/`hrEdit` in `ReviewForm.tsx`,
   `placement.ts`, Regeln, Testdaten, `PersonFileScreen` und die Kompetenz-Darstellung sind unverändert.

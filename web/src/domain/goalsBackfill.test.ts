@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { AppraisalDoc } from './placement.ts'
 import { buildGoalsDoc, buildReviewDoc, goalsStateFrom, reviewStateFrom, withSaveMeta, type FormContext } from './documents.ts'
-import { CO_ASSESSOR_FIX_KINDS, OWNER_FIX_KINDS, coAssessorOf, featureOn, keepEmptyManagerName, kiNames, ownerForNewDoc, ownerNameOf, type OwnerInput } from './goalsBackfill.ts'
+import { CO_ASSESSOR_FIX_KINDS, OWNER_FIX_KINDS, coAssessorOf, featureOn, goalsFor, goalsRaceCheck, goalsServerCheck, keepEmptyManagerName, kiNames, ownerForNewDoc, ownerNameOf, type OwnerInput } from './goalsBackfill.ts'
 
 const ANNA = 'test.fk.anna@niederwiesergroup.com'
 const member = { id: 'tm-clara', name: 'Clara Beispiel', userId: 'uidA', ownerEmail: ANNA }
@@ -267,4 +267,73 @@ test('Besitzer Beurteilung B1: KI-Namen ersetzen den eigenen Namen auch, wenn de
   assert.deepEqual(kiNames({ employeeName: 'Olga Ohneleitung', managerName: '  ', ownName: 'HR Test' }), ['Olga Ohneleitung', '  ', 'HR Test'])
   // mit Namen der Führungskraft und nicht im Namen der Führungskraft: wie bisher ohne den eigenen Namen
   assert.deepEqual(kiNames({ employeeName: 'Olga Ohneleitung', managerName: 'Lea Leitung', onBehalf: false, ownName: 'HR Test' }), ['Olga Ohneleitung', 'Lea Leitung'])
+})
+
+// ---------- Ziele-Nachtrag Z2: keine doppelte digitale Zielvereinbarung ----------
+// Zielvereinbarung für Jahr Y (period Y) der Person; der Platz kommt aus memberStatus (placement.ts), nicht aus eigener Logik
+const zv = (id: string, period: string, extra: Record<string, unknown> = {}): AppraisalDoc =>
+  ({ id, employeeId: 'tm-clara', type: 'goals', status: 'completed', period, updatedAt: '2026-11-15T09:00:00.000Z', ...extra })
+
+test('Ziele-Nachtrag Z2: goalsFor findet die digitale Zielvereinbarung der Person für genau dieses Jahr', () => {
+  const hit = zv('goal_1', '2027')
+  assert.deepEqual(goalsFor([hit], member, '2027'), { digital: hit, pdf: undefined })
+  // alte Art „goal“ zählt wie in der Team-Übersicht, das Jahr steht auch als Zahl oder in einem Text
+  const legacy = zv('goal_2', '2027', { type: 'goal' })
+  assert.equal(goalsFor([legacy], member, '2027').digital, legacy)
+  assert.equal(goalsFor([zv('goal_3', 2027 as unknown as string)], member, '2027').digital?.id, 'goal_3')
+})
+
+test('Ziele-Nachtrag Z2: goalsFor ohne Treffer bei anderem Jahr, anderer Art, anderer Person und der eigenen Kennung', () => {
+  const none = { digital: undefined, pdf: undefined }
+  assert.deepEqual(goalsFor([zv('goal_1', '2026'), zv('goal_2', '2028')], member, '2027'), none)
+  // Beurteilung und Selbstreflexion desselben Jahres sind keine Zielvereinbarung (Art nie vertauschen)
+  assert.deepEqual(goalsFor([zv('appr_1', '2027', { type: 'review', createdAt: '2027-11-01T00:00:00.000Z' }), zv('self_1', '2027', { type: 'self_assessment', createdAt: '2027-11-01T00:00:00.000Z' }), zv('appr_2', '2027', { type: '' })], member, '2027'), none)
+  assert.deepEqual(goalsFor([zv('goal_1', '2027', { employeeId: 'tm-david' })], member, '2027'), none)
+  // die eigene, noch nicht geschriebene Kennung zählt nicht
+  assert.deepEqual(goalsFor([zv('goal_own', '2027')], member, '2027', 'goal_own'), none)
+  assert.equal(goalsFor([zv('goal_own', '2027'), zv('goal_other', '2027')], member, '2027', 'goal_own').digital?.id, 'goal_other')
+  assert.deepEqual(goalsFor([], member, '2027'), none)
+})
+
+test('Ziele-Nachtrag Z2: goalsFor meldet ein PDF getrennt; ein PDF ist keine digitale Zielvereinbarung', () => {
+  const pdf = zv('goals_pdf_tm-clara_2027', '2027', { type: 'goals_pdf', isPdfUpload: true, status: 'pdf_uploaded' })
+  assert.deepEqual(goalsFor([pdf], member, '2027'), { digital: undefined, pdf })
+  // PDF als Upload ohne Art „goals_pdf“ zählt weder als digital noch als PDF der Zielvereinbarung (wie in der Team-Übersicht)
+  assert.deepEqual(goalsFor([zv('x', '2027', { isPdfUpload: true })], member, '2027'), { digital: undefined, pdf: undefined })
+  const digital = zv('goal_1', '2027')
+  assert.deepEqual(goalsFor([pdf, digital], member, '2027'), { digital, pdf })
+})
+
+test('Ziele-Nachtrag Z2: goalsFor nimmt bei mehreren die abgeschlossene vor dem Entwurf, sonst die neueste', () => {
+  const draft = zv('goal_d', '2027', { status: 'draft', updatedAt: '2026-12-01T00:00:00.000Z' })
+  const done = zv('goal_c', '2027', { status: 'completed', updatedAt: '2026-10-01T00:00:00.000Z' })
+  assert.equal(goalsFor([draft, done], member, '2027').digital, done)
+  const newer = zv('goal_n', '2027', { status: 'draft', updatedAt: '2026-12-02T00:00:00.000Z' })
+  assert.equal(goalsFor([draft, newer], member, '2027').digital, newer)
+})
+
+test('Ziele-Nachtrag Z2: Prüfung vom Server nur bei der Zielvereinbarung, nur mit Schalter, nur im Namen der Führungskraft', () => {
+  const o = { kind: 'goals' as const, on: true, userUid: 'uidHR', isHr: true, isCoAssessor: false, member }
+  assert.equal(goalsServerCheck(o), true)
+  // HR beim Altbestand ohne verknüpfte Führungskraft legt ebenfalls an: auch dann prüfen
+  assert.equal(goalsServerCheck({ ...o, member: { ...member, userId: undefined } }), true)
+  // Mitbeurteilende legen eine Zielvereinbarung im Namen der Führungskraft an (Z1): auch dann prüfen
+  assert.equal(goalsServerCheck({ ...o, userUid: 'uidB', isHr: false, isCoAssessor: true }), true)
+  // Weg der Führungskraft und alles andere unverändert, ohne zusätzliches Lesen
+  assert.equal(goalsServerCheck({ ...o, on: false }), false)
+  assert.equal(goalsServerCheck({ ...o, userUid: 'uidA', isHr: false }), false)
+  assert.equal(goalsServerCheck({ ...o, userUid: 'uidA' }), false) // HR besitzt den Team-Eintrag selbst
+  assert.equal(goalsServerCheck({ ...o, userUid: 'uidX', isHr: false }), false)
+  assert.equal(goalsServerCheck({ ...o, userUid: 'uidB', isHr: false, isCoAssessor: true, member: { ...member, userId: undefined } }), false)
+  // Beurteilung: nie, auch nicht für HR im Namen der Führungskraft (Besitzer Beurteilung B1)
+  assert.equal(goalsServerCheck({ ...o, kind: 'review' }), false)
+})
+
+test('Ziele-Nachtrag Z2: erneute Prüfung vor dem ersten Schreiben nur bei einer neuen Zielvereinbarung im Namen der Führungskraft', () => {
+  assert.equal(goalsRaceCheck({ kind: 'goals', existing: null, onBehalf: true }), true)
+  assert.equal(goalsRaceCheck({ kind: 'goals', existing: zv('goal_1', '2027'), onBehalf: true }), false)
+  assert.equal(goalsRaceCheck({ kind: 'goals', existing: null, onBehalf: false }), false)
+  assert.equal(goalsRaceCheck({ kind: 'goals', existing: null }), false)
+  // onBehalf allein löst nie einen ZV-Weg aus: im Beurteilungsbogen nie
+  assert.equal(goalsRaceCheck({ kind: 'review', existing: null, onBehalf: true }), false)
 })

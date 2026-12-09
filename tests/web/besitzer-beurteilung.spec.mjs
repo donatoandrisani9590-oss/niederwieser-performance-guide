@@ -310,9 +310,41 @@ test.describe('Besitzer Beurteilung B1', () => {
     await openNew(page, 'tm-frieda', PREV_YEAR, 'Bernd Testmann');
     await expect(page.getByTestId('form-notice')).toHaveCount(0);
     await expect(page.getByTestId('sec-strengths')).toBeVisible();
+    // Ziele-Nachtrag Z2: keine ZV-Logik im Beurteilungsbogen (kein PDF-Hinweis, keine Infozeile „vorhandene geöffnet“)
+    await expect(page.getByTestId('form-notice-pdf')).toHaveCount(0);
+    await expect(page.getByTestId('goals-existing-opened')).toHaveCount(0);
     const d = await saveNew(page, 'tm-frieda', PREV_YEAR, 'Sauberer Monatsabschluss');
     expect([d.type, d.userId, d.managerId, d.managerName, d._docId.startsWith('appr_')]).toEqual(['review', ids.uidB, ids.uidB, 'Bernd Testmann', true]);
+    for (const k of RUNTIME_AND_ZV) expect(k in d, k).toBe(false);
+    await expect(page.getByTestId('goals-race')).toHaveCount(0);
     expect(await readDoc('teamAppraisals/' + pdfId)).toEqual(pdfBefore);
+    expect(guard.errors).toEqual([]);
+  });
+
+  // Wächter für Ziele-Nachtrag Z2 (vor Z2 schon grün): Art nie vertauschen. Eine digitale Zielvereinbarung desselben
+  // Jahres wird nie als vorhandene Unterlage in den Beurteilungsbogen geladen; HR legt eine neue Beurteilung an, die
+  // Zielvereinbarung bleibt Feld für Feld unverändert.
+  test('T11b Digitale Zielvereinbarung desselben Jahres: der Beurteilungsbogen legt eine neue Beurteilung an, die Zielvereinbarung bleibt unverändert', async ({ page, guard }) => {
+    const zvId = 'goal_frieda_prev';
+    await setDoc('teamAppraisals/' + zvId, {
+      id: zvId, type: 'goals', status: 'completed', period: PREV_YEAR, employeeId: 'tm-frieda', employeeName: 'Frieda Geteilt', position: 'Controllerin',
+      userId: ids.uidB, managerId: ids.uidB, managerName: 'Bernd Testmann', createdAt: `${PREV_YEAR}-01-15T09:00:00.000Z`, updatedAt: `${PREV_YEAR}-01-20T09:00:00.000Z`,
+      formData: { employee: 'Frieda Geteilt', position: 'Controllerin', manager: 'Bernd Testmann', date: `${PREV_YEAR}-01-15`, plannedBonus: '' },
+      goals: [{ id: 1, name: 'Abschluss beschleunigen', weight: 100, target: '5 Tage', type: 'performance' }], devGoals: [], devPlan: [],
+    });
+    const zvBefore = await readDoc('teamAppraisals/' + zvId);
+    await on(page);
+    await login(page, USERS.hr);
+    await openNew(page, 'tm-frieda', PREV_YEAR, 'Bernd Testmann');
+    await expect(page.getByTestId('sec-strengths')).toBeVisible();
+    await expect(page.getByTestId('form-notice')).toHaveCount(0);
+    await expect(page.getByTestId('form-notice-pdf')).toHaveCount(0);
+    await expect(page.getByTestId('goals-existing-opened')).toHaveCount(0);
+    const d = await saveNew(page, 'tm-frieda', PREV_YEAR, 'Sauberer Monatsabschluss');
+    expect([d.type, d._docId.startsWith('appr_'), d.userId, d.managerId]).toEqual(['review', true, ids.uidB, ids.uidB]);
+    for (const k of RUNTIME_AND_ZV) expect(k in d, k).toBe(false);
+    await expect(page.getByTestId('goals-race')).toHaveCount(0);
+    expect(await readDoc('teamAppraisals/' + zvId)).toEqual(zvBefore);
     expect(guard.errors).toEqual([]);
   });
 });

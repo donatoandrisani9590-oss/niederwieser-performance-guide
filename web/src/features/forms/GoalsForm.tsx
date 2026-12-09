@@ -18,19 +18,23 @@ import { useUiStore } from '@/state/uiStore'
 import { useTeamHref } from '@/state/teamNav'
 import { DocReader } from '@/features/reader/DocReader'
 import { PdfButton, Confirm, Field, FormBar, FormNotice, GoalsEditor, Section, StatusChip, gapTexts, leaveForm, useDirtyGuard, useLeaveSave, StepFlow } from './parts'
-import { useFormContext } from './useFormContext'
+import { useFormContext, type GoalsHint } from './useFormContext'
 import { DeletedDialog } from './DeletedDialog'
 import { KiOpen, KiProvider, useKiForm } from '@/features/ki/Ki'
 import { isReadOnly } from '@/data/write'
 import { teamLeaveSave } from '@/domain/leaveSave'
-import { kiNames } from '@/domain/goalsBackfill'
+import { goalsFor, goalsRaceCheck, kiNames } from '@/domain/goalsBackfill'
+import { findGoalsOnServer } from '@/data/goalsBackfill'
+import { formHref } from '@/domain/teamView'
+import type { AppraisalDoc } from '@/domain/placement'
 import { OwnerNote } from './OwnerNote'
+import { GoalsOpenedNote, GoalsRaceDialog } from './GoalsCheck'
 
 // Zielvereinbarung: Gesprächsdaten, Ziele mit Gewichten, Entwicklungsziele. Speichert in derselben Form wie die
 // bisherige App (src/domain/documents.ts); Maßnahmen aus einer früheren Fassung (devPlan) bleiben unverändert erhalten.
 const CATS = ['skill', 'leadership', 'certification', 'career', 'soft'] as const
 
-function Form({ ctx: initial }: { ctx: FormContext }) {
+function Form({ ctx: initial, hint }: { ctx: FormContext; hint?: GoalsHint }) {
   const t = useTexts()
   const f = t.form
   const router = useRouter()
@@ -68,6 +72,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   // für die Fußleiste, bis wieder gespeichert ist; open zeigt den Hinweis. Beim erneuten Speichern bleibt er offen.
   // again (Nachbesserung nach der Gesamtprüfung): „Erneut speichern“ aus dem offenen Hinweis ging wieder nicht durch.
   const [deleted, setDeleted] = useState<{ status: DocStatus; open: boolean; again?: boolean } | null>(null)
+  // Ziele-Nachtrag Z2: inzwischen angelegte digitale Zielvereinbarung (vor dem ersten Schreiben gefunden, nichts gespeichert)
+  const [race, setRace] = useState<AppraisalDoc | null>(null)
   // true nur, wenn die Unterlage gespeichert ist (U19: „Speichern und schließen“ wechselt erst dann die Seite)
   async function save(status: DocStatus, force = false): Promise<boolean> {
     if (locked) { useUiStore.getState().showToast(f.locked.blocked(year), 'error'); return false }
@@ -75,6 +81,13 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     setAsk(null); setConflict(null)
     setSaving(true)
     try {
+      // Ziele-Nachtrag Z2: Vor dem ersten Schreiben einer neuen Zielvereinbarung im Namen der Führungskraft noch einmal
+      // den Server fragen (auch für „Speichern und schließen“). Gibt es inzwischen eine digitale, wird nichts geschrieben;
+      // ein PDF stoppt nicht. Ein Lesefehler landet unten als Meldung, ebenfalls ohne Schreiben.
+      if (goalsRaceCheck({ kind: 'goals', existing: ctx.existing, onBehalf: ctx.onBehalf })) {
+        const other = goalsFor(await findGoalsOnServer(memberId), ctx.employee, year, ctx.appraisalId).digital
+        if (other) { setRace(other); return false }
+      }
       const saved = await saveDocument(buildGoalsDoc(ctx, s, status), user, { opened: ctx.existing, force })
       setDirty(false)
       setDeleted(null)
@@ -124,6 +137,9 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       {locked && <div role="status" data-testid="year-locked" className="mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-white px-3 py-2.5 text-sm text-ink"><Icon name="lock" size={16} className="mt-0.5 shrink-0" /><span><span className="font-semibold">{f.locked.title(year)}.</span> {f.locked.text}</span></div>}
       {/* Ziele-Nachtrag Z1: wem die neue Zielvereinbarung gehört (nur im Namen der Führungskraft, nur mit Schalter) */}
       <OwnerNote kind="goals" ctx={ctx} />
+      {/* Ziele-Nachtrag Z2: vorhandene geöffnet bzw. nur ein PDF (Hinweis, kein Stopp; entfällt, sobald die digitale gespeichert ist) */}
+      {hint === 'goals-opened' && <GoalsOpenedNote year={year} />}
+      {hint === 'goals-pdf' && !ctx.existing && !isReadOnly() && <FormNotice kind="pdf" />}
 
       {/* „noch offen“ nur, solange sich der Bogen bearbeiten lässt (N2b): nicht im gesperrten Jahr, nicht in der Leseprobe */}
       <StepFlow steps={[f.sections.talk, f.sections.goals, f.sections.devGoals]} open={locked || isReadOnly() ? undefined : goalsOpenSteps(check)}>
@@ -182,6 +198,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       {/* Inzwischen gelöscht G2: „Erneut speichern“ bewusst ohne force (eine erneute Konfliktfrage ist gewollt) */}
       {deleted?.open && <DeletedDialog variant="team" hr={roles.includes('hr')} busy={saving} again={deleted.again} onRetry={() => void save(deleted.status)} onBack={() => setDeleted({ ...deleted, open: false })} />}
       {ask === 'reopen' && <Confirm danger title={f.reopen.title} text={f.reopen.text} okLabel={f.reopen.ok} onOk={() => save('draft')} onCancel={() => setAsk(null)} />}
+      {/* Ziele-Nachtrag Z2: „Vorhandene öffnen“ öffnet sie über die Kennung; die Eingaben hier werden bewusst verworfen */}
+      {race && <GoalsRaceDialog year={year} onBack={() => setRace(null)} onOpen={() => { const to = formHref('ziele', memberId, year, race.id); setRace(null); setDirty(false); router.replace(to) }} />}
     </>
   )
 }
@@ -193,5 +211,5 @@ export function GoalsFormScreen() {
   if (load.status !== 'ready') return <FormNotice kind={load.status} />
   // Ziele-Nachtrag Z1: Im Namen der Führungskraft wird zusätzlich der eigene Name ersetzt (sonst wie bisher)
   const names = kiNames({ employeeName: String(load.ctx.employee.name || ''), managerName: load.ctx.managerName, onBehalf: load.ctx.onBehalf, ownName: displayNameOf(user) })
-  return <KiProvider copilot names={names}><Form key={load.stamp} ctx={load.ctx} /></KiProvider>
+  return <KiProvider copilot names={names}><Form key={load.stamp} ctx={load.ctx} hint={load.hint} /></KiProvider>
 }

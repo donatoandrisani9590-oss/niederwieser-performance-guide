@@ -659,13 +659,24 @@ export function StatusChip({ status }: { status: string | undefined }) {
   return status === 'completed' ? <Chip tone="ok" icon="check">{t.completed}</Chip> : status === 'draft' ? <Chip tone="warn" icon="pencil">{t.draft}</Chip> : <Chip tone="brand">{t.fresh}</Chip>
 }
 
-/** Seite, wenn der Bogen nicht geöffnet werden kann: sagt warum und führt zurück. */
-export function FormNotice({ kind }: { kind: 'missing' | 'wrong' | 'denied' | 'error' }) {
+/** Seite, wenn der Bogen nicht geöffnet werden kann: sagt warum und führt zurück.
+ *  Ziele-Nachtrag Z2: kind 'pdf' ist dagegen ein reiner Hinweis im Zielvereinbarungsbogen (nichts wird gestoppt):
+ *  Für das Jahr liegt die Zielvereinbarung schon als PDF vor, eine digitale darf zusätzlich angelegt werden, das PDF
+ *  bleibt unverändert. Nicht im Druck. */
+export function FormNotice({ kind }: { kind: 'missing' | 'wrong' | 'denied' | 'error' | 'pdf' }) {
   const all = useTexts()
   const t = all.form.wrong
   const router = useRouter()
   // Zurück in die Team-Liste mit dem zuletzt gewählten Jahr und Filter (U02)
   const teamHref = useTeamHref()
+  if (kind === 'pdf') {
+    return (
+      <p role="note" data-testid="form-notice-pdf" className="no-print mb-4 flex items-start gap-2 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2.5 text-sm text-ink">
+        <Icon name="file-text" size={16} className="mt-0.5 shrink-0 text-nw-blue" />
+        <span className="min-w-0">{all.form.goalsCheck.pdf}</span>
+      </p>
+    )
+  }
   return (
     <Pane>
       <div role="alert" data-testid="form-notice">

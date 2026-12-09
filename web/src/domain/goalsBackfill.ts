@@ -2,8 +2,9 @@
 // eine Zielvereinbarung an, auch nachträglich. Reine Funktionen ohne Firebase. Gelesen wird in data/goalsBackfill.ts,
 // der Schalter steht in data/goalsBackfillFlag.ts, angewandt wird beim Öffnen des Bogens (features/forms/useFormContext.ts).
 // Besitzer Beurteilung B1: Die Besitzer-Regel (ownerForNewDoc) gilt auch für neue Beurteilungen, die HR anlegt.
+// Ziele-Nachtrag Z2: keine doppelte digitale Zielvereinbarung (goalsFor, goalsServerCheck, goalsRaceCheck), nur bei kind 'goals'.
 import { displayNameOf } from './documents.ts'
-import type { AppraisalDoc } from './placement.ts'
+import { memberStatus, type AppraisalDoc, type MemberDoc } from './placement.ts'
 
 /**
  * Ziele-Nachtrag Z1: Schalter NEXT_PUBLIC_NW_ZIELE_NACHTRAG. Mit echten Daten (live) nur mit genau „on“; im Teststand
@@ -121,4 +122,33 @@ export function keepEmptyManagerName(o: Pick<OwnerInput, 'kind' | 'on' | 'userUi
  */
 export function kiNames(o: { employeeName: string; managerName: string; onBehalf?: boolean; ownName?: string }): string[] {
   return [o.employeeName, o.managerName, ...((o.onBehalf || !text(o.managerName)) && o.ownName ? [o.ownName] : [])]
+}
+
+/**
+ * Ziele-Nachtrag Z2: Zielvereinbarung der Person für Jahr Y (period Y), getrennt nach digital und PDF. Der Platz kommt
+ * unverändert aus memberStatus (Zyklus Y-1: goalsDigital, goalsPdf; bei mehreren abgeschlossen vor Entwurf, dann die
+ * neueste), keine eigene Logik. ownId ist die eigene, noch nicht geschriebene Kennung und zählt nie.
+ */
+export function goalsFor(docs: AppraisalDoc[], member: MemberDoc, year: string, ownId?: string): { digital?: AppraisalDoc; pdf?: AppraisalDoc } {
+  const s = memberStatus(member, String(Number(year) - 1), ownId ? docs.filter((d) => d.id !== ownId) : docs)
+  return { digital: s.goalsDigital, pdf: s.goalsPdf }
+}
+
+/**
+ * Ziele-Nachtrag Z2: Fragt der Zielvereinbarungsbogen ohne Kennung vor dem Anlegen den Server? Nur bei kind 'goals', nur
+ * mit Schalter und nur, wenn eine neue Unterlage im Namen der Führungskraft entstünde (ownerForNewDoc: HR, bei der ZV
+ * auch Mitbeurteilende; Altbestand ohne Führungskraft durch HR eingeschlossen). Der Weg der Führungskraft und jeder Weg
+ * ohne Schalter bleiben unverändert, ohne zusätzliches Lesen. Im Beurteilungsbogen nie (onBehalf allein reicht nie).
+ */
+export function goalsServerCheck(o: Pick<OwnerInput, 'kind' | 'on' | 'userUid' | 'isHr' | 'isCoAssessor' | 'member'>): boolean {
+  if (o.kind !== 'goals') return false
+  return ownerForNewDoc({ ...o, isNew: true, profile: null, docs: [], fallbackName: '' }).onBehalf
+}
+
+/**
+ * Ziele-Nachtrag Z2: Vor dem ersten Schreiben einer NEUEN Zielvereinbarung im Namen der Führungskraft noch einmal den
+ * Server fragen (inzwischen angelegt?). Danach (ctx.existing gesetzt) und im Beurteilungsbogen nie.
+ */
+export function goalsRaceCheck(o: { kind: OwnerKind; existing: AppraisalDoc | null; onBehalf?: boolean }): boolean {
+  return o.kind === 'goals' && !o.existing && o.onBehalf === true
 }

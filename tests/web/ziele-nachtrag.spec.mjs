@@ -301,3 +301,192 @@ test.describe('Besitzer', () => {
     expect(guard.errors).toEqual([]);
   });
 });
+
+// Ziele-Nachtrag Z2: keine doppelte digitale Zielvereinbarung. Nur im Weg im Namen der Führungskraft (HR, bei der ZV wie
+// in Z1 auch Mitbeurteilende), nur mit Schalter, nur im Zielvereinbarungsbogen. Vor dem Anlegen wird der Server gefragt:
+// Eine vorhandene digitale Zielvereinbarung wird geöffnet; liegt nur ein PDF vor, kommt ein Hinweis, das Anlegen bleibt
+// erlaubt und das PDF unverändert. Vor dem ersten Schreiben wird noch einmal gefragt.
+const OPENED = (y) => `Für ${y} gibt es schon eine Zielvereinbarung. Du siehst hier die vorhandene, es wird keine zweite angelegt.`;
+const PDF_HINT = 'Für dieses Jahr liegt die Zielvereinbarung schon als PDF vor. Du kannst sie zusätzlich digital anlegen, das PDF bleibt unverändert.';
+const RACE = (y) => `Für ${y} hat inzwischen jemand eine Zielvereinbarung angelegt. Damit es keine zweite gibt, wurde nichts gespeichert.`;
+// Zielvereinbarung als PDF (wie die PDF-Ablage sie speichert), synthetisch
+async function goalsPdf(memberId, name, year, owner) {
+  const id = `goals_pdf_${memberId}_${year}`;
+  await setDoc('teamAppraisals/' + id, {
+    id, type: 'goals_pdf', isPdfUpload: true, pdfFileName: 'ziele.pdf', pdfUrl: 'https://example.invalid/ziele.pdf', storagePath: null, pdfSize: 1000,
+    storageMethod: 'base64_firestore', employeeId: memberId, employeeName: name, position: '', department: '', userId: owner, period: year,
+    status: 'pdf_uploaded', uploadedBy: USERS.managerA.email, uploadedAt: '2025-11-01T00:00:00.000Z', createdAt: '2025-11-01T00:00:00.000Z',
+  });
+  return id;
+}
+// Rolle, nicht im Druck (danach wieder sichtbar)
+async function noteBasics(page, el) {
+  await expect(el).toHaveAttribute('role', 'note');
+  await page.emulateMedia({ media: 'print' });
+  await expect(el).toBeHidden();
+  await page.emulateMedia({ media: 'screen' });
+  await expect(el).toBeVisible();
+}
+
+test.describe('Doppelt', () => {
+  test('Vorhandene digitale Zielvereinbarung: die Adresse ohne Kennung öffnet sie mit Infozeile, keine zweite', async ({ page, guard }) => {
+    await patchDoc('teamAppraisals/ap-emil-goals-next', { status: 'draft' });
+    await on(page);
+    await login(page, USERS.hr);
+    await page.goto(`/team/ziele?m=tm-emil&jahr=${NEXT_YEAR}`);
+    const opened = page.getByTestId('goals-existing-opened');
+    await expect(opened).toHaveText(OPENED(NEXT_YEAR), { timeout: 15000 });
+    await expect(firstGoal(page)).toHaveValue('Neue Anlage einfahren');
+    await expect(page.getByTestId('goals-owner-note')).toHaveCount(0);
+    await expect(page.getByTestId('form-notice-pdf')).toHaveCount(0);
+    await noteBasics(page, opened);
+    expect(await axe(page)).toEqual([]);
+    await page.getByTestId('sec-talk').getByLabel(/Bonus/).fill('1500');
+    await saveDraft(page);
+    await expect.poll(async () => (await readDoc('teamAppraisals/ap-emil-goals-next')).formData?.plannedBonus, { timeout: 10000 }).toBe('1500');
+    const d = await readDoc('teamAppraisals/ap-emil-goals-next');
+    expect([d.userId, d.managerId, d.type]).toEqual([ids.uidA, ids.uidA, 'goals']);
+    expect((await goalDocs('tm-emil', NEXT_YEAR)).map((x) => x._docId)).toEqual(['ap-emil-goals-next']);
+    // Über die Kennung geöffnet: keine Infozeile (dort wird nichts gesucht)
+    await page.goto(`/team/ziele?m=tm-emil&jahr=${NEXT_YEAR}&id=ap-emil-goals-next`);
+    await expect(page.getByTestId('sec-talk').getByLabel(/Bonus/)).toHaveValue('1500', { timeout: 15000 });
+    await expect(opened).toHaveCount(0);
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('Mitbeurteilende: die vorhandene Zielvereinbarung wird ebenfalls geöffnet, mit Infozeile', async ({ page, guard }) => {
+    await setDoc('teamAppraisals/ap-frieda-goals-next', {
+      id: 'ap-frieda-goals-next', type: 'goals', status: 'draft', period: NEXT_YEAR, employeeId: 'tm-frieda', employeeName: 'Frieda Geteilt',
+      position: 'Controllerin', userId: ids.uidB, managerId: ids.uidB, managerName: 'Bernd Testmann', createdAt: `${YEAR}-12-01T09:00:00.000Z`, updatedAt: `${YEAR}-12-01T09:00:00.000Z`,
+      formData: { employee: 'Frieda Geteilt', position: 'Controllerin', manager: 'Bernd Testmann', date: `${YEAR}-12-01`, plannedBonus: '' },
+      goals: [{ id: 101, name: 'Abschluss beschleunigen', weight: 100, target: '', type: 'performance' }], devGoals: [], devPlan: [],
+    });
+    await on(page);
+    await login(page, USERS.managerA); // Anna steht in Friedas Teilen-Liste
+    await page.goto(`/team/ziele?m=tm-frieda&jahr=${NEXT_YEAR}`);
+    await expect(page.getByTestId('goals-existing-opened')).toHaveText(OPENED(NEXT_YEAR), { timeout: 15000 });
+    await expect(firstGoal(page)).toHaveValue('Abschluss beschleunigen');
+    await expect(page.getByTestId('goals-owner-note')).toHaveCount(0);
+    expect((await goalDocs('tm-frieda', NEXT_YEAR)).length).toBe(1);
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('Nur ein PDF: Hinweis statt Stopp, HR legt die digitale Zielvereinbarung an, das PDF bleibt unverändert', async ({ page, guard }) => {
+    const pdfId = await goalsPdf('tm-clara', 'Clara Beispiel', YEAR, ids.uidA);
+    const pdfBefore = await readDoc('teamAppraisals/' + pdfId);
+    expect(await goalDocs('tm-clara', YEAR)).toEqual([]);
+    await on(page);
+    await login(page, USERS.hr);
+    await page.goto(`/team/ziele?m=tm-clara&jahr=${YEAR}`);
+    const hint = page.getByTestId('form-notice-pdf');
+    await expect(hint).toHaveText(PDF_HINT, { timeout: 15000 });
+    await expect(page.getByTestId('form-notice')).toHaveCount(0);
+    await expect(page.getByTestId('goals-existing-opened')).toHaveCount(0);
+    await expect(managerField(page)).toHaveValue('Anna Testleiterin');
+    await expect(page.getByTestId('goals-owner-note')).toBeVisible();
+    await noteBasics(page, hint);
+    expect(await axe(page)).toEqual([]);
+    await firstGoal(page).fill('Einkaufsvolumen bündeln');
+    await saveDraft(page);
+    await expect.poll(async () => (await goalDocs('tm-clara', YEAR)).length, { timeout: 10000 }).toBe(1);
+    const [z] = await goalDocs('tm-clara', YEAR);
+    expect([z.type, z.status, String(z.period), z.userId, z.managerId, z.goals[0].name, z._docId.startsWith('goal_'), z.isPdfUpload])
+      .toEqual(['goals', 'draft', YEAR, ids.uidA, ids.uidA, 'Einkaufsvolumen bündeln', true, undefined]);
+    expect(await readDoc('teamAppraisals/' + pdfId)).toEqual(pdfBefore);
+    // Jetzt gibt es die digitale: der Hinweis entfällt
+    await expect(hint).toHaveCount(0);
+    // Erneut über die Adresse: die digitale wird geöffnet, kein PDF-Hinweis, keine zweite
+    await page.goto(`/team/ziele?m=tm-clara&jahr=${YEAR}`);
+    await expect(page.getByTestId('goals-existing-opened')).toHaveText(OPENED(YEAR), { timeout: 15000 });
+    await expect(firstGoal(page)).toHaveValue('Einkaufsvolumen bündeln');
+    await expect(hint).toHaveCount(0);
+    await firstGoal(page).fill('Einkaufsvolumen bündeln und messen');
+    await saveDraft(page);
+    await expect.poll(async () => (await readDoc('teamAppraisals/' + z._docId)).goals[0].name, { timeout: 10000 }).toBe('Einkaufsvolumen bündeln und messen');
+    expect((await goalDocs('tm-clara', YEAR)).map((x) => x._docId)).toEqual([z._docId]);
+    expect(await readDoc('teamAppraisals/' + pdfId)).toEqual(pdfBefore);
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('Wettlauf: inzwischen angelegt, vor dem ersten Schreiben erneut geprüft, nichts geschrieben, die vorhandene öffnen', async ({ page, guard }) => {
+    await on(page);
+    await login(page, USERS.hr);
+    await page.goto(`/team/ziele?m=tm-clara&jahr=${NEXT_YEAR}`);
+    await expect(managerField(page)).toHaveValue('Anna Testleiterin', { timeout: 15000 });
+    await firstGoal(page).fill('Lieferzeiten halten');
+    // Jemand legt gleichzeitig an (z. B. in der bisherigen App)
+    await setDoc('teamAppraisals/ap-clara-goals-race', {
+      id: 'ap-clara-goals-race', type: 'goals', status: 'draft', period: NEXT_YEAR, employeeId: 'tm-clara', employeeName: 'Clara Beispiel',
+      position: 'Sachbearbeiterin Einkauf', userId: ids.uidA, managerId: ids.uidA, managerName: 'Anna Testleiterin', createdAt: `${YEAR}-12-01T09:00:00.000Z`, updatedAt: `${YEAR}-12-01T09:00:00.000Z`,
+      formData: { employee: 'Clara Beispiel', position: 'Sachbearbeiterin Einkauf', manager: 'Anna Testleiterin', date: `${YEAR}-12-01`, plannedBonus: '' },
+      goals: [{ id: 7, name: 'Wareneingang prüfen', weight: 100, target: '', type: 'performance' }], devGoals: [], devPlan: [],
+    });
+    const other = await readDoc('teamAppraisals/ap-clara-goals-race');
+    await saveDraft(page);
+    const race = page.getByTestId('goals-race');
+    await expect(race).toContainText(RACE(NEXT_YEAR), { timeout: 15000 });
+    const dialog = page.getByRole('dialog', { name: 'Zielvereinbarung gibt es schon' });
+    await expect(dialog).toBeVisible();
+    expect(await axe(page)).toEqual([]);
+    expect((await goalDocs('tm-clara', NEXT_YEAR)).map((x) => x._docId)).toEqual(['ap-clara-goals-race']);
+    // „Zurück“: die Eingaben bleiben im Bogen, weiter nicht gespeichert
+    await dialog.getByRole('button', { name: 'Zurück' }).click();
+    await expect(race).toHaveCount(0);
+    await expect(firstGoal(page)).toHaveValue('Lieferzeiten halten');
+    await expect(page.getByTestId('form-dirty')).toHaveText('Nicht gespeicherte Änderungen');
+    // Erneut speichern: wieder gefragt, wieder nichts geschrieben; „Vorhandene öffnen“ öffnet sie über die Kennung
+    await saveDraft(page);
+    await expect(race).toBeVisible({ timeout: 15000 });
+    await dialog.getByRole('button', { name: 'Vorhandene öffnen' }).click();
+    await expect(page).toHaveURL(new RegExp(`/team/ziele\\?m=tm-clara&jahr=${NEXT_YEAR}&id=ap-clara-goals-race$`));
+    await expect(firstGoal(page)).toHaveValue('Wareneingang prüfen', { timeout: 15000 });
+    expect((await goalDocs('tm-clara', NEXT_YEAR)).map((x) => x._docId)).toEqual(['ap-clara-goals-race']);
+    expect(await readDoc('teamAppraisals/ap-clara-goals-race')).toEqual(other);
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('Wettlauf mit einem PDF: kein Stopp, die digitale Zielvereinbarung wird gespeichert, das PDF bleibt (Wächter)', async ({ page, guard }) => {
+    await on(page);
+    await login(page, USERS.hr);
+    await page.goto(`/team/ziele?m=tm-clara&jahr=${NEXT_YEAR}`);
+    await expect(managerField(page)).toHaveValue('Anna Testleiterin', { timeout: 15000 });
+    await expect(page.getByTestId('form-notice-pdf')).toHaveCount(0);
+    await firstGoal(page).fill('Lieferzeiten halten');
+    const pdfId = await goalsPdf('tm-clara', 'Clara Beispiel', NEXT_YEAR, ids.uidA);
+    const pdfBefore = await readDoc('teamAppraisals/' + pdfId);
+    await saveDraft(page);
+    await expect.poll(async () => (await goalDocs('tm-clara', NEXT_YEAR)).length, { timeout: 10000 }).toBe(1);
+    await expect(page.getByTestId('goals-race')).toHaveCount(0);
+    expect((await goalDocs('tm-clara', NEXT_YEAR))[0].goals[0].name).toBe('Lieferzeiten halten');
+    expect(await readDoc('teamAppraisals/' + pdfId)).toEqual(pdfBefore);
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('Führungskraft mit Schalter: wie bisher, weder Infozeile noch PDF-Hinweis', async ({ page, guard }) => {
+    await goalsPdf('tm-clara', 'Clara Beispiel', YEAR, ids.uidA);
+    await on(page);
+    await login(page, USERS.managerA);
+    await page.goto(`/team/ziele?m=tm-emil&jahr=${NEXT_YEAR}`);
+    await expect(firstGoal(page)).toHaveValue('Neue Anlage einfahren', { timeout: 15000 });
+    await expect(page.getByTestId('goals-existing-opened')).toHaveCount(0);
+    await page.goto(`/team/ziele?m=tm-clara&jahr=${YEAR}`);
+    await expect(managerField(page)).toHaveValue('Anna Testleiterin', { timeout: 15000 });
+    await expect(page.getByTestId('form-notice-pdf')).toHaveCount(0);
+    await expect(page.getByTestId('form-notice')).toHaveCount(0);
+    await expect(page.getByTestId('goals-owner-note')).toHaveCount(0);
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('Ohne Schalter: HR wie heute, weder Infozeile noch PDF-Hinweis', async ({ page, guard }) => {
+    await goalsPdf('tm-clara', 'Clara Beispiel', YEAR, ids.uidA);
+    await login(page, USERS.hr);
+    await page.goto(`/team/ziele?m=tm-emil&jahr=${NEXT_YEAR}`);
+    await expect(firstGoal(page)).toHaveValue('Neue Anlage einfahren', { timeout: 15000 });
+    await expect(page.getByTestId('goals-existing-opened')).toHaveCount(0);
+    await page.goto(`/team/ziele?m=tm-clara&jahr=${YEAR}`);
+    await expect(managerField(page)).toHaveValue('HR Test', { timeout: 15000 });
+    await expect(page.getByTestId('form-notice-pdf')).toHaveCount(0);
+    await expect(page.getByTestId('form-notice')).toHaveCount(0);
+    expect(guard.errors).toEqual([]);
+  });
+});

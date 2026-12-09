@@ -1494,8 +1494,10 @@ die bisherige App bleibt unverändert (Interview Runde 3, Antwort 9). Umsetzung 
     „Erneut speichern“ (wiederholt den gewählten Weg, Entwurf oder Abschicken), darunter „Drucken“. Kein Papierkorb-Link.
   - `replaced`: gelöscht, und für das Jahr gibt es inzwischen eine andere (z. B. über den Link der bisherigen App neu
     angelegt). Hinweis ohne „Erneut speichern“ (es gäbe nichts, wohin); „Drucken“ ist der Hauptknopf: „Druck deine
-    Eingaben jetzt aus oder sichere sie als PDF. Sag dann HR oder deiner Führungskraft Bescheid. Wenn du die Seite neu
-    lädst, siehst du die andere Fassung.“ Die andere Unterlage bleibt unberührt.
+    Eingaben jetzt aus oder sichere sie als PDF. Sag dann HR oder deiner Führungskraft Bescheid. Lädst du die Seite
+    danach neu, siehst du die andere Fassung; deine Eingaben hier sind dann weg.“ Die andere Unterlage bleibt unberührt.
+    Nachbesserung nach der Gesamtprüfung: Vorher lud der Satz zum Neuladen ein, ohne zu sagen, dass die Eingaben dann
+    verloren sind (es gibt keine Unterlage, in die sie gespeichert wären).
   - `unknown`: über den Link abgelehnt oder ein anderer Fehler beim Nachsehen. Bisherige Meldung.
 - Automatisches Speichern: Zeitgeber und Intervall (30 s, PROTECTED.md §8) sind unverändert. Erkennt ein Lauf die
   Löschung, kommt einmal die Meldung „Automatisch speichern geht gerade nicht: Deine Selbstreflexion wurde inzwischen

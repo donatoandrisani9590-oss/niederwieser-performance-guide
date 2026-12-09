@@ -727,6 +727,8 @@ test.describe('Selbstreflexion', () => {
     await expect(dialog.getByTestId('doc-deleted')).toHaveAttribute('data-variant', 'replaced');
     await expect(dialog).toContainText('Deine Selbstreflexion wurde gelöscht, und für dieses Jahr gibt es inzwischen eine andere.');
     await expect(dialog).toContainText('Druck deine Eingaben jetzt aus oder sichere sie als PDF.');
+    // Nachbesserung nach der Gesamtprüfung: Neuladen zeigt die andere Fassung, die Eingaben hier wären dann weg
+    await expect(dialog).toContainText('Lädst du die Seite danach neu, siehst du die andere Fassung; deine Eingaben hier sind dann weg.');
     await expect(retry(page)).toHaveCount(0);
     await expect(dialog.getByTestId('doc-deleted-print')).toHaveCount(0); // keine abgesetzte Druckzeile, „Drucken“ ist der Hauptknopf
     const print = dialog.getByRole('button', { name: 'Drucken', exact: true });

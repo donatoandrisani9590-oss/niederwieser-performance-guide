@@ -1464,6 +1464,12 @@ die bisherige App bleibt unverändert (Interview Runde 3, Antwort 9). Umsetzung 
   (unverändert `useLeaveSave`). Ohne Netz und in der Leseprobe erscheint kein Hinweis (bisherige Meldungen).
 - Für den Hinweis selbst gibt es keinen Protokolleintrag. Keine neuen Felder, Sammlungen, Protokoll-Aktionen,
   Browser-Schlüssel oder Routen; nur neue Texte (`form.deleted`).
+- Tests (`tests/web/geloescht.spec.mjs`, Nachbesserung nach Prüfung): Neben Unterlage und Protokoll prüfen sie, dass bei
+  erkannter Löschung auch kein Termin am Mitarbeiter-Eintrag (`teamMembers`) und keine Vermerke „eingetragen von“
+  (`appraisalAuthors`) geschrieben werden: beim ersten Speichern, nach „Erneut speichern“, mit „Trotzdem speichern“ und
+  bei HR mit Begründung. Dazu ändern sie das Gesprächsdatum. Nach dem Zurückholen und Speichern stehen Termin und
+  Vermerke da (Gegenprobe; die Vermerke nur unter Regeln, die sie kennen). Beides steht im Code hinter `saveDocument`;
+  rutscht es davor oder in den Fehlerzweig, werden die Tests rot (so ausprobiert).
 - Code: `web/src/features/forms/DeletedDialog.tsx` (neu), in `GoalsForm.tsx` und `ReviewForm.tsx` nur `save`, die Zeile
   der Fußleiste und eine Dialogzeile neben „Inzwischen geändert“; Texte in `web/src/i18n/de.ts`, `it.ts`, `en.ts`.
 

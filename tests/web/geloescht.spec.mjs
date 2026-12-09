@@ -58,6 +58,20 @@ async function secondWindow(browser, user) {
 /** Protokoll einer Person, nach Zeit geordnet */
 const auditOf = async (memberId) => (await listDocs('auditLog')).filter((d) => field(d, 'employeeId') === memberId)
   .map((d) => ({ at: field(d, 'at'), action: field(d, 'action'), reason: field(d, 'reason') })).sort((a, b) => String(a.at).localeCompare(String(b.at)));
+// Inzwischen gelöscht G2 (Nachbesserung): Bei erkannter Löschung schreibt das Speichern auch keinen Termin am Eintrag
+// (scheduleFromForm in saveDocument) und keine Vermerke „eingetragen von“ (saveAuthors in ReviewForm.save). Beides steht
+// hinter saveDocument. Die Tests ändern dazu das Gesprächsdatum, damit ein verrutschtes Schreiben auffiele.
+const talkDate = (page) => page.getByTestId('sec-talk').getByLabel('Gesprächsdatum');
+const TALK = `${YEAR}-11-27`;
+/** Was außer der Unterlage beim Speichern geschrieben würde: Mitarbeiter-Eintrag (Termin) und Vermerke */
+const extras = async (memberId, docId) => ({ member: await readDoc(`teamMembers/${memberId}`), authors: await readDoc(`appraisalAuthors/${docId}`) });
+/** Gegenprobe nach dem gelungenen Speichern: Jetzt stehen Termin und Vermerke da, die Prüfung davor hätte also gegriffen.
+ *  Die live eingespielten Regeln kennen die Vermerke noch nicht (Lauf ohne NW_RULES); dort fehlen sie still wie in der App. */
+async function expectExtrasWritten(page, memberId, docId, by) {
+  const at = await page.evaluate((d) => new Date(`${d}T10:00:00`).toISOString(), TALK);
+  await expect.poll(async () => (await readDoc(`teamMembers/${memberId}`))?.scheduledAt, { timeout: 10000 }).toBe(at);
+  if (process.env.NW_RULES) await expect.poll(async () => (await readDoc(`appraisalAuthors/${docId}`))?.fields?.['fd:strengths1']?.by, { timeout: 10000 }).toBe(by.toLowerCase());
+}
 
 // Inzwischen gelöscht G2: Statt der allgemeinen Meldung „Nicht gespeichert“ (G1) erscheint der Hinweis „Inzwischen
 // gelöscht“. Die Erwartungen in a bis e sind deshalb vom Toast auf den Dialog umgestellt; was geschrieben wird, prüfen sie
@@ -107,6 +121,8 @@ test.describe('Kein stilles Neuanlegen', () => {
     await page.goto(DAVID);
     await expect(strengths(page)).toBeVisible({ timeout: 15000 });
     await strengths(page).fill('Meine Fassung');
+    await talkDate(page).fill(TALK);
+    const before = await extras('tm-david', 'ap-david-draft');
     await patchDoc(DRAFT, { lastEditedAt: new Date().toISOString(), lastEditedBy: 'jemand.anderes@niederwiesergroup.com' });
     await saveDraft(page).click();
     const conflict = page.getByRole('dialog', { name: 'Inzwischen geändert' });
@@ -116,6 +132,7 @@ test.describe('Kein stilles Neuanlegen', () => {
     await expect(deleted(page)).toBeVisible({ timeout: 15000 });
     await expect(conflict).toHaveCount(0);
     expect(await readDoc(DRAFT)).toBeNull();
+    expect(await extras('tm-david', 'ap-david-draft')).toEqual(before); // auch mit „Trotzdem“: kein Termin, keine Vermerke
     await expect(strengths(page)).toHaveValue('Meine Fassung');
     expect(guard.errors).toEqual([]);
   });
@@ -208,8 +225,10 @@ test.describe('Hinweis im Bogen', () => {
     await row.getByRole('button', { name: `Beurteilung ${YEAR} von David Muster löschen` }).click({ timeout: 15000 });
     await hr.page.getByRole('dialog').getByRole('button', { name: 'In den Papierkorb' }).click();
     await expect.poll(async () => await readDoc(DRAFT), { timeout: 15000 }).toBeNull();
+    const before = await extras('tm-david', 'ap-david-draft');
 
     await strengths(page).fill('Nach dem Löschen geschrieben');
+    await talkDate(page).fill(TALK);
     await saveDraft(page).click();
     const dialog = deleted(page);
     await expect(dialog).toBeVisible({ timeout: 15000 });
@@ -219,6 +238,7 @@ test.describe('Hinweis im Bogen', () => {
     await expect(dialog.getByTestId('doc-deleted-trash')).toHaveCount(0); // der Link zum Papierkorb nur für HR
     await expect(back(page)).toBeFocused();
     expect(await readDoc(DRAFT)).toBeNull();
+    expect(await extras('tm-david', 'ap-david-draft')).toEqual(before); // kein Termin am Eintrag, keine Vermerke
     await expect(strengths(page)).toHaveValue('Nach dem Löschen geschrieben');
     await expect(page.getByTestId('form-dirty')).toHaveText('Inzwischen gelöscht, nicht gespeichert');
 
@@ -228,6 +248,7 @@ test.describe('Hinweis im Bogen', () => {
     await expect.poll(() => retryDone(page), { timeout: 15000 }).toBe(1);
     await expect(dialog).toBeVisible();
     expect(await readDoc(DRAFT)).toBeNull();
+    expect(await extras('tm-david', 'ap-david-draft')).toEqual(before);
     // „Zurück zum Bogen“: Hinweis zu, Eingabe bleibt, die Fußleiste sagt weiter, dass nichts gespeichert ist
     await back(page).click();
     await expect(dialog).toHaveCount(0);
@@ -245,6 +266,7 @@ test.describe('Hinweis im Bogen', () => {
     await expect(page.getByTestId('form-dirty')).toHaveCount(0);
     const after = await readDoc(DRAFT);
     expect([after.id, after.sharedWithEmployee, after.employeeAcknowledgedAt]).toEqual(['ap-david-draft', true, '2026-01-10T10:00:00.000Z']);
+    await expectExtrasWritten(page, 'tm-david', 'ap-david-draft', USERS.managerA.email);
     // keine Dublette: dieselben Unterlagen wie vor dem Löschen, genau eine Beurteilung des Jahres (die zweite ist das Vorjahr)
     expect(await docIds('tm-david')).toEqual(ids);
     const reviews = (await listDocs('teamAppraisals')).filter((d) => field(d, 'employeeId') === 'tm-david' && field(d, 'type') === 'review').map(idOf).sort();
@@ -429,7 +451,9 @@ test.describe('Hinweis im Bogen', () => {
     await page.goto(CLARA);
     await expect(page.getByTestId('sec-goals')).toBeVisible({ timeout: 15000 });
     await strengths(page).fill('Verhandlungsgeschick, korrigiert');
+    await talkDate(page).fill(TALK);
     const kept = await readDoc(REVIEW);
+    const before = await extras('tm-clara', 'ap-clara-review');
     await remove(REVIEW);
     await page.getByRole('button', { name: 'Abschließen' }).first().click();
     await page.getByRole('dialog', { name: 'Beurteilung abschließen?' }).getByRole('button', { name: /^(Trotzdem abschließen|Abschließen)$/ }).click();
@@ -441,6 +465,7 @@ test.describe('Hinweis im Bogen', () => {
     await expect(reason).toHaveCount(0);
     expect(await readDoc(REVIEW)).toBeNull();
     expect((await auditOf('tm-clara')).filter((e) => e.action === 'review_changed_by_hr')).toEqual([]);
+    expect(await extras('tm-clara', 'ap-clara-review')).toEqual(before); // kein Termin am Eintrag, keine Vermerke
     // HR holt zurück, dann „Erneut speichern“ mit derselben Begründung, ohne zweites Begründungsfenster
     await setDoc(REVIEW, kept);
     await retry(page).click();
@@ -449,6 +474,7 @@ test.describe('Hinweis im Bogen', () => {
     const after = await readDoc(REVIEW);
     expect([after.status, after.formData.strengths1, after.versionHistory[0].changeReason]).toEqual(['completed', 'Verhandlungsgeschick, korrigiert', why]);
     await expect.poll(async () => (await auditOf('tm-clara')).filter((e) => e.action === 'review_changed_by_hr').map((e) => e.reason), { timeout: 10000 }).toEqual([why]);
+    await expectExtrasWritten(page, 'tm-clara', 'ap-clara-review', USERS.hr.email);
     expect(guard.errors).toEqual([]);
   });
 

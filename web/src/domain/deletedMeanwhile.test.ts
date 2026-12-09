@@ -37,6 +37,18 @@ test('Speichern ohne Netz: Stand nur aus dem Zwischenspeicher, mit Schalter erst
   assert.equal(saveMode({ stored: false, cached: true, builtId: 'ap-1', check: true }), 'create')
 })
 
+// Inzwischen gelöscht (Nachbesserung nach der Gesamtprüfung): Den Aus-Zustand kann der Browser-Test nicht zeigen (im
+// Teststand ist der Schalter immer an). Hier deshalb jede Kombination: ohne Schalter nie 'check', Weg wie vor der Reihe.
+test('Speichern ohne Schalter: in jeder Kombination der Weg wie vorher, nie eine Nachfrage', () => {
+  for (const stored of [true, false]) {
+    for (const cached of [undefined, false, true]) {
+      for (const openedId of [undefined, null, '', 'ap-1', 'ap-2']) {
+        assert.equal(saveMode({ stored, cached, openedId, builtId: 'ap-1', check: false }), stored ? 'merge' : 'create', JSON.stringify({ stored, cached, openedId }))
+      }
+    }
+  }
+})
+
 test('Speichern: neue Unterlage oder andere ID wird wie bisher angelegt', () => {
   for (const openedId of [null, undefined, '']) assert.equal(saveMode({ stored: false, openedId, builtId: 'ap-1', check: true }), 'create')
   assert.equal(saveMode({ stored: false, builtId: 'ap-1', check: true }), 'create')

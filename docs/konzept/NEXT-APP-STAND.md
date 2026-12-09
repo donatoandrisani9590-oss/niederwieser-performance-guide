@@ -1531,6 +1531,9 @@ allgemeine Meldung „Es ist ein Fehler aufgetreten“ ohne Weg zurück). Mit G3
 dem Ausrollen eingeschaltet (Entscheidung vom 08.12.2026, Interview Runde 2, Antwort 8), der Schalter ist nur noch ein
 Notaus. Notaus: Variable löschen, neu veröffentlichen; dann verhält sich die App wie vorher (auch die Selbstreflexion
 mit den bisherigen Meldungen). Eingeschaltet in Production: Datum folgt.
+Den Aus-Zustand kann kein Browser-Test zeigen (im Teststand ist der Schalter immer an). Ihn belegen Einheitentests in
+`web/src/domain/deletedMeanwhile.test.ts`: `saveMode` ohne Schalter in jeder Kombination aus vorhanden, Zwischenspeicher
+und geöffneter Kennung liefert nie eine Nachfrage, sondern den Weg wie vorher (Nachbesserung nach der Gesamtprüfung).
 
 **Daten:** keine neuen Felder, Sammlungen, Protokoll-Aktionen, Browser-Schlüssel oder Routen. Es fällt nur ein Schreiben
 weg (dazu nur lesende Nachfragen beim Server). Rechte, Berechnungen, Firestore-Regeln und Testdaten sind unverändert.

@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import { useId } from 'react'
+import { useEffect, useId } from 'react'
 import { useTexts } from '@/i18n'
 import { Button } from '@/ui/components/Button'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
@@ -22,6 +22,17 @@ export function DeletedDialog({ variant, hr, busy, again, onRetry, onBack }: { v
   // Nachbesserung nach der Gesamtprüfung: Text und Weg als Beschreibung des Dialogs (aria-describedby). Der Fokus steht
   // auf „Zurück zum Bogen“; ohne Verknüpfung erführen Vorleser nicht, dass nichts gespeichert ist und was zu tun ist.
   const id = useId()
+  // Nachbesserung nach der Gesamtprüfung (WCAG 2.4.3): Nach dem Schließen zurück in den Bogen statt an den Seitenanfang.
+  // Ausgelöst per Klick war der Speicherknopf beim Öffnen gesperrt, Modal gibt den Fokus dann an <body> zurück. Nur in
+  // diesem Fall auf den Knopf in der Fußleiste („Entwurf speichern“, sonst den Hauptknopf); hat ein anderer Dialog oder
+  // ein Feld den Fokus, bleibt er dort.
+  useEffect(() => () => {
+    window.setTimeout(() => {
+      const a = document.activeElement
+      if (a && a !== document.body) return
+      document.querySelector<HTMLElement>('[data-testid="form-bar"] button[aria-keyshortcuts]:not([disabled]), [data-testid="form-bar"] button.bg-nw-blue:not([disabled])')?.focus({ preventScroll: true })
+    }, 0)
+  }, [])
   const print = () => {
     onBack()
     // erst nach dem Schließen, damit der Hinweis nicht mitgedruckt wird

@@ -1463,7 +1463,11 @@ die bisherige App bleibt unverändert (Interview Runde 3, Antwort 9). Umsetzung 
   der Schleier wirken wie „Zurück zum Bogen“, nicht während gespeichert wird. Text und Weg sind als Beschreibung mit dem
   Dialog verknüpft (`aria-describedby`, neue optionale Angabe `describedBy` an `Modal`, für alle anderen Dialoge
   unverändert); Vorleser sagen beim Öffnen also auch „Es wurde nichts gespeichert …“ und den Weg an (Nachbesserung nach
-  der Gesamtprüfung). Am Handy sind Knöpfe und Link mindestens
+  der Gesamtprüfung). Nach dem Schließen („Zurück zum Bogen“, Escape, Schließen, Schleier, Drucken) steht der Fokus
+  wieder im Bogen auf „Entwurf speichern“ (sonst dem Hauptknopf der Fußleiste), nicht am Seitenanfang: Wurde per Klick
+  gespeichert, war der Knopf beim Öffnen gesperrt und Modal hätte den Fokus an den Seitenanfang gegeben. Gibt Modal den
+  Fokus an den Auslöser zurück (z. B. „Schließen“ bei „Speichern und schließen“, ein Feld bei Strg S) oder hat ein anderer
+  Dialog den Fokus, bleibt er dort (Nachbesserung nach der Gesamtprüfung, WCAG 2.4.3). Am Handy sind Knöpfe und Link mindestens
   44 px hoch.
 - „Speichern und schließen“ beim Verlassen: Die Rückfrage schließt, die Seite bleibt, der Hinweis erscheint
   (unverändert `useLeaveSave`). Ohne Netz und in der Leseprobe erscheint kein Hinweis (bisherige Meldungen).
@@ -1558,8 +1562,6 @@ Jahres-Zuordnung und Status-Logik unberührt bleiben; der Selbsttest läuft.
   Schreiben die Unterlage weiter als Bogenstand an. Schließen ginge nur mit einer Transaktion in `data/write.ts`.
 - Endgültig oder ohne Papierkorb gelöscht: Zurückholen geht nicht; die Eingaben stehen nur im offenen Bogen. „Drucken“
   im Hinweis sichert sie (Papier oder PDF).
-- Fokus nach dem Schließen des Hinweises: Wie bei der Frage „Inzwischen geändert“ ist „Entwurf speichern“ während des
-  Speicherns gesperrt und gibt den Fokus ab; nach dem Schließen steht der Fokus deshalb am Seitenanfang, nicht am Knopf.
 - Hat inzwischen jemand eine neue Unterlage für Person und Jahr angelegt, schreibt erneutes Speichern nicht dort
   hinein, und das Zurückholen durch HR erzeugt eine zweite (`restoreTrash` prüft nur die ID). Die Selbstreflexion
   erkennt diesen Fall und zeigt die Fassung mit „Drucken“ statt „Erneut speichern“.

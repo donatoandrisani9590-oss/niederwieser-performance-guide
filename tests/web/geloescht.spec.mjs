@@ -253,9 +253,11 @@ test.describe('Hinweis im Bogen', () => {
     await expect(dialog.getByRole('status').filter({ hasText: /noch nicht zurückgeholt/ })).toHaveText('Sie wurde noch nicht zurückgeholt. Es wurde wieder nichts gespeichert.');
     expect(await readDoc(DRAFT)).toBeNull();
     expect(await extras('tm-david', 'ap-david-draft')).toEqual(before);
-    // „Zurück zum Bogen“: Hinweis zu, Eingabe bleibt, die Fußleiste sagt weiter, dass nichts gespeichert ist
+    // „Zurück zum Bogen“: Hinweis zu, Eingabe bleibt, die Fußleiste sagt weiter, dass nichts gespeichert ist; der Fokus
+    // steht wieder im Bogen (Nachbesserung nach der Gesamtprüfung)
     await back(page).click();
     await expect(dialog).toHaveCount(0);
+    await expect(saveDraft(page)).toBeFocused();
     await expect(strengths(page)).toHaveValue('Nach dem Löschen geschrieben');
     await expect(page.getByTestId('form-dirty')).toHaveText('Inzwischen gelöscht, nicht gespeichert');
 
@@ -425,10 +427,11 @@ test.describe('Hinweis im Bogen', () => {
     // Nachbesserung nach der Gesamtprüfung: Kernaussage und Weg sind als Beschreibung verknüpft (Vorleser sagen sie an)
     await expect(dialog).toHaveAccessibleDescription(/^Diese Unterlage wurde gelöscht, .*Es wurde nichts gespeichert\..* Liegt sie im Papierkorb, kann HR sie zurückholen\./);
     expect(await axe(page)).toEqual([]);
-    // Escape schließt wie „Zurück zum Bogen“; die Eingaben bleiben. Die Fokus-Rückgabe regelt Modal wie bei den anderen
-    // Rückfragen des Bogens (der Knopf „Entwurf speichern“ ist während des Speicherns gesperrt und gibt den Fokus ab).
+    // Escape schließt wie „Zurück zum Bogen“; die Eingaben bleiben. Nachbesserung nach der Gesamtprüfung: Der Fokus geht
+    // zurück in den Bogen auf „Entwurf speichern“ (der Knopf war beim Öffnen gesperrt, sonst stünde er am Seitenanfang).
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
+    await expect(saveDraft(page)).toBeFocused();
     await expect(strengths(page)).toHaveValue('Für die Prüfung');
     await expect(page.getByTestId('form-dirty')).toHaveText('Inzwischen gelöscht, nicht gespeichert');
     // wieder speichern: der Hinweis kommt wieder; am Handy volle Tippflächen, nichts ragt heraus
@@ -815,6 +818,9 @@ test.describe('Selbstreflexion', () => {
     expect(await readDoc(SELF)).toBeNull();
     expect(await selfIds('tm-david')).toEqual([]);
     await back(page).click();
+    // Nachbesserung nach der Gesamtprüfung: Der Fokus steht wieder im Bogen, hier auf dem Auslöser „Schließen“ (das Rückgabeziel
+    // der Rückfrage geht an den Hinweis über), nicht am Seitenanfang
+    await expect(page.getByTestId('form-bar').getByRole('button', { name: 'Schließen', exact: true })).toBeFocused();
     await expect(strengths(page)).toHaveValue('Ungespeichert beim Verlassen');
     await expect(selfState(page)).toHaveText('Inzwischen gelöscht, nicht gespeichert');
     expect(guard.errors).toEqual([]);

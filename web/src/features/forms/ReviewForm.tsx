@@ -46,6 +46,7 @@ import { DocReader } from '@/features/reader/DocReader'
 import { PdfButton, AuthorNote, Confirm, Field, FormBar, FormNotice, GoalsEditor, WlbScale, ResultHint, FlowOutline, Section, StatusChip, gapTexts, leaveForm, useDirtyGuard, useFlow, useLeaveSave, StepFlow, ReadOnlyContext, revealField } from './parts'
 import { useFormContext } from './useFormContext'
 import { DeletedDialog } from './DeletedDialog'
+import { OwnerNote } from './OwnerNote'
 import { KiOpen, KiProvider, useKiForm } from '@/features/ki/Ki'
 import { isSelfSubmitted, selfReadable } from '@/domain/selfDoc'
 import { wlbAnswer } from '@/domain/wlb'
@@ -475,6 +476,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     <>
       <PageHeader title={f.reviewTitle(year)} meta={<><span className="font-medium text-ink">{who}</span>{ctx.employee.position && <><span aria-hidden>·</span><span>{ctx.employee.position}</span></>}</>} actions={<><PdfButton saved={!!ctx.existing} dirty={dirty} onOpen={() => setPaper(true)} /><KiOpen /><StatusChip status={ctx.existing?.status as string | undefined} /></>} />
       {locked && <div role="status" data-testid="year-locked" className="mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-white px-3 py-2.5 text-sm text-ink"><Icon name="lock" size={16} className="mt-0.5 shrink-0" /><span><span className="font-semibold">{f.locked.title(year)}.</span> {f.locked.text}</span></div>}
+      {/* Besitzer Beurteilung B2: wem die neue Beurteilung gehört (nur HR im Namen der Führungskraft, nur mit Schalter) */}
+      <OwnerNote kind="review" ctx={ctx} />
 
       {/* nur mit Inhalt: ein Vorjahr ohne etwas zum Zeigen ergäbe sonst einen leeren Kasten */}
       {(linked?.self || prevSections.length > 0) && (

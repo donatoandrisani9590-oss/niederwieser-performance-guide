@@ -4,7 +4,7 @@
 // Mitbeurteilende und HR als Besitzer des Team-Eintrags bleiben wie heute. Alles hinter dem Schalter
 // NEXT_PUBLIC_NW_ZIELE_NACHTRAG; im Test der Browser-Schlüssel nw_web_ziele_nachtrag (nur Emulator). Testdaten nur
 // synthetisch, Änderungen im Test per setDoc/patchDoc, nicht im Seed.
-import { test, expect, seed, USERS, login, readDoc, patchDoc, openOldApp, oldMemberRow } from './helpers.mjs';
+import { test, expect, seed, USERS, login, axe, readDoc, patchDoc, openOldApp, oldMemberRow } from './helpers.mjs';
 import { YEAR, PREV_YEAR, listDocs, setDoc } from '../e2e/seed.mjs';
 
 let ids;
@@ -313,6 +313,149 @@ test.describe('Besitzer Beurteilung B1', () => {
     const d = await saveNew(page, 'tm-frieda', PREV_YEAR, 'Sauberer Monatsabschluss');
     expect([d.type, d.userId, d.managerId, d.managerName, d._docId.startsWith('appr_')]).toEqual(['review', ids.uidB, ids.uidB, 'Bernd Testmann', true]);
     expect(await readDoc('teamAppraisals/' + pdfId)).toEqual(pdfBefore);
+    expect(guard.errors).toEqual([]);
+  });
+});
+
+// Besitzer Beurteilung B2: Infozeile für HR im Beurteilungsbogen (wie goals-owner-note aus Ziele-Nachtrag Z1). Nur
+// Anzeige, nichts wird gespeichert. Nur bei einer NEUEN Beurteilung, die HR im Namen der Führungskraft anlegt, nur mit
+// Schalter, nicht in der Leseprobe, nicht im Druck. Altbestand ohne verknüpfte Führungskraft: Hinweis statt Infozeile.
+const note = (page) => page.getByTestId('review-owner-note');
+const hint = (page) => page.getByTestId('review-owner-hint');
+const noLine = async (page) => { await expect(note(page)).toHaveCount(0); await expect(hint(page)).toHaveCount(0); };
+const NOTE_ANNA = 'Du legst diese Beurteilung im Namen von Anna Testleiterin an. Sie gehört danach Anna Testleiterin.';
+const HINT = 'Diese Person hat keine verknüpfte Führungskraft. Trag den Namen im Feld „Führungskraft“ ein.';
+// Altbestand: Team-Eintrag ohne userId (synthetische Testperson, nur im Test angelegt)
+const OHNE = { name: 'Olga Ohneleitung', position: 'Lageristin', department: '', email: 'tm-ohne@test.local', accessCode: 'CODE-tm-ohne', createdAt: '2025-02-01T00:00:00.000Z', invitedAt: null, lastReminderAt: null };
+const readonly = (page) => page.addInitScript(() => { try { window.sessionStorage.setItem('nw_web_readonly', '1'); } catch { /* ohne Speicher keine Leseprobe */ } });
+// Rolle, Symbol nur Schmuck, im Druck ausgeblendet (danach wieder sichtbar)
+async function lineBasics(page, el) {
+  await expect(el).toHaveAttribute('role', 'note');
+  await expect(el.locator('svg')).toHaveCount(1);
+  await expect(el.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+  await page.emulateMedia({ media: 'print' });
+  await expect(el).toBeHidden();
+  await page.emulateMedia({ media: 'screen' });
+  await expect(el).toBeVisible();
+}
+
+test.describe('Besitzer Beurteilung B2: Infozeile', () => {
+  test('HR legt neu an: Infozeile „im Namen von“, nach dem Speichern „gehört“, nicht im Druck, nach dem Neuladen keine Zeile', async ({ page, guard }) => {
+    await on(page);
+    await login(page, USERS.hr);
+    await openNew(page, 'tm-emil', YEAR, 'Anna Testleiterin');
+    await expect(note(page)).toHaveText(NOTE_ANNA);
+    await expect(hint(page)).toHaveCount(0);
+    await lineBasics(page, note(page));
+    expect(await axe(page)).toEqual([]);
+    expect(await newReviewIds()).toEqual([]); // die Zeile selbst speichert nichts
+    const d = await saveNew(page, 'tm-emil', YEAR, 'Kennt jede Anlage');
+    expect([d.userId, d.managerId, d.managerName, d.formData.manager]).toEqual([ids.uidA, ids.uidA, 'Anna Testleiterin', 'Anna Testleiterin']);
+    for (const k of RUNTIME_AND_ZV) expect(k in d, k).toBe(false);
+    await expect(note(page)).toHaveText('Diese Beurteilung gehört Anna Testleiterin.');
+    await expect(hint(page)).toHaveCount(0);
+    await lineBasics(page, note(page));
+    // Nach dem Neuladen ist es eine vorhandene Unterlage: keine Zeile mehr, Besitzer und Name bleiben
+    await page.reload();
+    await expect(strengths(page)).toHaveValue('Kennt jede Anlage', { timeout: 15000 });
+    await expect(managerField(page)).toHaveValue('Anna Testleiterin');
+    await noLine(page);
+    expect((await reviewDocs('tm-emil', YEAR)).length).toBe(1);
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('Altbestand ohne verknüpfte Führungskraft: Hinweis statt Infozeile, auch nach dem Speichern, nicht im Druck', async ({ page, guard }) => {
+    await setDoc('teamMembers/tm-ohne', OHNE);
+    await on(page);
+    await login(page, USERS.hr);
+    await openNew(page, 'tm-ohne', YEAR, '');
+    await expect(hint(page)).toHaveText(HINT);
+    await expect(note(page)).toHaveCount(0);
+    await lineBasics(page, hint(page));
+    expect(await axe(page)).toEqual([]);
+    const d = await saveNew(page, 'tm-ohne', YEAR, 'Ordnet das Lager');
+    expect([d.userId, d.managerId, d.managerName, d.formData.manager]).toEqual([ids.uidHR, ids.uidHR, '', '']);
+    await expect(hint(page)).toHaveText(HINT);
+    await expect(note(page)).toHaveCount(0);
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('Keine Zeile ohne Schalter (HR wie heute)', async ({ page, guard }) => {
+    await setDoc('teamMembers/tm-ohne', OHNE);
+    await login(page, USERS.hr);
+    await openNew(page, 'tm-emil', YEAR, 'HR Test');
+    await noLine(page);
+    await openNew(page, 'tm-ohne', YEAR, 'HR Test');
+    await noLine(page);
+    expect(await newReviewIds()).toEqual([]);
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('Keine Zeile für die Führungskraft, für Mitbeurteilende und bei vorhandener Beurteilung', async ({ page, guard }) => {
+    await on(page);
+    await login(page, USERS.managerA);
+    await openNew(page, 'tm-emil', YEAR, 'Anna Testleiterin');
+    await noLine(page);
+    // Frieda gehört Bernd und ist mit Anna geteilt: bei Beurteilungen bleibt es wie heute, keine Zeile
+    await openNew(page, 'tm-frieda', PREV_YEAR, 'Anna Testleiterin');
+    await noLine(page);
+    await logout(page);
+    await login(page, USERS.hr);
+    for (const url of [`/team/beurteilung?m=tm-david&jahr=${YEAR}&id=ap-david-draft`, `/team/beurteilung?m=tm-david&jahr=${YEAR}`]) {
+      await page.goto(url);
+      await expect(firstGoal(page)).toHaveValue('Ausschuss reduzieren', { timeout: 15000 });
+      await noLine(page);
+    }
+    // Gegenprobe im selben Lauf: HR und eine neue Beurteilung zeigen die Zeile (der Schalter wirkt)
+    await openNew(page, 'tm-emil', YEAR, 'Anna Testleiterin');
+    await expect(note(page)).toHaveText(NOTE_ANNA);
+    expect(await newReviewIds()).toEqual([]);
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('Leseprobe: weder Infozeile noch Hinweis, es wird nichts angelegt', async ({ page, guard }) => {
+    await setDoc('teamMembers/tm-ohne', OHNE);
+    const before = JSON.stringify(await listDocs('teamAppraisals'));
+    await on(page);
+    await readonly(page);
+    await login(page, USERS.hr);
+    await page.goto(`/team/beurteilung?m=tm-emil&jahr=${YEAR}`);
+    await expect(page.getByTestId('readonly-banner')).toBeVisible({ timeout: 15000 });
+    await expect(managerField(page)).toHaveValue('Anna Testleiterin', { timeout: 15000 });
+    await noLine(page);
+    await openNew(page, 'tm-ohne', YEAR, '');
+    await noLine(page);
+    expect(JSON.stringify(await listDocs('teamAppraisals'))).toBe(before);
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('Handy 390 px: Infozeile und Hinweis umbrechen ohne waagrechtes Scrollen, auf Deutsch, Italienisch und Englisch', async ({ page, guard }) => {
+    await setDoc('teamMembers/tm-ohne', OHNE);
+    await on(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await login(page, USERS.hr);
+    // waagrecht im Fenster, kein Überlauf, Text auf mehr als eine Zeile umbrochen
+    const fits = async (el, lang) => {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), lang).toBe(0);
+      const box = await el.boundingBox();
+      expect(box.x >= 0 && box.x + box.width <= 390, lang).toBe(true);
+      expect(await el.evaluate((e) => e.scrollWidth <= e.clientWidth), lang).toBe(true);
+      expect(await el.evaluate((e) => { const t = e.querySelector('span'); return t.getBoundingClientRect().height > 1.5 * parseFloat(getComputedStyle(t).lineHeight); }), lang).toBe(true);
+    };
+    for (const [lang, text, hintText] of [
+      ['de', NOTE_ANNA, HINT],
+      ['it', 'Crei questa valutazione a nome di Anna Testleiterin. In seguito appartiene a Anna Testleiterin.', 'Questa persona non ha un responsabile collegato. Inserisci il nome nel campo «Responsabile».'],
+      ['en', 'You are creating this review on behalf of Anna Testleiterin. It will then belong to Anna Testleiterin.', 'This person has no linked manager. Enter the name in the “Manager” field.'],
+    ]) {
+      await page.evaluate((l) => localStorage.setItem('nw_web_lang', l), lang);
+      await page.goto(`/team/beurteilung?m=tm-emil&jahr=${YEAR}`);
+      await expect(note(page)).toHaveText(text, { timeout: 15000 });
+      await fits(note(page), lang);
+      await page.goto(`/team/beurteilung?m=tm-ohne&jahr=${YEAR}`);
+      await expect(hint(page)).toHaveText(hintText, { timeout: 15000 });
+      await fits(hint(page), lang);
+    }
+    expect(await newReviewIds()).toEqual([]);
     expect(guard.errors).toEqual([]);
   });
 });

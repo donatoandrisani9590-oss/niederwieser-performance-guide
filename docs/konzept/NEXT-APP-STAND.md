@@ -1685,9 +1685,10 @@ der Akte, für jedes Jahr (heutige Führungskraft).
   `_autoRepairedBy`: dort steht oft noch der Name von HR oder der früheren Führungskraft). Ein Name gleich dem eigenen
   zählt nie: nie der HR-Name, nie der Name des Mitbeurteilenden.
 - Altbestand ohne verknüpfte Führungskraft (`teamMembers.userId` fehlt): Legt HR an, bleibt der Besitz wie heute bei
-  HR, das Feld „Führungskraft“ bleibt aber leer (nie der HR-Name), und der Bogen zeigt den Hinweis „Für diese Person ist
-  keine Führungskraft verknüpft. Trag den Namen im Feld „Führungskraft“ selbst ein.“ (`goals-owner-hint`). Legt ein
-  Mitbeurteilender an: wie heute.
+  HR, das Feld „Führungskraft“ bleibt aber leer (nie der HR-Name), und der Bogen zeigt den Hinweis „Diese Person hat
+  keine verknüpfte Führungskraft. Trag den Namen im Feld „Führungskraft“ ein.“ (`goals-owner-hint`; seit B2 derselbe
+  Wortlaut wie im Beurteilungsbogen, vorher „Für diese Person ist keine Führungskraft verknüpft. Trag den Namen im Feld
+  „Führungskraft“ selbst ein.“). Legt ein Mitbeurteilender an: wie heute.
 - KI-Assistent im Bogen: Im Namen der Führungskraft ersetzt die KI vor dem Aufruf zusätzlich den eigenen Namen (HR oder
   Mitbeurteilender), sonst wie bisher Person und Führungskraft (`kiNames`).
 
@@ -1715,8 +1716,8 @@ der Akte, für jedes Jahr (heutige Führungskraft).
 - `web/src/features/forms/useFormContext.ts`: setzt `managerId` und `managerName` aus `ownerForNewDoc`, dazu die nur zur
   Laufzeit vorhandenen Angaben `onBehalf` und `noOwner` (`FormContext` in `web/src/domain/documents.ts`; `buildGoalsDoc`
   übernimmt sie nicht, sie werden nie gespeichert).
-- Infozeile und Hinweis: `web/src/features/forms/OwnerNote.tsx`, eingebunden in `GoalsForm.tsx`; Texte `form.owner` in
-  `web/src/i18n/de.ts`, `it.ts`, `en.ts`.
+- Infozeile und Hinweis: `web/src/features/forms/OwnerNote.tsx`, eingebunden in `GoalsForm.tsx` (seit B2 auch in
+  `ReviewForm.tsx`); Texte `form.owner` in `web/src/i18n/de.ts`, `it.ts`, `en.ts`.
 
 **Schalter `NEXT_PUBLIC_NW_ZIELE_NACHTRAG`:**
 - Standardmäßig aus. Mit echten Daten (Vorschauen, Produktion) nur mit genau `on`. Im Teststand ohne echte Daten
@@ -1819,7 +1820,7 @@ Die bisherige App bleibt unverändert. Umgesetzt in den Schritten B1 bis B3; die
 - Altbestand ohne verknüpfte Führungskraft (`teamMembers.userId` fehlt): Besitz (`userId`, `managerId`) bleibt wie
   heute bei HR, das Feld „Führungskraft“ und `managerName` bleiben aber leer (nie der HR-Name). Trägt HR einen Namen
   ein, steht er wie bisher auch in `managerName`. Der Hinweis im Bogen (`review-owner-hint`) und die Infozeile
-  (`review-owner-note`) kommen mit B2.
+  (`review-owner-note`) kommen mit B2 (Abschnitt B2 unten).
 - Erneut öffnen (Nachbesserung nach Prüfung): Öffnet HR später eine VORHANDENE Beurteilung oder Zielvereinbarung, deren
   `managerName` leer ist (Altbestand oben, leere Namenskette beim Anlegen), bleibt der Name im Bogen leer; bei
   Zielvereinbarungen gilt das auch für Mitbeurteilende. Gespeichert wird dann der Text im Feld „Führungskraft“ (leer
@@ -1941,4 +1942,65 @@ Mitarbeiter-Einträge; Unterlagen mit anderem Platz 0, Felder der Team-Übersich
 Spalten gefallen 0: „Jede Unterlage steht an ihrem Platz.“ `placement.test.ts` mit der Sicherung: 4 von 4 bestanden.
 Nach der Nachbesserung erneut: dieselben Zahlen (219, 101, 0, 0, 0), „Jede Unterlage steht an ihrem Platz.“,
 `placement.test.ts` 4 von 4 bestanden.
+
+### B2: Infozeile für HR im Beurteilungsbogen (09.12.2026)
+
+HR sieht beim Anlegen einer Beurteilung, wem sie gehört, wie bei der Zielvereinbarung (Z1). Nur Anzeige, es wird
+nichts gespeichert.
+
+**Was sich ändert (nur mit Schalter):**
+- Legt HR eine NEUE Beurteilung im Namen der Führungskraft an (`ctx.onBehalf` aus B1, nur HR), steht unter dem Kopf
+  des Bogens die Infozeile „Du legst diese Beurteilung im Namen von {Name} an. Sie gehört danach {Name}.“
+  (`data-testid="review-owner-note"`), nach dem ersten Speichern „Diese Beurteilung gehört {Name}.“ (`setCtx` behält
+  `onBehalf`). Ohne Namen (leere Namenskette): „Du legst diese Beurteilung im Namen der Führungskraft dieser Person an.
+  Sie gehört danach der Führungskraft.“ bzw. „Diese Beurteilung gehört der Führungskraft dieser Person.“ Öffnet man die
+  gespeicherte Beurteilung später wieder, ist sie eine vorhandene Unterlage: keine Zeile mehr.
+- Altbestand ohne verknüpfte Führungskraft (`teamMembers.userId` fehlt): statt der Infozeile der Hinweis „Diese Person
+  hat keine verknüpfte Führungskraft. Trag den Namen im Feld „Führungskraft“ ein.“ (`review-owner-hint`), auch nach dem
+  Speichern. Nie der HR-Name.
+- Eine Komponente für beide Bögen (`OwnerNote`, `kind` `'goals'` oder `'review'`). Der Hinweis lautet in beiden Bögen
+  gleich (Wortlaut des Auftraggebers zu B2); in der Zielvereinbarung hieß er bisher „Für diese Person ist keine
+  Führungskraft verknüpft. Trag den Namen im Feld „Führungskraft“ selbst ein.“ (Test in `ziele-nachtrag.spec.mjs`
+  angepasst). Der Hinweis sieht jetzt in beiden Bögen aus wie die übrigen Warnhinweise (Rahmen `border-warn/30`, weiß,
+  Warndreieck), die Infozeile wie bisher hellblau mit Info-Symbol. `role="note"`, Symbol `aria-hidden`, Klasse
+  `no-print` (vorher `print:hidden`, gleiche Wirkung). Keine neuen Farben, Schriftgrößen oder Radien, kein Knopf.
+- Texte in Deutsch, Italienisch und Englisch: `form.owner.review` und der gemeinsame `form.owner.hint` in
+  `web/src/i18n/de.ts`, `it.ts`, `en.ts` (die Infozeilen der Zielvereinbarung unverändert).
+
+**Was gleich bleibt:**
+- Nichts wird gespeichert: kein Feld, keine Protokoll-Aktion, kein Browser-Schlüssel. Infozeile und Hinweis lesen nur
+  den Bogen-Zustand (`ctx`).
+- Keine Zeile ohne Schalter, für die Führungskraft selbst, für Mitbeurteilende (bei Beurteilungen wie heute), bei einer
+  vorhandenen Beurteilung und in der Leseprobe (dort wird nichts angelegt). Nicht im Druck, nicht in der Lese-/PDF-Ansicht.
+- In `ReviewForm.tsx` nur die Zeile nach dem Block `year-locked` (und der Import). Kompetenz-Darstellung, `save` und
+  `hrEdit` sind unverändert; kein ZV-Weg hängt an `onBehalf`.
+- Später ändert HR eine solche abgeschlossene Beurteilung: Die App fragt wie bei jeder Beurteilung einer Führungskraft
+  nach einer Begründung (gewollt, siehe B1 „Folgen“).
+
+**Datenmodell:** unverändert (nur Anzeige). Platz, Besitz, Speichern und Status sind nicht berührt.
+
+**Nächster Schritt (nicht in dieser Reihe):** Die Glocke für die Führungskraft, wenn HR in ihrem Namen angelegt hat.
+
+**Tests:**
+- Browser-Tests `tests/web/besitzer-beurteilung.spec.mjs`, Block „Besitzer Beurteilung B2: Infozeile“ (6 Tests, Regeln
+  Stufe 2): HR legt neu an (Text vor und nach dem Speichern, Rolle, Symbol, Druck, axe, nach dem Neuladen keine Zeile);
+  Altbestand (Hinweis statt Infozeile, auch nach dem Speichern, Druck, axe); ohne Schalter; Führungskraft,
+  Mitbeurteilende und vorhandene Beurteilung (`ap-david-draft` mit und ohne Kennung) mit Gegenprobe; Leseprobe (nichts
+  angelegt); Handy 390 px auf Deutsch, Italienisch und Englisch (kein waagrechtes Scrollen, Text umbrochen).
+- `tests/web/ziele-nachtrag.spec.mjs` „Person ohne verknüpfte Führungskraft“: erwarteter Hinweis-Text auf den
+  gemeinsamen Wortlaut angepasst.
+- Gegenprobe gegen den Stand B1: 7 Tests, 5 fehlgeschlagen (die vier B2-Tests mit Zeile und der angepasste Hinweis der
+  Zielvereinbarung), 2 bestanden (ohne Schalter, Leseprobe: das unveränderte Verhalten).
+- Stand B2 (09.12.2026): `npm run check` grün (295 Einheitentests, 291 bestanden, 4 übersprungen: die Prüfungen gegen
+  die Sicherung). Browser-Tests unter Regeln Stufe 2 `besitzer-beurteilung`, `ziele-nachtrag`: 28 bestanden;
+  `beurteilung`, `bogen-hilfen`, `rundgang`, `handy`, `leseprobe`, `kompetenz-karte`: 53 bestanden.
+  Volle Suite der neuen App (`npm run test:web`, Regeln Stufe 2): 402 Tests, 401 bestanden, 1 übersprungen. Tests der
+  bisherigen App 179 bestanden.
+  Schutzbereich unverändert, Platz-Prüfung (Selbsttest) bestanden.
+
+**Platz-Prüfung gegen die Sicherung (B2, nur Zahlen, zur Sicherheit, obwohl nur Anzeige):** Arbeitsstand gegen
+`origin/main`, 219 Unterlagen, 101 Mitarbeiter-Einträge; Unterlagen mit anderem Platz 0, Felder der Team-Übersicht mit
+anderer Unterlage 0, neu aus allen Spalten gefallen 0: „Jede Unterlage steht an ihrem Platz.“ `placement.test.ts` mit
+der Sicherung: 4 von 4 bestanden.
+
 Eingeschaltet wird der Schalter erst nach der Prüfung durch den Orchestrator.

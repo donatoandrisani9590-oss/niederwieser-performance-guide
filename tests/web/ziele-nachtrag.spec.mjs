@@ -79,7 +79,8 @@ test.describe('Besitzer', () => {
     await login(page, USERS.hr);
     await page.goto(`/team/ziele?m=tm-clara&jahr=${NEXT_YEAR}`);
     const hint = page.getByTestId('goals-owner-hint');
-    await expect(hint).toHaveText('Für diese Person ist keine Führungskraft verknüpft. Trag den Namen im Feld „Führungskraft“ selbst ein.', { timeout: 15000 });
+    // Besitzer Beurteilung B2: derselbe Hinweis wie im Beurteilungsbogen (eine Komponente, ein Text für beide Bögen)
+    await expect(hint).toHaveText('Diese Person hat keine verknüpfte Führungskraft. Trag den Namen im Feld „Führungskraft“ ein.', { timeout: 15000 });
     await expect(page.getByTestId('goals-owner-note')).toHaveCount(0);
     await expect(managerField(page)).toHaveValue('');
     expect(await axe(page)).toEqual([]);

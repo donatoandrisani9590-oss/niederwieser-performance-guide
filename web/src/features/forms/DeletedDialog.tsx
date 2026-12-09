@@ -1,5 +1,6 @@
 'use client'
 import Link from 'next/link'
+import { useId } from 'react'
 import { useTexts } from '@/i18n'
 import { Button } from '@/ui/components/Button'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
@@ -18,6 +19,9 @@ import { DialogButtons, Modal } from '@/ui/components/Modal'
  */
 export function DeletedDialog({ variant, hr, busy, onRetry, onBack }: { variant: 'team' | 'self' | 'replaced'; hr: boolean; busy: boolean; onRetry: () => void; onBack: () => void }) {
   const d = useTexts().form.deleted
+  // Nachbesserung nach der Gesamtprüfung: Text und Weg als Beschreibung des Dialogs (aria-describedby). Der Fokus steht
+  // auf „Zurück zum Bogen“; ohne Verknüpfung erführen Vorleser nicht, dass nichts gespeichert ist und was zu tun ist.
+  const id = useId()
   const print = () => {
     onBack()
     // erst nach dem Schließen, damit der Hinweis nicht mitgedruckt wird
@@ -27,10 +31,10 @@ export function DeletedDialog({ variant, hr, busy, onRetry, onBack }: { variant:
   const way = variant === 'self' ? d.waySelf : variant === 'replaced' ? d.wayReplaced : hr ? d.wayHr : d.way
   const trash = hr && variant === 'team'
   return (
-    <Modal title={d.title} onClose={onBack} busy={busy}>
+    <Modal title={d.title} onClose={onBack} busy={busy} describedBy={`${id}-t ${id}-w`}>
       <div data-testid="doc-deleted" data-variant={variant}>
-        <p className="text-sm text-ink">{text}</p>
-        <p className="mt-2 text-sm text-ink">{way}</p>
+        <p id={`${id}-t`} className="text-sm text-ink">{text}</p>
+        <p id={`${id}-w`} className="mt-2 text-sm text-ink">{way}</p>
         {trash && (
           <Link href="/hr/papierkorb" target="_blank" rel="noopener noreferrer" data-testid="doc-deleted-trash"
             className="mt-2 inline-flex items-center rounded-sm text-sm font-medium text-nw-blue underline-offset-2 hover:underline print:hidden max-sm:min-h-11">

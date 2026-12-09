@@ -419,6 +419,8 @@ test.describe('Hinweis im Bogen', () => {
     const dialog = deleted(page);
     await expect(dialog).toBeVisible({ timeout: 15000 });
     await expect(back(page)).toBeFocused();
+    // Nachbesserung nach der Gesamtprüfung: Kernaussage und Weg sind als Beschreibung verknüpft (Vorleser sagen sie an)
+    await expect(dialog).toHaveAccessibleDescription(/^Diese Unterlage wurde gelöscht, .*Es wurde nichts gespeichert\..* Liegt sie im Papierkorb, kann HR sie zurückholen\./);
     expect(await axe(page)).toEqual([]);
     // Escape schließt wie „Zurück zum Bogen“; die Eingaben bleiben. Die Fokus-Rückgabe regelt Modal wie bei den anderen
     // Rückfragen des Bogens (der Knopf „Entwurf speichern“ ist während des Speicherns gesperrt und gibt den Fokus ab).
@@ -753,9 +755,10 @@ test.describe('Selbstreflexion', () => {
     await remove(SELF);
     await strengths(page).fill('Für die Prüfung');
     const dialog = deleted(page);
-    const check = async (buttons) => {
+    const check = async (buttons, description) => {
       await expect(dialog).toBeVisible({ timeout: 15000 });
       await expect(back(page)).toBeFocused();
+      await expect(dialog).toHaveAccessibleDescription(description); // Nachbesserung: Kernaussage und Weg verknüpft
       expect(await axe(page)).toEqual([]);
       await page.setViewportSize({ width: 390, height: 844 });
       await expect(dialog).toBeVisible();
@@ -775,11 +778,11 @@ test.describe('Selbstreflexion', () => {
     };
     await saveDraft(page).click();
     await expect(dialog.getByTestId('doc-deleted')).toHaveAttribute('data-variant', 'self', { timeout: 15000 });
-    await check([back(page), retry(page), dialog.getByTestId('doc-deleted-print')]);
+    await check([back(page), retry(page), dialog.getByTestId('doc-deleted-print')], /^Deine Selbstreflexion wurde gelöscht, .*Es wurde nichts gespeichert\..* Sag HR oder deiner Führungskraft Bescheid/);
     await otherSelf();
     await saveDraft(page).click();
     await expect(dialog.getByTestId('doc-deleted')).toHaveAttribute('data-variant', 'replaced', { timeout: 15000 });
-    await check([back(page), dialog.getByRole('button', { name: 'Drucken', exact: true })]);
+    await check([back(page), dialog.getByRole('button', { name: 'Drucken', exact: true })], /gibt es inzwischen eine andere\. Es wurde nichts gespeichert\..* Druck deine Eingaben jetzt aus/);
     await expect(strengths(page)).toHaveValue('Für die Prüfung');
     expect(await readDoc(SELF)).toBeNull();
     expect(guard.errors).toEqual([]);

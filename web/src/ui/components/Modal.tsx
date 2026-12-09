@@ -25,6 +25,9 @@ function isEnterField(el: Element): boolean {
 // busy (Audit 23.09.2026, WP16-F16): Solange der Aufrufer arbeitet (Import
 // übernehmen), schließen Escape, X und Schleier nicht — vorher verschwand der
 // Dialog, die Übernahme lief weiter, und der Nutzer glaubte, abgebrochen zu haben.
+// describedBy (Inzwischen gelöscht, Nachbesserung nach der Gesamtprüfung): IDs der
+// Absätze mit der Kernaussage; Vorleser sagen sie beim Öffnen mit an. Ohne die
+// Angabe bleibt alles wie bisher.
 export function Modal({
   title,
   subtitle,
@@ -32,6 +35,7 @@ export function Modal({
   onClose,
   size = 'md',
   busy = false,
+  describedBy,
 }: {
   title: string
   subtitle?: string
@@ -39,6 +43,7 @@ export function Modal({
   onClose: () => void
   size?: 'md' | 'lg'
   busy?: boolean
+  describedBy?: string
 }) {
   const t = useT()
   const panelRef = useRef<HTMLDivElement>(null)
@@ -156,6 +161,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        aria-describedby={describedBy}
         // Solange der Dialog arbeitet, öffnet auch Strg K keine Suche darüber (sonst könnte ein Seitenwechsel ihn
         // aushängen, während der Server noch schreibt; Prüfung 07.12.2026)
         data-busy={busy ? 'true' : undefined}

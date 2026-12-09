@@ -1458,7 +1458,10 @@ die bisherige App bleibt unverändert (Interview Runde 3, Antwort 9). Umsetzung 
 - Fußleiste: „Inzwischen gelöscht, nicht gespeichert“ (Live-Region des Stands), bis wieder gespeichert ist oder
   „Inzwischen geändert“ kommt.
 - Fokus: Der Hinweis fokussiert zuerst „Zurück zum Bogen“ (sicherer Knopf; der Link zählt nicht). Escape, Schließen und
-  der Schleier wirken wie „Zurück zum Bogen“, nicht während gespeichert wird. Am Handy sind Knöpfe und Link mindestens
+  der Schleier wirken wie „Zurück zum Bogen“, nicht während gespeichert wird. Text und Weg sind als Beschreibung mit dem
+  Dialog verknüpft (`aria-describedby`, neue optionale Angabe `describedBy` an `Modal`, für alle anderen Dialoge
+  unverändert); Vorleser sagen beim Öffnen also auch „Es wurde nichts gespeichert …“ und den Weg an (Nachbesserung nach
+  der Gesamtprüfung). Am Handy sind Knöpfe und Link mindestens
   44 px hoch.
 - „Speichern und schließen“ beim Verlassen: Die Rückfrage schließt, die Seite bleibt, der Hinweis erscheint
   (unverändert `useLeaveSave`). Ohne Netz und in der Leseprobe erscheint kein Hinweis (bisherige Meldungen).

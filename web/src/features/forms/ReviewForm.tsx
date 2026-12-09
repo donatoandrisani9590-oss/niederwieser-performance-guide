@@ -196,7 +196,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   // Inzwischen gelöscht G2: Die geöffnete Unterlage war beim Speichern nicht mehr da (nichts gespeichert). Der Stand bleibt
   // für die Fußleiste, bis wieder gespeichert ist; open zeigt den Hinweis. why: die schon gegebene Begründung (HR), damit
   // „Erneut speichern“ nicht noch einmal danach fragt. Beim erneuten Speichern bleibt der Hinweis offen.
-  const [deleted, setDeleted] = useState<{ status: DocStatus; why?: string; open: boolean } | null>(null)
+  // again (Nachbesserung nach der Gesamtprüfung): „Erneut speichern“ aus dem offenen Hinweis ging wieder nicht durch.
+  const [deleted, setDeleted] = useState<{ status: DocStatus; why?: string; open: boolean; again?: boolean } | null>(null)
   // Frühere Fassung zurückholen: erst in den Bogen, übernommen wird sie mit dem nächsten Speichern
   const [restoreAsk, setRestoreAsk] = useState<Record<string, unknown> | null>(null)
   const [restored, setRestored] = useState<string | null>(null)
@@ -246,7 +247,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       return true
     } catch (err) {
       // Inzwischen gelöscht G2: Hinweis statt Meldung, die Eingaben bleiben (dirty und eine zurückgeholte Fassung bleiben)
-      if (err instanceof DeletedMeanwhile) { setDeleted({ status, why, open: true }); return false }
+      if (err instanceof DeletedMeanwhile) { setDeleted((d) => ({ status, why, open: true, again: !!d?.open })); return false }
       // Die Unterlage gibt es nachweislich (wieder): kein „Inzwischen gelöscht“ mehr in der Fußleiste
       if (err instanceof ChangedMeanwhile) { setDeleted(null); setConflict({ status, why, by: err.by, at: new Date(err.at).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) }); return false }
       const code = (err as { code?: string }).code
@@ -707,7 +708,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       )}
       {conflict && <Confirm danger title={f.conflict.title} text={f.conflict.text(conflict.by, conflict.at)} okLabel={f.conflict.ok} cancelLabel={f.conflict.cancel} onOk={() => save(conflict.status, conflict.why, true)} onCancel={() => setConflict(null)} />}
       {/* Inzwischen gelöscht G2: „Erneut speichern“ ohne force und mit der schon gegebenen Begründung */}
-      {deleted?.open && <DeletedDialog variant="team" hr={roles.includes('hr')} busy={saving} onRetry={() => void save(deleted.status, deleted.why)} onBack={() => setDeleted({ ...deleted, open: false })} />}
+      {deleted?.open && <DeletedDialog variant="team" hr={roles.includes('hr')} busy={saving} again={deleted.again} onRetry={() => void save(deleted.status, deleted.why)} onBack={() => setDeleted({ ...deleted, open: false })} />}
       {draftInfo && (
         <Modal title={f.draftInfo.title} onClose={() => setDraftInfo(false)}>
           <div data-testid="draft-info">

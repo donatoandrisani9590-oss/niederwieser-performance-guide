@@ -1447,7 +1447,9 @@ die bisherige App bleibt unverändert (Interview Runde 3, Antwort 9). Umsetzung 
   bekommt den Link „Papierkorb öffnen“ zur vorhandenen Seite `/hr/papierkorb` in einem neuen Fenster (der Bogen bleibt
   offen; für Vorleser „öffnet ein neues Fenster“).
 - Knöpfe: „Zurück zum Bogen“ schließt den Hinweis, die Eingaben bleiben. „Erneut speichern“ speichert normal, ohne
-  „Trotzdem“: Ist die Unterlage noch weg, bleibt der Hinweis offen (Ladezustand, solange gefragt wird); ist sie
+  „Trotzdem“: Ist die Unterlage noch weg, bleibt der Hinweis offen (Ladezustand, solange gefragt wird), und über den
+  Knöpfen steht „Sie wurde noch nicht zurückgeholt. Es wurde wieder nichts gespeichert.“ (Live-Region, bei jedem
+  weiteren Versuch neu angesagt; Nachbesserung nach der Gesamtprüfung, vorher sah alles aus wie vorher); ist sie
   zurückgeholt, wird mit merge hineingespeichert und der Hinweis schließt; hat sie inzwischen jemand geändert, kommt wie
   immer die Frage „Inzwischen geändert“. HR mit Begründung speichert erneut mit derselben Begründung (kein zweites
   Begründungsfenster); `review_changed_by_hr` steht erst nach dem gelungenen Speichern im Protokoll. Bei anderen Fehlern

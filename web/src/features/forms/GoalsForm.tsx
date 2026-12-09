@@ -64,7 +64,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const [conflict, setConflict] = useState<{ status: DocStatus; by: string; at: string } | null>(null)
   // Inzwischen gelöscht G2: Die geöffnete Unterlage war beim Speichern nicht mehr da (nichts gespeichert). Der Stand bleibt
   // für die Fußleiste, bis wieder gespeichert ist; open zeigt den Hinweis. Beim erneuten Speichern bleibt er offen.
-  const [deleted, setDeleted] = useState<{ status: DocStatus; open: boolean } | null>(null)
+  // again (Nachbesserung nach der Gesamtprüfung): „Erneut speichern“ aus dem offenen Hinweis ging wieder nicht durch.
+  const [deleted, setDeleted] = useState<{ status: DocStatus; open: boolean; again?: boolean } | null>(null)
   // true nur, wenn die Unterlage gespeichert ist (U19: „Speichern und schließen“ wechselt erst dann die Seite)
   async function save(status: DocStatus, force = false): Promise<boolean> {
     if (locked) { useUiStore.getState().showToast(f.locked.blocked(year), 'error'); return false }
@@ -87,7 +88,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       return true
     } catch (err) {
       // Inzwischen gelöscht G2: Hinweis statt Meldung, die Eingaben bleiben (dirty bleibt)
-      if (err instanceof DeletedMeanwhile) { setDeleted({ status, open: true }); return false }
+      if (err instanceof DeletedMeanwhile) { setDeleted((d) => ({ status, open: true, again: !!d?.open })); return false }
       // Die Unterlage gibt es nachweislich (wieder): kein „Inzwischen gelöscht“ mehr in der Fußleiste
       if (err instanceof ChangedMeanwhile) { setDeleted(null); setConflict({ status, by: err.by, at: new Date(err.at).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) }); return false }
       const code = (err as { code?: string }).code
@@ -175,7 +176,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       {ask === 'complete' && (() => { const gaps = gapTexts(check, f.check); return <Confirm title={f.check.title(f.goalsName)} text={gaps.length ? f.check.open : undefined} items={gaps} okLabel={gaps.length ? f.check.anyway : f.complete} cancelLabel={f.check.keep} onOk={() => save('completed')} onCancel={() => setAsk(null)} /> })()}
       {conflict && <Confirm danger title={f.conflict.title} text={f.conflict.text(conflict.by, conflict.at)} okLabel={f.conflict.ok} cancelLabel={f.conflict.cancel} onOk={() => save(conflict.status, true)} onCancel={() => setConflict(null)} />}
       {/* Inzwischen gelöscht G2: „Erneut speichern“ bewusst ohne force (eine erneute Konfliktfrage ist gewollt) */}
-      {deleted?.open && <DeletedDialog variant="team" hr={roles.includes('hr')} busy={saving} onRetry={() => void save(deleted.status)} onBack={() => setDeleted({ ...deleted, open: false })} />}
+      {deleted?.open && <DeletedDialog variant="team" hr={roles.includes('hr')} busy={saving} again={deleted.again} onRetry={() => void save(deleted.status)} onBack={() => setDeleted({ ...deleted, open: false })} />}
       {ask === 'reopen' && <Confirm danger title={f.reopen.title} text={f.reopen.text} okLabel={f.reopen.ok} onOk={() => save('draft')} onCancel={() => setAsk(null)} />}
     </>
   )

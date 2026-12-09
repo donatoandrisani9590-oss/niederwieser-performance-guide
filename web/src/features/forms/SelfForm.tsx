@@ -124,7 +124,8 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
   // Inzwischen gelöscht G3: Die Selbstreflexion war beim Speichern nicht mehr da (nichts gespeichert, nichts angelegt).
   // variant 'replaced': für das Jahr gibt es inzwischen eine andere. status: der Weg, den „Erneut speichern“ wiederholt.
   // Der Stand bleibt für die Fußleiste, bis wieder gespeichert ist; open zeigt den Hinweis (nie aus dem Zeitgeber).
-  const [deleted, setDeleted] = useState<{ variant: 'self' | 'replaced'; status: 'draft' | 'completed'; open: boolean } | null>(null)
+  // again (Nachbesserung nach der Gesamtprüfung): „Erneut speichern“ aus dem offenen Hinweis ging wieder nicht durch.
+  const [deleted, setDeleted] = useState<{ variant: 'self' | 'replaced'; status: 'draft' | 'completed'; open: boolean; again?: boolean } | null>(null)
   // Inzwischen gelöscht G3 (Nachbesserung): Läuft gerade das automatische Speichern, bleibt ein offener Hinweis bedienbar.
   // Sonst wären „Zurück zum Bogen“ und „Drucken“ alle 30 s kurz gesperrt, und der Fokus fiele aus dem Hinweis.
   const [autoRun, setAutoRun] = useState(false)
@@ -163,7 +164,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
         const verdict = await selfDocState(probe.docId, { ctx, user })
         if (verdict === 'gone' || verdict === 'replaced') {
           const first = !latest.current.deleted
-          const found = { variant: verdict === 'gone' ? 'self' : 'replaced', status: next, open: !auto } as const
+          const found = { variant: verdict === 'gone' ? 'self' : 'replaced', status: next, open: !auto, again: !auto && !!latest.current.deleted?.open } as const
           setDeleted(found); latest.current.deleted = found
           if (auto && first) toast(f.deleted.autoToast, 'error')
           return false
@@ -534,7 +535,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
       {restoreAsk && <Confirm title={f.versions.askTitle(day(restoreAsk.savedAt))} text={f.versions.askText} note={dirty ? f.versions.askUnsaved : undefined} okLabel={f.versions.ok} onOk={() => restore(restoreAsk)} onCancel={() => setRestoreAsk(null)} />}
       {/* Inzwischen gelöscht G3: „Erneut speichern“ wiederholt den gewählten Weg (Entwurf oder Abschicken), ohne Papierkorb-Link;
           gesperrt nur, solange ausdrücklich gespeichert wird, nicht während des automatischen Speicherns */}
-      {deleted?.open && <DeletedDialog variant={deleted.variant} hr={false} busy={saving && !autoRun} onRetry={() => (deleted.status === 'completed' ? void submit() : void saveDraft())} onBack={() => setDeleted({ ...deleted, open: false })} />}
+      {deleted?.open && <DeletedDialog variant={deleted.variant} hr={false} busy={saving && !autoRun} again={deleted.again} onRetry={() => (deleted.status === 'completed' ? void submit() : void saveDraft())} onBack={() => setDeleted({ ...deleted, open: false })} />}
       {ask === 'take' && (
         <Modal title={sf.take.askTitle} onClose={() => setAsk(null)}>
           <p className="text-sm text-ink">{sf.take.askText(foreign.length)}</p>

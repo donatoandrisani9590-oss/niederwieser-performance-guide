@@ -238,6 +238,7 @@ test.describe('Hinweis im Bogen', () => {
     await expect(dialog.getByTestId('doc-deleted')).toHaveAttribute('data-variant', 'team');
     await expect(dialog.getByTestId('doc-deleted-trash')).toHaveCount(0); // der Link zum Papierkorb nur für HR
     await expect(back(page)).toBeFocused();
+    await expect(dialog.getByTestId('doc-deleted-again')).toHaveText(''); // beim ersten Mal noch kein „wieder“
     expect(await readDoc(DRAFT)).toBeNull();
     expect(await extras('tm-david', 'ap-david-draft')).toEqual(before); // kein Termin am Eintrag, keine Vermerke
     await expect(strengths(page)).toHaveValue('Nach dem Löschen geschrieben');
@@ -248,6 +249,8 @@ test.describe('Hinweis im Bogen', () => {
     await retry(page).click();
     await expect.poll(() => retryDone(page), { timeout: 15000 }).toBe(1);
     await expect(dialog).toBeVisible();
+    // Nachbesserung nach der Gesamtprüfung: Der Hinweis sagt an, dass es wieder nicht ging (Live-Region über den Knöpfen)
+    await expect(dialog.getByRole('status').filter({ hasText: /noch nicht zurückgeholt/ })).toHaveText('Sie wurde noch nicht zurückgeholt. Es wurde wieder nichts gespeichert.');
     expect(await readDoc(DRAFT)).toBeNull();
     expect(await extras('tm-david', 'ap-david-draft')).toEqual(before);
     // „Zurück zum Bogen“: Hinweis zu, Eingabe bleibt, die Fußleiste sagt weiter, dass nichts gespeichert ist
@@ -608,6 +611,14 @@ test.describe('Selbstreflexion', () => {
     expect(await selfIds('tm-david')).toEqual(before.filter((id) => id !== 'ap-david-self-draft')); // nichts angelegt
     await expect(strengths(page)).toHaveValue('Nach dem Löschen geschrieben');
     await expect(selfState(page)).toHaveText('Inzwischen gelöscht, nicht gespeichert');
+    // Nachbesserung nach der Gesamtprüfung: „Erneut speichern“, solange sie gelöscht ist: Hinweis bleibt und sagt es an
+    await watchRetry(page);
+    await retry(page).click();
+    await expect.poll(() => retryDone(page), { timeout: 15000 }).toBe(1);
+    await expect(dialog.getByTestId('doc-deleted-again')).toHaveText('Sie wurde noch nicht zurückgeholt. Es wurde wieder nichts gespeichert.');
+    await expect(dialog.getByTestId('doc-deleted-again')).toHaveAttribute('role', 'status');
+    expect(await readDoc(SELF)).toBeNull();
+    expect(await selfIds('tm-david')).toEqual(before.filter((id) => id !== 'ap-david-self-draft'));
     // HR holt zurück (gleiche ID, alle Felder wie beim Löschen), dann „Erneut speichern“
     await setDoc(SELF, kept);
     await retry(page).click();

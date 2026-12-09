@@ -17,7 +17,7 @@ import { DialogButtons, Modal } from '@/ui/components/Modal'
  * mit eigenem Text und Weg, ohne Papierkorb-Link; 'replaced', wenn es für das Jahr inzwischen eine andere Selbstreflexion
  * gibt: kein „Erneut speichern“ (es gäbe nichts, wohin), „Drucken“ ist der Hauptknopf.
  */
-export function DeletedDialog({ variant, hr, busy, onRetry, onBack }: { variant: 'team' | 'self' | 'replaced'; hr: boolean; busy: boolean; onRetry: () => void; onBack: () => void }) {
+export function DeletedDialog({ variant, hr, busy, again, onRetry, onBack }: { variant: 'team' | 'self' | 'replaced'; hr: boolean; busy: boolean; again?: boolean; onRetry: () => void; onBack: () => void }) {
   const d = useTexts().form.deleted
   // Nachbesserung nach der Gesamtprüfung: Text und Weg als Beschreibung des Dialogs (aria-describedby). Der Fokus steht
   // auf „Zurück zum Bogen“; ohne Verknüpfung erführen Vorleser nicht, dass nichts gespeichert ist und was zu tun ist.
@@ -46,6 +46,9 @@ export function DeletedDialog({ variant, hr, busy, onRetry, onBack }: { variant:
         <DialogButtons okLabel={d.print} okDisabled={false} onOk={print} cancelLabel={d.back} cancelDisabled={busy} onCancel={onBack} />
       ) : (
         <>
+          {/* Nachbesserung nach der Gesamtprüfung: „Erneut speichern“ ohne Erfolg (noch nicht zurückgeholt) sagt das an. Die
+              Hülle steht immer (Live-Region); während des Speicherns leer, damit jeder weitere Versuch neu angesagt wird. */}
+          <p role="status" data-testid="doc-deleted-again" className={again && !busy ? 'mt-3 text-sm text-ink' : 'sr-only'}>{again && !busy ? d.again : ''}</p>
           <DialogButtons okLabel={d.retry} okDisabled={false} okLoading={busy} onOk={onRetry} cancelLabel={d.back} cancelDisabled={busy} onCancel={onBack} />
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
             <p className="text-sm text-ink-60">{d.safe}</p>

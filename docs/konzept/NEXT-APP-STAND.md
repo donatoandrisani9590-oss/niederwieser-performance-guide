@@ -1468,7 +1468,8 @@ Gesamtprüfung (Verlauf am Ende). Abschließend am Code geprüft am 09.12.2026 (
 - G1 bis G3 gelten zusammen (G1 allein zeigt nur die allgemeine Meldung ohne Weg zurück). Die Variable wird mit dem
   Ausrollen eingeschaltet (Entscheidung vom 08.12.2026, Interview Runde 2, Antwort 8: sofort live, sobald alle Tests
   grün sind). Der Schalter ist nur ein Notaus: Variable löschen, neu veröffentlichen (Klickweg in `docs/GO-LIVE.md`,
-  Abschnitt 5). Eingeschaltet in Production: Datum folgt.
+  Abschnitt 5). Eingeschaltet in Production am 09.12.2026 (Stand fe49ef2, Deployment
+  dpl_AaZxkyZPVL6ZTc6f6d329BE58PKX; im ausgelieferten Code geprüft, keine Laufzeitfehler).
 - Den Aus-Zustand kann kein Browser-Test zeigen (im Teststand ist der Schalter immer an). Ihn belegen Einheitentests:
   `deletedCheckOn` in allen Fällen, `saveMode` ohne Schalter in jeder Kombination aus vorhanden, Zwischenspeicher und
   geöffneter Kennung (nie `check`, sondern der Weg wie vorher), `selfCheckNeeded` ohne Schalter und ohne Kennung (nie

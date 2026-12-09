@@ -7,7 +7,7 @@ import { fetchMemberDocs } from '@/data/memberDocs'
 import { managesMember } from '@/domain/roles'
 import { displayNameOf, type FormContext } from '@/domain/documents'
 import { currentCycleYear, isGoalDoc, memberStatus, type AppraisalDoc } from '@/domain/placement'
-import { coAssessorOf, ownerForNewDoc } from '@/domain/goalsBackfill'
+import { coAssessorOf, keepEmptyManagerName, ownerForNewDoc } from '@/domain/goalsBackfill'
 import { zieleNachtragOn } from '@/data/goalsBackfillFlag'
 import { fetchOwnerProfile } from '@/data/goalsBackfill'
 
@@ -18,7 +18,9 @@ import { fetchOwnerProfile } from '@/data/goalsBackfill'
 // Ziele-Nachtrag Z1: Mit Schalter gehört eine NEUE Zielvereinbarung, die HR oder ein Mitbeurteilender anlegt, der
 // Führungskraft der Person (ownerForNewDoc in domain/goalsBackfill.ts); ohne Schalter und bei vorhandenen Unterlagen wie bisher.
 // Besitzer Beurteilung B1: ebenso eine NEUE Beurteilung, die HR anlegt (nur HR, Mitbeurteilende wie heute). Derselbe
-// Zweig, dieselben Unterlagen; onBehalf löst im Beurteilungsbogen nur Name und KI-Namen aus, keinen ZV-Weg.
+// Zweig, dieselben Unterlagen; onBehalf löst im Beurteilungsbogen nur Name und KI-Namen aus, keinen ZV-Weg. Bei einer
+// VORHANDENEN Unterlage mit leerem managerName bleibt der Name im Bogen für HR (ZV: auch Mitbeurteilende) leer
+// (keepEmptyManagerName), sonst schriebe das Speichern den eigenen Namen hinein.
 export type FormLoad = { status: 'loading' } | { status: 'missing' } | { status: 'wrong' } | { status: 'denied' } | { status: 'error' } | { status: 'ready'; ctx: FormContext; stamp: number }
 
 export function useFormContext(kind: 'goals' | 'review'): FormLoad {
@@ -55,13 +57,16 @@ export function useFormContext(kind: 'goals' | 'review'): FormLoad {
       const ownerInput = { kind, on: zieleNachtragOn(), userUid: user.uid, isHr, isCoAssessor: coAssessorOf(employee, user), isNew: !existing, member: employee, docs, fallbackName: displayNameOf(user) }
       let owner = ownerForNewDoc({ ...ownerInput, profile: null })
       if (owner.onBehalf && !owner.noOwner) owner = ownerForNewDoc({ ...ownerInput, profile: await fetchOwnerProfile(owner.managerId) })
+      // Besitzer Beurteilung B1 (Nachbesserung): vorhandene Unterlage mit leerem managerName, geöffnet von HR (bei der ZV
+      // auch von Mitbeurteilenden): Name im Bogen leer, damit beim Speichern nie der eigene Name hineinkommt
+      const managerName = keepEmptyManagerName({ ...ownerInput, existing }) ? '' : owner.managerName
       done({
         status: 'ready', stamp: Date.now(),
         ctx: {
           employee, existing,
           period: existing && existing.period != null && existing.period !== '' ? existing.period : year,
           appraisalId: existing ? existing.id : (kind === 'goals' ? 'goal_' : 'appr_') + Date.now(),
-          managerId: owner.managerId, managerName: owner.managerName,
+          managerId: owner.managerId, managerName,
           ...(owner.onBehalf ? { onBehalf: true } : {}), ...(owner.noOwner ? { noOwner: true } : {}),
         },
       })

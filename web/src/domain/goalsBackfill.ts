@@ -100,7 +100,25 @@ export function ownerForNewDoc(o: OwnerInput): Owner {
   return { managerId: owner, managerName: ownerNameOf({ owner, profile: o.profile, member: o.member, docs: o.docs, ownName: o.fallbackName }), onBehalf: true, noOwner: false }
 }
 
-/** Ziele-Nachtrag Z1: Namen, die die KI vor dem Aufruf ersetzt. Im Namen der Führungskraft zusätzlich der eigene Name. */
+/**
+ * Besitzer Beurteilung B1 (Nachbesserung nach Prüfung): Bleibt der Name der Führungskraft im Bogen bei einer VORHANDENEN
+ * Unterlage leer? Die Builder speichern managerName = gespeicherter Name || Name im Bogen || Feld „Führungskraft“. Ist
+ * der gespeicherte Name leer (Altbestand ohne verknüpfte Führungskraft, leere Namenskette beim Anlegen) und öffnet HR
+ * (bei Zielvereinbarungen auch ein Mitbeurteilender) statt der Führungskraft selbst, bleibt der Name im Bogen leer.
+ * Gespeichert wird dann der Text im Feld, nie der eigene Name. Ohne Schalter, bei neuen Unterlagen (ownerForNewDoc),
+ * mit gespeichertem Namen und für die Führungskraft selbst wie heute. Ändert nur den Namen im Bogen, nie den Besitz.
+ */
+export function keepEmptyManagerName(o: Pick<OwnerInput, 'kind' | 'on' | 'userUid' | 'isHr' | 'isCoAssessor' | 'member'> & { existing: AppraisalDoc | null }): boolean {
+  if (!o.on || !o.existing || !OWNER_FIX_KINDS.includes(o.kind) || text(o.existing.managerName)) return false
+  if (String(o.member.userId ?? '').trim() === o.userUid) return false
+  return o.isHr || (o.isCoAssessor && CO_ASSESSOR_FIX_KINDS.includes(o.kind))
+}
+
+/**
+ * Ziele-Nachtrag Z1: Namen, die die KI vor dem Aufruf ersetzt. Im Namen der Führungskraft zusätzlich der eigene Name.
+ * Besitzer Beurteilung B1 (Nachbesserung): ebenso, wenn der Name der Führungskraft leer bleibt (keepEmptyManagerName);
+ * dort stand bisher der eigene Name, er wird weiter ersetzt.
+ */
 export function kiNames(o: { employeeName: string; managerName: string; onBehalf?: boolean; ownName?: string }): string[] {
-  return [o.employeeName, o.managerName, ...(o.onBehalf && o.ownName ? [o.ownName] : [])]
+  return [o.employeeName, o.managerName, ...((o.onBehalf || !text(o.managerName)) && o.ownName ? [o.ownName] : [])]
 }

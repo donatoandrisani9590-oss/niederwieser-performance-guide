@@ -1695,7 +1695,10 @@ der Akte, für jedes Jahr (heutige Führungskraft).
 - Ohne Schalter genau wie heute: Besitzer und Name im Bogen sind das eigene Konto (Einheitentests und Browser-Test „Ohne
   Schalter“).
 - Vorhandene Unterlagen werden nie umgeschrieben: Wer eine vorhandene Zielvereinbarung öffnet und speichert, ändert
-  `userId`, `managerId` und `managerName` nicht (unverändertes `withSaveMeta`, gespeicherte Werte gehen vor).
+  `userId`, `managerId` und `managerName` nicht (unverändertes `withSaveMeta`, gespeicherte Werte gehen vor). Einzige
+  Ausnahme ist ein leerer `managerName`: Den füllte das Speichern schon bisher; seit der Nachbesserung zu B1 kommt mit
+  Schalter dort für HR und Mitbeurteilende der Text im Feld hinein statt des eigenen Namens (Abschnitt B1, „Erneut
+  öffnen“).
 - Die Führungskraft selbst legt wie bisher an, ohne Infozeile. Beurteilungen blieben in Z1 unverändert; seit B1 gilt
   die Korrektur dort nur für HR (Abschnitt „Besitzer bei Beurteilungen, die HR anlegt“). ZV-Wege hängen nie an
   `onBehalf` allein, sondern an `kind === 'goals'`.
@@ -1817,6 +1820,14 @@ Die bisherige App bleibt unverändert. Umgesetzt in den Schritten B1 bis B3; die
   heute bei HR, das Feld „Führungskraft“ und `managerName` bleiben aber leer (nie der HR-Name). Trägt HR einen Namen
   ein, steht er wie bisher auch in `managerName`. Der Hinweis im Bogen (`review-owner-hint`) und die Infozeile
   (`review-owner-note`) kommen mit B2.
+- Erneut öffnen (Nachbesserung nach Prüfung): Öffnet HR später eine VORHANDENE Beurteilung oder Zielvereinbarung, deren
+  `managerName` leer ist (Altbestand oben, leere Namenskette beim Anlegen), bleibt der Name im Bogen leer; bei
+  Zielvereinbarungen gilt das auch für Mitbeurteilende. Gespeichert wird dann der Text im Feld „Führungskraft“ (leer
+  oder der eingetragene Name), nie der eigene Name. Die Führungskraft selbst, ein gespeicherter Name, Mitbeurteilende
+  bei Beurteilungen und alles ohne Schalter bleiben wie heute; der Besitz (`userId`, `managerId`) ändert sich nie.
+  Grund: `buildReviewDoc` und `buildGoalsDoc` speichern `managerName` = gespeicherter Name || Name im Bogen || Feld;
+  bei einer vorhandenen Unterlage war der Name im Bogen bisher immer der eigene (HR-)Name. Die KI ersetzt in diesem
+  Fall weiter den eigenen Namen (`kiNames`).
 - KI-Assistent im Beurteilungsbogen: Im Namen der Führungskraft ersetzt die KI zusätzlich den eigenen Namen (HR), sonst
   wie bisher Person und Führungskraft (`kiNames`, jetzt auch in `ReviewFormScreen`).
 
@@ -1857,20 +1868,30 @@ Die bisherige App bleibt unverändert. Umgesetzt in den Schritten B1 bis B3; die
 - Neue HR-Anlagen in der bisherigen App gehören HR, bis deren Reparatur läuft, und behalten den HR-Namen.
 - Keine Glocke: Die Führungskraft erfährt nicht automatisch, dass HR in ihrem Namen angelegt hat (eigener Schritt
   nach dem Paket).
+- Die bisherige App schreibt beim Speichern einer Unterlage mit leerem `managerName` den Namen der speichernden Person
+  hinein (`index.html` Zeilen 5816 und 7820: gespeicherter Name || `teamContext.managerName` || Feld). Speichert HR eine
+  solche Beurteilung oder Zielvereinbarung dort, steht danach der HR-Name in `managerName`. Die bisherige App bleibt
+  unverändert; die neue App übernimmt einen dann gespeicherten Namen wie jeden anderen.
 
 **Datenmodell:** kein neues Feld, keine neue Sammlung, keine Protokoll-Aktion, kein Browser-Schlüssel, keine Route.
-- Was anders belegt wird: `userId`, `managerId`, `managerName` und `formData.manager` einer NEUEN Beurteilung.
+- Was anders belegt wird: `userId`, `managerId`, `managerName` und `formData.manager` einer NEUEN Beurteilung;
+  `managerName` einer vorhandenen Beurteilung oder Zielvereinbarung mit leerem `managerName`, wenn HR (ZV: auch
+  Mitbeurteilende) sie speichert (Text im Feld statt des eigenen Namens).
 - Wo: Sammlung `teamAppraisals`, Art `review`.
 - Wer schreibt: die neue App, nur wenn HR anlegt und der Schalter an ist (Wert: `teamMembers.userId` der Person und
-  deren Name statt des HR-Kontos und HR-Namens).
+  deren Name statt des HR-Kontos und HR-Namens); bei vorhandenen Unterlagen mit leerem Namen nur, wenn HR (ZV: auch
+  Mitbeurteilende) mit Schalter speichert.
 - Platz: unverändert (Person, Jahr und Art hängen nicht am Besitz; `placement.ts` liest `userId` nicht).
 
 **Wo im Code:**
 - `web/src/domain/goalsBackfill.ts`: `OWNER_FIX_KINDS = ['goals', 'review']`; `CO_ASSESSOR_FIX_KINDS = ['goals']`
   bleibt. Die Bedingung (Schalter, HR, neu, `member.userId` gesetzt und nicht das eigene Konto) ist dieselbe reine
-  Funktion `ownerForNewDoc` wie bei der Zielvereinbarung.
-- `web/src/features/forms/useFormContext.ts`: derselbe Zweig wie in Z1 (nur Kommentar ergänzt), dieselben Unterlagen,
-  einziges zusätzliches Lesen `fetchOwnerProfile` (Fehler blockiert nie).
+  Funktion `ownerForNewDoc` wie bei der Zielvereinbarung. Nachbesserung: `keepEmptyManagerName` (vorhandene Unterlage
+  mit leerem `managerName`, Schalter, HR oder bei der ZV Mitbeurteilende, nicht die Führungskraft selbst); `kiNames`
+  ersetzt den eigenen Namen auch, wenn der Name der Führungskraft leer ist.
+- `web/src/features/forms/useFormContext.ts`: derselbe Zweig wie in Z1, dieselben Unterlagen, einziges zusätzliches
+  Lesen `fetchOwnerProfile` (Fehler blockiert nie). Nachbesserung: Name im Bogen leer, wenn `keepEmptyManagerName`
+  greift; Besitz unverändert aus `ownerForNewDoc`.
 - `web/src/features/forms/ReviewForm.tsx`: nur `ReviewFormScreen` (KI-Namen über `kiNames`).
 
 **Tests:**
@@ -1900,8 +1921,24 @@ Die bisherige App bleibt unverändert. Umgesetzt in den Schritten B1 bis B3; die
   die Sicherung). Browser-Tests unter Regeln Stufe 2 `besitzer-beurteilung`, `ziele-nachtrag`, `beurteilung`, `akte`,
   `pruefung-korrekturen`, `sonderbonus`, `ki`, `hr`, `versionen`: 99 bestanden. Tests der bisherigen App 179
   bestanden. Schutzbereich unverändert, Platz-Prüfung (Selbsttest) bestanden.
+- Nachbesserung nach Prüfung (09.12.2026, „Erneut öffnen“ oben): Einheitentests in `goalsBackfill.test.ts` (4 neue
+  Tests): `keepEmptyManagerName` (HR bei Altbestand und bei leerer Namenskette, Mitbeurteilende nur bei der ZV;
+  Schalter aus, neue Unterlage, gespeicherter Name, Führungskraft selbst, HR als Besitzer des Team-Eintrags, andere
+  Konten wie heute), der Weg über `buildReviewDoc`, `buildGoalsDoc` und `withSaveMeta` (gespeichert wird der Text im
+  Feld, ohne Schalter wie heute der eigene Name) und `kiNames` bei leerem Namen. Browser-Tests: T7 erweitert (neu laden,
+  ohne Eintrag speichern: `managerName` und `formData.manager` leer, kein HR-Name; dann „Lea Leitung“ eintragen: steht in
+  `managerName`, Besitz bleibt bei HR, dieselbe Unterlage); Gegenstück in `ziele-nachtrag.spec.mjs` „Person ohne
+  verknüpfte Führungskraft“ ebenso erweitert; neu „Mitbeurteilende öffnen eine vorhandene Zielvereinbarung mit leerem
+  Namen“ (Anna speichert in Bernds Zielvereinbarung, `managerName` bleibt leer, nie Annas Name). Gegenprobe gegen den
+  Stand B1: die drei Browser-Tests rot (gespeichert wurde „HR Test“ bzw. „Anna Testleiterin“), die Einheitentests rot
+  (Funktion fehlt). Danach `npm run check` grün (295 Einheitentests, 291 bestanden, 4 übersprungen: die Prüfungen gegen
+  die Sicherung). Browser-Tests unter Regeln Stufe 2 `besitzer-beurteilung`, `ziele-nachtrag`, `beurteilung`, `akte`,
+  `pruefung-korrekturen`, `sonderbonus`, `ki`, `hr`, `versionen`: 100 bestanden (T3 und T5b grün). Tests der bisherigen
+  App 179 bestanden. Schutzbereich unverändert, Platz-Prüfung (Selbsttest) bestanden.
 
 **Platz-Prüfung gegen die Sicherung (B1, nur Zahlen):** Arbeitsstand gegen `origin/main`, 219 Unterlagen, 101
 Mitarbeiter-Einträge; Unterlagen mit anderem Platz 0, Felder der Team-Übersicht mit anderer Unterlage 0, neu aus allen
 Spalten gefallen 0: „Jede Unterlage steht an ihrem Platz.“ `placement.test.ts` mit der Sicherung: 4 von 4 bestanden.
+Nach der Nachbesserung erneut: dieselben Zahlen (219, 101, 0, 0, 0), „Jede Unterlage steht an ihrem Platz.“,
+`placement.test.ts` 4 von 4 bestanden.
 Eingeschaltet wird der Schalter erst nach der Prüfung durch den Orchestrator.

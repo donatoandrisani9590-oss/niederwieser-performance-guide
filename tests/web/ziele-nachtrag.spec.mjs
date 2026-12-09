@@ -71,7 +71,7 @@ test.describe('Besitzer', () => {
     expect(guard.errors).toEqual([]);
   });
 
-  test('Person ohne verknüpfte Führungskraft: Besitz bleibt bei HR, Feld „Führungskraft“ leer mit Hinweis, nie der HR-Name', async ({ page, guard }) => {
+  test('Person ohne verknüpfte Führungskraft: Besitz bleibt bei HR, Feld „Führungskraft“ leer mit Hinweis, auch nach erneutem Öffnen nie der HR-Name', async ({ page, guard }) => {
     const { userId, ...rest } = await readDoc('teamMembers/tm-clara');
     expect(userId).toBe(ids.uidA);
     await setDoc('teamMembers/tm-clara', rest); // Altbestand: der Eintrag hat keine userId
@@ -89,14 +89,52 @@ test.describe('Besitzer', () => {
     let [zv] = await goalDocs('tm-clara', NEXT_YEAR);
     expect([zv.userId, zv.managerId, zv.managerName, zv.formData.manager]).toEqual([ids.uidHR, ids.uidHR, '', '']);
     expect(JSON.stringify(zv)).not.toContain('HR Test');
+    await expect(hint).toBeVisible();
+    const first = zv._docId;
+    // Besitzer Beurteilung B1, Nachbesserung nach Prüfung: HR öffnet die gespeicherte Zielvereinbarung später erneut
+    // (Adresse ohne Kennung, jetzt eine vorhandene Unterlage) und speichert ohne Eintrag. Feld und managerName bleiben
+    // leer, nie der HR-Name.
+    await page.goto(`/team/ziele?m=tm-clara&jahr=${NEXT_YEAR}`);
+    await expect(firstGoal(page)).toHaveValue('Lieferzeiten halten', { timeout: 15000 });
+    await expect(managerField(page)).toHaveValue('');
+    await firstGoal(page).fill('Lieferzeiten halten und messen');
+    await saveDraft(page);
+    await expect.poll(async () => (await goalDocs('tm-clara', NEXT_YEAR))[0].goals[0].name, { timeout: 10000 }).toBe('Lieferzeiten halten und messen');
+    [zv] = await goalDocs('tm-clara', NEXT_YEAR);
+    expect([zv._docId, zv.userId, zv.managerId, zv.managerName, zv.formData.manager]).toEqual([first, ids.uidHR, ids.uidHR, '', '']);
+    expect(JSON.stringify(zv)).not.toContain('HR Test');
     // HR trägt den Namen selbst ein: er steht wie bisher auch in managerName; der Besitz bleibt bei HR
     await managerField(page).fill('Lea Leitung');
     await saveDraft(page);
     await expect.poll(async () => (await goalDocs('tm-clara', NEXT_YEAR))[0].formData.manager, { timeout: 10000 }).toBe('Lea Leitung');
     [zv] = await goalDocs('tm-clara', NEXT_YEAR);
-    expect([zv.userId, zv.managerId, zv.managerName]).toEqual([ids.uidHR, ids.uidHR, 'Lea Leitung']);
+    expect([zv._docId, zv.userId, zv.managerId, zv.managerName]).toEqual([first, ids.uidHR, ids.uidHR, 'Lea Leitung']);
+    expect(JSON.stringify(zv)).not.toContain('HR Test');
     expect((await goalDocs('tm-clara', NEXT_YEAR)).length).toBe(1);
-    await expect(hint).toBeVisible();
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('Mitbeurteilende öffnen eine vorhandene Zielvereinbarung mit leerem Namen: nie der eigene Name', async ({ page, guard }) => {
+    // Besitzer Beurteilung B1, Nachbesserung nach Prüfung: Friedas Zielvereinbarung gehört Bernd, der Name blieb leer
+    // (z. B. leere Namenskette beim Anlegen). Anna steht in Friedas Teilen-Liste und speichert weiter.
+    await setDoc('teamAppraisals/ap-frieda-goals-next', {
+      id: 'ap-frieda-goals-next', type: 'goals', status: 'draft', period: NEXT_YEAR, employeeId: 'tm-frieda', employeeName: 'Frieda Geteilt',
+      position: 'Controllerin', userId: ids.uidB, managerId: ids.uidB, managerName: '', createdAt: `${YEAR}-12-01T09:00:00.000Z`, updatedAt: `${YEAR}-12-01T09:00:00.000Z`,
+      formData: { employee: 'Frieda Geteilt', position: 'Controllerin', manager: '', date: `${YEAR}-12-01`, plannedBonus: '' },
+      goals: [{ id: 101, name: 'Abschluss beschleunigen', weight: 100, target: '', type: 'performance' }], devGoals: [], devPlan: [],
+    });
+    await on(page);
+    await login(page, USERS.managerA);
+    await page.goto(`/team/ziele?m=tm-frieda&jahr=${NEXT_YEAR}`);
+    await expect(firstGoal(page)).toHaveValue('Abschluss beschleunigen', { timeout: 15000 });
+    await expect(managerField(page)).toHaveValue('');
+    await firstGoal(page).fill('Abschluss in 3 Tagen');
+    await saveDraft(page);
+    await expect.poll(async () => (await readDoc('teamAppraisals/ap-frieda-goals-next')).goals[0].name, { timeout: 10000 }).toBe('Abschluss in 3 Tagen');
+    const zv = await readDoc('teamAppraisals/ap-frieda-goals-next');
+    expect([zv.userId, zv.managerId, zv.managerName, zv.formData.manager, zv.lastEditedBy]).toEqual([ids.uidB, ids.uidB, '', '', USERS.managerA.email]);
+    expect(JSON.stringify(zv)).not.toContain('Anna Testleiterin');
+    expect((await goalDocs('tm-frieda', NEXT_YEAR)).length).toBe(1);
     expect(guard.errors).toEqual([]);
   });
 

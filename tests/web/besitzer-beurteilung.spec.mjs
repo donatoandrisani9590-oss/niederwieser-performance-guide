@@ -158,7 +158,7 @@ test.describe('Besitzer Beurteilung B1', () => {
     expect(guard.errors).toEqual([]);
   });
 
-  test('T7 Altbestand ohne verknüpfte Führungskraft: Besitz bleibt bei HR, Feld „Führungskraft“ und Name leer, nie der HR-Name', async ({ page, guard }) => {
+  test('T7 Altbestand ohne verknüpfte Führungskraft: Besitz bleibt bei HR, Feld „Führungskraft“ und Name leer, auch nach erneutem Öffnen nie der HR-Name', async ({ page, guard }) => {
     await setDoc('teamMembers/tm-ohne', { name: 'Olga Ohneleitung', position: 'Lageristin', department: '', email: 'tm-ohne@test.local', accessCode: 'CODE-tm-ohne', createdAt: '2025-02-01T00:00:00.000Z', invitedAt: null, lastReminderAt: null });
     await on(page);
     await login(page, USERS.hr);
@@ -166,14 +166,29 @@ test.describe('Besitzer Beurteilung B1', () => {
     let d = await saveNew(page, 'tm-ohne', YEAR, 'Ordnet das Lager');
     expect([d.userId, d.managerId, d.managerName, d.formData.manager]).toEqual([ids.uidHR, ids.uidHR, '', '']);
     expect(JSON.stringify(d)).not.toContain('HR Test');
+    const first = d._docId;
+    // Nachbesserung nach Prüfung: HR öffnet die gespeicherte Beurteilung später erneut (Adresse ohne Kennung, jetzt eine
+    // vorhandene Unterlage) und speichert ohne Eintrag. Feld und managerName bleiben leer, nie der HR-Name.
+    await page.goto(`/team/beurteilung?m=tm-ohne&jahr=${YEAR}`);
+    await expect(strengths(page)).toHaveValue('Ordnet das Lager', { timeout: 15000 });
+    await expect(managerField(page)).toHaveValue('');
+    await strengths(page).fill('Ordnet das Lager jeden Tag');
+    await saveDraft(page);
+    await expect.poll(async () => (await reviewDocs('tm-ohne', YEAR))[0].formData.strengths1, { timeout: 10000 }).toBe('Ordnet das Lager jeden Tag');
+    let all = await reviewDocs('tm-ohne', YEAR);
+    expect(all.length).toBe(1);
+    d = all[0];
+    expect([d._docId, d.userId, d.managerId, d.managerName, d.formData.manager]).toEqual([first, ids.uidHR, ids.uidHR, '', '']);
+    expect(JSON.stringify(d)).not.toContain('HR Test');
     // HR trägt den Namen selbst ein: er steht wie bisher auch in managerName; der Besitz bleibt bei HR
     await managerField(page).fill('Lea Leitung');
     await saveDraft(page);
     await expect.poll(async () => (await reviewDocs('tm-ohne', YEAR))[0].formData.manager, { timeout: 10000 }).toBe('Lea Leitung');
-    const all = await reviewDocs('tm-ohne', YEAR);
+    all = await reviewDocs('tm-ohne', YEAR);
     expect(all.length).toBe(1);
     d = all[0];
-    expect([d.userId, d.managerId, d.managerName]).toEqual([ids.uidHR, ids.uidHR, 'Lea Leitung']);
+    expect([d._docId, d.userId, d.managerId, d.managerName]).toEqual([first, ids.uidHR, ids.uidHR, 'Lea Leitung']);
+    expect(JSON.stringify(d)).not.toContain('HR Test');
     expect(guard.errors).toEqual([]);
   });
 

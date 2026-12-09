@@ -1508,8 +1508,13 @@ die bisherige App bleibt unverändert (Interview Runde 3, Antwort 9). Umsetzung 
   zeigt „Automatisch gespeichert um …“. Dafür merkt sich der Bogen nur im Zustand, ob der laufende Speichervorgang
   automatisch ist (`autoRun`, nichts wird gespeichert). Diese Nachbesserung stand nicht im Plan; sie zeigte sich bei der
   Prüfung und ist im Test h abgedeckt (ohne sie rot: der Fokus fällt aus dem Hinweis).
-- Fußleiste: „Inzwischen gelöscht, nicht gespeichert“, bis wieder gespeichert ist (auch automatisch) oder sich zeigt,
-  dass die Unterlage da ist.
+- Ausnahme Abschicken (Nachbesserung nach Prüfung): Kam der Hinweis beim Abschicken, speichert ein automatischer Lauf
+  nach dem Zurückholen nur einen Entwurf. Dann bleibt der Hinweis stehen (offen, wenn er offen war, sonst als Stand in
+  der Fußleiste), damit die bestätigte Abgabe nicht still liegen bleibt; „Erneut speichern“ schickt ab (Meldung
+  „abgeschickt“, Weiterleitung nach „Mein Bereich“ bzw. Dank über den Link). Ein ausdrückliches Speichern oder
+  Abschicken räumt ihn ab. Test i (ohne die Nachbesserung rot: der Hinweis schließt nach dem Lauf).
+- Fußleiste: „Inzwischen gelöscht, nicht gespeichert“, bis wieder gespeichert ist (auch automatisch, außer nach dem
+  Abschicken, siehe oben) oder sich zeigt, dass die Unterlage da ist.
 - Angelegt wird nie etwas, auch nicht mit „Erneut speichern“ oder „Speichern und schließen“ (unverändert: liefert
   `false`, die Seite bleibt, der Bogen zeigt den Hinweis). Ohne Netz wartet das Schreiben wie bisher in der
   Warteschlange (keine Meldung); in der Leseprobe bleibt die Leseprobe-Meldung.
@@ -1568,13 +1573,15 @@ Meldung, f prüft, dass ohne Netz kein Hinweis erscheint. Block „Hinweis im Bo
 in `/hr` und Zurückholen in `/hr/papierkorb` in einem zweiten Fenster samt Protokoll, HR mit Link, Zielvereinbarung
 abschließen, „Speichern und schließen“, Leseprobe, Drucken mit Druckinhalt, axe, Fokus und 390 px, HR mit Begründung,
 Fassung zurückholen, Konflikt nach dem Zurückholen; läuft unter den Regeln Stufe 2 und unter den live eingespielten
-Regeln; Block „Selbstreflexion“ (G3) a bis h: angemeldet mit Zurückholen und „Erneut speichern“ in dieselbe Unterlage,
+Regeln; Block „Selbstreflexion“ (G3) a bis i: angemeldet mit Zurückholen und „Erneut speichern“ in dieselbe Unterlage,
 über den Link mit Abschicken (live eingespielte Regeln: Hinweis; Stufe 2: bisherige Meldung), automatisches Speichern
 mit Uhr im Test (einmal die Meldung, kein Dialog, danach still, nach dem Zurückholen von selbst gespeichert; über alle
 Läufe genau eine Meldung), vorhanden ohne Rechte (nur Stufe 2; die Regel-Ablehnung ist dort gewollt), andere
 Selbstreflexion im Jahr (Fassung mit „Drucken“, die andere bleibt unverändert), axe und 390 px für beide Fassungen,
 „Speichern und schließen“ (Rückfrage zu, die Seite bleibt, Hinweis), Hinweis offen während des automatischen Speicherns
-(Fokus bleibt auf „Zurück zum Bogen“, keine Meldung, nach dem Zurückholen von selbst gespeichert); gegen den Stand vor G3
-sind a, c, e, f, g und h rot, b und d prüfen unter Stufe 2 bewusst die bisherige Meldung),
+(Fokus bleibt auf „Zurück zum Bogen“, keine Meldung, nach dem Zurückholen von selbst gespeichert), Abschicken mit
+Zurückholen (der automatische Lauf speichert einen Entwurf, der Hinweis bleibt offen, „Erneut speichern“ schickt ab und
+leitet weiter); gegen den Stand vor G3 sind a, c, e, f, g, h und i rot, b und d prüfen unter Stufe 2 bewusst die
+bisherige Meldung),
 `tests/web/sonderbonus.spec.mjs` (ein Test umgedreht, siehe oben; seit G2 mit dem Hinweis und „Zurück zum Bogen“
 statt der Meldung).

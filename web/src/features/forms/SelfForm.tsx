@@ -143,8 +143,11 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
       else data.versionHistory = nextSelfHistory(cur.history, ctx.existing, data)
       const id = await saveSelf(cur.docId, data)
       setDocId(id); setStatus(next); setDirty(false); setSavedDoc({ ...(data as Record<string, unknown>), id } as AppraisalDoc)
-      // Inzwischen gelöscht G3: gespeichert (auch automatisch, z. B. nach dem Zurückholen), der Hinweis ist erledigt
-      setDeleted(null); latest.current.deleted = null
+      // Inzwischen gelöscht G3: gespeichert (auch automatisch, z. B. nach dem Zurückholen), der Hinweis ist erledigt.
+      // Nachbesserung: Gehört er zum Abschicken, bleibt er nach einem automatischen Lauf (nur Entwurf) stehen; sonst bliebe
+      // die gewollte Abgabe still liegen. „Erneut speichern“ schickt dann ab, ein ausdrückliches Speichern räumt ihn ab.
+      const wanted = latest.current.deleted
+      if (!(auto && wanted?.status === 'completed')) { setDeleted(null); latest.current.deleted = null }
       if (!auto) setHistory(data.versionHistory)
       if (next === 'completed') setSubmittedAt(String(data.submittedAt))
       return true

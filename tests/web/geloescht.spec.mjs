@@ -842,4 +842,46 @@ test.describe('Selbstreflexion', () => {
     expect(await toasts(page)).toEqual([]);
     expect(guard.errors).toEqual([]);
   });
+
+  // Inzwischen gelöscht G3 (Nachbesserung nach Prüfung): Gehört der Hinweis zum Abschicken, speichert der automatische Lauf
+  // nach dem Zurückholen nur einen Entwurf. Der Hinweis bleibt dann offen, sonst bliebe die bestätigte Abgabe still liegen
+  // (keine Meldung „abgeschickt“, keine Weiterleitung). „Erneut speichern“ schickt danach ab.
+  test('i) Abschicken: nach dem Zurückholen schließt der automatische Lauf den Hinweis nicht; „Erneut speichern“ schickt ab', async ({ page, guard }) => {
+    test.setTimeout(90_000);
+    await account(DAVID_SELF);
+    await page.clock.install();
+    await openSelf(page, DAVID_SELF);
+    const before = await selfIds('tm-david');
+    const kept = await readDoc(SELF);
+    await watchToasts(page);
+    await watchDraft(page);
+    await remove(SELF);
+    await strengths(page).fill('Abgeschickt nach dem Zurückholen');
+    await page.getByTestId('form-bar').getByRole('button', { name: 'Abschicken', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Jetzt abschicken' }).click();
+    const dialog = deleted(page);
+    await expect(dialog).toBeVisible({ timeout: 15000 });
+    await expect(dialog.getByTestId('doc-deleted')).toHaveAttribute('data-variant', 'self');
+    await expect.poll(() => draftDone(page), { timeout: 10000 }).toBe(1);
+    expect(await readDoc(SELF)).toBeNull();
+    // HR holt zurück; der nächste automatische Lauf speichert die Eingaben als Entwurf, der Hinweis bleibt offen
+    await setDoc(SELF, kept);
+    await page.clock.fastForward(31_000);
+    await expect.poll(() => draftDone(page), { timeout: 10000 }).toBe(2);
+    await expect.poll(async () => (await readDoc(SELF))?.formData?.strengths1, { timeout: 10000 }).toBe('Abgeschickt nach dem Zurückholen');
+    expect((await readDoc(SELF)).status).toBe('draft');
+    await expect(dialog).toBeVisible();
+    await expect(retry(page)).toBeEnabled();
+    await expect(page).toHaveURL(/\/ich\/selbstreflexion$/);
+    // „Erneut speichern“ wiederholt das Abschicken: abgeschickt, Weiterleitung nach „Mein Bereich“
+    await retry(page).click();
+    await expect(page).toHaveURL(/\/ich$/, { timeout: 15000 });
+    await expect.poll(async () => (await readDoc(SELF))?.status, { timeout: 10000 }).toBe('completed');
+    const after = await readDoc(SELF);
+    expect([after.id, after.formData.strengths1, after.createdAt]).toEqual(['ap-david-self-draft', 'Abgeschickt nach dem Zurückholen', kept.createdAt]);
+    expect(await selfIds('tm-david')).toEqual(before); // keine Dublette
+    const seen = await toasts(page);
+    expect(seen.filter((t) => t.includes(AUTO) || t.includes('Automatisches Speichern fehlgeschlagen'))).toEqual([]);
+    expect(guard.errors).toEqual([]);
+  });
 });

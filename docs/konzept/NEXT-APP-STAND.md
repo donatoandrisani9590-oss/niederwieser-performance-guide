@@ -1765,10 +1765,10 @@ unverändert.
   Führungskraft, ohne `onBehalf`/`noOwner`; vorhandene Besitzer bleiben; Altbestand; ohne Schalter wie heute.
 - `web/src/domain/placement.test.ts`: Zwilling mit den Originalfunktionen der bisherigen App, nachträglich angelegt
   (März für das Vorjahr) steht die Zielvereinbarung in beiden Apps am selben Platz.
-- Browser-Tests `tests/web/ziele-nachtrag.spec.mjs`, Block „Besitzer“ (8 Tests, Regeln Stufe 2): HR über die Akte
+- Browser-Tests `tests/web/ziele-nachtrag.spec.mjs`, Block „Besitzer“ (9 Tests, Regeln Stufe 2): HR über die Akte
   „Beginnen“ (Feld, Infozeile, axe, gespeicherte Werte, nach dem Neuladen keine Infozeile); früheres Jahr mit Name aus
   den Unterlagen; Altbestand mit Hinweis und leerem Feld; vorhandene Unterlage mit fremdem Besitzer bleibt;
-  Führungskraft wie bisher; Mitbeurteilende; bisherige App mit Kontroll-Unterlagen; ohne Schalter. Im Test der
+  Führungskraft wie bisher; Mitbeurteilende; bisherige App mit Kontroll-Unterlagen; Leseprobe; ohne Schalter. Im Test der
   bisherigen App repariert HR die Kontroll-Unterlage automatisch (v94) oder, wenn v94 nicht lief (Befund oben), über
   „Analyse & Bericht anzeigen“; geprüft wird in beiden Fällen die Zählung „0 mit falscher Zuordnung“.
 - Gegenprobe gegen den Stand vor Z1: Einheitentests rot (3 Dateien, 0 bestanden, 3 fehlgeschlagen: Modul fehlt),
@@ -1778,6 +1778,13 @@ unverändert.
   die Sicherung). Browser-Tests unter Regeln Stufe 2 `ziele-nachtrag`, `akte`, `zuordnung`, `hr`, `ki`,
   `bogen-details`, `beurteilung`: 61 bestanden; der Test der bisherigen App zusätzlich 6 Mal hintereinander bestanden.
   Tests der bisherigen App 179 bestanden. Schutzbereich unverändert, Platz-Prüfung (Selbsttest) bestanden.
+- Nachbesserung nach Prüfung (09.12.2026): Browser-Test „Leseprobe“ ergänzt. Mit Schalter und Leseprobe zeigt der Bogen
+  weder die Infozeile noch den Hinweis (Altbestand ohne verknüpfte Führungskraft und verknüpfte Führungskraft), ein
+  Speicherversuch meldet „Nicht gespeichert“ und legt nichts an (`teamAppraisals` unverändert). Gegenprobe ohne die
+  Abfrage `isReadOnly()` in `OwnerNote`: rot (Hinweis sichtbar). Danach dieselben Browser-Tests 62 bestanden,
+  `npm run check` grün (286, 282 bestanden, 4 übersprungen). Tests der bisherigen App 178 bestanden, 1 einmal
+  fehlgeschlagen (`e2e/zugaenge.spec.mjs`, Zeitüberschreitung bei der Anmeldung, ohne Bezug zu dieser Änderung), die
+  Datei einzeln wiederholt: 3 von 3 bestanden. Am Code nichts geändert.
 
 **Platz-Prüfung gegen die Sicherung (Z1, nur Zahlen):** Arbeitsstand gegen `origin/main`, 219 Unterlagen, 101
 Mitarbeiter-Einträge; Unterlagen mit anderem Platz 0, Felder der Team-Übersicht mit anderer Unterlage 0, neu aus allen

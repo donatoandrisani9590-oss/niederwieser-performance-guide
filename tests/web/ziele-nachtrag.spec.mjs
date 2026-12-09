@@ -218,6 +218,36 @@ test.describe('Besitzer', () => {
     expect(guard.errors).toEqual([]);
   });
 
+  test('Leseprobe: weder Infozeile noch Hinweis, ein Speicherversuch legt nichts an', async ({ page, guard }) => {
+    await on(page);
+    await page.addInitScript(() => { try { window.sessionStorage.setItem('nw_web_readonly', '1'); } catch { /* ohne Speicher keine Leseprobe */ } });
+    const before = JSON.stringify(await listDocs('teamAppraisals'));
+    // Zuerst Altbestand ohne verknüpfte Führungskraft (sonst stünde der Hinweis da), noch ohne Eingabe
+    const member = await readDoc('teamMembers/tm-clara');
+    const { userId, ...rest } = member;
+    expect(userId).toBe(ids.uidA);
+    await setDoc('teamMembers/tm-clara', rest);
+    await login(page, USERS.hr);
+    await page.goto(`/team/ziele?m=tm-clara&jahr=${NEXT_YEAR}`);
+    await expect(page.getByTestId('readonly-banner')).toBeVisible({ timeout: 15000 });
+    await expect(managerField(page)).toHaveValue('', { timeout: 15000 });
+    await expect(page.getByTestId('goals-owner-hint')).toHaveCount(0);
+    await expect(page.getByTestId('goals-owner-note')).toHaveCount(0);
+    // Verknüpfte Führungskraft: der Bogen nennt sie wie mit Schalter, nur die Infozeile entfällt
+    await setDoc('teamMembers/tm-clara', member);
+    await page.reload();
+    await expect(managerField(page)).toHaveValue('Anna Testleiterin', { timeout: 15000 });
+    await expect(page.getByTestId('goals-owner-note')).toHaveCount(0);
+    await expect(page.getByTestId('goals-owner-hint')).toHaveCount(0);
+    await firstGoal(page).fill('Lieferzeiten halten');
+    await saveDraft(page);
+    await expect(page.getByText(/^Nicht gespeichert: Es ist ein Fehler aufgetreten\./)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('goals-owner-note')).toHaveCount(0);
+    expect(await goalDocs('tm-clara', NEXT_YEAR)).toEqual([]);
+    expect(JSON.stringify(await listDocs('teamAppraisals'))).toBe(before);
+    expect(guard.errors).toEqual([]);
+  });
+
   test('Ohne Schalter: HR legt an wie heute (HR besitzt die Zielvereinbarung, keine Infozeile)', async ({ page, guard }) => {
     await login(page, USERS.hr);
     await page.goto(`/team/ziele?m=tm-clara&jahr=${NEXT_YEAR}`);

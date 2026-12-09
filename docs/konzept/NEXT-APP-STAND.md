@@ -1520,7 +1520,7 @@ die bisherige App bleibt unverändert (Interview Runde 3, Antwort 9). Umsetzung 
   Warteschlange (keine Meldung); in der Leseprobe bleibt die Leseprobe-Meldung.
 - Code: in `SelfForm.tsx` nur `write` (Fehler- und Erfolgszweig), der Stand `deleted` samt der Ref `latest`, der Stand
   `autoRun`, die Zeile der Fußleiste und eine Dialogzeile neben „Ziele übernehmen“; `DeletedDialog.tsx` mit den Fassungen `self` und
-  `replaced`; `mayBeDeleted`, `otherSelfInYear`, `selfDeletedVerdict` in `web/src/domain/deletedMeanwhile.ts` (rein,
+  `replaced`; `mayBeDeleted`, `selfCheckNeeded`, `otherSelfInYear`, `selfDeletedVerdict` in `web/src/domain/deletedMeanwhile.ts` (rein,
   mit Einheitentests); `selfDocState` in `web/src/data/selfDoc.ts`; Texte `form.deleted` (de, it, en). Die
   Kompetenz-Darstellung ist unberührt.
 
@@ -1534,6 +1534,8 @@ mit den bisherigen Meldungen). Eingeschaltet in Production: Datum folgt.
 Den Aus-Zustand kann kein Browser-Test zeigen (im Teststand ist der Schalter immer an). Ihn belegen Einheitentests in
 `web/src/domain/deletedMeanwhile.test.ts`: `saveMode` ohne Schalter in jeder Kombination aus vorhanden, Zwischenspeicher
 und geöffneter Kennung liefert nie eine Nachfrage, sondern den Weg wie vorher (Nachbesserung nach der Gesamtprüfung).
+Für die Selbstreflexion steht die Bedingung als reine Funktion `selfCheckNeeded` daneben: ohne Schalter (und ohne
+Kennung) sieht `write` nie beim Server nach, die bisherigen Meldungen bleiben, auch beim automatischen Speichern.
 
 **Daten:** keine neuen Felder, Sammlungen, Protokoll-Aktionen, Browser-Schlüssel oder Routen. Es fällt nur ein Schreiben
 weg (dazu nur lesende Nachfragen beim Server). Rechte, Berechnungen, Firestore-Regeln und Testdaten sind unverändert.

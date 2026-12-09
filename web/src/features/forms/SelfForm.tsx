@@ -12,7 +12,7 @@ import { useAuth } from '@/features/auth/auth'
 import { formTexts } from '@/content/formTexts'
 import { loadSelfContext, saveSelf, selfDocState, type SelfContext } from '@/data/selfDoc'
 import { deletedNoticeOn } from '@/data/deletedFlag'
-import { mayBeDeleted } from '@/domain/deletedMeanwhile'
+import { selfCheckNeeded } from '@/domain/deletedMeanwhile'
 import { DeletedDialog } from './DeletedDialog'
 import { leadsTeam } from '@/data/leads'
 import { useClosedYears } from '@/data/notes'
@@ -156,9 +156,11 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
       // Inzwischen gelöscht G3: Schlägt das Schreiben einer vorhandenen Selbstreflexion so fehl, beim Server nachsehen (nur
       // lesen). Gelöscht: Hinweis statt Meldung; aus dem automatischen Speichern einmal eine Meldung, nie ein Dialog, danach
       // still (der Zeitgeber läuft unverändert weiter). saving bleibt bis finally gesetzt. Angelegt wird nie etwas.
-      if (deletedNoticeOn() && cur.docId && mayBeDeleted(code)) {
+      // Nachbesserung nach der Gesamtprüfung: Die Bedingung (Schalter, Kennung, Code) ist rein und getestet (selfCheckNeeded).
+      const probe = { on: deletedNoticeOn(), docId: cur.docId, code }
+      if (selfCheckNeeded(probe)) {
         if (auto && latest.current.deleted) return false
-        const verdict = await selfDocState(cur.docId, { ctx, user })
+        const verdict = await selfDocState(probe.docId, { ctx, user })
         if (verdict === 'gone' || verdict === 'replaced') {
           const first = !latest.current.deleted
           const found = { variant: verdict === 'gone' ? 'self' : 'replaced', status: next, open: !auto } as const

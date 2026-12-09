@@ -36,6 +36,13 @@ export function mayBeDeleted(code: string | undefined): boolean {
   return code === 'not-found' || code === 'permission-denied'
 }
 
+/** Inzwischen gelöscht (Nachbesserung nach der Gesamtprüfung): Sieht SelfForm.write nach einem fehlgeschlagenen Schreiben
+ *  beim Server nach? Nur mit Schalter (`on`), nur bei einer vorhandenen Unterlage (`docId`) und nur nach den Codes oben.
+ *  Sonst bleibt alles wie vor der Reihe: bisherige Meldungen, beim automatischen Speichern jedes Mal die bisherige. */
+export function selfCheckNeeded(o: { on: boolean; docId?: string | null; code: string | undefined }): o is { on: true; docId: string; code: string } {
+  return o.on && !!o.docId && mayBeDeleted(o.code)
+}
+
 /** Inzwischen gelöscht G3: Gibt es für das Jahr inzwischen eine andere Selbstreflexion (z. B. neu angelegt über den Link
  *  der bisherigen App)? `kinds`: die Arten, die auch beim Laden zählen. */
 export function otherSelfInYear(docs: AppraisalDoc[], docId: string, year: string, kinds: string[]): boolean {

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { deletedCheckOn, mayBeDeleted, otherSelfInYear, saveMode, selfDeletedVerdict } from './deletedMeanwhile.ts'
+import { deletedCheckOn, mayBeDeleted, otherSelfInYear, saveMode, selfCheckNeeded, selfDeletedVerdict } from './deletedMeanwhile.ts'
 
 // Inzwischen gelöscht G1: Schalter NEXT_PUBLIC_NW_GELOESCHT. Mit echten Daten nur mit „on“, im Teststand immer an.
 test('Schalter: mit echten Daten nur mit „on“, im Teststand immer an', () => {
@@ -62,6 +62,21 @@ test('Selbstreflexion: nur „gibt es nicht“ oder „abgelehnt“ beim Schreib
   assert.equal(mayBeDeleted('unavailable'), false) // ohne Netz: bisherige Meldung
   assert.equal(mayBeDeleted('nw/read-only'), false) // Leseprobe
   assert.equal(mayBeDeleted(undefined), false)
+})
+
+// Inzwischen gelöscht (Nachbesserung nach der Gesamtprüfung): Ohne Schalter sieht die Selbstreflexion nie nach, auch nicht
+// bei den beiden Codes; ohne Kennung (neue, noch nie gespeicherte Unterlage) ebenso nicht.
+test('Selbstreflexion: nachgesehen wird nur mit Schalter, mit Kennung und nach „gibt es nicht“ oder „abgelehnt“', () => {
+  const codes = ['not-found', 'permission-denied', 'unavailable', 'nw/read-only', undefined]
+  for (const code of codes) {
+    assert.equal(selfCheckNeeded({ on: false, docId: 'ap-1', code }), false, `ohne Schalter: ${code}`)
+    for (const docId of [null, undefined, '']) assert.equal(selfCheckNeeded({ on: true, docId, code }), false, `ohne Kennung: ${code}`)
+  }
+  assert.equal(selfCheckNeeded({ on: true, docId: 'ap-1', code: 'not-found' }), true)
+  assert.equal(selfCheckNeeded({ on: true, docId: 'ap-1', code: 'permission-denied' }), true)
+  assert.equal(selfCheckNeeded({ on: true, docId: 'ap-1', code: 'unavailable' }), false)
+  assert.equal(selfCheckNeeded({ on: true, docId: 'ap-1', code: 'nw/read-only' }), false)
+  assert.equal(selfCheckNeeded({ on: true, docId: 'ap-1', code: undefined }), false)
 })
 
 test('Selbstreflexion: Urteil aus dem Nachsehen beim Server', () => {

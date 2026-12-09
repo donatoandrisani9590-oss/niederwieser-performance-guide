@@ -1812,7 +1812,7 @@ anpassen auch möglich“; der im Plan vorgesehene PDF-Stopp entfällt).
 - Gibt es für Person und Jahr eine digitale Zielvereinbarung, öffnet der Bogen sie (wie bisher, jetzt mit dem Stand vom
   Server) und zeigt die Infozeile „Für {Jahr} gibt es schon eine Zielvereinbarung. Du siehst hier die vorhandene, es
   wird keine zweite angelegt.“ (`data-testid="goals-existing-opened"`, nicht im Druck). Über die Kennung geöffnet: keine
-  Infozeile.
+  Infozeile. Die Infozeile steht auch in der Leseprobe (sie sagt nur, was geöffnet ist).
 - Liegt nur ein PDF vor: kein Stopp. Über dem Bogen steht der Hinweis „Für dieses Jahr liegt die Zielvereinbarung schon
   als PDF vor. Du kannst sie zusätzlich digital anlegen, das PDF bleibt unverändert.“ (`FormNotice` mit `kind="pdf"`,
   `data-testid="form-notice-pdf"`; die Seite „Bogen nicht geöffnet“ behält `form-notice`). Nicht in der Leseprobe, nicht
@@ -1877,7 +1877,10 @@ Lesen vom Server (`teamAppraisals` mit `employeeId` der Person) im oben genannte
   die Kennung ohne Infozeile); Mitbeurteilende; nur PDF (Hinweis, axe, nicht im Druck, digitale angelegt, PDF vorher
   und nachher gleich, erneut geöffnet die digitale); Wettlauf (Rückfrage, axe, nichts geschrieben, „Zurück“ behält die
   Eingaben, „Vorhandene öffnen“, die andere Unterlage unverändert); Wettlauf mit PDF (kein Stopp, Wächter);
-  Führungskraft mit Schalter und HR ohne Schalter wie bisher. `tests/web/besitzer-beurteilung.spec.mjs`: T11 prüft
+  Führungskraft mit Schalter und HR ohne Schalter wie bisher. Seit der Nachbesserung zusätzlich (9 Tests): Leseprobe mit
+  Schalter (Infozeile zur vorhandenen steht, bei nur einem PDF kein Hinweis, ein Speicherversuch legt nichts an, das PDF
+  und alle Unterlagen vorher und nachher gleich) und Italienisch und Englisch (Infozeile, PDF-Hinweis und Rückfrage mit
+  Text, Hinweis und Knöpfen in der gewählten Sprache, nichts geschrieben). `tests/web/besitzer-beurteilung.spec.mjs`: T11 prüft
   zusätzlich, dass im Beurteilungsbogen weder PDF-Hinweis noch Infozeile noch Rückfrage erscheinen und keine ZV-Felder
   entstehen; neu T11b (digitale Zielvereinbarung desselben Jahres: neue Beurteilung, Zielvereinbarung unverändert).
 - Gegenprobe gegen den Stand nach B2: Einheitentests rot (1 Datei, 0 bestanden, 1 fehlgeschlagen: Exporte fehlen),
@@ -1888,6 +1891,12 @@ Lesen vom Server (`teamAppraisals` mit `employeeId` der Person) im oben genannte
   `beurteilung`, `bogen-details`, `geloescht`: 87 bestanden (davor im ersten grünen Lauf ein Fehler im neuen Test selbst:
   die Seed-Zielvereinbarung hat kein `formData`, Abfrage im Test korrigiert). Tests der bisherigen App: 179 bestanden.
   Schutzbereich unverändert, Platz-Prüfung (Selbsttest) bestanden.
+- Nachbesserung nach Prüfung (09.12.2026): zwei Browser-Tests im Block „Doppelt“ ergänzt (Leseprobe; Italienisch und
+  Englisch), am Code nichts geändert. Gegenprobe: ohne die Bedingung „nicht in der Leseprobe“ bzw. mit fest deutschem
+  PDF-Hinweis schlagen beide fehl (2 Tests, 0 bestanden, 2 fehlgeschlagen). Stand: `npm run check` grün (301
+  Einheitentests, 297 bestanden, 4 übersprungen); dieselben Browser-Tests unter Regeln Stufe 2: 89 bestanden. Tests der
+  bisherigen App: 178 bestanden, 1 fehlgeschlagen (`zugaenge.spec.mjs`, Anmeldefeld nicht rechtzeitig da), einzeln
+  wiederholt 3 von 3 bestanden. Schutzbereich unverändert, Platz-Prüfung (Selbsttest und gegen die Sicherung) bestanden.
 
 **Platz-Prüfung gegen die Sicherung (Z2, nur Zahlen):** Arbeitsstand gegen `origin/main`, 219 Unterlagen, 101
 Mitarbeiter-Einträge; Unterlagen mit anderem Platz 0, Felder der Team-Übersicht mit anderer Unterlage 0, neu aus allen

@@ -462,6 +462,87 @@ test.describe('Doppelt', () => {
     expect(guard.errors).toEqual([]);
   });
 
+  // Z2 Nachbesserung nach Prüfung: Leseprobe mit Schalter (PDF-Hinweis entfällt, nichts wird angelegt)
+  test('Leseprobe: kein PDF-Hinweis, ein Speicherversuch legt nichts an, das PDF bleibt; die Infozeile zur vorhandenen steht', async ({ page, guard }) => {
+    const pdfId = await goalsPdf('tm-clara', 'Clara Beispiel', YEAR, ids.uidA);
+    const pdfBefore = await readDoc('teamAppraisals/' + pdfId);
+    const before = JSON.stringify(await listDocs('teamAppraisals'));
+    await on(page);
+    await page.addInitScript(() => { try { window.sessionStorage.setItem('nw_web_readonly', '1'); } catch { /* ohne Speicher keine Leseprobe */ } });
+    await login(page, USERS.hr);
+    // Vorhandene digitale: auch in der Leseprobe geöffnet, die Infozeile sagt nur, was zu sehen ist
+    await page.goto(`/team/ziele?m=tm-emil&jahr=${NEXT_YEAR}`);
+    await expect(page.getByTestId('readonly-banner')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('goals-existing-opened')).toHaveText(OPENED(NEXT_YEAR), { timeout: 15000 });
+    await expect(firstGoal(page)).toHaveValue('Neue Anlage einfahren');
+    // Nur ein PDF: kein Hinweis (es lässt sich nichts anlegen), der Bogen öffnet trotzdem
+    await page.goto(`/team/ziele?m=tm-clara&jahr=${YEAR}`);
+    await expect(page.getByTestId('readonly-banner')).toBeVisible({ timeout: 15000 });
+    await expect(managerField(page)).toHaveValue('Anna Testleiterin', { timeout: 15000 });
+    await expect(page.getByTestId('form-notice-pdf')).toHaveCount(0);
+    await expect(page.getByTestId('form-notice')).toHaveCount(0);
+    await expect(page.getByTestId('goals-existing-opened')).toHaveCount(0);
+    await expect(page.getByTestId('goals-owner-note')).toHaveCount(0);
+    await firstGoal(page).fill('Einkaufsvolumen bündeln');
+    await saveDraft(page);
+    await expect(page.getByText(/^Nicht gespeichert: Es ist ein Fehler aufgetreten\./)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('goals-race')).toHaveCount(0);
+    await expect(page.getByTestId('form-notice-pdf')).toHaveCount(0);
+    expect(await goalDocs('tm-clara', YEAR)).toEqual([]);
+    expect(await readDoc('teamAppraisals/' + pdfId)).toEqual(pdfBefore);
+    expect(JSON.stringify(await listDocs('teamAppraisals'))).toBe(before);
+    expect(guard.errors).toEqual([]);
+  });
+
+  // Z2 Nachbesserung nach Prüfung: die neuen Texte auch auf Italienisch und Englisch (Infozeile, PDF-Hinweis, Rückfrage)
+  test('Italienisch und Englisch: Infozeile, PDF-Hinweis und Rückfrage in der gewählten Sprache', async ({ page, guard }) => {
+    const pdfId = await goalsPdf('tm-clara', 'Clara Beispiel', YEAR, ids.uidA);
+    const pdfBefore = await readDoc('teamAppraisals/' + pdfId);
+    // Inzwischen angelegte Zielvereinbarung (z. B. aus der bisherigen App), synthetisch
+    const other = (m, name, position, owner, ownerName) => setDoc(`teamAppraisals/ap-${m}-goals-race`, {
+      id: `ap-${m}-goals-race`, type: 'goals', status: 'draft', period: NEXT_YEAR, employeeId: m, employeeName: name, position,
+      userId: owner, managerId: owner, managerName: ownerName, createdAt: `${YEAR}-12-01T09:00:00.000Z`, updatedAt: `${YEAR}-12-01T09:00:00.000Z`,
+      formData: { employee: name, position, manager: ownerName, date: `${YEAR}-12-01`, plannedBonus: '' },
+      goals: [{ id: 7, name: 'Wareneingang prüfen', weight: 100, target: '', type: 'performance' }], devGoals: [], devPlan: [],
+    });
+    await on(page);
+    await login(page, USERS.hr);
+    for (const [lang, opened, pdf, race, raceOther] of [
+      ['it', `Per il ${NEXT_YEAR} esiste già un accordo sugli obiettivi. Qui vedi quello esistente, non ne viene creato un secondo.`,
+        'Per quest’anno l’accordo sugli obiettivi è già presente come PDF. Puoi crearlo anche in digitale, il PDF resta invariato.',
+        { save: 'Salva bozza', title: 'L’accordo sugli obiettivi esiste già', text: `Nel frattempo qualcuno ha creato un accordo sugli obiettivi per il ${NEXT_YEAR}. Per non averne due, non è stato salvato nulla.`, note: 'Se apri quello esistente, i dati inseriti qui non vengono ripresi. Con «Indietro» restano nella scheda.', open: 'Apri quello esistente', back: 'Indietro' },
+        ['tm-clara', 'Clara Beispiel', 'Sachbearbeiterin Einkauf', ids.uidA, 'Anna Testleiterin']],
+      ['en', `A goal agreement for ${NEXT_YEAR} already exists. You are seeing the existing one here; no second one is created.`,
+        'For this year the goal agreement already exists as a PDF. You can also create it digitally; the PDF stays unchanged.',
+        { save: 'Save draft', title: 'Goal agreement already exists', text: `Someone has created a goal agreement for ${NEXT_YEAR} in the meantime. To avoid a second one, nothing was saved.`, note: 'If you open the existing one, your entries here are not carried over. With “Back” they stay in the form.', open: 'Open existing', back: 'Back' },
+        ['tm-frieda', 'Frieda Geteilt', 'Controllerin', ids.uidB, 'Bernd Testmann']],
+    ]) {
+      await page.evaluate((l) => localStorage.setItem('nw_web_lang', l), lang);
+      await page.goto(`/team/ziele?m=tm-emil&jahr=${NEXT_YEAR}`);
+      await expect(page.getByTestId('goals-existing-opened'), lang).toHaveText(opened, { timeout: 15000 });
+      await page.goto(`/team/ziele?m=tm-clara&jahr=${YEAR}`);
+      await expect(page.getByTestId('form-notice-pdf'), lang).toHaveText(pdf, { timeout: 15000 });
+      // Rückfrage: neuer Bogen (Infozeile aus Z1 zeigt, dass er bereit ist), dann legt jemand gleichzeitig an
+      const [m] = raceOther;
+      await page.goto(`/team/ziele?m=${m}&jahr=${NEXT_YEAR}`);
+      await expect(page.getByTestId('goals-owner-note'), lang).toBeVisible({ timeout: 15000 });
+      await other(...raceOther);
+      const kept = await readDoc(`teamAppraisals/ap-${m}-goals-race`);
+      await page.getByRole('button', { name: race.save, exact: true }).first().click();
+      const dialog = page.getByRole('dialog', { name: race.title });
+      await expect(dialog.getByTestId('goals-race'), lang).toContainText(race.text, { timeout: 15000 });
+      await expect(dialog.getByTestId('goals-race'), lang).toContainText(race.note);
+      await expect(dialog.getByRole('button', { name: race.open, exact: true }), lang).toBeVisible();
+      await dialog.getByRole('button', { name: race.back, exact: true }).click();
+      await expect(page.getByTestId('goals-race'), lang).toHaveCount(0);
+      expect((await goalDocs(m, NEXT_YEAR)).map((x) => x._docId), lang).toEqual([`ap-${m}-goals-race`]);
+      expect(await readDoc(`teamAppraisals/ap-${m}-goals-race`), lang).toEqual(kept);
+    }
+    expect(await goalDocs('tm-clara', YEAR)).toEqual([]);
+    expect(await readDoc('teamAppraisals/' + pdfId)).toEqual(pdfBefore);
+    expect(guard.errors).toEqual([]);
+  });
+
   test('Führungskraft mit Schalter: wie bisher, weder Infozeile noch PDF-Hinweis', async ({ page, guard }) => {
     await goalsPdf('tm-clara', 'Clara Beispiel', YEAR, ids.uidA);
     await on(page);

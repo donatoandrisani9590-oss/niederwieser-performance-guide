@@ -20,9 +20,10 @@ export function pushToast(message: string, kind: ToastKind = 'info', action?: To
       {kind === 'success' && <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-ok text-white"><Icon name="check" size={12} className="[stroke-width:3]" /></span>}
       {kind === 'error' && <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-danger text-white"><Icon name="x" size={12} className="[stroke-width:3]" /></span>}
       <span className="min-w-0 flex-1">{message}</span>
+      {/* Am Handy mindestens 44 px hoch (Inzwischen gelöscht, Nachbesserung nach der Gesamtprüfung: erster Knopf in einer Meldung) */}
       {action && (
         <button type="button" onClick={() => { action.run(); toast.dismiss(id) }}
-          className="shrink-0 rounded-md bg-white/15 px-2.5 py-1 text-xs font-semibold text-white transition-[background-color,transform] duration-150 hover:scale-[1.02] hover:bg-white/25 active:scale-[.97]">
+          className="shrink-0 rounded-md bg-white/15 px-2.5 py-1 text-xs font-semibold text-white max-sm:min-h-11 transition-[background-color,transform] duration-150 hover:scale-[1.02] hover:bg-white/25 active:scale-[.97]">
           {action.label}
         </button>
       )}

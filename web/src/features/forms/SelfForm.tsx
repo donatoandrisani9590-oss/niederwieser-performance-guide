@@ -169,7 +169,9 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
           const first = !latest.current.deleted
           const found = { variant: verdict === 'gone' ? 'self' : 'replaced', status: next, open: !auto, again: !auto && !!latest.current.deleted?.open } as const
           setDeleted(found); latest.current.deleted = found
-          if (auto && first) toast(f.deleted.autoToast, 'error')
+          // Nachbesserung nach der Gesamtprüfung: Die Meldung führt mit „Was kann ich tun?“ zum Hinweis mit dem Weg. Den öffnet
+          // nur die Person selbst (kein Dialog aus dem Zeitgeber); mit Knopf steht die Meldung 8 s.
+          if (auto && first) useUiStore.getState().showToast(f.deleted.autoToast, 'error', { label: f.deleted.what, run: () => setDeleted((d) => (d ? { ...d, open: true } : d)) })
           return false
         }
         // vorhanden (z. B. ohne Rechte): kein „Inzwischen gelöscht“ mehr, die bisherige Meldung stimmt dann

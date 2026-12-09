@@ -568,6 +568,9 @@ test.describe('Selbstreflexion', () => {
   const selfIds = async (memberId) => (await listDocs('teamAppraisals')).filter((d) => /^self/.test(field(d, 'type') || '') && field(d, 'employeeId') === memberId).map(idOf).sort();
   const selfState = (page) => page.getByTestId('self-state');
   const AUTO = 'Automatisch speichern geht gerade nicht: Deine Selbstreflexion wurde inzwischen gelöscht. Deine Eingaben stehen noch hier.';
+  // Nachbesserung nach der Gesamtprüfung: Die Meldung hat den Knopf „Was kann ich tun?“ (Text der Meldung samt Knopf)
+  const WHAT = 'Was kann ich tun?';
+  const what = (page) => page.getByRole('button', { name: WHAT });
   /** Merkt sich jede Meldung (Toast), die erscheint, mit ihrem Text */
   const watchToasts = (page) => page.evaluate(() => {
     window.__toasts = [];
@@ -688,6 +691,7 @@ test.describe('Selbstreflexion', () => {
     // erster Lauf nach 30 s: einmal die Meldung, der Stand in der Fußleiste, kein Dialog, der Fokus bleibt im Feld
     await page.clock.fastForward(31_000);
     await expect(page.getByText(AUTO)).toBeVisible({ timeout: 10000 });
+    await expect(what(page)).toBeVisible(); // führt zum Hinweis, nur auf Klick (siehe k)
     await expect.poll(() => draftDone(page), { timeout: 10000 }).toBe(1);
     await expect(selfState(page)).toHaveText('Inzwischen gelöscht, nicht gespeichert');
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -708,7 +712,7 @@ test.describe('Selbstreflexion', () => {
     await expect.poll(async () => (await readDoc(SELF))?.formData?.strengths1, { timeout: 10000 }).toBe('Automatisch nach dem Löschen');
     expect((await readDoc(SELF)).isAutoSave).toBe(true);
     expect(await selfIds('tm-david')).toEqual(before);
-    expect(await toasts(page)).toEqual([AUTO]); // über alle drei Läufe genau eine Meldung
+    expect(await toasts(page)).toEqual([AUTO + WHAT]); // über alle drei Läufe genau eine Meldung
     expect(guard.errors).toEqual([]);
   });
 
@@ -911,6 +915,43 @@ test.describe('Selbstreflexion', () => {
     expect(await selfIds('tm-david')).toEqual(before); // keine Dublette
     const seen = await toasts(page);
     expect(seen.filter((t) => t.includes(AUTO) || t.includes('Automatisches Speichern fehlgeschlagen'))).toEqual([]);
+    expect(guard.errors).toEqual([]);
+  });
+
+  // Nachbesserung nach der Gesamtprüfung: Erkennt das automatische Speichern die Löschung, kam nur eine Meldung; den Weg
+  // (Fenster offen lassen, HR Bescheid sagen, Drucken) erfuhr nur, wer selbst auf „Entwurf speichern“ klickte. Jetzt führt
+  // „Was kann ich tun?“ in der Meldung zum Hinweis. Er öffnet sich nur auf diesen Klick, nie aus dem Zeitgeber.
+  test('k) Automatisch erkannt: „Was kann ich tun?“ in der Meldung öffnet den Hinweis mit dem Weg', async ({ page, guard }) => {
+    test.setTimeout(90_000);
+    await account(DAVID_SELF);
+    await page.clock.install();
+    await openSelf(page, DAVID_SELF);
+    await watchDraft(page);
+    await remove(SELF);
+    await strengths(page).fill('Automatisch erkannt');
+    await page.clock.fastForward(31_000);
+    await expect(page.getByText(AUTO)).toBeVisible({ timeout: 10000 });
+    await expect.poll(() => draftDone(page), { timeout: 10000 }).toBe(1);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    // am Handy ist der Knopf eine volle Tippfläche
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(what(page)).toBeVisible();
+    expect((await what(page).boundingBox()).height).toBeGreaterThanOrEqual(44);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await what(page).click();
+    const dialog = deleted(page);
+    await expect(dialog).toBeVisible({ timeout: 10000 });
+    await expect(dialog.getByTestId('doc-deleted')).toHaveAttribute('data-variant', 'self');
+    await expect(dialog).toContainText('Sag HR oder deiner Führungskraft Bescheid');
+    await expect(back(page)).toBeFocused();
+    await expect(what(page)).toHaveCount(0); // die Meldung ist weg
+    await back(page).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(saveDraft(page)).toBeFocused();
+    await expect(strengths(page)).toHaveValue('Automatisch erkannt');
+    await expect(selfState(page)).toHaveText('Inzwischen gelöscht, nicht gespeichert');
+    expect(await readDoc(SELF)).toBeNull();
+    expect(await selfIds('tm-david')).toEqual([]);
     expect(guard.errors).toEqual([]);
   });
 

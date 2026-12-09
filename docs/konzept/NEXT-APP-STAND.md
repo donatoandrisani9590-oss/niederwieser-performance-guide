@@ -1512,7 +1512,10 @@ die bisherige App bleibt unverändert (Interview Runde 3, Antwort 9). Umsetzung 
   Löschung, kommt einmal die Meldung „Automatisch speichern geht gerade nicht: Deine Selbstreflexion wurde inzwischen
   gelöscht. Deine Eingaben stehen noch hier.“ und der Stand in der Fußleiste, aber nie ein Dialog (der Fokus bleibt beim
   Tippen, wo er ist). Danach sind die Läufe still: keine Meldung, kein erneutes Nachsehen. Holt HR die Unterlage zurück,
-  schreibt der nächste Lauf von selbst hinein (gleiche Kennung, ohne Klick).
+  schreibt der nächste Lauf von selbst hinein (gleiche Kennung, ohne Klick). Die Meldung hat den Knopf „Was kann ich
+  tun?“; er öffnet den Hinweis mit dem Weg (Fenster offen lassen, HR Bescheid sagen, Drucken). Den öffnet nur die Person
+  selbst, nie der Zeitgeber; mit Knopf steht die Meldung 8 s, am Handy ist der Knopf mindestens 44 px hoch (Nachbesserung
+  nach der Gesamtprüfung; vorher erfuhr den Weg nur, wer selbst auf „Entwurf speichern“ klickte). Test k.
 - Ist der Hinweis offen (z. B. während HR zurückholt), läuft das automatische Speichern ebenso still weiter. Ein solcher
   Lauf sperrt die Knöpfe des Hinweises nicht (gesperrt nur, solange ausdrücklich gespeichert wird); sonst fiele der Fokus
   alle 30 s aus dem Hinweis. Gelingt ein Lauf nach dem Zurückholen, schließt der Hinweis von selbst, und die Fußleiste

@@ -8,6 +8,8 @@ import { readFileSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 import { cycleYear, docYear, memberStatus, reviewYears, yearRange, yearWindow, type AppraisalDoc, type MemberDoc } from './placement.ts'
+import { buildGoalsDoc, goalsStateFrom, withSaveMeta, type FormContext } from './documents.ts'
+import { ownerForNewDoc } from './goalsBackfill.ts'
 
 const src = readFileSync(fileURLToPath(new URL('../../../index.html', import.meta.url)), 'utf8')
 function cut(name: string): string {
@@ -90,6 +92,29 @@ test('Erfundene Unterlagen: Jahr, Zyklus und jedes Feld der Team-Übersicht wie 
   assert.equal(memberStatus(members[0], '2026', docs).selfDigital?.id, 's1')
   assert.equal(memberStatus(members[0], '2026', docs).goalsForReviewCount, 2)
   assert.deepEqual([cycleYear(docs[11]), cycleYear(docs[12])], ['2025', '2026'])
+})
+
+test('Ziele-Nachtrag Z1: eine Zielvereinbarung, die HR im Namen der Führungskraft anlegt, steht in beiden Apps am selben Platz', () => {
+  // nachträglich angelegt (März 2027) für das Jahr 2026; daneben ein PDF für dasselbe Jahr und die Beurteilung 2026
+  const now = new Date('2027-03-01T10:00:00.000Z')
+  const m: MemberDoc = { id: 'm9', name: 'Clara Beispiel', userId: 'uidA', ownerEmail: 'test.fk.anna@niederwiesergroup.com' }
+  const owner = ownerForNewDoc({ kind: 'goals', on: true, userUid: 'uidHR', isHr: true, isCoAssessor: false, isNew: true, member: m, profile: { fullName: 'Anna Testleiterin' }, docs: [], fallbackName: 'HR Test' })
+  const c: FormContext = { employee: m, period: '2026', appraisalId: 'goal_' + now.getTime(), existing: null, managerId: owner.managerId, managerName: owner.managerName, onBehalf: owner.onBehalf, noOwner: owner.noOwner }
+  const s = goalsStateFrom(c, now)
+  s.goals[0].name = 'Lieferzeiten halten'
+  const zv = withSaveMeta(buildGoalsDoc(c, s, 'draft', now), null, { uid: 'uidHR', email: 'hr@test.local' }, now)
+  assert.deepEqual([zv.userId, zv.managerId, zv.employeeId, zv.type, zv.period], ['uidA', 'uidA', 'm9', 'goals', '2026'])
+  const pdf: AppraisalDoc = { id: 'p9', employeeId: 'm9', type: 'goals_pdf', status: 'pdf_uploaded', period: '2026', createdAt: '2025-12-03T09:00:00.000Z', isPdfUpload: true, userId: 'uidHR' }
+  const review: AppraisalDoc = { id: 'r9', employeeId: 'm9', type: 'review', status: 'draft', period: '2026', createdAt: '2026-11-10T09:00:00.000Z', userId: 'uidA', managerId: 'uidA' }
+  const docs = [zv, pdf, review]
+  const r = compare([m], docs)
+  assert.deepEqual(r.diffs, [])
+  assert.equal(cycleYear(zv), '2026') // das Anlagedatum spielt für eine Zielvereinbarung keine Rolle
+  assert.equal(memberStatus(m, '2025', docs).goalsDigital?.id, zv.id) // Zyklus 2025, Spalte „Zielvereinbarung 2026“
+  assert.equal(memberStatus(m, '2025', docs).goalsPdf?.id, 'p9') // das PDF bleibt an seinem Platz
+  assert.equal(memberStatus(m, '2026', docs).goalsForReview?.id, zv.id) // in der Beurteilung 2026
+  assert.equal(memberStatus(m, '2026', docs).goalsForReviewCount, 1)
+  assert.equal(memberStatus(m, '2026', docs).reviewDigital?.id, 'r9')
 })
 
 const backup = process.env.NW_SICHERUNG

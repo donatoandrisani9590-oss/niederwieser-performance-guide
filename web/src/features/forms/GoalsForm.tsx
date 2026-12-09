@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/features/auth/auth'
 import { ChangedMeanwhile, DeletedMeanwhile, saveDocument } from '@/data/documents'
-import { buildGoalsDoc, completionCheck, goalsStateFrom, type DevGoal, type DocStatus, type FormContext, type GoalsState } from '@/domain/documents'
+import { buildGoalsDoc, completionCheck, displayNameOf, goalsStateFrom, type DevGoal, type DocStatus, type FormContext, type GoalsState } from '@/domain/documents'
 import { docYear } from '@/domain/placement'
 import { goalsOpenSteps } from '@/domain/flowOpen'
 import { locale, useTexts } from '@/i18n'
@@ -23,6 +23,8 @@ import { DeletedDialog } from './DeletedDialog'
 import { KiOpen, KiProvider, useKiForm } from '@/features/ki/Ki'
 import { isReadOnly } from '@/data/write'
 import { teamLeaveSave } from '@/domain/leaveSave'
+import { kiNames } from '@/domain/goalsBackfill'
+import { OwnerNote } from './OwnerNote'
 
 // Zielvereinbarung: Gesprächsdaten, Ziele mit Gewichten, Entwicklungsziele. Speichert in derselben Form wie die
 // bisherige App (src/domain/documents.ts); Maßnahmen aus einer früheren Fassung (devPlan) bleiben unverändert erhalten.
@@ -120,6 +122,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     <>
       <PageHeader title={f.goalsTitle(year)} meta={<><span className="font-medium text-ink">{who}</span>{ctx.employee.position && <><span aria-hidden>·</span><span>{ctx.employee.position}</span></>}</>} actions={<><PdfButton saved={!!ctx.existing} dirty={dirty} onOpen={() => setPaper(true)} /><KiOpen /><StatusChip status={ctx.existing?.status as string | undefined} /></>} />
       {locked && <div role="status" data-testid="year-locked" className="mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-white px-3 py-2.5 text-sm text-ink"><Icon name="lock" size={16} className="mt-0.5 shrink-0" /><span><span className="font-semibold">{f.locked.title(year)}.</span> {f.locked.text}</span></div>}
+      {/* Ziele-Nachtrag Z1: wem die neue Zielvereinbarung gehört (nur im Namen der Führungskraft, nur mit Schalter) */}
+      <OwnerNote kind="goals" ctx={ctx} />
 
       {/* „noch offen“ nur, solange sich der Bogen bearbeiten lässt (N2b): nicht im gesperrten Jahr, nicht in der Leseprobe */}
       <StepFlow steps={[f.sections.talk, f.sections.goals, f.sections.devGoals]} open={locked || isReadOnly() ? undefined : goalsOpenSteps(check)}>
@@ -184,7 +188,10 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
 
 export function GoalsFormScreen() {
   const load = useFormContext('goals')
+  const { user } = useAuth()
   if (load.status === 'loading') return <div aria-busy="true" className="space-y-3"><Skeleton className="h-10 w-1/2" /><Skeleton className="h-40 w-full" /><Skeleton className="h-64 w-full" /></div>
   if (load.status !== 'ready') return <FormNotice kind={load.status} />
-  return <KiProvider copilot names={[String(load.ctx.employee.name || ''), load.ctx.managerName]}><Form key={load.stamp} ctx={load.ctx} /></KiProvider>
+  // Ziele-Nachtrag Z1: Im Namen der Führungskraft wird zusätzlich der eigene Name ersetzt (sonst wie bisher)
+  const names = kiNames({ employeeName: String(load.ctx.employee.name || ''), managerName: load.ctx.managerName, onBehalf: load.ctx.onBehalf, ownName: displayNameOf(user) })
+  return <KiProvider copilot names={names}><Form key={load.stamp} ctx={load.ctx} /></KiProvider>
 }

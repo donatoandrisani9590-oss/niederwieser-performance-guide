@@ -10,6 +10,7 @@ import { CORE_IDS, LEAD_IDS } from './gps.ts'
 import {
   agreementGoalsAsRows, buildGoalsDoc, buildReviewDoc, completionCheck, displayNameOf, goalsStateFrom, nextVersionHistory, reviewStateFrom, reviewStateFromVersion,
   scheduleFromForm, withSaveMeta, type FormContext, cleanReason, reviewContentChanged, devGoalsFromMeasures, latestReview, measuresOf } from './documents.ts'
+import { ownerForNewDoc } from './goalsBackfill.ts'
 
 const NOW = new Date('2026-11-29T10:00:00.000Z')
 const member = { id: 'm1', name: 'Clara Beispiel', position: 'Einkauf' }
@@ -99,6 +100,46 @@ test('Speichern: Eigentümer bleibt, Termin nur im laufenden Jahr und nicht übe
     assert.equal(scheduleFromForm({ ...cur, period: '2025' }, null, { id: 'm1' }, NOW), null) // anderes Jahr
     assert.equal(scheduleFromForm({ ...cur, formData: { date: '' } }, null, { id: 'm1' }, NOW), null)
   } finally { globalThis.Date = real }
+})
+
+test('Ziele-Nachtrag Z1: HR legt eine Zielvereinbarung an, gespeichert gehört sie der Führungskraft; vorhandene Besitzer bleiben', () => {
+  const hr = { uid: 'uidHR', email: 'hr@test.local' }
+  const input = { kind: 'goals' as const, on: true, userUid: 'uidHR', isHr: true, isCoAssessor: false, isNew: true, member: { ...member, userId: 'uidA' }, profile: { fullName: 'Anna Testleiterin' }, docs: [], fallbackName: 'HR Test' }
+  const owner = ownerForNewDoc(input)
+  const c = ctx(null, { managerId: owner.managerId, managerName: owner.managerName, onBehalf: owner.onBehalf, noOwner: owner.noOwner })
+  const s = goalsStateFrom(c, NOW)
+  assert.equal(s.formData.manager, 'Anna Testleiterin')
+  const doc = buildGoalsDoc(c, s, 'draft', NOW)
+  // Laufzeit-Angaben des Bogens werden nie gespeichert; die Form bleibt die der bisherigen App
+  assert.equal('onBehalf' in doc, false)
+  assert.equal('noOwner' in doc, false)
+  assert.deepEqual(Object.keys(doc).sort(), Object.keys(buildGoalsDoc(ctx(null), goalsStateFrom(ctx(null), NOW), 'draft', NOW)).sort())
+  const saved = withSaveMeta(doc, null, hr, NOW)
+  assert.deepEqual([saved.userId, saved.managerId, saved.managerName, (saved.formData as Record<string, unknown>).manager, saved.lastEditedBy], ['uidA', 'uidA', 'Anna Testleiterin', 'Anna Testleiterin', 'hr@test.local'])
+  // gespeichert und danach von jemand anderem geändert: der gespeicherte Besitzer bleibt
+  assert.equal(withSaveMeta({ ...doc, managerId: 'uidA' }, { id: doc.id, userId: 'uidX' }, hr, NOW).userId, 'uidX')
+  // Altbestand ohne verknüpfte Führungskraft: Besitz bei HR wie heute, Feld „Führungskraft“ und managerName leer
+  const alt = ownerForNewDoc({ ...input, member: { ...member } })
+  const ca = ctx(null, { managerId: alt.managerId, managerName: alt.managerName, onBehalf: alt.onBehalf, noOwner: alt.noOwner })
+  const sa = goalsStateFrom(ca, NOW)
+  assert.equal(sa.formData.manager, '')
+  const da = withSaveMeta(buildGoalsDoc(ca, sa, 'draft', NOW), null, hr, NOW)
+  assert.deepEqual([da.userId, da.managerId, da.managerName], ['uidHR', 'uidHR', ''])
+  // trägt HR den Namen selbst ein, steht er wie bisher auch in managerName
+  const typed = withSaveMeta(buildGoalsDoc(ca, { ...sa, formData: { ...sa.formData, manager: 'Lea Leitung' } }, 'draft', NOW), null, hr, NOW)
+  assert.deepEqual([typed.userId, typed.managerName], ['uidHR', 'Lea Leitung'])
+  // vorhandene Alt-Unterlage ohne userId und managerId (isNew false): keine Korrektur, gespeichert wie heute
+  const old: AppraisalDoc = { id: 'goal_7', type: 'goals', status: 'draft', period: '2027', employeeId: 'm1', managerName: 'Testleitung', goals: [], formData: {} }
+  const kept = ownerForNewDoc({ ...input, isNew: false })
+  assert.deepEqual(kept, { managerId: 'uidHR', managerName: 'HR Test', onBehalf: false, noOwner: false })
+  const co = ctx(old, { period: '2027', managerId: kept.managerId, managerName: kept.managerName })
+  const dOld = withSaveMeta(buildGoalsDoc(co, goalsStateFrom(co, NOW), 'draft', NOW), old, hr, NOW)
+  assert.deepEqual([dOld.userId, dOld.managerId, dOld.managerName], ['uidHR', 'uidHR', 'Testleitung'])
+  // ohne Schalter: genau wie heute
+  const off = ownerForNewDoc({ ...input, on: false })
+  const coff = ctx(null, { managerId: off.managerId, managerName: off.managerName })
+  const doff = withSaveMeta(buildGoalsDoc(coff, goalsStateFrom(coff, NOW), 'draft', NOW), null, hr, NOW)
+  assert.deepEqual([doff.userId, doff.managerId, doff.managerName], ['uidHR', 'uidHR', 'HR Test'])
 })
 
 test('Ziele übernehmen: Zeilen aus der Vereinbarung, bewertete gleichnamige Ziele behalten ihre Erreichung', () => {

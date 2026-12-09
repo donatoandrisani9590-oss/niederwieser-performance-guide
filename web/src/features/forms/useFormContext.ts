@@ -6,12 +6,17 @@ import { fetchDocument, fetchMember } from '@/data/documents'
 import { fetchMemberDocs } from '@/data/memberDocs'
 import { managesMember } from '@/domain/roles'
 import { displayNameOf, type FormContext } from '@/domain/documents'
-import { currentCycleYear, isGoalDoc, memberStatus } from '@/domain/placement'
+import { currentCycleYear, isGoalDoc, memberStatus, type AppraisalDoc } from '@/domain/placement'
+import { coAssessorOf, ownerForNewDoc } from '@/domain/goalsBackfill'
+import { zieleNachtragOn } from '@/data/goalsBackfillFlag'
+import { fetchOwnerProfile } from '@/data/goalsBackfill'
 
 // Öffnet einen Bogen: Mitarbeiter (?m=), Jahr (?jahr=) und, wenn es die Unterlage schon gibt, ihre Kennung (?id=).
 // Passt die Unterlage nicht zum Bogen oder zur Person, wird nichts geöffnet (und nichts überschrieben).
 // Geöffnet wird nur für die eigene Führungskraft, eine eingeladene Führungskraft und HR. Ohne Kennung wird zuerst die
 // vorhandene Unterlage für Person und Jahr gesucht (dieselbe, die die Team-Übersicht zeigt), damit kein Doppel entsteht.
+// Ziele-Nachtrag Z1: Mit Schalter gehört eine NEUE Zielvereinbarung, die HR oder ein Mitbeurteilender anlegt, der
+// Führungskraft der Person (ownerForNewDoc in domain/goalsBackfill.ts); ohne Schalter und bei vorhandenen Unterlagen wie bisher.
 export type FormLoad = { status: 'loading' } | { status: 'missing' } | { status: 'wrong' } | { status: 'denied' } | { status: 'error' } | { status: 'ready'; ctx: FormContext; stamp: number }
 
 export function useFormContext(kind: 'goals' | 'review'): FormLoad {
@@ -31,6 +36,7 @@ export function useFormContext(kind: 'goals' | 'review'): FormLoad {
       if (!employee || (id && !byId)) return done({ status: 'missing' })
       if (!managesMember(employee, user, isHr)) return done({ status: 'denied' })
       let existing = byId
+      let docs: AppraisalDoc[] = []
       if (existing) {
         const type = String(existing.type || '')
         const fits = kind === 'goals' ? isGoalDoc(existing) && type !== 'goals_pdf' : (type === 'review' || type === '') && !existing.isPdfUpload
@@ -39,16 +45,22 @@ export function useFormContext(kind: 'goals' | 'review'): FormLoad {
         // Neue Unterlagen nur für ein sinnvolles Jahr (vorhandene öffnen immer, egal aus welchem Jahr)
         const y = Number(year)
         if (y < 2015 || y > Number(currentCycleYear()) + 2) return done({ status: 'missing' })
-        const docs = await fetchMemberDocs(employee.id)
+        docs = await fetchMemberDocs(employee.id)
         existing = (kind === 'goals' ? memberStatus(employee, String(y - 1), docs).goalsDigital : memberStatus(employee, year, docs).reviewDigital) || null
       }
+      // Ziele-Nachtrag Z1: Besitzer und Name im Bogen. Das Profil der Führungskraft wird nur gelesen, wenn die Korrektur
+      // greift (sonst kein zusätzliches Lesen); ein Lesefehler blockiert das Öffnen nicht (dann ohne Profil).
+      const ownerInput = { kind, on: zieleNachtragOn(), userUid: user.uid, isHr, isCoAssessor: coAssessorOf(employee, user), isNew: !existing, member: employee, docs, fallbackName: displayNameOf(user) }
+      let owner = ownerForNewDoc({ ...ownerInput, profile: null })
+      if (owner.onBehalf && !owner.noOwner) owner = ownerForNewDoc({ ...ownerInput, profile: await fetchOwnerProfile(owner.managerId) })
       done({
         status: 'ready', stamp: Date.now(),
         ctx: {
           employee, existing,
           period: existing && existing.period != null && existing.period !== '' ? existing.period : year,
           appraisalId: existing ? existing.id : (kind === 'goals' ? 'goal_' : 'appr_') + Date.now(),
-          managerId: user.uid, managerName: displayNameOf(user),
+          managerId: owner.managerId, managerName: owner.managerName,
+          ...(owner.onBehalf ? { onBehalf: true } : {}), ...(owner.noOwner ? { noOwner: true } : {}),
         },
       })
     }).catch((err) => done({ status: (err as { code?: string }).code === 'permission-denied' ? 'denied' : 'error' }))

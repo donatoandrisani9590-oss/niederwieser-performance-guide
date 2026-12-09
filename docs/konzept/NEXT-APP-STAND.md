@@ -1654,3 +1654,131 @@ Sicherung vor, kann die Prüfung zusätzlich laufen; für das Einschalten ist si
   „gelöscht“ mehr, statt des offenen Hinweises die Frage zum Abschicken (Tests i, j; der Vorschlag, den offenen
   Hinweis stattdessen umzuschreiben, wurde nicht genommen: die Frage zum Abschicken ist der bekannte Weg); Meldung des
   automatischen Speicherns mit „Was kann ich tun?“ (Test k).
+
+## Nachträgliche Zielvereinbarung durch HR (Entscheidungen vom 08.12.2026, Ziele-Nachtrag)
+
+Auftrag des Auftraggebers vom 08.12.2026: HR soll für eine Person auch nachträglich eine Zielvereinbarung anlegen
+können. Umgesetzt in mehreren Schritten (Z1 bis Z10), alle nur in der neuen App (`web/`) und alle hinter dem Schalter
+`NEXT_PUBLIC_NW_ZIELE_NACHTRAG` (standardmäßig aus). Die bisherige App bleibt unverändert. Dieser Abschnitt wächst mit
+jedem Schritt.
+
+### Z1: Besitzer einer neuen Zielvereinbarung (09.12.2026)
+
+Entscheidungen vom 08.12.2026 (Entscheidung 3 „Führungskraft, immer bei HR“; Interview Runde 1, Antwort 3
+Mitbeurteilende; Runde 2, Antwort 5 frühere Jahre; Runde 3, Antwort 11 Altbestand): Legt HR für jemanden eine
+Zielvereinbarung an, gehört sie der Führungskraft der Person (`teamMembers.userId`), und deren Name steht im Feld
+„Führungskraft“. Das gilt auch für Mitbeurteilende, für den späteren Nachtrag und für den heutigen Weg „Beginnen“ in
+der Akte, für jedes Jahr (heutige Führungskraft).
+
+**Was sich ändert (nur mit Schalter):**
+- Öffnet HR oder ein Mitbeurteilender (`member.sharedWith`, nicht die Führungskraft selbst) den Bogen einer NEUEN
+  Zielvereinbarung, setzt die App `managerId` auf `teamMembers.userId` der Person und den Namen der Führungskraft ins
+  Feld „Führungskraft“. Beim ersten Speichern schreibt das unveränderte `withSaveMeta` daraus `userId`, `managerId` und
+  `managerName`; `formData.manager` ist der Text im Feld (wie bisher, HR kann ihn ändern).
+- Über dem Bogen steht die Infozeile „Du legst diese Zielvereinbarung im Namen von {Name} an. Sie gehört danach
+  {Name}.“ (`data-testid="goals-owner-note"`), nach dem ersten Speichern „Diese Zielvereinbarung gehört {Name}.“. Nicht
+  in der Leseprobe, nicht im Druck. Öffnet man die gespeicherte Unterlage später wieder, kommt keine Infozeile mehr.
+- Name der Führungskraft, in dieser Reihenfolge: `registeredUsers/<uid>` mit `fullName`, dann `name`; dann die jüngste
+  Zielvereinbarung oder Beurteilung der Person, die diese Führungskraft besitzt (Feld „Führungskraft“, sonst
+  `managerName`); dann ein Name aus der Adresse (Profil, sonst `ownerEmail` am Team-Eintrag); sonst leer. Nicht
+  gezählt werden PDFs, andere Arten und Unterlagen, die die bisherige App umgeschrieben hat (`_autoRepairedAt`,
+  `_autoRepairedBy`: dort steht oft noch der Name von HR oder der früheren Führungskraft). Ein Name gleich dem eigenen
+  zählt nie: nie der HR-Name, nie der Name des Mitbeurteilenden.
+- Altbestand ohne verknüpfte Führungskraft (`teamMembers.userId` fehlt): Legt HR an, bleibt der Besitz wie heute bei
+  HR, das Feld „Führungskraft“ bleibt aber leer (nie der HR-Name), und der Bogen zeigt den Hinweis „Für diese Person ist
+  keine Führungskraft verknüpft. Trag den Namen im Feld „Führungskraft“ selbst ein.“ (`goals-owner-hint`). Legt ein
+  Mitbeurteilender an: wie heute.
+- KI-Assistent im Bogen: Im Namen der Führungskraft ersetzt die KI vor dem Aufruf zusätzlich den eigenen Namen (HR oder
+  Mitbeurteilender), sonst wie bisher Person und Führungskraft (`kiNames`).
+
+**Was gleich bleibt:**
+- Ohne Schalter genau wie heute: Besitzer und Name im Bogen sind das eigene Konto (Einheitentests und Browser-Test „Ohne
+  Schalter“).
+- Vorhandene Unterlagen werden nie umgeschrieben: Wer eine vorhandene Zielvereinbarung öffnet und speichert, ändert
+  `userId`, `managerId` und `managerName` nicht (unverändertes `withSaveMeta`, gespeicherte Werte gehen vor).
+- Die Führungskraft selbst legt wie bisher an, ohne Infozeile. Beurteilungen bleiben unverändert (Art nie vertauscht:
+  die Korrektur gilt nur bei `kind === 'goals'`; die Beurteilung folgt im Schritt B1 nur für HR).
+- `buildGoalsDoc`, `withSaveMeta`, `saveDocument`, `placement.ts`, Regeln, Testdaten und die Akte (`PersonFileScreen`)
+  sind unverändert. Die Anzeige des Namens in der Akte bleibt wie bisher.
+
+**Wo im Code:**
+- Reine Funktionen in `web/src/domain/goalsBackfill.ts`: `featureOn` (Schalter), `ownerForNewDoc` (Besitzer und Name;
+  `OWNER_FIX_KINDS = ['goals']`, `CO_ASSESSOR_FIX_KINDS = ['goals']`), `ownerNameOf` (Namenskette mit Filtern),
+  `coAssessorOf`, `kiNames`.
+- Schalter `zieleNachtragOn` in `web/src/data/goalsBackfillFlag.ts` (Muster `data/bonusTopUp.ts`).
+- `fetchOwnerProfile` in `web/src/data/goalsBackfill.ts`: liest nur `registeredUsers/<uid>`, nur wenn die Korrektur
+  greift; ein Fehler blockiert das Öffnen nicht.
+- `web/src/features/forms/useFormContext.ts`: setzt `managerId` und `managerName` aus `ownerForNewDoc`, dazu die nur zur
+  Laufzeit vorhandenen Angaben `onBehalf` und `noOwner` (`FormContext` in `web/src/domain/documents.ts`; `buildGoalsDoc`
+  übernimmt sie nicht, sie werden nie gespeichert).
+- Infozeile und Hinweis: `web/src/features/forms/OwnerNote.tsx`, eingebunden in `GoalsForm.tsx`; Texte `form.owner` in
+  `web/src/i18n/de.ts`, `it.ts`, `en.ts`.
+
+**Schalter `NEXT_PUBLIC_NW_ZIELE_NACHTRAG`:**
+- Standardmäßig aus. Mit echten Daten (Vorschauen, Produktion) nur mit genau `on`. Im Teststand ohne echte Daten
+  (Emulator) zusätzlich über den Browser-Schlüssel `sessionStorage['nw_web_ziele_nachtrag'] = '1'`; der Schlüssel wirkt
+  mit echten Daten nie. Der Wert wird beim Bauen eingesetzt: Ein- und Ausschalten heißt neu veröffentlichen. Die Zeile
+  in `docs/GO-LIVE.md` folgt mit dem Einstieg (Z3, abschließend Z10).
+- Zurücknehmen: Variable löschen und neu veröffentlichen. Bereits gespeicherte Zielvereinbarungen bleiben gültig (es
+  gibt keine neuen Felder, nur die vorhandenen sind anders belegt).
+
+**Datenmodell:** keine neuen Felder, Sammlungen, Protokoll-Aktionen oder Routen. Neu ist der Browser-Schlüssel
+`nw_web_ziele_nachtrag` (nur Teststand) und die Umgebungsvariable `NEXT_PUBLIC_NW_ZIELE_NACHTRAG`.
+- Was anders belegt wird: `userId`, `managerId`, `managerName` und `formData.manager` einer NEUEN Zielvereinbarung.
+- Wo: Sammlung `teamAppraisals`, Art `goals`.
+- Wer schreibt: die neue App, wenn HR oder ein Mitbeurteilender anlegt (Wert: `teamMembers.userId` der Person und
+  deren Name statt des eigenen Kontos und Namens).
+- Platz: unverändert. Die Zielvereinbarung steht weiter nach `period` im Zyklus (Ziele für Jahr Y im Zyklus Y-1, in der
+  Beurteilung Y als Ziele der Beurteilung). Der Besitz ändert keine Zuordnung zu Person, Jahr oder Art (Zwillings-Test
+  in `placement.test.ts`).
+
+**Bisherige App:** Ihre Reparaturen erkennen die neue Unterlage als richtig und lassen sie unverändert. Die
+HR-Reparatur (`system_auto_repair_v94`) setzt bei HR-Unterlagen ohnehin die Führungskraft der Person ein, die
+Rückfall-Abfrage der Führungskraft (`manager_fallback_query`) greift nur bei fremdem Besitzer (Browser-Test mit
+Kontroll-Unterlagen: diese werden repariert, die neue nicht). Auch die Zählung „mit falscher Zuordnung“ im HR-Dashboard
+der bisherigen App (Backup & Restore) zählt die neue Unterlage nicht, und „Analyse & Bericht anzeigen“ lässt sie
+unverändert.
+- Befund beim Test (bisheriges Verhalten, bleibt unverändert): Die automatische HR-Reparatur v94 läuft je Seitenaufruf
+  höchstens einmal und entfällt ganz, wenn binnen 2 s nach dem ersten Laden weitere Daten eintreffen (sie wird dann
+  abgebrochen und nicht neu gestartet). Im Teststand lief sie nur bei etwa jedem vierten Aufruf. Falsch zugeordnete
+  Unterlagen bleiben dann bis zu einem späteren Aufruf oder bis HR „Analyse & Bericht anzeigen“ nutzt. Mit Z1 entstehen
+  bei neuen Zielvereinbarungen keine solchen Fälle mehr.
+
+**Grenzen:**
+- Keine Glocke: Die Führungskraft erfährt nicht automatisch, dass in ihrem Namen angelegt wurde. Das kommt als nächster
+  eigener Schritt nach dem Paket (Interview Runde 1, Antwort 4).
+- Legt jemand gleichzeitig in der bisherigen App für Person und Jahr eine Zielvereinbarung an, können zwei entstehen
+  (bewusst hingenommen; die Dubletten-Prüfung folgt in Z2).
+- Frühere Zielvereinbarungen, die HR vor Z1 angelegt hat, behalten `userId` HR und werden wie bisher von der bisherigen
+  App repariert.
+- Maßgeblich ist die heutige Führungskraft am Team-Eintrag, auch für frühere Jahre. Ist `teamMembers.userId` veraltet,
+  gehört die neue Unterlage dieser Führungskraft (HR korrigiert wie bisher über „Neu zuordnen“).
+- Von HR hochgeladene PDFs bleiben bei HR (Interview Runde 2, Antwort 6).
+- Die Namenskette der Akte (`PersonFileScreen`) ist nicht auf die neue Funktion umgestellt, weil sich deren Anzeige
+  sonst ändern würde.
+
+**Tests:**
+- Einheitentests `web/src/domain/goalsBackfill.test.ts` (9 Tests): Schalter; HR (auch selbst in der Teilen-Liste);
+  alle Fälle „wie heute“; Mitbeurteilende; Altbestand; Namenskette; Filter (umgeschriebene Unterlagen, PDFs, andere
+  Arten, eigener Name); `coAssessorOf`; `kiNames`.
+- `web/src/domain/documents.test.ts`: gespeichert über `buildGoalsDoc` und `withSaveMeta` gehört die Unterlage der
+  Führungskraft, ohne `onBehalf`/`noOwner`; vorhandene Besitzer bleiben; Altbestand; ohne Schalter wie heute.
+- `web/src/domain/placement.test.ts`: Zwilling mit den Originalfunktionen der bisherigen App, nachträglich angelegt
+  (März für das Vorjahr) steht die Zielvereinbarung in beiden Apps am selben Platz.
+- Browser-Tests `tests/web/ziele-nachtrag.spec.mjs`, Block „Besitzer“ (8 Tests, Regeln Stufe 2): HR über die Akte
+  „Beginnen“ (Feld, Infozeile, axe, gespeicherte Werte, nach dem Neuladen keine Infozeile); früheres Jahr mit Name aus
+  den Unterlagen; Altbestand mit Hinweis und leerem Feld; vorhandene Unterlage mit fremdem Besitzer bleibt;
+  Führungskraft wie bisher; Mitbeurteilende; bisherige App mit Kontroll-Unterlagen; ohne Schalter. Im Test der
+  bisherigen App repariert HR die Kontroll-Unterlage automatisch (v94) oder, wenn v94 nicht lief (Befund oben), über
+  „Analyse & Bericht anzeigen“; geprüft wird in beiden Fällen die Zählung „0 mit falscher Zuordnung“.
+- Gegenprobe gegen den Stand vor Z1: Einheitentests rot (3 Dateien, 0 bestanden, 3 fehlgeschlagen: Modul fehlt),
+  Browser-Block „Besitzer“ rot (5 fehlgeschlagen, 3 bestanden: Führungskraft selbst, vorhandene Unterlage, ohne
+  Schalter; diese drei zeigen das unveränderte Verhalten).
+- Stand Z1 (09.12.2026): `npm run check` grün (286 Einheitentests, 282 bestanden, 4 übersprungen: die Prüfungen gegen
+  die Sicherung). Browser-Tests unter Regeln Stufe 2 `ziele-nachtrag`, `akte`, `zuordnung`, `hr`, `ki`,
+  `bogen-details`, `beurteilung`: 61 bestanden; der Test der bisherigen App zusätzlich 6 Mal hintereinander bestanden.
+  Tests der bisherigen App 179 bestanden. Schutzbereich unverändert, Platz-Prüfung (Selbsttest) bestanden.
+
+**Platz-Prüfung gegen die Sicherung (Z1, nur Zahlen):** Arbeitsstand gegen `origin/main`, 219 Unterlagen, 101
+Mitarbeiter-Einträge; Unterlagen mit anderem Platz 0, Felder der Team-Übersicht mit anderer Unterlage 0, neu aus allen
+Spalten gefallen 0: „Jede Unterlage steht an ihrem Platz.“ `placement.test.ts` mit der Sicherung: 4 von 4 bestanden.

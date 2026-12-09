@@ -1,0 +1,234 @@
+// Neue App, Ziele-Nachtrag (Entscheidungen des Auftraggebers vom 08.12.2026, Antworten 3 und 4, Interview Runde 1 bis 3):
+// HR legt eine Zielvereinbarung an, auch nachträglich. Alles hinter dem Schalter NEXT_PUBLIC_NW_ZIELE_NACHTRAG; im Test
+// der Browser-Schlüssel nw_web_ziele_nachtrag (nur Emulator). Testdaten nur synthetisch, Änderungen im Test per
+// setDoc/patchDoc, nicht im Seed.
+import { test, expect, seed, USERS, login, axe, readDoc, patchDoc, openOldApp } from './helpers.mjs';
+import { YEAR, PREV_YEAR, NEXT_YEAR, listDocs, setDoc } from '../e2e/seed.mjs';
+
+let ids;
+test.beforeEach(async () => { ids = await seed(); });
+const on = (page) => page.addInitScript(() => { try { window.sessionStorage.setItem('nw_web_ziele_nachtrag', '1'); } catch { /* ohne Speicher bleibt der Schalter aus */ } });
+// Alle Zielvereinbarungen (digital) einer Person für ein Jahr, mit Kennung
+async function goalDocs(memberId, year) {
+  const out = [];
+  for (const d of await listDocs('teamAppraisals')) {
+    const id = d.name.split('/').pop();
+    const x = await readDoc('teamAppraisals/' + id);
+    if (x && x.employeeId === memberId && x.type === 'goals' && String(x.period) === String(year)) out.push({ ...x, _docId: id });
+  }
+  return out;
+}
+const managerField = (page) => page.getByTestId('sec-talk').getByLabel('Führungskraft', { exact: true });
+const firstGoal = (page) => page.getByTestId('goal-rows').locator('> li').first().getByLabel('Ziel', { exact: true });
+const saveDraft = (page) => page.getByRole('button', { name: 'Entwurf speichern' }).first().click();
+const repaired = (d) => Object.keys(d).filter((k) => /^_(autoR|r)epaired/.test(k));
+
+test.describe('Besitzer', () => {
+  test('HR legt über die Akte „Beginnen“ an: die Führungskraft steht im Bogen und besitzt die Zielvereinbarung', async ({ page, guard }) => {
+    await on(page);
+    await login(page, USERS.hr);
+    await page.goto('/team/akte?m=tm-clara');
+    await page.getByTestId('file-year-' + YEAR).getByTestId('file-goals-next').getByRole('link', { name: 'Beginnen' }).click();
+    await expect(page).toHaveURL(new RegExp(`/team/ziele\\?m=tm-clara&jahr=${NEXT_YEAR}$`));
+    await expect(managerField(page)).toHaveValue('Anna Testleiterin', { timeout: 15000 });
+    const note = page.getByTestId('goals-owner-note');
+    await expect(note).toHaveText('Du legst diese Zielvereinbarung im Namen von Anna Testleiterin an. Sie gehört danach Anna Testleiterin.');
+    await expect(page.getByTestId('goals-owner-hint')).toHaveCount(0);
+    expect(await axe(page)).toEqual([]);
+    await firstGoal(page).fill('Lieferzeiten halten');
+    await saveDraft(page);
+    await expect.poll(async () => (await goalDocs('tm-clara', NEXT_YEAR)).length, { timeout: 10000 }).toBe(1);
+    const [zv] = await goalDocs('tm-clara', NEXT_YEAR);
+    expect([zv.userId, zv.managerId, zv.managerName, zv.formData.manager, zv.status, zv.lastEditedBy, zv.goals[0].name])
+      .toEqual([ids.uidA, ids.uidA, 'Anna Testleiterin', 'Anna Testleiterin', 'draft', USERS.hr.email, 'Lieferzeiten halten']);
+    // nur die bekannten Felder: keine Laufzeit-Angaben des Bogens, keine Reparatur-Spuren, nie der HR-Name
+    for (const k of ['onBehalf', 'noOwner', 'hrCreatedAt', 'hrCreatedBy', 'prefilledFromSelfId']) expect(k in zv, k).toBe(false);
+    expect(repaired(zv)).toEqual([]);
+    expect(JSON.stringify(zv)).not.toContain('HR Test');
+    await expect(note).toHaveText('Diese Zielvereinbarung gehört Anna Testleiterin.');
+    // Nach dem Neuladen ist es eine vorhandene Unterlage: keine Infozeile mehr, Besitzer und Name bleiben
+    await page.reload();
+    await expect(managerField(page)).toHaveValue('Anna Testleiterin', { timeout: 15000 });
+    await expect(firstGoal(page)).toHaveValue('Lieferzeiten halten');
+    await expect(page.getByTestId('goals-owner-note')).toHaveCount(0);
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('Früheres Jahr: die heutige Führungskraft besitzt die Zielvereinbarung; ohne Profilnamen kommt der Name aus ihren Unterlagen', async ({ page, guard }) => {
+    // Bernds Konto-Eintrag ohne Namen: der Name kommt aus seiner Beurteilung von Frieda (Feld „Führungskraft“)
+    await setDoc(`registeredUsers/${ids.uidB}`, { email: USERS.managerB.email, uid: ids.uidB, createdAt: '2025-01-10T00:00:00.000Z' });
+    await on(page);
+    await login(page, USERS.hr);
+    await page.goto(`/team/ziele?m=tm-frieda&jahr=${PREV_YEAR}`);
+    await expect(managerField(page)).toHaveValue('Bernd Testmann', { timeout: 15000 });
+    await expect(page.getByTestId('goals-owner-note')).toHaveText('Du legst diese Zielvereinbarung im Namen von Bernd Testmann an. Sie gehört danach Bernd Testmann.');
+    await firstGoal(page).fill('Abschluss beschleunigen');
+    await saveDraft(page);
+    await expect.poll(async () => (await goalDocs('tm-frieda', PREV_YEAR)).length, { timeout: 10000 }).toBe(1);
+    const [zv] = await goalDocs('tm-frieda', PREV_YEAR);
+    expect([zv.userId, zv.managerId, zv.managerName, zv.formData.manager, String(zv.period)]).toEqual([ids.uidB, ids.uidB, 'Bernd Testmann', 'Bernd Testmann', PREV_YEAR]);
+    await expect(page.getByTestId('goals-owner-note')).toHaveText('Diese Zielvereinbarung gehört Bernd Testmann.');
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('Person ohne verknüpfte Führungskraft: Besitz bleibt bei HR, Feld „Führungskraft“ leer mit Hinweis, nie der HR-Name', async ({ page, guard }) => {
+    const { userId, ...rest } = await readDoc('teamMembers/tm-clara');
+    expect(userId).toBe(ids.uidA);
+    await setDoc('teamMembers/tm-clara', rest); // Altbestand: der Eintrag hat keine userId
+    await on(page);
+    await login(page, USERS.hr);
+    await page.goto(`/team/ziele?m=tm-clara&jahr=${NEXT_YEAR}`);
+    const hint = page.getByTestId('goals-owner-hint');
+    await expect(hint).toHaveText('Für diese Person ist keine Führungskraft verknüpft. Trag den Namen im Feld „Führungskraft“ selbst ein.', { timeout: 15000 });
+    await expect(page.getByTestId('goals-owner-note')).toHaveCount(0);
+    await expect(managerField(page)).toHaveValue('');
+    expect(await axe(page)).toEqual([]);
+    await firstGoal(page).fill('Lieferzeiten halten');
+    await saveDraft(page);
+    await expect.poll(async () => (await goalDocs('tm-clara', NEXT_YEAR)).length, { timeout: 10000 }).toBe(1);
+    let [zv] = await goalDocs('tm-clara', NEXT_YEAR);
+    expect([zv.userId, zv.managerId, zv.managerName, zv.formData.manager]).toEqual([ids.uidHR, ids.uidHR, '', '']);
+    expect(JSON.stringify(zv)).not.toContain('HR Test');
+    // HR trägt den Namen selbst ein: er steht wie bisher auch in managerName; der Besitz bleibt bei HR
+    await managerField(page).fill('Lea Leitung');
+    await saveDraft(page);
+    await expect.poll(async () => (await goalDocs('tm-clara', NEXT_YEAR))[0].formData.manager, { timeout: 10000 }).toBe('Lea Leitung');
+    [zv] = await goalDocs('tm-clara', NEXT_YEAR);
+    expect([zv.userId, zv.managerId, zv.managerName]).toEqual([ids.uidHR, ids.uidHR, 'Lea Leitung']);
+    expect((await goalDocs('tm-clara', NEXT_YEAR)).length).toBe(1);
+    await expect(hint).toBeVisible();
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('Vorhandene Zielvereinbarung: Besitzer und Name bleiben, auch ohne userId und managerId keine Korrektur', async ({ page, guard }) => {
+    // a) fremder Besitzer
+    await patchDoc('teamAppraisals/ap-emil-goals-next', { status: 'draft', userId: ids.uidB, managerId: ids.uidB, managerName: 'Fremde Leitung', formData: { employee: 'Emil Probe', manager: 'Fremde Leitung' } });
+    await on(page);
+    await login(page, USERS.hr);
+    await page.goto(`/team/ziele?m=tm-emil&jahr=${NEXT_YEAR}`);
+    await expect(managerField(page)).toHaveValue('Fremde Leitung', { timeout: 15000 });
+    await expect(page.getByTestId('goals-owner-note')).toHaveCount(0);
+    await expect(page.getByTestId('goals-owner-hint')).toHaveCount(0);
+    await page.getByTestId('sec-talk').getByLabel(/Bonus/).fill('1000');
+    await saveDraft(page);
+    await expect.poll(async () => (await readDoc('teamAppraisals/ap-emil-goals-next')).formData.plannedBonus, { timeout: 10000 }).toBe('1000');
+    let d = await readDoc('teamAppraisals/ap-emil-goals-next');
+    expect([d.userId, d.managerId, d.managerName, d.formData.manager]).toEqual([ids.uidB, ids.uidB, 'Fremde Leitung', 'Fremde Leitung']);
+    expect((await goalDocs('tm-emil', NEXT_YEAR)).length).toBe(1);
+
+    // b) Alt-Unterlage ohne userId und managerId: wird nicht als neu behandelt, gespeichert wie ohne Schalter (heute: HR)
+    const { userId, managerId, ...rest } = await readDoc('teamAppraisals/ap-emil-goals-next');
+    expect([userId, managerId]).toEqual([ids.uidB, ids.uidB]);
+    await setDoc('teamAppraisals/ap-emil-goals-next', { ...rest, managerName: 'Testleitung', formData: { employee: 'Emil Probe', manager: 'Testleitung' } });
+    await page.goto(`/team/ziele?m=tm-emil&jahr=${NEXT_YEAR}`);
+    await expect(managerField(page)).toHaveValue('Testleitung', { timeout: 15000 });
+    await expect(page.getByTestId('goals-owner-note')).toHaveCount(0);
+    await page.getByTestId('sec-talk').getByLabel(/Bonus/).fill('2000');
+    await saveDraft(page);
+    await expect.poll(async () => (await readDoc('teamAppraisals/ap-emil-goals-next')).formData.plannedBonus, { timeout: 10000 }).toBe('2000');
+    d = await readDoc('teamAppraisals/ap-emil-goals-next');
+    expect([d.userId, d.managerId, d.managerName, d.formData.manager]).toEqual([ids.uidHR, ids.uidHR, 'Testleitung', 'Testleitung']);
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('Die Führungskraft legt an: wie bisher, keine Infozeile', async ({ page, guard }) => {
+    await on(page);
+    await login(page, USERS.managerA);
+    await page.goto(`/team/ziele?m=tm-clara&jahr=${NEXT_YEAR}`);
+    await expect(managerField(page)).toHaveValue('Anna Testleiterin', { timeout: 15000 });
+    await expect(page.getByTestId('goals-owner-note')).toHaveCount(0);
+    await expect(page.getByTestId('goals-owner-hint')).toHaveCount(0);
+    await firstGoal(page).fill('Lieferzeiten halten');
+    await saveDraft(page);
+    await expect.poll(async () => (await goalDocs('tm-clara', NEXT_YEAR)).length, { timeout: 10000 }).toBe(1);
+    const [zv] = await goalDocs('tm-clara', NEXT_YEAR);
+    expect([zv.userId, zv.managerId, zv.managerName, zv.formData.manager, zv.lastEditedBy]).toEqual([ids.uidA, ids.uidA, 'Anna Testleiterin', 'Anna Testleiterin', USERS.managerA.email]);
+    await expect(page.getByTestId('goals-owner-note')).toHaveCount(0);
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('Mitbeurteilende legen im Namen der Führungskraft an: Bernd besitzt Friedas Zielvereinbarung, nie Annas Name', async ({ page, guard }) => {
+    await on(page);
+    await login(page, USERS.managerA); // Anna steht in Friedas Teilen-Liste, Frieda gehört Bernd
+    await page.goto(`/team/ziele?m=tm-frieda&jahr=${NEXT_YEAR}`);
+    await expect(managerField(page)).toHaveValue('Bernd Testmann', { timeout: 15000 });
+    const note = page.getByTestId('goals-owner-note');
+    await expect(note).toHaveText('Du legst diese Zielvereinbarung im Namen von Bernd Testmann an. Sie gehört danach Bernd Testmann.');
+    await firstGoal(page).fill('Abschluss beschleunigen');
+    await saveDraft(page);
+    await expect.poll(async () => (await goalDocs('tm-frieda', NEXT_YEAR)).length, { timeout: 10000 }).toBe(1);
+    const [zv] = await goalDocs('tm-frieda', NEXT_YEAR);
+    expect([zv.userId, zv.managerId, zv.managerName, zv.formData.manager, zv.lastEditedBy]).toEqual([ids.uidB, ids.uidB, 'Bernd Testmann', 'Bernd Testmann', USERS.managerA.email]);
+    expect(JSON.stringify(zv)).not.toContain('Anna Testleiterin');
+    await expect(note).toHaveText('Diese Zielvereinbarung gehört Bernd Testmann.');
+    // Anna speichert danach weiter in dieselbe Unterlage (Teilen-Liste), der Besitzer bleibt Bernd
+    await firstGoal(page).fill('Abschluss in 3 Tagen');
+    await saveDraft(page);
+    await expect.poll(async () => (await goalDocs('tm-frieda', NEXT_YEAR))[0].goals[0].name, { timeout: 10000 }).toBe('Abschluss in 3 Tagen');
+    const [again] = await goalDocs('tm-frieda', NEXT_YEAR);
+    expect([again._docId, again.userId, again.managerId]).toEqual([zv._docId, ids.uidB, ids.uidB]);
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('Bisherige App: repariert die neue Zielvereinbarung nicht (Kontroll-Unterlagen werden repariert)', async ({ page, browser, guard }) => {
+    await on(page);
+    await login(page, USERS.hr);
+    await page.goto(`/team/ziele?m=tm-clara&jahr=${NEXT_YEAR}`);
+    await expect(managerField(page)).toHaveValue('Anna Testleiterin', { timeout: 15000 });
+    await firstGoal(page).fill('Lieferzeiten halten');
+    await saveDraft(page);
+    await expect.poll(async () => (await goalDocs('tm-clara', NEXT_YEAR)).length, { timeout: 10000 }).toBe(1);
+    const [zv] = await goalDocs('tm-clara', NEXT_YEAR);
+    const path = 'teamAppraisals/' + zv._docId;
+    const before = await readDoc(path);
+
+    // HR in der bisherigen App, Kontroll-Unterlage mit HR als Besitzer. Die Reparatur v94 läuft je Seitenaufruf
+    // höchstens einmal und entfällt, wenn binnen 2 s weitere Daten eintreffen (bisheriges Verhalten, bleibt so). Läuft
+    // sie nicht, repariert HR über „Analyse & Bericht anzeigen“ (dieselbe Prüfung, von Hand). Die Zählung daneben nutzt
+    // dieselbe Prüfung ohne Zeitfenster: Am Ende gilt keine Unterlage als falsch zugeordnet, auch die neue nicht.
+    const control = (id, emp, owner) => setDoc('teamAppraisals/' + id, { id, type: 'goals', status: 'draft', period: PREV_YEAR, employeeId: emp.id, employeeName: emp.name, userId: owner, managerId: owner, managerName: 'Kontrolle', createdAt: '2025-11-01T00:00:00.000Z', updatedAt: '2025-11-01T00:00:00.000Z', goals: [] });
+    await control('ap-kontrolle-hr', { id: 'tm-emil', name: 'Emil Probe' }, ids.uidHR);
+    const oldHr = await openOldApp(browser, USERS.hr);
+    const auto = await expect.poll(async () => (await readDoc('teamAppraisals/ap-kontrolle-hr'))._autoRepairedBy, { timeout: 6000 }).toBe('system_auto_repair_v94').then(() => true, () => false);
+    await oldHr.getByText('HR Dashboard', { exact: true }).first().click();
+    await oldHr.getByRole('tab', { name: 'Backup & Restore' }).click();
+    const wrong = oldHr.getByText(/^\(\d+ mit falscher Zuordnung von \d+ gesamt\)$/);
+    if (!auto) {
+      await expect(wrong).toHaveText(/^\(1 mit falscher Zuordnung/);
+      oldHr.removeAllListeners('dialog');
+      oldHr.on('dialog', (d) => d.accept().catch(() => {}));
+      await oldHr.getByRole('button', { name: 'Analyse & Bericht anzeigen' }).click();
+    }
+    await expect.poll(async () => (await readDoc('teamAppraisals/ap-kontrolle-hr')).userId, { timeout: 15000 }).toBe(ids.uidA);
+    await expect(wrong).toHaveText(/^\(0 mit falscher Zuordnung/);
+    expect(oldHr.__blocked).toEqual([]);
+    await oldHr.context().close();
+    expect(await readDoc(path)).toEqual(before);
+
+    // Führungskraft in der bisherigen App: die Rückfall-Suche über employeeId repariert nur fremde Unterlagen
+    await control('ap-kontrolle-fk', { id: 'tm-clara', name: 'Clara Beispiel' }, ids.uidB);
+    const oldA = await openOldApp(browser, USERS.managerA);
+    await expect.poll(async () => (await readDoc('teamAppraisals/ap-kontrolle-fk'))._autoRepairedBy, { timeout: 20000 }).toBe('manager_fallback_query');
+    expect(oldA.__blocked).toEqual([]);
+    await oldA.context().close();
+    const after = await readDoc(path);
+    expect(after).toEqual(before);
+    expect(repaired(after)).toEqual([]);
+    expect([after.userId, after.managerId]).toEqual([ids.uidA, ids.uidA]);
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('Ohne Schalter: HR legt an wie heute (HR besitzt die Zielvereinbarung, keine Infozeile)', async ({ page, guard }) => {
+    await login(page, USERS.hr);
+    await page.goto(`/team/ziele?m=tm-clara&jahr=${NEXT_YEAR}`);
+    await expect(managerField(page)).toHaveValue('HR Test', { timeout: 15000 });
+    await expect(page.getByTestId('goals-owner-note')).toHaveCount(0);
+    await expect(page.getByTestId('goals-owner-hint')).toHaveCount(0);
+    await firstGoal(page).fill('Lieferzeiten halten');
+    await saveDraft(page);
+    await expect.poll(async () => (await goalDocs('tm-clara', NEXT_YEAR)).length, { timeout: 10000 }).toBe(1);
+    const [zv] = await goalDocs('tm-clara', NEXT_YEAR);
+    expect([zv.userId, zv.managerId, zv.managerName, zv.formData.manager]).toEqual([ids.uidHR, ids.uidHR, 'HR Test', 'HR Test']);
+    expect(guard.errors).toEqual([]);
+  });
+});

@@ -20,6 +20,10 @@ export interface FormContext {
   existing: AppraisalDoc | null
   managerId: string | null
   managerName: string
+  /** Ziele-Nachtrag Z1: im Namen der Führungskraft angelegt (ownerForNewDoc). Nur zur Laufzeit, wird nie gespeichert. */
+  onBehalf?: boolean
+  /** Ziele-Nachtrag Z1: Person ohne verknüpfte Führungskraft, Name leer (Hinweis im Bogen). Nur zur Laufzeit. */
+  noOwner?: boolean
 }
 
 const today = (now: Date) => now.toISOString().split('T')[0]

@@ -865,10 +865,11 @@ test.describe('Selbstreflexion', () => {
     expect(guard.errors).toEqual([]);
   });
 
-  // Inzwischen gelöscht G3 (Nachbesserung nach Prüfung): Gehört der Hinweis zum Abschicken, speichert der automatische Lauf
-  // nach dem Zurückholen nur einen Entwurf. Der Hinweis bleibt dann offen, sonst bliebe die bestätigte Abgabe still liegen
-  // (keine Meldung „abgeschickt“, keine Weiterleitung). „Erneut speichern“ schickt danach ab.
-  test('i) Abschicken: nach dem Zurückholen schließt der automatische Lauf den Hinweis nicht; „Erneut speichern“ schickt ab', async ({ page, guard }) => {
+  // Inzwischen gelöscht G3 (Nachbesserung nach Prüfung und nach der Gesamtprüfung): Gehört der Hinweis zum Abschicken,
+  // speichert der automatische Lauf nach dem Zurückholen nur einen Entwurf. Dann darf nichts mehr „gelöscht, nichts
+  // gespeichert“ sagen (die Unterlage ist da, der Entwurf gespeichert). War der Hinweis offen, kommt statt seiner die
+  // bekannte Frage „Selbstreflexion abschicken?“, sonst bliebe die bestätigte Abgabe still liegen.
+  test('i) Abschicken: nach dem Zurückholen speichert der automatische Lauf, statt des Hinweises kommt die Frage zum Abschicken', async ({ page, guard }) => {
     test.setTimeout(90_000);
     await account(DAVID_SELF);
     await page.clock.install();
@@ -886,17 +887,23 @@ test.describe('Selbstreflexion', () => {
     await expect(dialog.getByTestId('doc-deleted')).toHaveAttribute('data-variant', 'self');
     await expect.poll(() => draftDone(page), { timeout: 10000 }).toBe(1);
     expect(await readDoc(SELF)).toBeNull();
-    // HR holt zurück; der nächste automatische Lauf speichert die Eingaben als Entwurf, der Hinweis bleibt offen
+    // HR holt zurück; der nächste automatische Lauf speichert die Eingaben als Entwurf. Danach sagt nichts mehr „gelöscht“:
+    // kein Hinweis, die Fußleiste zeigt das automatische Speichern; statt des Hinweises die Frage zum Abschicken
     await setDoc(SELF, kept);
     await page.clock.fastForward(31_000);
     await expect.poll(() => draftDone(page), { timeout: 10000 }).toBe(2);
     await expect.poll(async () => (await readDoc(SELF))?.formData?.strengths1, { timeout: 10000 }).toBe('Abgeschickt nach dem Zurückholen');
     expect((await readDoc(SELF)).status).toBe('draft');
-    await expect(dialog).toBeVisible();
-    await expect(retry(page)).toBeEnabled();
+    const ask = page.getByRole('dialog', { name: 'Selbstreflexion abschicken?' });
+    await expect(ask).toBeVisible({ timeout: 10000 });
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText('Es wurde nichts gespeichert')).toHaveCount(0);
+    await expect(selfState(page)).toContainText('Automatisch gespeichert um');
+    await expect(selfState(page)).not.toContainText('Inzwischen gelöscht');
+    await expect(ask.getByRole('button', { name: 'Weiter ausfüllen' })).toBeFocused(); // sicherer Knopf zuerst
     await expect(page).toHaveURL(/\/ich\/selbstreflexion$/);
-    // „Erneut speichern“ wiederholt das Abschicken: abgeschickt, Weiterleitung nach „Mein Bereich“
-    await retry(page).click();
+    // „Jetzt abschicken“: abgeschickt, Weiterleitung nach „Mein Bereich“
+    await ask.getByRole('button', { name: 'Jetzt abschicken' }).click();
     await expect(page).toHaveURL(/\/ich$/, { timeout: 15000 });
     await expect.poll(async () => (await readDoc(SELF))?.status, { timeout: 10000 }).toBe('completed');
     const after = await readDoc(SELF);
@@ -904,6 +911,44 @@ test.describe('Selbstreflexion', () => {
     expect(await selfIds('tm-david')).toEqual(before); // keine Dublette
     const seen = await toasts(page);
     expect(seen.filter((t) => t.includes(AUTO) || t.includes('Automatisches Speichern fehlgeschlagen'))).toEqual([]);
+    expect(guard.errors).toEqual([]);
+  });
+
+  // Nachbesserung nach der Gesamtprüfung: Wurde der Hinweis zum Abschicken vorher mit „Zurück zum Bogen“ geschlossen, blieb
+  // die Fußleiste nach jedem gelungenen Lauf bei „Inzwischen gelöscht, nicht gespeichert“. Jetzt zeigt sie das automatische
+  // Speichern; aus dem Zeitgeber kommt kein Dialog. Abschicken geht danach wie immer über die Fußleiste.
+  test('j) Abschicken, Hinweis geschlossen: nach dem Zurückholen zeigt die Fußleiste „Automatisch gespeichert“, kein Dialog', async ({ page, guard }) => {
+    test.setTimeout(90_000);
+    await account(DAVID_SELF);
+    await page.clock.install();
+    await openSelf(page, DAVID_SELF);
+    const before = await selfIds('tm-david');
+    const kept = await readDoc(SELF);
+    await watchDraft(page);
+    await remove(SELF);
+    await strengths(page).fill('Geschlossen und zurückgeholt');
+    await page.getByTestId('form-bar').getByRole('button', { name: 'Abschicken', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Jetzt abschicken' }).click();
+    const dialog = deleted(page);
+    await expect(dialog).toBeVisible({ timeout: 15000 });
+    await back(page).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(selfState(page)).toHaveText('Inzwischen gelöscht, nicht gespeichert');
+    await expect.poll(() => draftDone(page), { timeout: 10000 }).toBe(1);
+    await setDoc(SELF, kept);
+    await page.clock.fastForward(31_000);
+    await expect.poll(() => draftDone(page), { timeout: 10000 }).toBe(2);
+    await expect(selfState(page)).toContainText('Automatisch gespeichert um', { timeout: 10000 });
+    await expect(selfState(page)).not.toContainText('Inzwischen gelöscht');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    const saved = await readDoc(SELF);
+    expect([saved.status, saved.formData.strengths1, saved.isAutoSave]).toEqual(['draft', 'Geschlossen und zurückgeholt', true]);
+    // Abschicken wie immer
+    await page.getByTestId('form-bar').getByRole('button', { name: 'Abschicken', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Selbstreflexion abschicken?' }).getByRole('button', { name: 'Jetzt abschicken' }).click();
+    await expect(page).toHaveURL(/\/ich$/, { timeout: 15000 });
+    await expect.poll(async () => (await readDoc(SELF))?.status, { timeout: 10000 }).toBe('completed');
+    expect(await selfIds('tm-david')).toEqual(before);
     expect(guard.errors).toEqual([]);
   });
 });

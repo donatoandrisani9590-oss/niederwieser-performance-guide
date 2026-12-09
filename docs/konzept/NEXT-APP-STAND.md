@@ -1519,13 +1519,19 @@ die bisherige App bleibt unverändert (Interview Runde 3, Antwort 9). Umsetzung 
   zeigt „Automatisch gespeichert um …“. Dafür merkt sich der Bogen nur im Zustand, ob der laufende Speichervorgang
   automatisch ist (`autoRun`, nichts wird gespeichert). Diese Nachbesserung stand nicht im Plan; sie zeigte sich bei der
   Prüfung und ist im Test h abgedeckt (ohne sie rot: der Fokus fällt aus dem Hinweis).
-- Ausnahme Abschicken (Nachbesserung nach Prüfung): Kam der Hinweis beim Abschicken, speichert ein automatischer Lauf
-  nach dem Zurückholen nur einen Entwurf. Dann bleibt der Hinweis stehen (offen, wenn er offen war, sonst als Stand in
-  der Fußleiste), damit die bestätigte Abgabe nicht still liegen bleibt; „Erneut speichern“ schickt ab (Meldung
-  „abgeschickt“, Weiterleitung nach „Mein Bereich“ bzw. Dank über den Link). Ein ausdrückliches Speichern oder
-  Abschicken räumt ihn ab. Test i (ohne die Nachbesserung rot: der Hinweis schließt nach dem Lauf).
-- Fußleiste: „Inzwischen gelöscht, nicht gespeichert“, bis wieder gespeichert ist (auch automatisch, außer nach dem
-  Abschicken, siehe oben) oder sich zeigt, dass die Unterlage da ist.
+- Abschicken: Kam der Hinweis beim Abschicken, speichert ein automatischer Lauf nach dem Zurückholen nur einen Entwurf.
+  Danach sagt nichts mehr „gelöscht“ (die Unterlage ist da, der Entwurf gespeichert): Der Hinweis schließt, die
+  Fußleiste zeigt „Automatisch gespeichert um …“. War der Hinweis offen, erscheint statt seiner die bekannte Frage
+  „Selbstreflexion abschicken?“ (Fokus auf „Weiter ausfüllen“), damit die bestätigte Abgabe nicht still liegen bleibt;
+  „Jetzt abschicken“ schickt ab (Meldung „abgeschickt“, Weiterleitung nach „Mein Bereich“ bzw. Dank über den Link). War
+  er geschlossen, kommt aus dem Zeitgeber kein Dialog; abgeschickt wird wie immer über die Fußleiste. Tests i und j.
+  Geschichte: Die erste Nachbesserung nach Prüfung ließ den Hinweis und den Stand „Inzwischen gelöscht, nicht
+  gespeichert“ in diesem Fall stehen; das war bei vorhandener, gespeicherter Unterlage falsch (Nachbesserung nach der
+  Gesamtprüfung). Der Vorschlag, den offenen Hinweis stattdessen umzuschreiben („wieder da, als Entwurf gespeichert“),
+  wurde nicht genommen: Die vorhandene Frage zum Abschicken ist der bekannte Weg, Vorleser sagen sie beim Öffnen an, und
+  es braucht keine weitere Fassung des Hinweises.
+- Fußleiste: „Inzwischen gelöscht, nicht gespeichert“, bis wieder gespeichert ist (auch automatisch) oder sich zeigt,
+  dass die Unterlage da ist.
 - Angelegt wird nie etwas, auch nicht mit „Erneut speichern“ oder „Speichern und schließen“ (unverändert: liefert
   `false`, die Seite bleibt, der Bogen zeigt den Hinweis). Ohne Netz wartet das Schreiben wie bisher in der
   Warteschlange (keine Meldung); in der Leseprobe bleibt die Leseprobe-Meldung.

@@ -144,11 +144,14 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
       else data.versionHistory = nextSelfHistory(cur.history, ctx.existing, data)
       const id = await saveSelf(cur.docId, data)
       setDocId(id); setStatus(next); setDirty(false); setSavedDoc({ ...(data as Record<string, unknown>), id } as AppraisalDoc)
-      // Inzwischen gelöscht G3: gespeichert (auch automatisch, z. B. nach dem Zurückholen), der Hinweis ist erledigt.
-      // Nachbesserung: Gehört er zum Abschicken, bleibt er nach einem automatischen Lauf (nur Entwurf) stehen; sonst bliebe
-      // die gewollte Abgabe still liegen. „Erneut speichern“ schickt dann ab, ein ausdrückliches Speichern räumt ihn ab.
+      // Inzwischen gelöscht G3: gespeichert (auch automatisch, z. B. nach dem Zurückholen). Die Unterlage ist da, Hinweis und
+      // Stand „gelöscht“ sind erledigt. Nachbesserung nach der Gesamtprüfung: Vorher blieben sie stehen, wenn der Hinweis
+      // zum Abschicken gehörte, und meldeten „gelöscht, nichts gespeichert“ bei vorhandener Unterlage. Jetzt immer abräumen.
+      // War der Hinweis zum Abschicken offen, kommt statt seiner die bekannte Frage „Selbstreflexion abschicken?“, damit die
+      // gewollte Abgabe nicht still liegen bleibt. Kein Dialog aus dem Tippen: Es war schon einer offen.
       const wanted = latest.current.deleted
-      if (!(auto && wanted?.status === 'completed')) { setDeleted(null); latest.current.deleted = null }
+      setDeleted(null); latest.current.deleted = null
+      if (auto && wanted?.status === 'completed' && wanted.open) setAsk('submit')
       if (!auto) setHistory(data.versionHistory)
       if (next === 'completed') setSubmittedAt(String(data.submittedAt))
       return true

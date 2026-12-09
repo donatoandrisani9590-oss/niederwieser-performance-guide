@@ -1,6 +1,7 @@
 // Ziele-Nachtrag (Entscheidungen des Auftraggebers vom 08.12.2026, Antworten 3 und 4, Interview Runde 1 bis 3): HR legt
 // eine Zielvereinbarung an, auch nachträglich. Reine Funktionen ohne Firebase. Gelesen wird in data/goalsBackfill.ts,
 // der Schalter steht in data/goalsBackfillFlag.ts, angewandt wird beim Öffnen des Bogens (features/forms/useFormContext.ts).
+// Besitzer Beurteilung B1: Die Besitzer-Regel (ownerForNewDoc) gilt auch für neue Beurteilungen, die HR anlegt.
 import { displayNameOf } from './documents.ts'
 import type { AppraisalDoc } from './placement.ts'
 
@@ -15,9 +16,10 @@ export function featureOn(o: { env?: string; live: boolean; test: boolean }): bo
 export type OwnerKind = 'goals' | 'review'
 /**
  * Ziele-Nachtrag Z1: Für diese Arten gehört eine NEUE Unterlage, die HR anlegt, der Führungskraft der Person
- * (teamMembers.userId). Besitzer Beurteilung B1 ergänzt 'review' hinter demselben Schalter.
+ * (teamMembers.userId). Besitzer Beurteilung B1: auch die Beurteilung, hinter demselben Schalter (Entscheidung des
+ * Auftraggebers vom 08.12.2026, Antwort 1). Gleiche Regel, gleicher Name; ZV-Wege hängen nie an onBehalf allein.
  */
-export const OWNER_FIX_KINDS: readonly OwnerKind[] = ['goals']
+export const OWNER_FIX_KINDS: readonly OwnerKind[] = ['goals', 'review']
 /** Mitbeurteilende (member.sharedWith) nur bei Zielvereinbarungen (Interview Runde 1, Antwort 3); bei Beurteilungen bleibt es wie heute. */
 export const CO_ASSESSOR_FIX_KINDS: readonly OwnerKind[] = ['goals']
 

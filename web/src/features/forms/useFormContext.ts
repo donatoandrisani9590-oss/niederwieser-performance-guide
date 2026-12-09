@@ -17,6 +17,8 @@ import { fetchOwnerProfile } from '@/data/goalsBackfill'
 // vorhandene Unterlage für Person und Jahr gesucht (dieselbe, die die Team-Übersicht zeigt), damit kein Doppel entsteht.
 // Ziele-Nachtrag Z1: Mit Schalter gehört eine NEUE Zielvereinbarung, die HR oder ein Mitbeurteilender anlegt, der
 // Führungskraft der Person (ownerForNewDoc in domain/goalsBackfill.ts); ohne Schalter und bei vorhandenen Unterlagen wie bisher.
+// Besitzer Beurteilung B1: ebenso eine NEUE Beurteilung, die HR anlegt (nur HR, Mitbeurteilende wie heute). Derselbe
+// Zweig, dieselben Unterlagen; onBehalf löst im Beurteilungsbogen nur Name und KI-Namen aus, keinen ZV-Weg.
 export type FormLoad = { status: 'loading' } | { status: 'missing' } | { status: 'wrong' } | { status: 'denied' } | { status: 'error' } | { status: 'ready'; ctx: FormContext; stamp: number }
 
 export function useFormContext(kind: 'goals' | 'review'): FormLoad {

@@ -142,6 +142,35 @@ test('Ziele-Nachtrag Z1: HR legt eine Zielvereinbarung an, gespeichert gehört s
   assert.deepEqual([doff.userId, doff.managerId, doff.managerName], ['uidHR', 'uidHR', 'HR Test'])
 })
 
+test('Besitzer Beurteilung B1 (Absicherung, schon vor B1 grün): neue Beurteilung im Namen der Führungskraft; vorhandene Besitzer bleiben', () => {
+  const hr = { uid: 'uidHR', email: 'hr@test.local' }
+  // So liefert useFormContext eine neue Beurteilung, die HR mit Schalter anlegt
+  const c = ctx(null, { appraisalId: 'appr_1', period: '2026', managerId: 'uidA', managerName: 'Anna Testleiterin', onBehalf: true })
+  const s = reviewStateFrom(c, NOW)
+  assert.equal(s.formData.manager, 'Anna Testleiterin')
+  const doc = buildReviewDoc(c, s, 'draft', NOW)
+  assert.deepEqual([doc.managerId, doc.managerName], ['uidA', 'Anna Testleiterin'])
+  // Laufzeit-Angaben des Bogens werden nie gespeichert; die Form bleibt die der bisherigen App
+  assert.equal('onBehalf' in doc, false)
+  assert.equal('noOwner' in doc, false)
+  const plain = ctx(null, { appraisalId: 'appr_1', period: '2026' })
+  assert.deepEqual(Object.keys(doc).sort(), Object.keys(buildReviewDoc(plain, reviewStateFrom(plain, NOW), 'draft', NOW)).sort())
+  // HR speichert zum ersten Mal: Besitzer ist die Führungskraft; danach bleibt der gespeicherte Besitzer
+  assert.equal(withSaveMeta(doc, null, hr, NOW).userId, 'uidA')
+  assert.equal(withSaveMeta(doc, { id: doc.id, userId: 'uidX' }, hr, NOW).userId, 'uidX')
+  // vorhandene Beurteilung mit Besitzer: bleibt, auch wenn ctx die Führungskraft nennt
+  const ex: AppraisalDoc = { id: 'appr_9', type: 'review', status: 'draft', period: '2026', employeeId: 'm1', userId: 'uidY', managerId: 'uidY', managerName: 'Alt', goals: [], formData: { manager: 'Alt' } }
+  const ce = ctx(ex, { managerId: 'uidA', managerName: 'Anna Testleiterin', onBehalf: true })
+  const de = withSaveMeta(buildReviewDoc(ce, reviewStateFrom(ce, NOW), 'draft', NOW), ex, hr, NOW)
+  assert.deepEqual([de.userId, de.managerId, de.managerName, (de.formData as Record<string, unknown>).manager], ['uidY', 'uidY', 'Alt', 'Alt'])
+  // vorhandene Alt-Beurteilung ohne managerId und userId: useFormContext liefert dann (isNew false) die HR-Kennung,
+  // gespeichert wird wie heute mit HR. Deshalb greift die Korrektur nur bei neuer Unterlage.
+  const old: AppraisalDoc = { id: 'appr_8', type: 'review', status: 'draft', period: '2026', employeeId: 'm1', managerName: 'Testleitung', goals: [], formData: {} }
+  const co = ctx(old, { managerId: 'uidHR', managerName: 'HR Test' })
+  const dOld = withSaveMeta(buildReviewDoc(co, reviewStateFrom(co, NOW), 'draft', NOW), old, hr, NOW)
+  assert.deepEqual([dOld.userId, dOld.managerId, dOld.managerName], ['uidHR', 'uidHR', 'Testleitung'])
+})
+
 test('Ziele übernehmen: Zeilen aus der Vereinbarung, bewertete gleichnamige Ziele behalten ihre Erreichung', () => {
   const agreement: AppraisalDoc = { id: 'g', goals: [{ id: 1, name: 'Ausschuss senken', weight: '70', target: 'x' }, { id: 2, name: ' ', weight: 10 }, { id: 3, name: 'Schulung', weight: 30 }] }
   const rows = agreementGoalsAsRows(agreement, [{ id: 9, name: 'ausschuss senken ', weight: 50, achievement: 120, comment: 'gut' }], 1000)

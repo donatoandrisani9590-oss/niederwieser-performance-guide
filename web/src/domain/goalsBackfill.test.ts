@@ -28,7 +28,8 @@ test('Schalter: mit echten Daten nur mit „on“, im Teststand zusätzlich übe
 })
 
 test('Besitzer: HR legt neu an, die Führungskraft der Person besitzt die Zielvereinbarung und steht im Bogen', () => {
-  assert.deepEqual([...OWNER_FIX_KINDS], ['goals'])
+  // Besitzer Beurteilung B1 (Test angepasst): 'review' kommt hinter demselben Schalter dazu, nur für HR
+  assert.deepEqual([...OWNER_FIX_KINDS], ['goals', 'review'])
   assert.deepEqual([...CO_ASSESSOR_FIX_KINDS], ['goals'])
   assert.deepEqual(ownerForNewDoc(base()), { managerId: 'uidA', managerName: 'Anna Testleiterin', onBehalf: true, noOwner: false })
   // HR steht zusätzlich in der Teilen-Liste: zählt als HR
@@ -47,8 +48,8 @@ test('Besitzer: ohne Schalter, bei vorhandener Unterlage, für die Führungskraf
   assert.deepEqual(ownerForNewDoc(base({ isHr: false, userUid: 'uidA', fallbackName: 'Anna Testleiterin' })), today('uidA', 'Anna Testleiterin'))
   // weder HR noch Mitbeurteilender (kommt über managesMember nicht vor, bleibt trotzdem wie heute)
   assert.deepEqual(ownerForNewDoc(base({ isHr: false, userUid: 'uidX', fallbackName: 'X Y' })), today('uidX', 'X Y'))
-  // Z1 gilt nur für Zielvereinbarungen; Beurteilungen bleiben (Besitzer Beurteilung B1 ergänzt sie hinter demselben Schalter)
-  assert.deepEqual(ownerForNewDoc(base({ kind: 'review' })), today())
+  // Besitzer Beurteilung B1 (Test angepasst): Die Zeile „Beurteilungen bleiben wie heute“ entfällt; Beurteilungen prüft
+  // der eigene Block unten (für HR korrigiert, für Mitbeurteilende wie heute)
 })
 
 test('Besitzer: Mitbeurteilende legen eine Zielvereinbarung im Namen der Führungskraft an, nie mit dem eigenen Namen', () => {
@@ -125,4 +126,71 @@ test('KI-Namen: im Namen der Führungskraft wird zusätzlich der eigene Name ers
   assert.deepEqual(kiNames({ employeeName: 'Clara Beispiel', managerName: 'Anna Testleiterin', onBehalf: true, ownName: 'HR Test' }), ['Clara Beispiel', 'Anna Testleiterin', 'HR Test'])
   assert.deepEqual(kiNames({ employeeName: 'Clara Beispiel', managerName: '', onBehalf: true, ownName: 'HR Test' }), ['Clara Beispiel', '', 'HR Test'])
   assert.deepEqual(kiNames({ employeeName: 'Clara Beispiel', managerName: 'Anna Testleiterin', onBehalf: true, ownName: '' }), ['Clara Beispiel', 'Anna Testleiterin'])
+})
+
+// Besitzer Beurteilung B1 (Entscheidung des Auftraggebers vom 08.12.2026, Antwort 1): Legt HR eine NEUE Beurteilung an,
+// gehört sie der Führungskraft der Person (teamMembers.userId), Name über dieselbe Kette. Nur HR, nur neu, nur mit
+// Schalter; Mitbeurteilende bleiben bei Beurteilungen wie heute (Interview Runde 1, Antwort 3 gilt nur für die ZV).
+const BERND = 'test.fk.bernd@niederwiesergroup.com'
+const review = (extra: Partial<OwnerInput> = {}) => base({ kind: 'review', ...extra })
+
+test('Besitzer Beurteilung B1: HR legt eine neue Beurteilung an, sie gehört der Führungskraft der Person', () => {
+  // (a) Schalter an, HR, neu, Führungskraft mit Profilnamen
+  assert.deepEqual(ownerForNewDoc(review()), { managerId: 'uidA', managerName: 'Anna Testleiterin', onBehalf: true, noOwner: false })
+  // (b) Schalter aus: wie heute
+  assert.deepEqual(ownerForNewDoc(review({ on: false })), today())
+  // (i) vorhandene Unterlage (auch eine Alt-Unterlage ohne userId und managerId): wie heute
+  assert.deepEqual(ownerForNewDoc(review({ isNew: false })), today())
+  // (c) die Führungskraft selbst legt an
+  assert.deepEqual(ownerForNewDoc(review({ isHr: false, userUid: 'uidA', fallbackName: 'Anna Testleiterin' })), today('uidA', 'Anna Testleiterin'))
+  // (c) Mitbeurteilende mit fremder member.userId: bei Beurteilungen wie heute (eigenes Konto, eigener Name)
+  const co = { isHr: false, isCoAssessor: true, userUid: 'uidA', fallbackName: 'Anna Testleiterin', member: { id: 'tm-frieda', userId: 'uidB', ownerEmail: BERND, sharedWith: [ANNA] }, profile: { fullName: 'Bernd Testmann' } }
+  assert.deepEqual(ownerForNewDoc(review(co)), today('uidA', 'Anna Testleiterin'))
+  // (d) HR besitzt den Team-Eintrag selbst
+  assert.deepEqual(ownerForNewDoc(review({ member: { ...member, userId: 'uidHR' } })), today())
+  // (e) Altbestand ohne verknüpfte Führungskraft: Besitz bei HR, Name leer, Hinweis (Interview Runde 3, Antwort 11)
+  for (const userId of [undefined, '', null, '  ']) {
+    assert.deepEqual(ownerForNewDoc(review({ member: { id: 'tm-alt', userId, ownerEmail: ANNA } as OwnerInput['member'] })), { managerId: 'uidHR', managerName: '', onBehalf: true, noOwner: true })
+  }
+  // (g) Profil leer, keine Unterlagen, keine Adresse: leer, nie der HR-Name
+  assert.deepEqual(ownerForNewDoc(review({ profile: null, member: { id: 'tm-clara', userId: 'uidA' } })), { managerId: 'uidA', managerName: '', onBehalf: true, noOwner: false })
+  assert.deepEqual(ownerForNewDoc(review({ profile: {}, docs: [], member: { id: 'tm-clara', userId: 'uidA', ownerEmail: '' } })).managerName, '')
+})
+
+test('Besitzer Beurteilung B1: gleiche Eingaben ergeben für Zielvereinbarung und Beurteilung dasselbe (HR)', () => {
+  // (f) für HR und die Führungskraft selbst ist das Ergebnis unabhängig von der Art
+  const docs = [doc('g1', { formData: { manager: 'Anna Alt' } }), doc('r1', { type: 'review', formData: { manager: 'HR Test' }, _autoRepairedBy: 'system_auto_repair_v94' })]
+  const variants: Partial<OwnerInput>[] = [
+    {}, { on: false }, { isNew: false }, { profile: null }, { profile: { name: 'Anna T.' } }, { profile: null, docs }, { profile: { email: ANNA } },
+    { profile: null, member: { id: 'tm-clara', userId: 'uidA' } }, { member: { id: 'tm-alt' } }, { member: { ...member, userId: 'uidHR' } },
+    { isCoAssessor: true }, { isHr: false, userUid: 'uidA', fallbackName: 'Anna Testleiterin' },
+  ]
+  for (const v of variants) assert.deepEqual(ownerForNewDoc(review(v)), ownerForNewDoc(base({ ...v, kind: 'goals' })), JSON.stringify(v))
+  // die einzige Ausnahme laut Entscheidung: Mitbeurteilende (nicht HR) nur bei der Zielvereinbarung
+  const co = { isHr: false, isCoAssessor: true, userUid: 'uidA', fallbackName: 'Anna Testleiterin', member: { id: 'tm-frieda', userId: 'uidB', sharedWith: [ANNA] }, profile: { fullName: 'Bernd Testmann' } }
+  assert.equal(ownerForNewDoc(base(co)).managerId, 'uidB')
+  assert.equal(ownerForNewDoc(review(co)).managerId, 'uidA')
+})
+
+test('Besitzer Beurteilung B1: Name aus den Unterlagen ohne reparierte Unterlagen, ohne Selbstreflexionen, ohne den eigenen Namen', () => {
+  const name = (docs: AppraisalDoc[]) => ownerForNewDoc(review({ profile: null, member: { id: 'tm-emil', userId: 'uidA', ownerEmail: ANNA }, docs })).managerName
+  // (j) Beurteilung von der bisherigen App umgeschrieben (v94), dort steht noch der HR-Name: übersprungen, Name aus der Adresse
+  assert.equal(name([doc('r1', { type: 'review', formData: { manager: 'HR Test' }, _autoRepairedBy: 'system_auto_repair_v94' })]), 'Test Fk Anna')
+  // (k) umgeschriebene Unterlage mit dem Namen einer früheren Führungskraft: übersprungen
+  assert.equal(name([doc('r1', { type: 'review', formData: { manager: 'Frühere Leitung' }, managerName: 'Frühere Leitung', _autoRepairedAt: '2026-11-20T09:00:00.000Z' })]), 'Test Fk Anna')
+  // (l) nur eine Selbstreflexion mit managerId und managerName: übersprungen
+  assert.equal(name([doc('s1', { type: 'self_assessment', managerName: 'Selbst getippt', formData: { manager: 'Selbst getippt' } })]), 'Test Fk Anna')
+  // (m) Kandidat gleich dem eigenen Namen übersprungen; ein anderer, älterer Kandidat zählt
+  assert.equal(name([
+    doc('r2', { type: 'review', formData: { manager: ' hr test ' }, managerName: 'HR Test', updatedAt: '2027-01-01T09:00:00.000Z' }),
+    doc('r1', { type: 'review', formData: { manager: 'Anna Testleiterin' }, updatedAt: '2025-11-20T09:00:00.000Z' }),
+  ]), 'Anna Testleiterin')
+})
+
+test('Besitzer Beurteilung B1: KI-Namen der Beurteilung', () => {
+  // (h) wie bei der Zielvereinbarung: im Namen der Führungskraft zusätzlich der eigene Name (HR), sonst wie bisher
+  const own = ownerForNewDoc(review())
+  assert.deepEqual(kiNames({ employeeName: 'Emil Probe', managerName: own.managerName, onBehalf: own.onBehalf, ownName: 'HR Test' }), ['Emil Probe', 'Anna Testleiterin', 'HR Test'])
+  const off = ownerForNewDoc(review({ on: false }))
+  assert.deepEqual(kiNames({ employeeName: 'Emil Probe', managerName: off.managerName, onBehalf: off.onBehalf, ownName: 'HR Test' }), ['Emil Probe', 'HR Test'])
 })

@@ -23,6 +23,7 @@ import { CompetencyCard, type CardRow } from './CompetencyCard'
 import { HintToggle, LastYear, useSectionHints, type HintKind } from './LastYear'
 import { SelfPeek, type PeekRating } from './SelfPeek'
 import { useAuth } from '@/features/auth/auth'
+import { kiNames } from '@/domain/goalsBackfill'
 import { formTexts } from '@/content/formTexts'
 import { ChangedMeanwhile, DeletedMeanwhile, saveDocument } from '@/data/documents'
 import { fetchMemberDocs } from '@/data/memberDocs'
@@ -726,7 +727,10 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
 
 export function ReviewFormScreen() {
   const load = useFormContext('review')
+  const { user } = useAuth()
   if (load.status === 'loading') return <div aria-busy="true" className="space-y-3"><Skeleton className="h-10 w-1/2" /><Skeleton className="h-40 w-full" /><Skeleton className="h-64 w-full" /></div>
   if (load.status !== 'ready') return <FormNotice kind={load.status} />
-  return <KiProvider copilot names={[String(load.ctx.employee.name || ''), load.ctx.managerName]}><Form key={load.stamp} ctx={load.ctx} /></KiProvider>
+  // Besitzer Beurteilung B1: Im Namen der Führungskraft wird zusätzlich der eigene Name ersetzt (sonst wie bisher)
+  const names = kiNames({ employeeName: String(load.ctx.employee.name || ''), managerName: load.ctx.managerName, onBehalf: load.ctx.onBehalf, ownName: displayNameOf(user) })
+  return <KiProvider copilot names={names}><Form key={load.stamp} ctx={load.ctx} /></KiProvider>
 }

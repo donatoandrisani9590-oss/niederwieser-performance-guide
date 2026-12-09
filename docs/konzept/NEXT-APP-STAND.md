@@ -1696,14 +1696,15 @@ der Akte, für jedes Jahr (heutige Führungskraft).
   Schalter“).
 - Vorhandene Unterlagen werden nie umgeschrieben: Wer eine vorhandene Zielvereinbarung öffnet und speichert, ändert
   `userId`, `managerId` und `managerName` nicht (unverändertes `withSaveMeta`, gespeicherte Werte gehen vor).
-- Die Führungskraft selbst legt wie bisher an, ohne Infozeile. Beurteilungen bleiben unverändert (Art nie vertauscht:
-  die Korrektur gilt nur bei `kind === 'goals'`; die Beurteilung folgt im Schritt B1 nur für HR).
+- Die Führungskraft selbst legt wie bisher an, ohne Infozeile. Beurteilungen blieben in Z1 unverändert; seit B1 gilt
+  die Korrektur dort nur für HR (Abschnitt „Besitzer bei Beurteilungen, die HR anlegt“). ZV-Wege hängen nie an
+  `onBehalf` allein, sondern an `kind === 'goals'`.
 - `buildGoalsDoc`, `withSaveMeta`, `saveDocument`, `placement.ts`, Regeln, Testdaten und die Akte (`PersonFileScreen`)
   sind unverändert. Die Anzeige des Namens in der Akte bleibt wie bisher.
 
 **Wo im Code:**
 - Reine Funktionen in `web/src/domain/goalsBackfill.ts`: `featureOn` (Schalter), `ownerForNewDoc` (Besitzer und Name;
-  `OWNER_FIX_KINDS = ['goals']`, `CO_ASSESSOR_FIX_KINDS = ['goals']`), `ownerNameOf` (Namenskette mit Filtern),
+  `OWNER_FIX_KINDS = ['goals']`, seit B1 `['goals', 'review']`; `CO_ASSESSOR_FIX_KINDS = ['goals']`), `ownerNameOf` (Namenskette mit Filtern),
   `coAssessorOf`, `kiNames`.
 - Schalter `zieleNachtragOn` in `web/src/data/goalsBackfillFlag.ts` (Muster `data/bonusTopUp.ts`).
 - `fetchOwnerProfile` in `web/src/data/goalsBackfill.ts`: liest nur `registeredUsers/<uid>`, nur wenn die Korrektur
@@ -1789,3 +1790,118 @@ unverändert.
 **Platz-Prüfung gegen die Sicherung (Z1, nur Zahlen):** Arbeitsstand gegen `origin/main`, 219 Unterlagen, 101
 Mitarbeiter-Einträge; Unterlagen mit anderem Platz 0, Felder der Team-Übersicht mit anderer Unterlage 0, neu aus allen
 Spalten gefallen 0: „Jede Unterlage steht an ihrem Platz.“ `placement.test.ts` mit der Sicherung: 4 von 4 bestanden.
+
+## Besitzer bei Beurteilungen, die HR anlegt (Entscheidung vom 08.12.2026)
+
+Entscheidung des Auftraggebers vom 08.12.2026 nachmittags, Antwort 1 „ja“, dazu Interview Runde 2 (Antwort 5 heutige
+Führungskraft, Antwort 6 PDFs bleiben bei HR, Antwort 7 Begründung abfragen) und Runde 3 (Antwort 11 Altbestand): Legt
+HR eine NEUE Beurteilung an, gehört sie wie die Zielvereinbarung der Führungskraft der Person
+(`teamMembers.userId`), und deren Name steht im Bogen. Nur neue Unterlagen, nur HR. Alles nur in der neuen App
+(`web/`) und hinter demselben Schalter `NEXT_PUBLIC_NW_ZIELE_NACHTRAG` wie der Ziele-Nachtrag (standardmäßig aus).
+Die bisherige App bleibt unverändert. Umgesetzt in den Schritten B1 bis B3; dieser Abschnitt wächst mit.
+
+### B1: Neue Beurteilung von HR gehört der Führungskraft (09.12.2026)
+
+**Was sich ändert (nur mit Schalter):**
+- Öffnet HR den Bogen einer NEUEN Beurteilung (Akte „Beginnen“, Team-Liste, Suche oder direkte Adresse
+  `/team/beurteilung?m=…&jahr=…`; alle Wege enden in `useFormContext('review')` ohne vorhandene Unterlage), setzt die
+  App `managerId` auf `teamMembers.userId` der Person und deren Namen ins Feld „Führungskraft“. Beim ersten Speichern
+  schreiben das unveränderte `buildReviewDoc` und `withSaveMeta` daraus `userId`, `managerId`, `managerName` und
+  `formData.manager` (Text im Feld; HR kann ihn ändern, `managerName` bleibt aus der Kette wie heute beim HR-Namen).
+- Gilt für jedes Jahr, auch frühere: immer die heutige Führungskraft am Team-Eintrag.
+- Name der Führungskraft über dieselbe Kette wie bei der Zielvereinbarung (`ownerNameOf`, keine zweite Namenslogik):
+  Profil (`fullName`, `name`), dann die jüngste Zielvereinbarung oder Beurteilung dieser Führungskraft (ohne
+  Unterlagen, die die bisherige App umgeschrieben hat, `_autoRepairedAt`/`_autoRepairedBy`; ohne Selbstreflexionen und
+  PDFs; nie ein Name gleich dem eigenen), dann ein Name aus der Adresse, sonst leer. Nie der HR-Name.
+- Altbestand ohne verknüpfte Führungskraft (`teamMembers.userId` fehlt): Besitz (`userId`, `managerId`) bleibt wie
+  heute bei HR, das Feld „Führungskraft“ und `managerName` bleiben aber leer (nie der HR-Name). Trägt HR einen Namen
+  ein, steht er wie bisher auch in `managerName`. Der Hinweis im Bogen (`review-owner-hint`) und die Infozeile
+  (`review-owner-note`) kommen mit B2.
+- KI-Assistent im Beurteilungsbogen: Im Namen der Führungskraft ersetzt die KI zusätzlich den eigenen Namen (HR), sonst
+  wie bisher Person und Führungskraft (`kiNames`, jetzt auch in `ReviewFormScreen`).
+
+**Was gleich bleibt:**
+- Ohne Schalter genau wie heute (HR besitzt eine selbst angelegte Beurteilung, HR-Name im Bogen).
+- Vorhandene Unterlagen werden nie geändert, auch keine Alt-Unterlage ohne `userId` und `managerId`: Sie wird nicht
+  als neu behandelt und speichert wie ohne Schalter (heute mit HR). Gespeicherte Besitzer gehen vor.
+- Führungskräfte legen wie bisher an. Mitbeurteilende (`member.sharedWith`) bleiben bei Beurteilungen wie heute
+  (eigenes Konto, eigener Name; nur bei der Zielvereinbarung gilt Interview Runde 1, Antwort 3). Ist HR selbst Besitzer
+  des Team-Eintrags oder steht HR in der Teilen-Liste: HR zählt als HR, Besitzer wie heute bzw. die Führungskraft.
+- Art nie vertauscht: `onBehalf` ist jetzt auch im Beurteilungsbogen gesetzt, löst dort aber nur Name und KI-Namen aus.
+  In `useFormContext` liest kein Zweig `onBehalf` (Prüfung vom Server, PDF-Hinweis und Wettlauf-Prüfung folgen erst
+  mit Z2 und hängen dort an `kind === 'goals'`). Eine Zielvereinbarung wird nie in den Beurteilungsbogen geladen
+  (Browser-Test mit einer Zielvereinbarung als PDF: der Bogen erscheint, kein Hinweis, die PDF-Unterlage unverändert).
+- `buildReviewDoc`, `withSaveMeta`, `reviewStateFrom`, `saveDocument`, `Form`/`save`/`hrEdit` in `ReviewForm.tsx`,
+  `placement.ts`, Regeln, Testdaten, `PersonFileScreen` und die Kompetenz-Darstellung sind unverändert.
+
+**Folgen (gewollt):**
+- Ändert HR später eine solche abgeschlossene Beurteilung, fragt die neue App wie bei jeder Beurteilung einer
+  Führungskraft nach einer Begründung („Warum änderst du diese abgeschlossene Beurteilung?“, Versionsverlauf und
+  Protokoll `review_changed_by_hr`; Interview Runde 2, Antwort 7). Die bisherige App fragt HR standardmäßig nicht
+  (`NW_FEATURES.changeReason` aus).
+- HR-Listen und Auswertungen (`hrView.ts`, `analytics.ts`, `topUpCsv.ts`) zeigen bei neuen HR-Anlagen die
+  Führungskraft statt HR; gerechnet wird nichts anders.
+- Die Sonderaufstockung trägt weiter nur die Führungskraft ein, auch in einer HR-Anlage; HR liest nur.
+- Die bisherige App repariert diese Unterlagen nicht mehr (HR-Reparatur v94 und Rückfall-Abfrage der Führungskraft
+  erkennen sie als richtig). Besitzer wie nach der Reparatur der bisherigen App, zusätzlich der richtige Name.
+- Abschluss, Zurücksetzen und Änderungen protokolliert `saveDocument` wie bisher mit `byUid` = HR; `lastEditedBy`
+  bleibt die HR-Adresse.
+
+**Grenzen:**
+- Frühere Jahre gehören der heutigen Führungskraft (auch wenn damals jemand anderes führte).
+- Ist `teamMembers.userId` veraltet (Konto gelöscht), gehört die neue Unterlage diesem Konto, der Name ist dann oft
+  leer; HR korrigiert wie bisher über „Neu zuordnen“ (bei der Reparatur der bisherigen App wäre es genauso).
+- Eine PDF-Ablage durch HR bleibt bei HR (Interview Runde 2, Antwort 6; `domain/pdf.ts` unverändert).
+- Ältere HR-Anlagen (vor B1 oder ohne Schalter) bleiben bei HR und werden von der bisherigen App wie bisher
+  umgeschrieben (der Name bleibt dabei der HR-Name).
+- Neue HR-Anlagen in der bisherigen App gehören HR, bis deren Reparatur läuft, und behalten den HR-Namen.
+- Keine Glocke: Die Führungskraft erfährt nicht automatisch, dass HR in ihrem Namen angelegt hat (eigener Schritt
+  nach dem Paket).
+
+**Datenmodell:** kein neues Feld, keine neue Sammlung, keine Protokoll-Aktion, kein Browser-Schlüssel, keine Route.
+- Was anders belegt wird: `userId`, `managerId`, `managerName` und `formData.manager` einer NEUEN Beurteilung.
+- Wo: Sammlung `teamAppraisals`, Art `review`.
+- Wer schreibt: die neue App, nur wenn HR anlegt und der Schalter an ist (Wert: `teamMembers.userId` der Person und
+  deren Name statt des HR-Kontos und HR-Namens).
+- Platz: unverändert (Person, Jahr und Art hängen nicht am Besitz; `placement.ts` liest `userId` nicht).
+
+**Wo im Code:**
+- `web/src/domain/goalsBackfill.ts`: `OWNER_FIX_KINDS = ['goals', 'review']`; `CO_ASSESSOR_FIX_KINDS = ['goals']`
+  bleibt. Die Bedingung (Schalter, HR, neu, `member.userId` gesetzt und nicht das eigene Konto) ist dieselbe reine
+  Funktion `ownerForNewDoc` wie bei der Zielvereinbarung.
+- `web/src/features/forms/useFormContext.ts`: derselbe Zweig wie in Z1 (nur Kommentar ergänzt), dieselben Unterlagen,
+  einziges zusätzliches Lesen `fetchOwnerProfile` (Fehler blockiert nie).
+- `web/src/features/forms/ReviewForm.tsx`: nur `ReviewFormScreen` (KI-Namen über `kiNames`).
+
+**Tests:**
+- Einheitentests `web/src/domain/goalsBackfill.test.ts`, neuer Block „Besitzer Beurteilung B1“ (4 Tests): HR,
+  Schalter aus, vorhandene Unterlage, Führungskraft, Mitbeurteilende, HR als Besitzer, Altbestand, alles leer; gleiche
+  Eingaben für Zielvereinbarung und Beurteilung gleich (einzige Ausnahme Mitbeurteilende); Namenskette ohne
+  umgeschriebene Unterlagen, Selbstreflexionen und eigenen Namen; `kiNames`. Zwei Z1-Prüfungen angepasst
+  (`OWNER_FIX_KINDS` enthält jetzt `'review'`; die Zeile „Beurteilung wie heute“ für HR entfällt, sie prüft jetzt der
+  B1-Block).
+- `web/src/domain/documents.test.ts` (Absicherung, schon vor B1 grün): `reviewStateFrom` übernimmt den Namen;
+  `buildReviewDoc` ohne `onBehalf`/`noOwner`, gleiche Schlüssel wie bisher; `withSaveMeta` ergibt die Führungskraft,
+  gespeicherter Besitzer bleibt; vorhandene Beurteilung mit Besitzer bleibt; Alt-Unterlage ohne Besitzer speichert wie
+  heute mit HR.
+- Browser-Tests `tests/web/besitzer-beurteilung.spec.mjs` (12 Tests, Regeln Stufe 2): T1 Akte „Beginnen“ (Besitzer,
+  Name, keine Laufzeit-, ZV- oder Reparatur-Felder, Zielvereinbarung desselben Jahres unverändert, kein ZV-Protokoll,
+  erneut speichern); T2 früheres Jahr; T3 ohne Schalter; T4 Führungskraft und Mitbeurteilende; T5 vorhandene
+  Unterlage mit fremdem Besitzer; T5b Alt-Unterlage ohne Besitzer mit und ohne Schalter gleich; T6 HR als Besitzer des
+  Team-Eintrags; T7 Altbestand (Feld und Name leer, Name selbst eingetragen); T8 Abschluss durch HR, danach verlangt
+  die Änderung eine Begründung; T9 bisherige App repariert die neue Beurteilung nicht und zeigt sie bei der
+  Führungskraft; T10 Sonderaufstockung (HR liest, Führungskraft trägt ein); T11 Wächter für Z2 (nur eine
+  Zielvereinbarung als PDF: Bogen erscheint, Besitzer Bernd, PDF-Unterlage unverändert).
+- Gegenprobe gegen den Stand nach Z1: Einheitentests rot (13 Tests, 8 bestanden, 5 fehlgeschlagen: die vier B1-Tests
+  und die angepasste Z1-Prüfung), Browser-Tests rot (12 Tests, 5 bestanden, 7 fehlgeschlagen: T1, T2, T7, T8, T9, T10,
+  T11; bestanden T3, T4, T5, T5b, T6, das unveränderte Verhalten). Zusätzlich mit zurückgesetztem `OWNER_FIX_KINDS` und
+  ohne die Namensprüfung beim Öffnen: T8 und T9 rot.
+- Stand B1 (09.12.2026): `npm run check` grün (291 Einheitentests, 287 bestanden, 4 übersprungen: die Prüfungen gegen
+  die Sicherung). Browser-Tests unter Regeln Stufe 2 `besitzer-beurteilung`, `ziele-nachtrag`, `beurteilung`, `akte`,
+  `pruefung-korrekturen`, `sonderbonus`, `ki`, `hr`, `versionen`: 99 bestanden. Tests der bisherigen App 179
+  bestanden. Schutzbereich unverändert, Platz-Prüfung (Selbsttest) bestanden.
+
+**Platz-Prüfung gegen die Sicherung (B1, nur Zahlen):** Arbeitsstand gegen `origin/main`, 219 Unterlagen, 101
+Mitarbeiter-Einträge; Unterlagen mit anderem Platz 0, Felder der Team-Übersicht mit anderer Unterlage 0, neu aus allen
+Spalten gefallen 0: „Jede Unterlage steht an ihrem Platz.“ `placement.test.ts` mit der Sicherung: 4 von 4 bestanden.
+Eingeschaltet wird der Schalter erst nach der Prüfung durch den Orchestrator.

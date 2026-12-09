@@ -9,6 +9,7 @@ import { memberIdForCode } from './accessLinks'
 import { nameKey } from '@/domain/myArea'
 import { currentCycleYear, docYear, selfCycleYear, type AppraisalDoc, type MemberDoc } from '@/domain/placement'
 import { agreedGoals, currentSelfDoc, isSelfSubmitted } from '@/domain/selfDoc'
+import { otherSelfInYear, selfDeletedVerdict } from '@/domain/deletedMeanwhile'
 
 export interface SelfContext { mode: 'member' | 'standalone'; member: MemberDoc | null; existing: AppraisalDoc | null; agreed: { name: string; weight: number; target: string }[]; /** Name der Führungskraft aus der letzten Zielvereinbarung (nur zum Vorbelegen eines neuen Bogens) */ managerName?: string; /** Selbstreflexion des Vorjahres (nur zum Nachlesen) */ previous?: AppraisalDoc | null; /** Entwicklungsziele aus der Zielvereinbarung dieses Jahres (nur zum Nachlesen) */ devGoals?: { name: string; target: string; deadline: string }[] }
 
@@ -84,4 +85,31 @@ export async function saveSelf(docId: string | null, data: Record<string, unknow
   const ref = doc(collection(db, 'teamAppraisals'))
   await setDoc(ref, { ...data, createdAt: new Date().toISOString() })
   return ref.id
+}
+
+/**
+ * Inzwischen gelöscht G3: Gibt es die Selbstreflexion noch? Nur nach einem fehlgeschlagenen Schreiben (SelfForm.write),
+ * nur lesen, nur vom Server (der Zwischenspeicher kann alt sein). Fehlt sie, wird wie beim Laden gesucht, ob es für das
+ * Jahr inzwischen eine andere gibt. Das Urteil (there, gone, replaced, unknown) fällt in domain/deletedMeanwhile.ts.
+ */
+export async function selfDocState(docId: string, o: { ctx: SelfContext; user: User }): Promise<'there' | 'gone' | 'replaced' | 'unknown'> {
+  const { db } = firebase()
+  let byId: 'exists' | 'missing' | 'denied' | 'error'
+  try {
+    byId = (await getDocFromServer(doc(db, 'teamAppraisals', docId))).exists() ? 'exists' : 'missing'
+  } catch (err) {
+    byId = (err as { code?: string }).code === 'permission-denied' ? 'denied' : 'error'
+  }
+  let other = false
+  if (byId === 'missing') {
+    // dieselbe Abfrage wie beim Laden: mit Mitarbeiter-Eintrag nach Eintrag und Art, sonst nach dem Konto
+    const member = o.ctx.mode === 'member' ? o.ctx.member : null
+    const kinds = member ? ['self_assessment', 'self'] : ['self', 'self_assessment', 'self_assessment_standalone']
+    const parts = member ? [where('employeeId', '==', member.id), where('type', 'in', ['self_assessment', 'self'])] : [where('createdByUid', '==', o.user.uid)]
+    try {
+      const docs = (await getDocsFromServer(query(collection(db, 'teamAppraisals'), ...parts))).docs.map((d) => ({ ...d.data(), id: d.id }) as AppraisalDoc)
+      other = otherSelfInYear(docs, docId, currentCycleYear(), kinds)
+    } catch { other = false }
+  }
+  return selfDeletedVerdict({ byId, account: !o.user.isAnonymous, other })
 }

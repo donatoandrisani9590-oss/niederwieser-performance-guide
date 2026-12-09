@@ -4,8 +4,9 @@
 // geschrieben, die Eingaben bleiben im Bogen. Schalter NEXT_PUBLIC_NW_GELOESCHT: im Teststand (Emulator) immer an.
 // Inzwischen gelöscht G1: Erkennung in saveDocument. G2: Hinweis „Inzwischen gelöscht“ im Bogen (Dialog mit Weg zurück,
 // „Erneut speichern“, Drucken als Sicherung, Stand in der Fußleiste) statt der allgemeinen Meldung „Nicht gespeichert“.
+// G3: dasselbe für die Selbstreflexion in „Mein Bereich“ und über den Link; das automatische Speichern meldet es einmal.
 import { test, expect, seed, USERS, nav, login, axe, readDoc, patchDoc } from './helpers.mjs';
-import { YEAR, PROJECT, listDocs, setDoc } from '../e2e/seed.mjs';
+import { YEAR, PROJECT, listDocs, setDoc, createUser } from '../e2e/seed.mjs';
 
 test.beforeEach(async () => { await seed(); });
 
@@ -531,6 +532,314 @@ test.describe('Hinweis im Bogen', () => {
     await conflict.getByRole('button', { name: 'Abbrechen' }).click();
     await expect(strengths(page)).toHaveValue('Meine Fassung');
     expect((await readDoc(DRAFT)).formData.strengths1).toBe('Fremde Fassung');
+    expect(guard.errors).toEqual([]);
+  });
+});
+
+// Inzwischen gelöscht G3: Selbstreflexion in „Mein Bereich“ und über den Link. Erkannt wird erst, wenn das Schreiben
+// fehlschlägt; dann sieht die App beim Server nach (nur lesen). Gelöscht: Hinweis „Inzwischen gelöscht“ wie in der
+// Beurteilung (ohne Papierkorb-Link), gibt es für das Jahr inzwischen eine andere: Hinweis mit „Drucken“ statt „Erneut
+// speichern“. Vorhanden ohne Rechte: bisherige Meldung. Das automatische Speichern läuft unverändert alle 30 s, meldet
+// die Löschung einmal ohne Dialog und schreibt nach dem Zurückholen von selbst hinein. Angelegt wird nie etwas.
+test.describe('Selbstreflexion', () => {
+  const SELF = 'teamAppraisals/ap-david-self-draft';
+  const DAVID_SELF = { id: 'tm-david', email: 'test.d.muster@niederwiesergroup.com', password: 'Test-1234', name: 'David Muster' };
+  // Konto für David wie in selbst.spec.mjs: die bestätigte Adresse gehört zu genau einem Mitarbeiter-Eintrag
+  async function account(p) {
+    await createUser({ email: p.email, password: p.password, name: p.name, verified: true });
+    await patchDoc('teamMembers/' + p.id, { email: p.email });
+  }
+  async function openSelf(page, p) {
+    await login(page, p);
+    await nav(page).getByRole('link', { name: 'Mein Bereich' }).click();
+    await page.getByTestId('my-next').getByRole('link', { name: 'Weiter ausfüllen' }).click();
+    await expect(page).toHaveURL(/\/ich\/selbstreflexion$/);
+    await expect(strengths(page)).toHaveValue('Planung', { timeout: 15000 });
+  }
+  /** Kennungen aller Selbstreflexionen einer Person (wie selfIds in selbst.spec.mjs, nur für diese Person) */
+  const selfIds = async (memberId) => (await listDocs('teamAppraisals')).filter((d) => /^self/.test(field(d, 'type') || '') && field(d, 'employeeId') === memberId).map(idOf).sort();
+  const selfState = (page) => page.getByTestId('self-state');
+  const AUTO = 'Automatisch speichern geht gerade nicht: Deine Selbstreflexion wurde inzwischen gelöscht. Deine Eingaben stehen noch hier.';
+  /** Merkt sich jede Meldung (Toast), die erscheint, mit ihrem Text */
+  const watchToasts = (page) => page.evaluate(() => {
+    window.__toasts = [];
+    const take = (el) => { if (el.matches?.('[data-sonner-toast]')) window.__toasts.push(el.textContent || ''); el.querySelectorAll?.('[data-sonner-toast]').forEach((t) => window.__toasts.push(t.textContent || '')); };
+    new MutationObserver((list) => { for (const m of list) m.addedNodes.forEach((n) => n.nodeType === 1 && take(n)); }).observe(document.body, { subtree: true, childList: true });
+  });
+  const toasts = (page) => page.evaluate(() => window.__toasts);
+  /** Zählt, wie oft „Entwurf speichern“ fertig gearbeitet hat (auch beim automatischen Speichern zeigt der Knopf den
+   *  Ladezustand). So wird erst nach dem Ende eines Laufs geprüft, nie nach einer festen Wartezeit. */
+  const watchDraft = (page) => page.evaluate(() => {
+    window.__draftDone = 0;
+    new MutationObserver((list) => {
+      for (const m of list) if (m.oldValue === 'true' && !m.target.getAttribute('aria-busy') && /Entwurf speichern/.test(m.target.textContent || '')) window.__draftDone += 1;
+    }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['aria-busy'], attributeOldValue: true });
+  });
+  const draftDone = (page) => page.evaluate(() => window.__draftDone);
+  /** Eine andere Selbstreflexion für dasselbe Jahr, wie sie das Überschreiben über den Link der bisherigen App anlegt */
+  async function otherSelf() {
+    const member = await readDoc('teamMembers/tm-david');
+    const now = new Date().toISOString();
+    const id = `self_tm-david_${Date.now()}`;
+    await setDoc(`teamAppraisals/${id}`, { id, type: 'self_assessment', isSelfAssessment: true, status: 'completed', employeeId: 'tm-david', employeeName: 'David Muster', userId: member.userId,
+      period: YEAR, createdAt: now, updatedAt: now, submittedAt: now, selfCoreScores: { fach: 5, komm: 3, prob: 3, adapt: 3, orga: 3 }, formData: { employee: 'David Muster', strengths1: 'Andere Fassung' } });
+    return 'teamAppraisals/' + id;
+  }
+
+  test('a) Angemeldet: Hinweis statt Meldung, nichts angelegt; nach dem Zurückholen „Erneut speichern“ in dieselbe Unterlage', async ({ page, guard }) => {
+    await account(DAVID_SELF);
+    await openSelf(page, DAVID_SELF);
+    const before = await selfIds('tm-david');
+    const kept = await readDoc(SELF);
+    await remove(SELF);
+    await strengths(page).fill('Nach dem Löschen geschrieben');
+    await saveDraft(page).click();
+    const dialog = deleted(page);
+    await expect(dialog).toBeVisible({ timeout: 15000 });
+    await expect(dialog.getByTestId('doc-deleted')).toHaveAttribute('data-variant', 'self');
+    await expect(dialog).toContainText('Deine Selbstreflexion wurde gelöscht, während du sie offen hattest. Es wurde nichts gespeichert.');
+    await expect(dialog).toContainText('Sag HR oder deiner Führungskraft Bescheid');
+    await expect(dialog.getByTestId('doc-deleted-trash')).toHaveCount(0); // kein Papierkorb-Link in der Selbstreflexion
+    await expect(back(page)).toBeFocused();
+    await expect(page.getByText(/^Nicht gespeichert:/)).toHaveCount(0); // statt der bisherigen Meldung
+    expect(await readDoc(SELF)).toBeNull();
+    expect(await selfIds('tm-david')).toEqual(before.filter((id) => id !== 'ap-david-self-draft')); // nichts angelegt
+    await expect(strengths(page)).toHaveValue('Nach dem Löschen geschrieben');
+    await expect(selfState(page)).toHaveText('Inzwischen gelöscht, nicht gespeichert');
+    // HR holt zurück (gleiche ID, alle Felder wie beim Löschen), dann „Erneut speichern“
+    await setDoc(SELF, kept);
+    await retry(page).click();
+    await expect(dialog).toHaveCount(0, { timeout: 15000 });
+    await expect.poll(async () => (await readDoc(SELF))?.formData?.strengths1, { timeout: 15000 }).toBe('Nach dem Löschen geschrieben');
+    const after = await readDoc(SELF);
+    expect([after.id, after.type, after.employeeId, after.createdAt]).toEqual(['ap-david-self-draft', 'self_assessment', 'tm-david', kept.createdAt]);
+    expect(await selfIds('tm-david')).toEqual(before); // genau die eine Selbstreflexion, keine Dublette
+    await expect(selfState(page)).toHaveText('');
+    expect(guard.errors).toEqual([]);
+  });
+
+  // Hier mit „Abschicken“ statt „Entwurf speichern“ (sonst gleicher Ablauf wie a): „Erneut speichern“ schickt dann ab.
+  test('b) Über den Link: unter den live eingespielten Regeln Hinweis wie angemeldet; unter Stufe 2 bisherige Meldung', async ({ page, guard }) => {
+    await page.goto('/s?accessCode=CODE-tm-david');
+    await expect(strengths(page)).toHaveValue('Planung', { timeout: 15000 });
+    const before = await selfIds('tm-david');
+    const kept = await readDoc(SELF);
+    await remove(SELF);
+    await strengths(page).fill('Über den Link geschrieben');
+    await page.getByRole('button', { name: 'Abschicken' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Jetzt abschicken' }).click();
+    if (!process.env.NW_RULES) {
+      // Live liest der Link nach der Kennung und bekommt eine eindeutige Antwort: gelöscht
+      const dialog = deleted(page);
+      await expect(dialog).toBeVisible({ timeout: 15000 });
+      await expect(dialog.getByTestId('doc-deleted')).toHaveAttribute('data-variant', 'self');
+      await expect(dialog).toContainText('Deine Selbstreflexion wurde gelöscht');
+      await expect(dialog).toContainText('Sag HR oder deiner Führungskraft Bescheid');
+      await expect(back(page)).toBeFocused();
+      expect(await readDoc(SELF)).toBeNull();
+      expect(await selfIds('tm-david')).toEqual([]);
+      await expect(selfState(page)).toHaveText('Inzwischen gelöscht, nicht gespeichert');
+      await setDoc(SELF, kept);
+      await retry(page).click();
+      await expect(page.getByTestId('self-thanks')).toBeVisible({ timeout: 15000 });
+      const after = await readDoc(SELF);
+      expect([after.status, after.formData.strengths1, after.id]).toEqual(['completed', 'Über den Link geschrieben', 'ap-david-self-draft']);
+      expect(await selfIds('tm-david')).toEqual(before);
+    } else {
+      // Stufe 2 (noch nicht eingespielt): Der Link darf eine fehlende Kennung nicht lesen. „Abgelehnt“ ist dort mehrdeutig
+      // (auch eine fremde Selbstreflexion wird abgelehnt), deshalb die bisherige Meldung und kein Hinweis.
+      await expect(page.getByText(/^Nicht gespeichert: .*Deine Eingaben stehen noch im Bogen\./)).toBeVisible({ timeout: 15000 });
+      await expect(page.getByTestId('doc-deleted')).toHaveCount(0);
+      expect(await readDoc(SELF)).toBeNull();
+      expect(await selfIds('tm-david')).toEqual([]);
+      await expect(strengths(page)).toHaveValue('Über den Link geschrieben');
+    }
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('c) Automatisch speichern: einmal die Meldung ohne Dialog, danach still; nach dem Zurückholen speichert es von selbst', async ({ page, guard }) => {
+    test.setTimeout(90_000);
+    await account(DAVID_SELF);
+    await page.clock.install();
+    await openSelf(page, DAVID_SELF);
+    const before = await selfIds('tm-david');
+    const kept = await readDoc(SELF);
+    await watchToasts(page);
+    await watchDraft(page);
+    await remove(SELF);
+    await strengths(page).fill('Automatisch nach dem Löschen');
+    await expect(selfState(page)).toHaveText('Nicht gespeicherte Änderungen');
+    // erster Lauf nach 30 s: einmal die Meldung, der Stand in der Fußleiste, kein Dialog, der Fokus bleibt im Feld
+    await page.clock.fastForward(31_000);
+    await expect(page.getByText(AUTO)).toBeVisible({ timeout: 10000 });
+    await expect.poll(() => draftDone(page), { timeout: 10000 }).toBe(1);
+    await expect(selfState(page)).toHaveText('Inzwischen gelöscht, nicht gespeichert');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(strengths(page)).toBeFocused();
+    // zweiter Lauf (Intervall unverändert): still, keine Meldung, kein Dialog, nichts angelegt
+    await page.clock.fastForward(31_000);
+    await expect.poll(() => draftDone(page), { timeout: 10000 }).toBe(2);
+    await expect(page.getByText(AUTO)).toHaveCount(0); // die erste Meldung ist abgelaufen, eine neue kam nicht
+    await expect(page.getByText('Automatisches Speichern fehlgeschlagen', { exact: false })).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(selfState(page)).toHaveText('Inzwischen gelöscht, nicht gespeichert');
+    expect(await readDoc(SELF)).toBeNull();
+    expect(await selfIds('tm-david')).toEqual([]);
+    // HR holt zurück: der nächste Lauf schreibt ohne Klick hinein
+    await setDoc(SELF, kept);
+    await page.clock.fastForward(31_000);
+    await expect(selfState(page)).toContainText('Automatisch gespeichert um', { timeout: 10000 });
+    await expect.poll(async () => (await readDoc(SELF))?.formData?.strengths1, { timeout: 10000 }).toBe('Automatisch nach dem Löschen');
+    expect((await readDoc(SELF)).isAutoSave).toBe(true);
+    expect(await selfIds('tm-david')).toEqual(before);
+    expect(await toasts(page)).toEqual([AUTO]); // über alle drei Läufe genau eine Meldung
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('d) Vorhanden, aber keine Rechte: bisherige Meldung „Dir fehlt die Berechtigung“, kein Hinweis', async ({ page, guard }) => {
+    test.skip(!process.env.NW_RULES, 'Unter den eingespielten Regeln darf jedes Konto jede Unterlage ändern');
+    await account(DAVID_SELF);
+    await openSelf(page, DAVID_SELF);
+    // Die Unterlage gehört jetzt zu einem anderen Eintrag: Schreiben und Lesen lehnen die Regeln ab (gewollt, der geprüfte Fall)
+    await patchDoc(SELF, { employeeId: 'tm-clara' });
+    await strengths(page).fill('Ohne Rechte');
+    await saveDraft(page).click();
+    await expect(page.getByText(/^Nicht gespeichert: Dir fehlt die Berechtigung für diese Unterlage\./)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('doc-deleted')).toHaveCount(0);
+    await expect(selfState(page)).toHaveText('Nicht gespeicherte Änderungen');
+    expect((await readDoc(SELF)).formData.strengths1).toBe('Planung');
+    await expect(strengths(page)).toHaveValue('Ohne Rechte');
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('e) Für das Jahr gibt es inzwischen eine andere: Hinweis mit „Drucken“ statt „Erneut speichern“, die andere bleibt unverändert', async ({ page, guard }) => {
+    await page.addInitScript(() => { window.__prints = []; window.print = () => { window.__prints.push(Boolean(document.querySelector('[role="dialog"]'))); }; });
+    await account(DAVID_SELF);
+    await openSelf(page, DAVID_SELF);
+    await remove(SELF);
+    const other = await otherSelf();
+    const otherBefore = await readDoc(other);
+    const ids = await selfIds('tm-david');
+    await strengths(page).fill('Meine Fassung');
+    await saveDraft(page).click();
+    const dialog = deleted(page);
+    await expect(dialog).toBeVisible({ timeout: 15000 });
+    await expect(dialog.getByTestId('doc-deleted')).toHaveAttribute('data-variant', 'replaced');
+    await expect(dialog).toContainText('Deine Selbstreflexion wurde gelöscht, und für dieses Jahr gibt es inzwischen eine andere.');
+    await expect(dialog).toContainText('Druck deine Eingaben jetzt aus oder sichere sie als PDF.');
+    await expect(retry(page)).toHaveCount(0);
+    await expect(dialog.getByTestId('doc-deleted-print')).toHaveCount(0); // keine abgesetzte Druckzeile, „Drucken“ ist der Hauptknopf
+    const print = dialog.getByRole('button', { name: 'Drucken', exact: true });
+    await expect(print).toHaveClass(/\bbg-nw-blue\b/);
+    await expect(back(page)).toBeFocused();
+    expect(await readDoc(other)).toEqual(otherBefore);
+    expect(await selfIds('tm-david')).toEqual(ids);
+    expect(await readDoc(SELF)).toBeNull();
+    await print.click();
+    await expect.poll(() => page.evaluate(() => window.__prints), { timeout: 5000 }).toEqual([false]);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(strengths(page)).toHaveValue('Meine Fassung');
+    await expect(selfState(page)).toHaveText('Inzwischen gelöscht, nicht gespeichert');
+    expect(await readDoc(other)).toEqual(otherBefore);
+    expect(await selfIds('tm-david')).toEqual(ids);
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('f) Barrierefrei: axe ohne Befund in beiden Fassungen des Hinweises, am Handy 44 px ohne Querscrollen', async ({ page, guard }) => {
+    await account(DAVID_SELF);
+    await openSelf(page, DAVID_SELF);
+    await remove(SELF);
+    await strengths(page).fill('Für die Prüfung');
+    const dialog = deleted(page);
+    const check = async (buttons) => {
+      await expect(dialog).toBeVisible({ timeout: 15000 });
+      await expect(back(page)).toBeFocused();
+      expect(await axe(page)).toEqual([]);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(dialog).toBeVisible();
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+      for (const el of [...buttons, dialog.getByRole('button', { name: 'Schließen', exact: true })]) {
+        const box = await el.boundingBox();
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(390);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+      expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+      expect(await axe(page)).toEqual([]);
+      await back(page).click();
+      await expect(dialog).toHaveCount(0);
+      await page.setViewportSize({ width: 1440, height: 900 });
+    };
+    await saveDraft(page).click();
+    await expect(dialog.getByTestId('doc-deleted')).toHaveAttribute('data-variant', 'self', { timeout: 15000 });
+    await check([back(page), retry(page), dialog.getByTestId('doc-deleted-print')]);
+    await otherSelf();
+    await saveDraft(page).click();
+    await expect(dialog.getByTestId('doc-deleted')).toHaveAttribute('data-variant', 'replaced', { timeout: 15000 });
+    await check([back(page), dialog.getByRole('button', { name: 'Drucken', exact: true })]);
+    await expect(strengths(page)).toHaveValue('Für die Prüfung');
+    expect(await readDoc(SELF)).toBeNull();
+    expect(guard.errors).toEqual([]);
+  });
+
+  test('g) „Speichern und schließen“: Rückfrage zu, die Seite bleibt, der Hinweis erscheint, nichts angelegt', async ({ page, guard }) => {
+    await account(DAVID_SELF);
+    await openSelf(page, DAVID_SELF);
+    await remove(SELF);
+    await strengths(page).fill('Ungespeichert beim Verlassen');
+    await page.getByTestId('form-bar').getByRole('button', { name: 'Schließen', exact: true }).click();
+    const ask = page.getByRole('dialog', { name: 'Bogen schließen?' });
+    await expect(ask).toBeVisible();
+    await ask.getByTestId('leave-save').click();
+    await expect(deleted(page)).toBeVisible({ timeout: 15000 });
+    await expect(ask).toHaveCount(0);
+    await expect(back(page)).toBeFocused();
+    await expect(page).toHaveURL(/\/ich\/selbstreflexion$/);
+    expect(await readDoc(SELF)).toBeNull();
+    expect(await selfIds('tm-david')).toEqual([]);
+    await back(page).click();
+    await expect(strengths(page)).toHaveValue('Ungespeichert beim Verlassen');
+    await expect(selfState(page)).toHaveText('Inzwischen gelöscht, nicht gespeichert');
+    expect(guard.errors).toEqual([]);
+  });
+
+  // Inzwischen gelöscht G3 (Nachbesserung): Der Hinweis bleibt oft länger offen („lass dieses Fenster so lange offen“).
+  // Das automatische Speichern läuft dabei unverändert alle 30 s; es darf „Zurück zum Bogen“ nicht kurz sperren, sonst
+  // fällt der Fokus aus dem Hinweis.
+  test('h) Hinweis offen: das automatische Speichern läuft still weiter, der Fokus bleibt; nach dem Zurückholen speichert es von selbst', async ({ page, guard }) => {
+    test.setTimeout(90_000);
+    await account(DAVID_SELF);
+    await page.clock.install();
+    await openSelf(page, DAVID_SELF);
+    const before = await selfIds('tm-david');
+    const kept = await readDoc(SELF);
+    await watchToasts(page);
+    await watchDraft(page);
+    await remove(SELF);
+    await strengths(page).fill('Hinweis bleibt offen');
+    await saveDraft(page).click();
+    const dialog = deleted(page);
+    await expect(dialog).toBeVisible({ timeout: 15000 });
+    await expect(back(page)).toBeFocused();
+    await expect.poll(() => draftDone(page), { timeout: 10000 }).toBe(1);
+    // Lauf im Hintergrund: still, der Hinweis bleibt offen und bedienbar, der Fokus bleibt auf „Zurück zum Bogen“
+    await page.clock.fastForward(31_000);
+    await expect.poll(() => draftDone(page), { timeout: 10000 }).toBe(2);
+    await expect(dialog).toBeVisible();
+    await expect(back(page)).toBeEnabled();
+    await expect(back(page)).toBeFocused();
+    expect(await toasts(page)).toEqual([]);
+    expect(await readDoc(SELF)).toBeNull();
+    expect(await selfIds('tm-david')).toEqual([]);
+    // HR holt zurück: der nächste Lauf schreibt ohne Klick hinein, der Hinweis ist damit erledigt
+    await setDoc(SELF, kept);
+    await page.clock.fastForward(31_000);
+    await expect(dialog).toHaveCount(0, { timeout: 10000 });
+    await expect(selfState(page)).toContainText('Automatisch gespeichert um');
+    await expect.poll(async () => (await readDoc(SELF))?.formData?.strengths1, { timeout: 10000 }).toBe('Hinweis bleibt offen');
+    expect(await selfIds('tm-david')).toEqual(before);
+    expect(await toasts(page)).toEqual([]);
     expect(guard.errors).toEqual([]);
   });
 });

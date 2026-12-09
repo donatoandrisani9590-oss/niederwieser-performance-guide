@@ -11,33 +11,44 @@ import { DialogButtons, Modal } from '@/ui/components/Modal'
  * HR bekommt den Link zum Papierkorb (neues Fenster, der Bogen bleibt offen). „Erneut speichern“ speichert normal (ohne
  * „Trotzdem“), „Drucken“ sichert die Eingaben, auch ungespeicherte (Druckfassung der Textfelder).
  * Anfangsfokus: Modal fokussiert den ersten Knopf, das ist „Zurück zum Bogen“ (Links zählen nicht, „Drucken“ steht
- * hinter den Hauptknöpfen). Diese Reihenfolge deshalb so lassen. In G2 nur für Beurteilung und Zielvereinbarung
- * ('team'); die Selbstreflexion ergänzt G3.
+ * hinter den Hauptknöpfen). Diese Reihenfolge deshalb so lassen.
+ * Fassungen: 'team' Beurteilung und Zielvereinbarung (G2). Inzwischen gelöscht G3, Selbstreflexion: 'self' wie 'team'
+ * mit eigenem Text und Weg, ohne Papierkorb-Link; 'replaced', wenn es für das Jahr inzwischen eine andere Selbstreflexion
+ * gibt: kein „Erneut speichern“ (es gäbe nichts, wohin), „Drucken“ ist der Hauptknopf.
  */
-export function DeletedDialog({ variant, hr, busy, onRetry, onBack }: { variant: 'team'; hr: boolean; busy: boolean; onRetry: () => void; onBack: () => void }) {
+export function DeletedDialog({ variant, hr, busy, onRetry, onBack }: { variant: 'team' | 'self' | 'replaced'; hr: boolean; busy: boolean; onRetry: () => void; onBack: () => void }) {
   const d = useTexts().form.deleted
   const print = () => {
     onBack()
     // erst nach dem Schließen, damit der Hinweis nicht mitgedruckt wird
     window.setTimeout(() => { try { window.print() } catch { /* Drucken nicht möglich */ } }, 150)
   }
+  const text = variant === 'self' ? d.selfText : variant === 'replaced' ? d.replacedText : d.text
+  const way = variant === 'self' ? d.waySelf : variant === 'replaced' ? d.wayReplaced : hr ? d.wayHr : d.way
+  const trash = hr && variant === 'team'
   return (
     <Modal title={d.title} onClose={onBack} busy={busy}>
       <div data-testid="doc-deleted" data-variant={variant}>
-        <p className="text-sm text-ink">{d.text}</p>
-        <p className="mt-2 text-sm text-ink">{hr ? d.wayHr : d.way}</p>
-        {hr && (
+        <p className="text-sm text-ink">{text}</p>
+        <p className="mt-2 text-sm text-ink">{way}</p>
+        {trash && (
           <Link href="/hr/papierkorb" target="_blank" rel="noopener noreferrer" data-testid="doc-deleted-trash"
             className="mt-2 inline-flex items-center rounded-sm text-sm font-medium text-nw-blue underline-offset-2 hover:underline print:hidden max-sm:min-h-11">
             {d.trash}<span className="sr-only">{` (${d.newWindow})`}</span>
           </Link>
         )}
       </div>
-      <DialogButtons okLabel={d.retry} okDisabled={false} okLoading={busy} onOk={onRetry} cancelLabel={d.back} cancelDisabled={busy} onCancel={onBack} />
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
-        <p className="text-sm text-ink-60">{d.safe}</p>
-        <Button data-testid="doc-deleted-print" className="max-sm:min-h-11" disabled={busy} onClick={print}>{d.print}</Button>
-      </div>
+      {variant === 'replaced' ? (
+        <DialogButtons okLabel={d.print} okDisabled={false} onOk={print} cancelLabel={d.back} cancelDisabled={busy} onCancel={onBack} />
+      ) : (
+        <>
+          <DialogButtons okLabel={d.retry} okDisabled={false} okLoading={busy} onOk={onRetry} cancelLabel={d.back} cancelDisabled={busy} onCancel={onBack} />
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+            <p className="text-sm text-ink-60">{d.safe}</p>
+            <Button data-testid="doc-deleted-print" className="max-sm:min-h-11" disabled={busy} onClick={print}>{d.print}</Button>
+          </div>
+        </>
+      )}
     </Modal>
   )
 }

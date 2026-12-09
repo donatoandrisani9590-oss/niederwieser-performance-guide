@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { deletedCheckOn, saveMode } from './deletedMeanwhile.ts'
+import { deletedCheckOn, mayBeDeleted, otherSelfInYear, saveMode, selfDeletedVerdict } from './deletedMeanwhile.ts'
 
 // Inzwischen gelöscht G1: Schalter NEXT_PUBLIC_NW_GELOESCHT. Mit echten Daten nur mit „on“, im Teststand immer an.
 test('Schalter: mit echten Daten nur mit „on“, im Teststand immer an', () => {
@@ -41,4 +41,34 @@ test('Speichern: neue Unterlage oder andere ID wird wie bisher angelegt', () => 
   for (const openedId of [null, undefined, '']) assert.equal(saveMode({ stored: false, openedId, builtId: 'ap-1', check: true }), 'create')
   assert.equal(saveMode({ stored: false, builtId: 'ap-1', check: true }), 'create')
   assert.equal(saveMode({ stored: false, openedId: 'ap-2', builtId: 'ap-1', check: true }), 'create')
+})
+
+// Inzwischen gelöscht G3: Selbstreflexion. Nachgesehen wird nur nach einem fehlgeschlagenen Schreiben mit diesen Codes.
+test('Selbstreflexion: nur „gibt es nicht“ oder „abgelehnt“ beim Schreiben kann eine Löschung sein', () => {
+  assert.equal(mayBeDeleted('not-found'), true)
+  assert.equal(mayBeDeleted('permission-denied'), true)
+  assert.equal(mayBeDeleted('unavailable'), false) // ohne Netz: bisherige Meldung
+  assert.equal(mayBeDeleted('nw/read-only'), false) // Leseprobe
+  assert.equal(mayBeDeleted(undefined), false)
+})
+
+test('Selbstreflexion: Urteil aus dem Nachsehen beim Server', () => {
+  assert.equal(selfDeletedVerdict({ byId: 'exists', account: true, other: false }), 'there')
+  assert.equal(selfDeletedVerdict({ byId: 'missing', account: true, other: false }), 'gone')
+  assert.equal(selfDeletedVerdict({ byId: 'missing', account: false, other: true }), 'replaced')
+  // Für Konten heißt „abgelehnt“ immer: vorhanden, aber keine Rechte (eine fehlende Kennung ist für Konten lesbar)
+  assert.equal(selfDeletedVerdict({ byId: 'denied', account: true, other: false }), 'there')
+  // Über den Link ist „abgelehnt“ unter künftigen Regel-Stufen mehrdeutig: bisherige Meldung
+  assert.equal(selfDeletedVerdict({ byId: 'denied', account: false, other: false }), 'unknown')
+  assert.equal(selfDeletedVerdict({ byId: 'error', account: true, other: true }), 'unknown')
+})
+
+test('Selbstreflexion: gibt es für das Jahr inzwischen eine andere?', () => {
+  const kinds = ['self_assessment', 'self']
+  const self = (id: string, createdAt: string, type = 'self_assessment') => ({ id, type, createdAt })
+  assert.equal(otherSelfInYear([self('ap-1', '2026-11-01T10:00:00.000Z'), self('self_x', '2026-12-08T10:00:00.000Z')], 'ap-1', '2026', kinds), true)
+  assert.equal(otherSelfInYear([self('ap-1', '2026-11-01T10:00:00.000Z')], 'ap-1', '2026', kinds), false) // nur die eigene
+  assert.equal(otherSelfInYear([self('ap-0', '2025-11-01T10:00:00.000Z')], 'ap-1', '2026', kinds), false) // anderes Jahr
+  assert.equal(otherSelfInYear([self('ap-2', '2026-11-01T10:00:00.000Z', 'review')], 'ap-1', '2026', kinds), false) // fremder Typ
+  assert.equal(otherSelfInYear([], 'ap-1', '2026', kinds), false)
 })

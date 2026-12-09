@@ -1419,7 +1419,7 @@ die bisherige App bleibt unverändert (Interview Runde 3, Antwort 9). Umsetzung 
   `nw/deleted`); in der Leseprobe bleibt es bei der Leseprobe-Meldung.
 - Der Bogen zeigte in G1 die vorhandene Meldung „Nicht gespeichert: Es ist ein Fehler aufgetreten. Deine Eingaben stehen
   noch im Bogen. …“ und blieb mit allen Eingaben offen. Seit G2 erscheint stattdessen der Hinweis „Inzwischen gelöscht“
-  (unten); die Selbstreflexion folgt in G3.
+  (unten); für die Selbstreflexion siehe „Stand G3“.
 - Ohne Netz: Kommt der Stand der geöffneten Unterlage nur aus dem Zwischenspeicher, wird ebenso beim Server nachgefragt.
   Die Nachfrage schlägt fehl, der Bogen meldet „Nicht gespeichert: keine Verbindung …“, und es liegt kein Schreiben in
   der Warteschlange. Vorher wartete das Speichern ohne Netz („Speichert …“) und schrieb beim Wiederverbinden; eine
@@ -1473,12 +1473,59 @@ die bisherige App bleibt unverändert (Interview Runde 3, Antwort 9). Umsetzung 
 - Code: `web/src/features/forms/DeletedDialog.tsx` (neu), in `GoalsForm.tsx` und `ReviewForm.tsx` nur `save`, die Zeile
   der Fußleiste und eine Dialogzeile neben „Inzwischen geändert“; Texte in `web/src/i18n/de.ts`, `it.ts`, `en.ts`.
 
+**Stand G3 (Selbstreflexion in „Mein Bereich“ und über den Link):**
+
+- Die Selbstreflexion speichert wie bisher mit `updateDoc` in die vorhandene Unterlage (`saveSelf`); eine fehlende
+  Unterlage wurde dabei auch vorher nie neu angelegt, der Bogen meldete aber „Nicht gespeichert: Es ist ein Fehler
+  aufgetreten“ oder irreführend „Dir fehlt die Berechtigung“, und das automatische Speichern meldete alle 30 s
+  „Automatisches Speichern fehlgeschlagen“. Angemeldet und über den Link gilt jetzt dasselbe.
+- Erkannt wird nur nach einem fehlgeschlagenen Schreiben in eine vorhandene Unterlage mit dem Code `not-found` oder
+  `permission-denied` (je nach Regel-Stufe kommt bei einer fehlenden Unterlage das eine oder das andere). Dann sieht die
+  App beim Server nach (`selfDocState` in `web/src/data/selfDoc.ts`, nur lesen, nur vom Server): zuerst nach der
+  Kennung; fehlt sie, mit derselben Abfrage wie beim Laden (Mitarbeiter-Eintrag und Art, sonst das Konto), ob es für das
+  Zyklusjahr inzwischen eine andere Selbstreflexion gibt.
+- Urteil (`selfDeletedVerdict` in `web/src/domain/deletedMeanwhile.ts`):
+  - `there`: Die Unterlage ist da, auch wenn ein Konto sie nicht lesen darf (eine fehlende Kennung dürfen Konten unter
+    allen Regel-Stufen lesen, „abgelehnt“ heißt also vorhanden ohne Rechte). Bisherige Meldung, die dann stimmt
+    („Dir fehlt die Berechtigung“).
+  - `gone`: gelöscht. Hinweis „Inzwischen gelöscht“: „Deine Selbstreflexion wurde gelöscht, während du sie offen hattest.
+    Es wurde nichts gespeichert. Deine Eingaben stehen noch hier.“ Weg: „Liegt sie im Papierkorb, kann HR sie
+    zurückholen. Sag HR oder deiner Führungskraft Bescheid …“ Knöpfe wie in G2: „Zurück zum Bogen“ (Anfangsfokus),
+    „Erneut speichern“ (wiederholt den gewählten Weg, Entwurf oder Abschicken), darunter „Drucken“. Kein Papierkorb-Link.
+  - `replaced`: gelöscht, und für das Jahr gibt es inzwischen eine andere (z. B. über den Link der bisherigen App neu
+    angelegt). Hinweis ohne „Erneut speichern“ (es gäbe nichts, wohin); „Drucken“ ist der Hauptknopf: „Druck deine
+    Eingaben jetzt aus oder sichere sie als PDF. Sag dann HR oder deiner Führungskraft Bescheid. Wenn du die Seite neu
+    lädst, siehst du die andere Fassung.“ Die andere Unterlage bleibt unberührt.
+  - `unknown`: über den Link abgelehnt oder ein anderer Fehler beim Nachsehen. Bisherige Meldung.
+- Automatisches Speichern: Zeitgeber und Intervall (30 s, PROTECTED.md §8) sind unverändert. Erkennt ein Lauf die
+  Löschung, kommt einmal die Meldung „Automatisch speichern geht gerade nicht: Deine Selbstreflexion wurde inzwischen
+  gelöscht. Deine Eingaben stehen noch hier.“ und der Stand in der Fußleiste, aber nie ein Dialog (der Fokus bleibt beim
+  Tippen, wo er ist). Danach sind die Läufe still: keine Meldung, kein erneutes Nachsehen. Holt HR die Unterlage zurück,
+  schreibt der nächste Lauf von selbst hinein (gleiche Kennung, ohne Klick).
+- Ist der Hinweis offen (z. B. während HR zurückholt), läuft das automatische Speichern ebenso still weiter. Ein solcher
+  Lauf sperrt die Knöpfe des Hinweises nicht (gesperrt nur, solange ausdrücklich gespeichert wird); sonst fiele der Fokus
+  alle 30 s aus dem Hinweis. Gelingt ein Lauf nach dem Zurückholen, schließt der Hinweis von selbst, und die Fußleiste
+  zeigt „Automatisch gespeichert um …“. Dafür merkt sich der Bogen nur im Zustand, ob der laufende Speichervorgang
+  automatisch ist (`autoRun`, nichts wird gespeichert). Diese Nachbesserung stand nicht im Plan; sie zeigte sich bei der
+  Prüfung und ist im Test h abgedeckt (ohne sie rot: der Fokus fällt aus dem Hinweis).
+- Fußleiste: „Inzwischen gelöscht, nicht gespeichert“, bis wieder gespeichert ist (auch automatisch) oder sich zeigt,
+  dass die Unterlage da ist.
+- Angelegt wird nie etwas, auch nicht mit „Erneut speichern“ oder „Speichern und schließen“ (unverändert: liefert
+  `false`, die Seite bleibt, der Bogen zeigt den Hinweis). Ohne Netz wartet das Schreiben wie bisher in der
+  Warteschlange (keine Meldung); in der Leseprobe bleibt die Leseprobe-Meldung.
+- Code: in `SelfForm.tsx` nur `write` (Fehler- und Erfolgszweig), der Stand `deleted` samt der Ref `latest`, der Stand
+  `autoRun`, die Zeile der Fußleiste und eine Dialogzeile neben „Ziele übernehmen“; `DeletedDialog.tsx` mit den Fassungen `self` und
+  `replaced`; `mayBeDeleted`, `otherSelfInYear`, `selfDeletedVerdict` in `web/src/domain/deletedMeanwhile.ts` (rein,
+  mit Einheitentests); `selfDocState` in `web/src/data/selfDoc.ts`; Texte `form.deleted` (de, it, en). Die
+  Kompetenz-Darstellung ist unberührt.
+
 **Schalter:** neue Umgebungsvariable `NEXT_PUBLIC_NW_GELOESCHT=on`. Standardmäßig aus; ohne Schalter speichert die
 App genau wie bisher (auch das stille Neuanlegen samt Aufstockung aus `topUpSource`). Im Teststand ohne echte Daten
 immer an. Kein Browser-Schlüssel. Eingeschaltet wird erst, wenn G1 bis G3 ausgerollt sind (G1 allein zeigt nur die
-allgemeine Meldung „Es ist ein Fehler aufgetreten“ ohne Weg zurück); danach sofort (Entscheidung vom 08.12.2026,
-Interview Runde 2, Antwort 8). Löschen der Variable und neu veröffentlichen ist der Notaus, dann verhält sich die App
-wie vorher. Eingeschaltet in Production: Datum folgt.
+allgemeine Meldung „Es ist ein Fehler aufgetreten“ ohne Weg zurück). Mit G3 ist das vollständig: Die Variable wird mit
+dem Ausrollen eingeschaltet (Entscheidung vom 08.12.2026, Interview Runde 2, Antwort 8), der Schalter ist nur noch ein
+Notaus. Notaus: Variable löschen, neu veröffentlichen; dann verhält sich die App wie vorher (auch die Selbstreflexion
+mit den bisherigen Meldungen). Eingeschaltet in Production: Datum folgt.
 
 **Daten:** keine neuen Felder, Sammlungen, Protokoll-Aktionen, Browser-Schlüssel oder Routen. Es fällt nur ein Schreiben
 weg (dazu nur lesende Nachfragen beim Server). Rechte, Berechnungen, Firestore-Regeln und Testdaten sind unverändert.
@@ -1497,7 +1544,14 @@ Jahres-Zuordnung und Status-Logik unberührt bleiben; der Selbsttest läuft.
 - Fokus nach dem Schließen des Hinweises: Wie bei der Frage „Inzwischen geändert“ ist „Entwurf speichern“ während des
   Speicherns gesperrt und gibt den Fokus ab; nach dem Schließen steht der Fokus deshalb am Seitenanfang, nicht am Knopf.
 - Hat inzwischen jemand eine neue Unterlage für Person und Jahr angelegt, schreibt erneutes Speichern nicht dort
-  hinein, und das Zurückholen durch HR erzeugt eine zweite (`restoreTrash` prüft nur die ID).
+  hinein, und das Zurückholen durch HR erzeugt eine zweite (`restoreTrash` prüft nur die ID). Die Selbstreflexion
+  erkennt diesen Fall und zeigt die Fassung mit „Drucken“ statt „Erneut speichern“.
+- Selbstreflexion über den Link: Unter den live eingespielten Regeln liest der Link nach der Kennung und bekommt eine
+  eindeutige Antwort (Hinweis wie angemeldet). Unter den künftigen Regel-Stufen 1c, 2 und 2b darf der Link eine fehlende
+  Kennung nicht lesen; „abgelehnt“ ist dort mehrdeutig (auch eine fremde Selbstreflexion wird abgelehnt), deshalb bleibt
+  es über den Link bei der bisherigen Meldung. Beim Vorbereiten der Stufe 2b wieder aufnehmen.
+- Selbstreflexion: Erkannt wird erst beim Speichern, nicht beim bloßen Offenhalten. Der Hinweis selbst kommt nie aus
+  dem automatischen Speichern (nur Meldung und Fußleiste), damit niemand beim Tippen aus dem Feld gerissen wird.
 
 **Geändert gegenüber vorher (zur Kenntnis, nur mit Schalter):** Speichern ohne Netz meldet bei einer geöffneten
 Unterlage „keine Verbindung“, statt zu warten und beim Wiederverbinden zu schreiben (siehe oben). Der Browser-Test
@@ -1506,12 +1560,21 @@ stille Neuanlegen und ist begründet umgedreht: nichts wird angelegt, nach dem Z
 kein Protokolleintrag. Der Weg ohne Schalter ist unveränderter Code; abgedeckt durch die Einheitentests von
 `topUpSource` und `saveMode` mit ausgeschaltetem Schalter (im Browser lässt sich der Schalter nicht ausschalten).
 
-**Tests:** `web/src/domain/deletedMeanwhile.test.ts` (neu), `tests/web/geloescht.spec.mjs` (neu, Block „Kein stilles
+**Tests:** `web/src/domain/deletedMeanwhile.test.ts` (neu; G3: `mayBeDeleted`, alle Zweige von `selfDeletedVerdict`,
+`otherSelfInYear`), `tests/web/geloescht.spec.mjs` (neu, Block „Kein stilles
 Neuanlegen“ a bis f: Beurteilung, Zielvereinbarung mit Abschließen, „Trotzdem speichern“, neue Unterlage nach dem
 ersten Speichern, Rückweg mit Freigabe und Lesebestätigung, ohne Netz; seit G2 erwarten a bis e den Hinweis statt der
 Meldung, f prüft, dass ohne Netz kein Hinweis erscheint. Block „Hinweis im Bogen“ (G2) a bis j: realistisch mit Löschen
 in `/hr` und Zurückholen in `/hr/papierkorb` in einem zweiten Fenster samt Protokoll, HR mit Link, Zielvereinbarung
 abschließen, „Speichern und schließen“, Leseprobe, Drucken mit Druckinhalt, axe, Fokus und 390 px, HR mit Begründung,
 Fassung zurückholen, Konflikt nach dem Zurückholen; läuft unter den Regeln Stufe 2 und unter den live eingespielten
-Regeln), `tests/web/sonderbonus.spec.mjs` (ein Test umgedreht, siehe oben; seit G2 mit dem Hinweis und „Zurück zum
-Bogen“ statt der Meldung).
+Regeln; Block „Selbstreflexion“ (G3) a bis h: angemeldet mit Zurückholen und „Erneut speichern“ in dieselbe Unterlage,
+über den Link mit Abschicken (live eingespielte Regeln: Hinweis; Stufe 2: bisherige Meldung), automatisches Speichern
+mit Uhr im Test (einmal die Meldung, kein Dialog, danach still, nach dem Zurückholen von selbst gespeichert; über alle
+Läufe genau eine Meldung), vorhanden ohne Rechte (nur Stufe 2; die Regel-Ablehnung ist dort gewollt), andere
+Selbstreflexion im Jahr (Fassung mit „Drucken“, die andere bleibt unverändert), axe und 390 px für beide Fassungen,
+„Speichern und schließen“ (Rückfrage zu, die Seite bleibt, Hinweis), Hinweis offen während des automatischen Speicherns
+(Fokus bleibt auf „Zurück zum Bogen“, keine Meldung, nach dem Zurückholen von selbst gespeichert); gegen den Stand vor G3
+sind a, c, e, f, g und h rot, b und d prüfen unter Stufe 2 bewusst die bisherige Meldung),
+`tests/web/sonderbonus.spec.mjs` (ein Test umgedreht, siehe oben; seit G2 mit dem Hinweis und „Zurück zum Bogen“
+statt der Meldung).

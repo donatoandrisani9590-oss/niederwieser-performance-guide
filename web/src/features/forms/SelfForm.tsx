@@ -10,7 +10,10 @@ import Link from 'next/link'
 import type { User } from 'firebase/auth'
 import { useAuth } from '@/features/auth/auth'
 import { formTexts } from '@/content/formTexts'
-import { loadSelfContext, saveSelf, type SelfContext } from '@/data/selfDoc'
+import { loadSelfContext, saveSelf, selfDocState, type SelfContext } from '@/data/selfDoc'
+import { deletedNoticeOn } from '@/data/deletedFlag'
+import { mayBeDeleted } from '@/domain/deletedMeanwhile'
+import { DeletedDialog } from './DeletedDialog'
 import { leadsTeam } from '@/data/leads'
 import { useClosedYears } from '@/data/notes'
 import type { DevMeasure } from '@/domain/documents'
@@ -118,26 +121,53 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
   const measure = (i: number, patch: Partial<DevMeasure>) => change({ devPlan: s.devPlan.map((d, k) => (k === i ? { ...d, ...patch } : d)) })
   const toast = (msg: string, kind: 'success' | 'error' = 'success') => useUiStore.getState().showToast(msg, kind)
 
+  // Inzwischen gelöscht G3: Die Selbstreflexion war beim Speichern nicht mehr da (nichts gespeichert, nichts angelegt).
+  // variant 'replaced': für das Jahr gibt es inzwischen eine andere. status: der Weg, den „Erneut speichern“ wiederholt.
+  // Der Stand bleibt für die Fußleiste, bis wieder gespeichert ist; open zeigt den Hinweis (nie aus dem Zeitgeber).
+  const [deleted, setDeleted] = useState<{ variant: 'self' | 'replaced'; status: 'draft' | 'completed'; open: boolean } | null>(null)
+  // Inzwischen gelöscht G3 (Nachbesserung): Läuft gerade das automatische Speichern, bleibt ein offener Hinweis bedienbar.
+  // Sonst wären „Zurück zum Bogen“ und „Drucken“ alle 30 s kurz gesperrt, und der Fokus fiele aus dem Hinweis.
+  const [autoRun, setAutoRun] = useState(false)
   // Immer den neuesten Stand speichern, auch aus dem Zeitgeber heraus
-  const latest = useRef({ s, docId, dirty, saving, submitted, history })
-  useEffect(() => { latest.current = { s, docId, dirty, saving, submitted, history } })
+  const latest = useRef({ s, docId, dirty, saving, submitted, history, deleted })
+  useEffect(() => { latest.current = { s, docId, dirty, saving, submitted, history, deleted } })
 
   async function write(next: 'draft' | 'completed', auto = false): Promise<boolean> {
     if (lockedRef.current) { if (!auto) toast(f.locked.blocked(year), 'error'); return false }
     const cur = latest.current
     if (cur.saving) return false
-    setSaving(true); latest.current.saving = true
+    setSaving(true); setAutoRun(auto); latest.current.saving = true
     try {
       const data = buildSelfDoc(owner, cur.s, next, ctx.existing?.period)
       if (auto) data.isAutoSave = true
       else data.versionHistory = nextSelfHistory(cur.history, ctx.existing, data)
       const id = await saveSelf(cur.docId, data)
       setDocId(id); setStatus(next); setDirty(false); setSavedDoc({ ...(data as Record<string, unknown>), id } as AppraisalDoc)
+      // Inzwischen gelöscht G3: gespeichert (auch automatisch, z. B. nach dem Zurückholen), der Hinweis ist erledigt
+      setDeleted(null); latest.current.deleted = null
       if (!auto) setHistory(data.versionHistory)
       if (next === 'completed') setSubmittedAt(String(data.submittedAt))
       return true
     } catch (err) {
       const code = (err as { code?: string }).code
+      // Inzwischen gelöscht G3: Schlägt das Schreiben einer vorhandenen Selbstreflexion so fehl, beim Server nachsehen (nur
+      // lesen). Gelöscht: Hinweis statt Meldung; aus dem automatischen Speichern einmal eine Meldung, nie ein Dialog, danach
+      // still (der Zeitgeber läuft unverändert weiter). saving bleibt bis finally gesetzt. Angelegt wird nie etwas.
+      if (deletedNoticeOn() && cur.docId && mayBeDeleted(code)) {
+        if (auto && latest.current.deleted) return false
+        const verdict = await selfDocState(cur.docId, { ctx, user })
+        if (verdict === 'gone' || verdict === 'replaced') {
+          const first = !latest.current.deleted
+          const found = { variant: verdict === 'gone' ? 'self' : 'replaced', status: next, open: !auto } as const
+          setDeleted(found); latest.current.deleted = found
+          if (auto && first) toast(f.deleted.autoToast, 'error')
+          return false
+        }
+        // vorhanden (z. B. ohne Rechte): kein „Inzwischen gelöscht“ mehr, die bisherige Meldung stimmt dann
+        if (verdict === 'there') { setDeleted(null); latest.current.deleted = null }
+      }
+      // Andere Fälle: Hinweis zu, damit die Meldung zu sehen ist; der Stand in der Fußleiste bleibt (wie in G2)
+      setDeleted((d) => (d ? { ...d, open: false } : d))
       toast(auto ? sf.autoFailed : code === 'permission-denied' ? f.denied : code === 'unavailable' || (typeof navigator !== 'undefined' && navigator.onLine === false) ? f.offline : f.notSaved, 'error')
       return false
     } finally { setSaving(false); latest.current.saving = false }
@@ -482,7 +512,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
         </aside>
       </div>
 
-      <FormBar dirty={dirty} saving={saving} stateId="self-state" stateText={dirty ? f.unsaved : autoAt ? sf.autosaved(autoAt) : ''} completeLabel={submitted ? sf.resubmit : sf.submit}
+      <FormBar dirty={dirty} saving={saving} stateId="self-state" stateText={deleted ? f.deleted.state : dirty ? f.unsaved : autoAt ? sf.autosaved(autoAt) : ''} completeLabel={submitted ? sf.resubmit : sf.submit}
         onDraft={submitted ? undefined : () => { void saveDraft() }} onComplete={trySubmit} onClose={guest ? undefined : () => leaveForm(dirty, '/ich', (h) => router.push(h))} />
 
       {draftInfo && (
@@ -497,6 +527,9 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
       )}
       {ask === 'submit' && <Confirm title={sf.check.title} text={openList.length ? sf.check.empty : sf.check.visible} items={openList} note={receivers} okLabel={sf.check.ok} cancelLabel={sf.check.keep} onOk={submit} onCancel={() => setAsk(null)} />}
       {restoreAsk && <Confirm title={f.versions.askTitle(day(restoreAsk.savedAt))} text={f.versions.askText} note={dirty ? f.versions.askUnsaved : undefined} okLabel={f.versions.ok} onOk={() => restore(restoreAsk)} onCancel={() => setRestoreAsk(null)} />}
+      {/* Inzwischen gelöscht G3: „Erneut speichern“ wiederholt den gewählten Weg (Entwurf oder Abschicken), ohne Papierkorb-Link;
+          gesperrt nur, solange ausdrücklich gespeichert wird, nicht während des automatischen Speicherns */}
+      {deleted?.open && <DeletedDialog variant={deleted.variant} hr={false} busy={saving && !autoRun} onRetry={() => (deleted.status === 'completed' ? void submit() : void saveDraft())} onBack={() => setDeleted({ ...deleted, open: false })} />}
       {ask === 'take' && (
         <Modal title={sf.take.askTitle} onClose={() => setAsk(null)}>
           <p className="text-sm text-ink">{sf.take.askText(foreign.length)}</p>

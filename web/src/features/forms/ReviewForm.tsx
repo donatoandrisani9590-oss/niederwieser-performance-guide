@@ -683,6 +683,9 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
                 {by('fd:feedbackQ7')}
                 {selfAt(6) && selfWlb && <LastYear label={t.form.selfPeek.feedbackInline} text={selfWlb} testid="self-wlb" />}
               </div>
+              {/* Feedback der Person an die Führungskraft aus der abgeschickten Selbstreflexion: immer sichtbar (nicht hinter dem
+                  Schalter), damit es nicht übersehen wird. Nur Anzeige, nichts wird übernommen oder gespeichert, nicht im Druck. */}
+              {!!textOf(selfFd.feedbackManager) && <LastYear label={t.form.selfPeek.feedbackToManager} text={selfFd.feedbackManager} testid="self-feedback-manager" icon="message" />}
             </div>
           </Section>
           {/* UX U3: im geführten Ablauf unter dem Abschnitt (Schritte ab 4, siehe RESULT_STEPS); gedruckt wird die Stelle oben */}

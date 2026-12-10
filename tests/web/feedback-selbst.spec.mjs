@@ -114,6 +114,37 @@ test('Feedback-Fragen: ohne Antworten in der Selbstreflexion gibt es in Abschnit
   expect(guard.errors).toEqual([]);
 });
 
+test('Feedback an die Führungskraft: steht am Ende von Abschnitt 6, ohne Schalter, nur Anzeige', async ({ page, guard }) => {
+  await selfAnswers({ feedbackManager: 'Danke für die Unterstützung im Projekt' });
+  const before = await snapshot();
+  await openReview(page);
+  const box = page.getByTestId('sec-feedback').getByTestId('self-feedback-manager');
+  await expect(box).toBeVisible();
+  await expect(box).toContainText('Feedback an die Führungskraft (aus der Selbstreflexion)');
+  await expect(box).toContainText('Danke für die Unterstützung im Projekt');
+  // steht nach der letzten Frage (Work-Life-Balance), die Fragen bleiben an ihrem Platz
+  const order = await page.getByTestId('sec-feedback').evaluate((el) => [...el.querySelectorAll('[data-q], [data-testid="self-feedback-manager"]')].map((n) => n.getAttribute('data-q') || 'fb'))
+  expect(order).toEqual(['feedbackQ1', 'feedbackQ2', 'feedbackQ3', 'feedbackQ4', 'feedbackQ5', 'feedbackQ6', 'feedbackQ7', 'fb']);
+  // die Antworten zu den Fragen bleiben hinter dem Schalter (aus)
+  await expect(page.getByTestId('self-feedback')).toHaveCount(0);
+  expect(await snapshot()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});
+
+test('Feedback an die Führungskraft: leer oder Selbstreflexion nicht abgeschickt, dann kein Hinweis', async ({ page, guard }) => {
+  await selfAnswers({ feedbackManager: '   ' });
+  await openReview(page);
+  await expect(page.getByTestId('sec-feedback')).toBeVisible();
+  await expect(page.getByTestId('self-feedback-manager')).toHaveCount(0);
+  const self = await readDoc('teamAppraisals/ap-clara-self');
+  await patchDoc('teamAppraisals/ap-clara-self', { status: 'draft', formData: { ...self.formData, feedbackManager: 'Noch nicht abgeschickt' } });
+  await page.reload();
+  await expect(page.getByTestId('context-bar')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId('sec-feedback')).toBeVisible();
+  await expect(page.getByTestId('self-feedback-manager')).toHaveCount(0);
+  expect(guard.errors).toEqual([]);
+});
+
 test.describe('Lesemodus', () => {
   test.use({ readMode: 'keep' });
   test('Feedback-Fragen im Lesemodus: derselbe Knopf, dieselben Antworten wie in den anderen Abschnitten', async ({ page, guard }) => {

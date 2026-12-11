@@ -2192,3 +2192,21 @@ anderer Unterlage 0, neu aus allen Spalten gefallen 0: „Jede Unterlage steht a
 der Sicherung: 4 von 4 bestanden.
 
 Eingeschaltet wird der Schalter erst nach der Prüfung durch den Orchestrator.
+
+## Feedback an die Führungskraft im Beurteilungsbogen (10.12.2026, Wunsch des Auftraggebers, nur Anzeige)
+
+**Was:** Das Feld „Feedback an deine Führungskraft“ (`formData.feedbackManager`) aus der abgeschickten Selbstreflexion
+stand bisher nur in der Seitenleiste „Selbstreflexion“. Jetzt steht es zusätzlich als Hinweis am Ende von Abschnitt 6
+des Beurteilungsbogens (`web/src/features/forms/ReviewForm.tsx`, Testkennung `self-feedback-manager`), immer sichtbar
+und nicht hinter dem Schalter „Selbstreflexion je Abschnitt“. Nur Anzeige: nichts wird übernommen oder gespeichert,
+nicht im Druck. Leer oder Selbstreflexion nicht abgeschickt: kein Hinweis. Kein neues Feld, keine neue Sammlung, die
+bisherige App bleibt unverändert.
+
+**Tests:** zwei Browser-Tests in `tests/web/feedback-selbst.spec.mjs`. Stand df6c14b: `npm run check` grün (303
+Einheitentests, 299 bestanden, 4 übersprungen). Volle Suite der neuen App 419 Tests, 418 bestanden, 1 übersprungen;
+Tests der bisherigen App alle bestanden. Schutzbereich unverändert, Platz-Prüfung (Selbsttest) bestanden.
+
+**Ausgeliefert in Production am 11.12.2026** (Stand df6c14b, Deployment dpl_256cMRVcMRGhyyxFGuVHGWp9rtqC; im
+ausgelieferten Code geprüft, keine Laufzeitfehler). Mit ausgeliefert, aber in Production unsichtbar, weil
+`NEXT_PUBLIC_NW_ZIELE_NACHTRAG` dort nicht gesetzt ist: Ziele-Nachtrag Z1 bis Z3 und Besitzer bei Beurteilungen B1
+bis B2.

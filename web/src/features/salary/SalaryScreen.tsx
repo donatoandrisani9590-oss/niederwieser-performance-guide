@@ -249,15 +249,15 @@ export function SalaryScreen() {
       )}
 
       {ask?.kind === 'conflict' && (
-        <Modal title={s.conflict.title} onClose={() => { adopt(ask.current); setAsk(null); toast(s.conflict.reloaded, 'info') }}>
+        <Modal title={s.conflict.title} busy={state === 'saving'} onClose={() => { adopt(ask.current); setAsk(null); toast(s.conflict.reloaded, 'info') }}>
           <p className="text-sm text-ink">{s.conflict.text(ask.by, day(ask.at))}</p>
-          <DialogButtons danger okLabel={s.conflict.ok} okDisabled={false} onOk={() => save({ conflict: true })} cancelLabel={s.conflict.cancel} onCancel={() => { adopt(ask.current); setAsk(null); toast(s.conflict.reloaded, 'info') }} />
+          <DialogButtons danger okLabel={s.conflict.ok} okDisabled={false} okLoading={state === 'saving'} onOk={() => save({ conflict: true })} cancelLabel={s.conflict.cancel} onCancel={() => { adopt(ask.current); setAsk(null); toast(s.conflict.reloaded, 'info') }} />
         </Modal>
       )}
       {ask?.kind === 'empty' && (
-        <Modal title={s.emptySave.title(ask.count)} onClose={() => { adopt(ask.current); setAsk(null); toast(s.conflict.reloaded, 'info') }}>
+        <Modal title={s.emptySave.title(ask.count)} busy={state === 'saving'} onClose={() => { adopt(ask.current); setAsk(null); toast(s.conflict.reloaded, 'info') }}>
           <p className="text-sm text-ink">{s.emptySave.text}</p>
-          <DialogButtons danger okLabel={s.emptySave.ok} okDisabled={false} onOk={() => save({ conflict: true, empty: true })} cancelLabel={s.conflict.cancel} onCancel={() => { adopt(ask.current); setAsk(null); toast(s.conflict.reloaded, 'info') }} />
+          <DialogButtons danger okLabel={s.emptySave.ok} okDisabled={false} okLoading={state === 'saving'} onOk={() => save({ conflict: true, empty: true })} cancelLabel={s.conflict.cancel} onCancel={() => { adopt(ask.current); setAsk(null); toast(s.conflict.reloaded, 'info') }} />
         </Modal>
       )}
       {removeRow && (

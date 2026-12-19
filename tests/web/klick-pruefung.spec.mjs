@@ -77,3 +77,23 @@ test('K4: Selbstreflexion lädt nicht: Knopf „Zurück zu „Mein Bereich““
   await notice.getByRole('button', { name: 'Zurück zu „Mein Bereich“' }).click();
   await expect(page).toHaveURL(/\/ich$/);
 });
+
+// K5: Gehaltsrunde, Rückfrage „inzwischen geändert“: Während „Meine Fassung speichern“ läuft, sind Abbrechen, X und
+// Escape gesperrt. Vorher konnte man währenddessen „Aktuellen Stand laden“: der Server hielt danach die eigene Fassung,
+// der Bildschirm zeigte die andere.
+test('K5: Gehalt-Rückfrage: „Abbrechen“ gesperrt, solange „Meine Fassung speichern“ läuft', async ({ page }) => {
+  await login(page, USERS.hr);
+  await nav(page).getByRole('link', { name: 'Gehaltsrunde', exact: true }).click();
+  await expect(page.getByTestId('salary-table')).toBeVisible({ timeout: 15000 });
+  await patchDoc('salaryReviewData/current', { lastModifiedBy: 'kollegin@test.local', lastModifiedAt: '2031-01-01T10:00:00.000Z' });
+  await page.getByTestId('salary-table').locator('tr[data-row="1"]').getByLabel('Erhöhung % für Clara Beispiel').fill('4');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Die Gehaltsdaten wurden inzwischen geändert', { timeout: 10000 });
+  let hold = true;
+  await page.route('**/127.0.0.1:8080/**', async (r) => { while (hold) await new Promise((x) => setTimeout(x, 100)); await r.continue().catch(() => {}); });
+  await dialog.getByRole('button', { name: 'Meine Fassung speichern' }).click();
+  await expect(dialog.getByRole('button', { name: 'Aktuellen Stand laden' })).toBeDisabled();
+  hold = false;
+  await page.unroute('**/127.0.0.1:8080/**');
+  await expect(dialog).toBeHidden({ timeout: 15000 });
+});

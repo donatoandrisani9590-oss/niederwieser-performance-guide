@@ -2210,3 +2210,20 @@ Tests der bisherigen App alle bestanden. Schutzbereich unverändert, Platz-Prüf
 ausgelieferten Code geprüft, keine Laufzeitfehler). Mit ausgeliefert, aber in Production unsichtbar, weil
 `NEXT_PUBLIC_NW_ZIELE_NACHTRAG` dort nicht gesetzt ist: Ziele-Nachtrag Z1 bis Z3 und Besitzer bei Beurteilungen B1
 bis B2.
+
+## Klick-Prüfung: Knöpfe tun, was man erwartet (19.12.2026, Auftrag des Auftraggebers)
+
+**Was:** Acht Fehlerbehebungen in der Darstellung, je mit eigenem Browser-Test (`tests/web/klick-pruefung.spec.mjs`,
+K1 bis K8): „Abbrechen“ in Dialogen gesperrt, solange gespeichert wird; Stufen-Vorschlag im Kommentar-Dialog auch im
+Lesemodus wählbar; Glocke und KI-Fenster fragen vor dem Verlassen eines ungespeicherten Bogens; Selbstreflexion, die
+nicht lädt, führt zurück nach „Mein Bereich“; Rückfrage-Dialog der Gehaltsrunde und „Gelesen und besprochen“ während
+des Speicherns gesperrt; × beim Teilen mit einer Führungskraft beendet nur dieses Teilen, das Fenster bleibt offen;
+„Jetzt abschicken“ der Selbstreflexion wartet sichtbar auf das automatische Speichern. Kein neues Feld, keine neue
+Sammlung, die bisherige App bleibt unverändert.
+
+**Tests:** volle Suite der neuen App 425 bestanden, 1 übersprungen (der eine Fehlschlag in `glocke.spec.mjs` folgte aus
+K7 und ist angepasst, danach grün); Tests der bisherigen App 179 bestanden. Schutzbereich unverändert, Platz-Prüfung
+(Selbsttest) bestanden.
+
+**Ausgeliefert in Production am 19.12.2026** (Stand 3efe446, Deployment dpl_Dcew7V6xuaEXwXpxSQ42QQz9zmLi; keine
+Laufzeitfehler).

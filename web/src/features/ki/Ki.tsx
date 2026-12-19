@@ -23,6 +23,7 @@ import { useMyArea } from '@/data/myArea'
 import { useTeam } from '@/data/team'
 import { greetingLine, kiDocYear, mentionedMembers, recordNames, recordsText, rosterText, type KiTextLabels } from '@/domain/kiText'
 import { useAuth } from '@/features/auth/auth'
+import { leaveGuard } from '@/features/forms/guard'
 import { locale, useLang, useTexts } from '@/i18n'
 import type { Texts } from '@/i18n/de'
 import { Button } from '@/ui/components/Button'
@@ -403,7 +404,7 @@ function AskTab({ form, role }: { form: FormHooks | null; role: string }) {
                 <ul className="mt-1 divide-y divide-line">
                   {status.todo.map((x) => (
                     <li key={x.key}>
-                      <Link href={x.href} className="group flex items-center gap-2 px-3 py-2 transition-colors duration-150 hover:bg-nw-blue-06/60 max-sm:min-h-11">
+                      <Link href={x.href} onClick={leaveGuard(x.href)} className="group flex items-center gap-2 px-3 py-2 transition-colors duration-150 hover:bg-nw-blue-06/60 max-sm:min-h-11">
                         <span className="min-w-0 flex-1"><span className="block text-sm font-medium text-ink">{x.label}</span><span className="block truncate text-xs text-ink-60">{x.sub}</span></span>
                         <Icon name="chevron-right" size={14} className="shrink-0 text-ink-60 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none" />
                       </Link>

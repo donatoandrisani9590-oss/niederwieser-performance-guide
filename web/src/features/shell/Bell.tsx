@@ -8,6 +8,7 @@ import { mailName } from '@/domain/memberActions'
 import { locale, useTexts } from '@/i18n'
 import { Icon, type IconName } from '@/ui/components/Icon'
 import { Popover } from '@/ui/components/Menu'
+import { leaveGuard } from '@/features/forms/guard'
 
 // Glocke „Neu seit deinem letzten Besuch“ (Auftrag des Auftraggebers vom 07.12.2026, hinter dem Schalter bellOn).
 // Zeigt Mitteilungen der letzten 60 Tage: abgegebene Selbstreflexionen im eigenen Team, die eigene freigegebene
@@ -73,7 +74,7 @@ export function Bell({ compact = false }: { compact?: boolean }) {
     const cls = `flex items-start gap-2.5 rounded-lg px-2 py-2 ${isNew ? 'bg-nw-blue-06' : ''}`
     return (
       <li key={n.id} data-notice={n.kind}>
-        {href ? <Link href={href} data-popover-close className={`${cls} transition-colors duration-150 hover:bg-nw-grey-40/60`}>{inner}</Link> : <div className={cls}>{inner}</div>}
+        {href ? <Link href={href} onClick={leaveGuard(href)} data-popover-close className={`${cls} transition-colors duration-150 hover:bg-nw-grey-40/60`}>{inner}</Link> : <div className={cls}>{inner}</div>}
       </li>
     )
   }

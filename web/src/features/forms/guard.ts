@@ -17,3 +17,12 @@ export const useFormGuard = create<{
   dirty: false, setDirty: (dirty) => set({ dirty }), leaveTo: null, askLeave: (leaveTo) => set({ leaveTo }),
   saveDraft: null, setSaveDraft: (saveDraft) => set({ saveDraft }),
 }))
+
+/**
+ * Für Links außerhalb der Hülle (Glocke, KI-Fenster): Hat der offene Bogen ungespeicherte Eingaben, wird nicht
+ * gewechselt, sondern dieselbe Rückfrage geöffnet wie beim Menü (Klick-Prüfung 19.12.2026). Sonst normaler Link.
+ */
+export const leaveGuard = (href: string) => (ev: { preventDefault: () => void }) => {
+  const g = useFormGuard.getState()
+  if (g.dirty && href !== window.location.pathname) { ev.preventDefault(); g.askLeave(href) }
+}

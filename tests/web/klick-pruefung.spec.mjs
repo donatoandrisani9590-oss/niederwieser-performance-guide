@@ -47,3 +47,21 @@ test.describe('K2 Lesemodus', () => {
     expect(guard.errors).toEqual([]);
   });
 });
+
+// K3: Ungespeicherte Eingaben: Ein Klick auf eine Mitteilung der Glocke fragt erst nach, wie Menü und Suche.
+test('K3: Glocke: Mitteilung bei ungespeichertem Bogen fragt erst „Bogen schließen?“', async ({ page, guard }) => {
+  await page.addInitScript(() => { try { window.sessionStorage.setItem('nw_web_glocke', '1'); } catch { /* ohne */ } });
+  await login(page, USERS.managerA);
+  await page.goto('/team');
+  await page.getByTestId('team-table').locator('tr[data-member="tm-david"]').getByRole('link', { name: /^Beurteilung: David Muster/ }).click();
+  await expect(page.getByTestId('sec-comps')).toBeVisible({ timeout: 15000 });
+  const url = page.url();
+  await page.getByRole('textbox').filter({ visible: true }).first().fill('ungespeicherter Text');
+  await page.getByTestId('bell').filter({ visible: true }).click();
+  const item = page.getByTestId('bell-panel').locator('li[data-notice] a').first();
+  await expect(item).toBeVisible({ timeout: 15000 });
+  await item.click();
+  await expect(page.getByRole('dialog').filter({ hasText: 'Bogen schließen' })).toBeVisible();
+  expect(page.url()).toBe(url);
+  expect(guard.errors).toEqual([]);
+});

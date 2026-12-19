@@ -24,3 +24,26 @@ test('K1: „Abbrechen“ ist gesperrt, solange „Konten anlegen“ läuft; dan
   await page.unroute('**/accounts:signUp**');
   expect(guard.errors).toEqual([]);
 });
+
+// K2: Abgeschlossene Beurteilung im Lesemodus: Im Kommentar-Dialog lässt sich der Stufen-Vorschlag wählen.
+// Vorher erbte der Dialog die Sperre des Bogens; die Stufen-Knöpfe taten nichts.
+test.describe('K2 Lesemodus', () => {
+  test.use({ readMode: 'keep' });
+  test('K2: Kommentar an einer abgeschlossenen Beurteilung: Stufe vorschlagen geht, der Bogen bleibt gesperrt', async ({ page, guard }) => {
+    await patchDoc('teamAppraisals/ap-david-draft', { status: 'completed' });
+    await login(page, USERS.managerA);
+    await page.goto('/team');
+    await page.getByTestId('team-table').locator('tr[data-member="tm-david"]').getByRole('link', { name: /^Beurteilung: David Muster/ }).click();
+    await expect(page.getByTestId('form-edit')).toBeVisible({ timeout: 15000 });
+    await page.locator('[data-testid="comment-mark"][data-anchor="core:komm"]').click();
+    const dlg = page.getByTestId('comments-dialog');
+    const two = dlg.getByTestId('comment-new').getByRole('button', { name: /: 2$/ }).first();
+    await two.click();
+    await expect(two).toHaveAttribute('aria-pressed', 'true');
+    await expect(two).not.toHaveAttribute('aria-disabled', 'true');
+    await page.getByRole('dialog').getByRole('button', { name: 'Schließen' }).last().click();
+    // der Bogen selbst ist weiter nur zum Lesen
+    await expect(page.getByTestId('form-edit')).toBeVisible();
+    expect(guard.errors).toEqual([]);
+  });
+});

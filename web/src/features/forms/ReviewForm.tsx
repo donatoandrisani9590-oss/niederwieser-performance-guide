@@ -691,7 +691,10 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
           {/* UX U3: im geführten Ablauf unter dem Abschnitt (Schritte ab 4, siehe RESULT_STEPS); gedruckt wird die Stelle oben */}
           {resultEnd && <div className="no-print mb-5 lg:hidden">{result}</div>}
           </StepFlow>
-          {commentAt && <CommentsDialog threads={comments.threads} anchor={commentAt === 'all' ? null : commentAt} appraisalId={ctx.appraisalId} employeeId={employeeId} onClose={() => setCommentAt(null)} />}
+          {/* Kommentare schreiben geht auch im Lesemodus: Der Dialog hängt im Baum des gesperrten Bogens und erbte sonst
+              dessen Sperre; der Stufen-Vorschlag ließ sich dann nicht wählen (Klick-Prüfung 19.12.2026). Der Bogen selbst
+              bleibt gesperrt, Kommentare liegen in der eigenen Sammlung. */}
+          {commentAt && <ReadOnlyContext.Provider value={false}><CommentsDialog threads={comments.threads} anchor={commentAt === 'all' ? null : commentAt} appraisalId={ctx.appraisalId} employeeId={employeeId} onClose={() => setCommentAt(null)} /></ReadOnlyContext.Provider>}
           <InternalNote appraisalId={ctx.appraisalId} employeeId={String(ctx.employee.id || '')} saved={!!ctx.existing} />
         </div>
 

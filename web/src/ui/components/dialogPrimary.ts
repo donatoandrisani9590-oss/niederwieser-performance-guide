@@ -29,3 +29,9 @@ export function useDialogPrimary(onOk: () => void, disabled: boolean): void {
     return () => register(null)
   }, [register, disabled])
 }
+
+// Solange ein Dialog arbeitet (Modal busy), sperren Escape, X und Schleier schon. Über diesen Kontext ist auch
+// „Abbrechen“ in DialogButtons gesperrt: Vorher schloss es nur das Fenster, die laufende Aktion (z. B. „Alle
+// wiederherstellen“, Sammel-Freigabe, Konten anlegen) lief unsichtbar weiter (Klick-Prüfung 19.12.2026).
+export const DialogBusyContext = createContext(false)
+export const useDialogBusy = () => useContext(DialogBusyContext)

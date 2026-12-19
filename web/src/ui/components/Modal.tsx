@@ -1,7 +1,7 @@
 'use client'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { DialogPrimaryContext, useDialogPrimary, type DialogPrimary } from './dialogPrimary'
+import { DialogBusyContext, DialogPrimaryContext, useDialogBusy, useDialogPrimary, type DialogPrimary } from './dialogPrimary'
 import { Button } from './Button'
 import { Icon } from './Icon'
 import { useT } from '../useT'
@@ -190,7 +190,7 @@ export function Modal({
           </button>
         </div>
         <div className="mt-2">
-          <DialogPrimaryContext.Provider value={registerPrimary}>{children}</DialogPrimaryContext.Provider>
+          <DialogBusyContext.Provider value={busy}><DialogPrimaryContext.Provider value={registerPrimary}>{children}</DialogPrimaryContext.Provider></DialogBusyContext.Provider>
         </div>
       </div>
     </div>,
@@ -225,12 +225,14 @@ export function DialogButtons({
   extra?: ReactNode
 }) {
   const t = useT()
+  // Ohne eigene Angabe folgt „Abbrechen“ dem busy des umgebenden Modal (Klick-Prüfung 19.12.2026)
+  const busy = useDialogBusy()
   // Enter in Eingabefeldern löst OK aus (Audit A3 02.09.2026, P2.5)
   useDialogPrimary(onOk, okDisabled || !!okLoading)
   return (
     <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
       {extra && <div className="mr-auto">{extra}</div>}
-      <Button className="max-sm:flex-1" variant="ghost" onClick={onCancel} disabled={cancelDisabled}>
+      <Button className="max-sm:flex-1" variant="ghost" onClick={onCancel} disabled={cancelDisabled ?? busy}>
         {cancelLabel ?? t.common.cancel}
       </Button>
       <Button className="max-sm:flex-1" variant={danger ? 'danger-primary' : 'primary'} onClick={onOk} disabled={okDisabled} loading={okLoading}>

@@ -173,6 +173,8 @@ export function MyAreaScreen() {
   }, [])
   // Gezeigt wird ein Geschäftsjahr zur Zeit; vorgewählt ist das laufende
   const [picked, setPicked] = useState<string | null>(null)
+  // Klick-Prüfung 19.12.2026: „Gelesen und besprochen“ nur einmal schreiben, auch bei Doppelklick
+  const [acking, setAcking] = useState(false)
   const range = yearRange(years.map((y) => y.year), cur)
   const year = picked && range.includes(picked) ? picked : cur
   const shownYear = years.find((y) => y.year === year) || { year, goals: null, self: null, selfOthers: 0, selfPdf: null, review: null }
@@ -181,17 +183,19 @@ export function MyAreaScreen() {
   if (opened && area.status === 'ready') {
     const d = opened.doc
     const ack = async () => {
+      if (acking) return
+      setAcking(true)
       try {
         const at = await acknowledgeReview(d.id, user?.email || '')
         setOpened({ ...opened, doc: { ...d, employeeAcknowledgedAt: at } })
         useUiStore.getState().showToast(all.reader.ackDone, 'success')
-      } catch { useUiStore.getState().showToast(all.reader.ackFailed, 'error') }
+      } catch { useUiStore.getState().showToast(all.reader.ackFailed, 'error') } finally { setAcking(false) }
     }
     return <DocReader doc={d} kind={opened.kind} year={opened.year} onBack={closeDoc}
       extra={opened.kind === 'review' ? (
         <div className="no-print mb-4 flex flex-wrap items-center gap-2" data-testid="reader-shared">
           <Chip tone="ok">{all.reader.sharedOn(day(d.sharedWithEmployeeAt))}</Chip>
-          {d.employeeAcknowledgedAt ? <Chip tone="neutral">{all.reader.readOn(day(d.employeeAcknowledgedAt))}</Chip> : <Button size="sm" variant="primary" onClick={ack}>{all.reader.ack}</Button>}
+          {d.employeeAcknowledgedAt ? <Chip tone="neutral">{all.reader.readOn(day(d.employeeAcknowledgedAt))}</Chip> : <Button size="sm" variant="primary" onClick={ack} loading={acking}>{all.reader.ack}</Button>}
         </div>
       ) : opened.kind === 'self' && opened.year === cur && curSelf && d.id === curSelf.id ? (
         <div className="no-print mb-4 flex flex-wrap items-center gap-2" data-testid="reader-self-edit">

@@ -1,5 +1,6 @@
 // Klick-Prüfung 19.12.2026: Knöpfe tun, was ihre Beschriftung verspricht. Je behobenem Fund ein Test.
-import { test, expect, seed, USERS, nav, login, patchDoc } from './helpers.mjs';
+import { test, expect, seed, USERS, nav, login, patchDoc, readDoc } from './helpers.mjs';
+import { PREV_YEAR, createUser } from '../e2e/seed.mjs';
 
 test.beforeEach(async () => { await seed(); });
 
@@ -96,4 +97,28 @@ test('K5: Gehalt-Rückfrage: „Abbrechen“ gesperrt, solange „Meine Fassung 
   hold = false;
   await page.unroute('**/127.0.0.1:8080/**');
   await expect(dialog).toBeHidden({ timeout: 15000 });
+});
+
+// K6: „Gelesen und besprochen“ ist gesperrt, solange die Bestätigung gespeichert wird. Vorher schrieb ein Doppelklick
+// zweimal (mit späterem Zeitpunkt) und meldete zweimal Erfolg.
+test('K6: „Gelesen und besprochen“: während des Speicherns gesperrt', async ({ page }) => {
+  const DAVID = { email: 'test.d.muster@niederwiesergroup.com', password: 'Test-1234', name: 'David Muster' };
+  await createUser({ ...DAVID, verified: true });
+  await patchDoc('teamMembers/tm-david', { email: DAVID.email });
+  const live = await readDoc('teamAppraisals/ap-david-review-legacy');
+  const shared = { ...live }; delete shared.versionHistory;
+  await patchDoc('teamAppraisals/ap-david-review-legacy', { sharedWithEmployee: true, sharedWithEmployeeAt: `${PREV_YEAR}-12-03T10:00:00.000Z`, sharedEmployeeEmail: DAVID.email, sharedSnapshot: shared });
+  await login(page, DAVID);
+  await nav(page).getByRole('link', { name: 'Mein Bereich' }).click();
+  await expect(page.getByTestId('my-area')).toBeVisible({ timeout: 15000 });
+  await page.getByTestId('year-bar').getByRole('button', { name: PREV_YEAR, exact: true }).click();
+  await page.getByTestId('my-year-' + PREV_YEAR).getByTestId('row-review').getByRole('button', { name: 'Beurteilung: Ansehen' }).click();
+  const ack = page.getByTestId('reader-shared').getByRole('button', { name: 'Gelesen und besprochen' });
+  let hold = true;
+  await page.route('**/127.0.0.1:8080/**', async (r) => { while (hold) await new Promise((x) => setTimeout(x, 100)); await r.continue().catch(() => {}); });
+  await ack.click();
+  await expect(ack).toBeDisabled();
+  hold = false;
+  await page.unroute('**/127.0.0.1:8080/**');
+  await expect(page.getByTestId('reader-shared')).toContainText('Gelesen und besprochen am', { timeout: 15000 });
 });

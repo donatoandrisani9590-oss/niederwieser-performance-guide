@@ -91,6 +91,9 @@ test('Teilen beenden in allen Richtungen: Besitzerin beendet, die geteilte Führ
   await page.getByRole('dialog').getByRole('button', { name: `Teilen mit ${USERS.managerB.email} beenden` }).click();
   await expect.poll(async () => (await readDoc('teamMembers/tm-emil')).sharedWith).toEqual([]);
   await expect.poll(async () => (await notices()).length, { timeout: 15000 }).toBe(2);
+  // Klick-Prüfung 19.12.2026: das × lässt das Fenster offen, deshalb hier schließen
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // Bernd hat Frieda mit Anna geteilt: Anna beendet das Teilen für sich, Frieda verschwindet bei ihr
   await menu(page, 'tm-frieda', 'Frieda Geteilt', 'Teilen mit mir beenden');

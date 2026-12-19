@@ -65,3 +65,15 @@ test('K3: Glocke: Mitteilung bei ungespeichertem Bogen fragt erst „Bogen schli
   expect(page.url()).toBe(url);
   expect(guard.errors).toEqual([]);
 });
+
+// K4: Lässt sich die eigene Selbstreflexion nicht laden, führt der Knopf zurück nach „Mein Bereich“, nicht ins Team.
+test('K4: Selbstreflexion lädt nicht: Knopf „Zurück zu „Mein Bereich““ führt nach /ich', async ({ page }) => {
+  await login(page, USERS.managerA);
+  await page.route('**/127.0.0.1:8080/**', (r) => r.abort());
+  await page.goto('/ich/selbstreflexion');
+  const notice = page.getByTestId('form-notice');
+  await expect(notice).toBeVisible({ timeout: 40000 });
+  await page.unroute('**/127.0.0.1:8080/**');
+  await notice.getByRole('button', { name: 'Zurück zu „Mein Bereich“' }).click();
+  await expect(page).toHaveURL(/\/ich$/);
+});

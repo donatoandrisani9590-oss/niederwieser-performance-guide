@@ -663,7 +663,8 @@ export function StatusChip({ status }: { status: string | undefined }) {
  *  Ziele-Nachtrag Z2: kind 'pdf' ist dagegen ein reiner Hinweis im Zielvereinbarungsbogen (nichts wird gestoppt):
  *  Für das Jahr liegt die Zielvereinbarung schon als PDF vor, eine digitale darf zusätzlich angelegt werden, das PDF
  *  bleibt unverändert. Nicht im Druck. */
-export function FormNotice({ kind }: { kind: 'missing' | 'wrong' | 'denied' | 'error' | 'pdf' }) {
+// self: Bogen aus „Mein Bereich“ (eigene Selbstreflexion): zurück nach /ich statt in die Team-Liste (Klick-Prüfung 19.12.2026)
+export function FormNotice({ kind, self = false }: { kind: 'missing' | 'wrong' | 'denied' | 'error' | 'pdf'; self?: boolean }) {
   const all = useTexts()
   const t = all.form.wrong
   const router = useRouter()
@@ -681,7 +682,7 @@ export function FormNotice({ kind }: { kind: 'missing' | 'wrong' | 'denied' | 'e
     <Pane>
       <div role="alert" data-testid="form-notice">
         <EmptyState icon="alert-triangle" title={<span className="font-semibold text-ink">{t.title}</span>} hint={kind === 'denied' ? all.progress.denied : kind === 'wrong' ? t.text : kind === 'missing' ? t.missing : t.error}
-          action={<Button onClick={() => router.push(teamHref)}>{t.back}</Button>} />
+          action={<Button onClick={() => router.push(self ? '/ich' : teamHref)}>{self ? t.backMe : t.back}</Button>} />
       </div>
     </Pane>
   )

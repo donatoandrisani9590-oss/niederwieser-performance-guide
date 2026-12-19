@@ -564,7 +564,7 @@ export function SelfFormScreen() {
   }, [user])
   const mine = user && state.uid === user.uid ? state : null
   // Ohne geladenen Stand wird nichts angeboten: Ein Speichern würde sonst eine zweite Unterlage anlegen
-  if (mine?.error) return <FormNotice kind="error" />
+  if (mine?.error) return <FormNotice kind="error" self />
   if (!user || !mine?.ctx) return <div aria-busy="true" className="space-y-3"><Skeleton className="h-10 w-1/2" /><Skeleton className="h-40 w-full" /><Skeleton className="h-64 w-full" /></div>
   return <KiProvider names={[String(mine.ctx.member?.name || ''), user.displayName, mine.ctx.managerName]}><SelfReflectionForm key={mine.stamp} ctx={mine.ctx} user={user} /></KiProvider>
 }

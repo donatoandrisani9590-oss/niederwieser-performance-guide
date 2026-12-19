@@ -259,7 +259,12 @@ export function RowActions({ m, s, year, docs, inFile = false, onChanged }: { m:
                 {sharedList.map((mail) => (
                   <li key={mail} className="flex items-center justify-between gap-2 px-3 py-1.5 text-sm text-ink">
                     <span className="min-w-0 truncate">{mail}</span>
-                    <Button variant="ghost" size="sm" icon="x" iconOnly aria-label={a.shareMgrStop(mail)} title={a.shareMgrStop(mail)} disabled={busy} onClick={() => run(() => unshareManager(m, mail), a.shareMgrStopped(mail))} />
+                    <Button variant="ghost" size="sm" icon="x" iconOnly aria-label={a.shareMgrStop(mail)} title={a.shareMgrStop(mail)} disabled={busy} onClick={async () => {
+                        // Klick-Prüfung 19.12.2026: nur dieses Teilen beenden, das Fenster bleibt offen (die Liste folgt den Daten)
+                        if (!user) return
+                        setBusy(true)
+                        try { await unshareManager(m, mail); toast(a.shareMgrStopped(mail)); onChanged?.() } catch { toast(a.failed, 'error') } finally { setBusy(false) }
+                      }} />
                   </li>
                 ))}
               </ul>

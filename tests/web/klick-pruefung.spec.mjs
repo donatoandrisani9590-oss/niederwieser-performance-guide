@@ -122,3 +122,19 @@ test('K6: „Gelesen und besprochen“: während des Speicherns gesperrt', async
   await page.unroute('**/127.0.0.1:8080/**');
   await expect(page.getByTestId('reader-shared')).toContainText('Gelesen und besprochen am', { timeout: 15000 });
 });
+
+// K7: Das × neben einer geteilten Adresse beendet nur dieses Teilen. Das Fenster bleibt offen und zeigt die Liste ohne
+// die Adresse; vorher schloss sich das ganze Fenster „Mit Führungskraft teilen“.
+test('K7: Teilen mit einer Führungskraft beenden: Fenster bleibt offen, Adresse verschwindet aus der Liste', async ({ page }) => {
+  await patchDoc('teamMembers/tm-emil', { sharedWith: [USERS.managerB.email, 'zweite.fk@niederwiesergroup.com'] });
+  await login(page, USERS.managerA);
+  await page.goto('/team');
+  await page.getByTestId('team-table').locator('tr[data-member="tm-emil"]').getByRole('button', { name: /^Aktionen für Emil Probe/ }).click();
+  await page.getByRole('menuitem', { name: 'Mit Führungskraft teilen' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: `Teilen mit ${USERS.managerB.email} beenden` }).click();
+  await expect(page.getByRole('status').filter({ hasText: `Teilen mit ${USERS.managerB.email} beendet` })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: `Teilen mit ${USERS.managerB.email} beenden` })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Teilen mit zweite.fk@niederwiesergroup.com beenden' })).toBeVisible();
+  await expect.poll(async () => (await readDoc('teamMembers/tm-emil')).sharedWith).toEqual(['zweite.fk@niederwiesergroup.com']);
+});

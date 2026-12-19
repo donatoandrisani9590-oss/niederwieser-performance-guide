@@ -416,7 +416,7 @@ test('Mit einer zweiten Führungskraft teilen und das Teilen beenden; die geteil
   await menu(page, 'tm-emil', 'Emil Probe', 'Mit Führungskraft teilen');
   await page.getByRole('dialog').getByRole('button', { name: `Teilen mit ${USERS.managerB.email} beenden` }).click();
   await expect.poll(async () => (await readDoc('teamMembers/tm-emil')).sharedWith).toEqual([]);
-  await menu(page, 'tm-emil', 'Emil Probe', 'Mit Führungskraft teilen');
+  // Klick-Prüfung 19.12.2026: das × schließt das Fenster nicht mehr, weiter im offenen Fenster
   await page.getByRole('dialog').getByLabel('E-Mail-Adresse der Führungskraft').fill(USERS.managerB.email);
   await page.getByRole('dialog').getByRole('button', { name: 'Teilen', exact: true }).click();
   await expect.poll(async () => (await readDoc('teamMembers/tm-emil')).sharedWith).toEqual([USERS.managerB.email]);

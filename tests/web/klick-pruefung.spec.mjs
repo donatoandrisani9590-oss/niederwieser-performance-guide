@@ -1,6 +1,6 @@
 // Klick-Prüfung 19.12.2026: Knöpfe tun, was ihre Beschriftung verspricht. Je behobenem Fund ein Test.
 import { test, expect, seed, USERS, nav, login, patchDoc, readDoc } from './helpers.mjs';
-import { PREV_YEAR, createUser } from '../e2e/seed.mjs';
+import { PREV_YEAR, createUser, listDocs } from '../e2e/seed.mjs';
 
 test.beforeEach(async () => { await seed(); });
 
@@ -137,4 +137,36 @@ test('K7: Teilen mit einer Führungskraft beenden: Fenster bleibt offen, Adresse
   await expect(dialog.getByRole('button', { name: `Teilen mit ${USERS.managerB.email} beenden` })).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: 'Teilen mit zweite.fk@niederwiesergroup.com beenden' })).toBeVisible();
   await expect.poll(async () => (await readDoc('teamMembers/tm-emil')).sharedWith).toEqual(['zweite.fk@niederwiesergroup.com']);
+});
+
+// K8: Läuft beim Klick auf „Jetzt abschicken“ gerade das automatische Speichern, ging der Klick still verloren (Fenster zu,
+// nichts abgeschickt, keine Meldung). Jetzt wartet der Knopf sichtbar, bis das Speichern fertig ist; dann geht es.
+test('K8: Selbstreflexion: „Jetzt abschicken“ wartet sichtbar auf das automatische Speichern', async ({ page }) => {
+  const EMIL = { email: 'test.e.probe@niederwiesergroup.com', password: 'Test-1234', name: 'Emil Probe' };
+  await createUser({ ...EMIL, verified: true });
+  await patchDoc('teamMembers/tm-emil', { email: EMIL.email });
+  const selfIds = async () => (await listDocs('teamAppraisals')).filter((d) => /^self/.test(d.fields.type?.stringValue || '')).map((d) => d.name.split('/').pop());
+  const before = await selfIds();
+  await page.clock.install();
+  await login(page, EMIL);
+  await nav(page).getByRole('link', { name: 'Mein Bereich' }).click();
+  await page.getByTestId('my-next').getByRole('link', { name: 'Selbstreflexion starten' }).click();
+  await expect(page.getByTestId('sec-about')).toBeVisible({ timeout: 15000 });
+  await page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ }).fill('Anlagen im Griff');
+  await page.getByRole('button', { name: 'Abschicken' }).click();
+  const send = page.getByRole('dialog', { name: 'Selbstreflexion abschicken?' }).getByRole('button', { name: 'Jetzt abschicken' });
+  await expect(send).toBeVisible();
+  let hold = true;
+  await page.route('**/127.0.0.1:8080/**', async (r) => { while (hold) await new Promise((x) => setTimeout(x, 100)); await r.continue().catch(() => {}); });
+  await page.clock.fastForward(31_000); // das automatische Speichern beginnt und hängt
+  await expect(send).toBeDisabled();
+  hold = false;
+  await page.unroute('**/127.0.0.1:8080/**');
+  await expect(page.getByTestId('self-state')).toContainText('Automatisch gespeichert um', { timeout: 15000 });
+  await expect(send).toBeEnabled();
+  await send.click();
+  await expect(page).toHaveURL(/\/ich$/, { timeout: 15000 });
+  const created = (await selfIds()).filter((id) => !before.includes(id));
+  expect(created).toHaveLength(1);
+  expect((await readDoc('teamAppraisals/' + created[0])).status).toBe('completed');
 });

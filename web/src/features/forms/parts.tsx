@@ -487,15 +487,17 @@ export function WlbScale({ label, value, onChange }: { label: string; value: num
   )
 }
 
-export function Confirm({ title, text, items, note, okLabel, cancelLabel, danger, onOk, onCancel }: {
-  title: string; text?: string; items?: string[]; note?: string; okLabel: string; cancelLabel?: string; danger?: boolean; onOk: () => void; onCancel: () => void
+// busy (Klick-Prüfung 19.12.2026): Läuft im Bogen gerade ein Speichern (z. B. automatisch), wartet „OK“ sichtbar, statt
+// den Klick still verfallen zu lassen. Abbrechen bleibt möglich.
+export function Confirm({ title, text, items, note, okLabel, cancelLabel, danger, busy, onOk, onCancel }: {
+  title: string; text?: string; items?: string[]; note?: string; okLabel: string; cancelLabel?: string; danger?: boolean; busy?: boolean; onOk: () => void; onCancel: () => void
 }) {
   return (
     <Modal title={title} onClose={onCancel}>
       {text && <p className="text-sm text-ink">{text}</p>}
       {items && items.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink">{items.map((x) => <li key={x}>{x}</li>)}</ul>}
       {note && <p className="mt-2 text-sm text-ink-60">{note}</p>}
-      <DialogButtons okLabel={okLabel} okDisabled={false} onOk={onOk} onCancel={onCancel} cancelLabel={cancelLabel} danger={danger} />
+      <DialogButtons okLabel={okLabel} okDisabled={false} okLoading={busy} onOk={onOk} onCancel={onCancel} cancelLabel={cancelLabel} danger={danger} />
     </Modal>
   )
 }

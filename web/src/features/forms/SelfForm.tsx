@@ -536,7 +536,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
           </div>
         </Modal>
       )}
-      {ask === 'submit' && <Confirm title={sf.check.title} text={openList.length ? sf.check.empty : sf.check.visible} items={openList} note={receivers} okLabel={sf.check.ok} cancelLabel={sf.check.keep} onOk={submit} onCancel={() => setAsk(null)} />}
+      {ask === 'submit' && <Confirm title={sf.check.title} text={openList.length ? sf.check.empty : sf.check.visible} items={openList} note={receivers} okLabel={sf.check.ok} cancelLabel={sf.check.keep} busy={saving} onOk={submit} onCancel={() => setAsk(null)} />}
       {restoreAsk && <Confirm title={f.versions.askTitle(day(restoreAsk.savedAt))} text={f.versions.askText} note={dirty ? f.versions.askUnsaved : undefined} okLabel={f.versions.ok} onOk={() => restore(restoreAsk)} onCancel={() => setRestoreAsk(null)} />}
       {/* Inzwischen gelöscht G3: „Erneut speichern“ wiederholt den gewählten Weg (Entwurf oder Abschicken), ohne Papierkorb-Link;
           gesperrt nur, solange ausdrücklich gespeichert wird, nicht während des automatischen Speicherns */}

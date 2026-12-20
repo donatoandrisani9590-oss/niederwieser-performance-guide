@@ -78,6 +78,7 @@ test('Hat inzwischen jemand anderes gespeichert, wird nachgefragt; „Aktuellen 
   await expect(dialog).toContainText('Die Gehaltsdaten wurden inzwischen geändert', { timeout: 10000 });
   await expect(dialog).toContainText('kollegin@test.local');
   await dialog.getByRole('button', { name: 'Aktuellen Stand laden' }).click();
+  await dialog.getByRole('button', { name: 'Verwerfen und laden' }).click(); // Rückfrage vor dem Verwerfen (20.12.2026)
   await expect(page.getByLabel('Budget in €')).toHaveValue('77777');
   await expect(row(page, 1).getByLabel('Erhöhung % für Clara Beispiel')).toHaveValue('3');
   await page.waitForTimeout(2500);
@@ -99,6 +100,7 @@ test('Letzte Zeile entfernen: eine leere Liste wird nur nach Rückfrage gespeich
   await expect(page.getByRole('dialog')).toContainText('Alle 1 Einträge der Gehaltsrunde entfernen?', { timeout: 10000 });
   expect(await readDoc('salaryReviewData/current')).toEqual(before);
   await page.getByRole('dialog').getByRole('button', { name: 'Aktuellen Stand laden' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Verwerfen und laden' }).click(); // Rückfrage vor dem Verwerfen (20.12.2026)
   await expect(row(page, 1)).toBeVisible();
   expect(await readDoc('salaryReviewData/current')).toEqual(before);
 });

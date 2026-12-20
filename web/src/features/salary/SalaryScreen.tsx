@@ -38,6 +38,7 @@ export function SalaryScreen() {
   const [loadError, setLoadError] = useState(false)
   const [state, setState] = useState<'idle' | 'dirty' | 'saving' | 'saved' | 'failed'>('idle')
   const [ask, setAsk] = useState<Extract<SaveResult, { kind: 'conflict' | 'empty' }> | null>(null)
+  const [discard, setDiscard] = useState(false)
   const [filter, setFilter] = useState('')
   const [sort, setSort] = useState<Sort>({ field: 'name', direction: 'asc' })
   const [removeRow, setRemoveRow] = useState<SalaryRow | null>(null)
@@ -248,16 +249,24 @@ export function SalaryScreen() {
         </details>
       )}
 
-      {ask?.kind === 'conflict' && (
-        <Modal title={s.conflict.title} busy={state === 'saving'} onClose={() => { adopt(ask.current); setAsk(null); toast(s.conflict.reloaded, 'info') }}>
-          <p className="text-sm text-ink">{s.conflict.text(ask.by, day(ask.at))}</p>
-          <DialogButtons danger okLabel={s.conflict.ok} okDisabled={false} okLoading={state === 'saving'} onOk={() => save({ conflict: true })} cancelLabel={s.conflict.cancel} onCancel={() => { adopt(ask.current); setAsk(null); toast(s.conflict.reloaded, 'info') }} />
+      {/* Entscheidung vom 20.12.2026: X, Escape und „Aktuellen Stand laden“ verwerfen die eigenen Eingaben erst nach einer
+          Rückfrage im selben Fenster. „Zurück“ (auch X und Escape in der Rückfrage) führt zur ersten Frage, nichts geht verloren. */}
+      {ask && discard && (
+        <Modal title={s.conflict.discard.title} busy={state === 'saving'} onClose={() => setDiscard(false)}>
+          <p className="text-sm text-ink">{s.conflict.discard.text}</p>
+          <DialogButtons danger okLabel={s.conflict.discard.ok} okDisabled={false} onOk={() => { adopt(ask.current); setAsk(null); setDiscard(false); toast(s.conflict.reloaded, 'info') }} cancelLabel={s.conflict.discard.back} onCancel={() => setDiscard(false)} />
         </Modal>
       )}
-      {ask?.kind === 'empty' && (
-        <Modal title={s.emptySave.title(ask.count)} busy={state === 'saving'} onClose={() => { adopt(ask.current); setAsk(null); toast(s.conflict.reloaded, 'info') }}>
+      {ask?.kind === 'conflict' && !discard && (
+        <Modal title={s.conflict.title} busy={state === 'saving'} onClose={() => setDiscard(true)}>
+          <p className="text-sm text-ink">{s.conflict.text(ask.by, day(ask.at))}</p>
+          <DialogButtons danger okLabel={s.conflict.ok} okDisabled={false} okLoading={state === 'saving'} onOk={() => save({ conflict: true })} cancelLabel={s.conflict.cancel} onCancel={() => setDiscard(true)} />
+        </Modal>
+      )}
+      {ask?.kind === 'empty' && !discard && (
+        <Modal title={s.emptySave.title(ask.count)} busy={state === 'saving'} onClose={() => setDiscard(true)}>
           <p className="text-sm text-ink">{s.emptySave.text}</p>
-          <DialogButtons danger okLabel={s.emptySave.ok} okDisabled={false} okLoading={state === 'saving'} onOk={() => save({ conflict: true, empty: true })} cancelLabel={s.conflict.cancel} onCancel={() => { adopt(ask.current); setAsk(null); toast(s.conflict.reloaded, 'info') }} />
+          <DialogButtons danger okLabel={s.emptySave.ok} okDisabled={false} okLoading={state === 'saving'} onOk={() => save({ conflict: true, empty: true })} cancelLabel={s.conflict.cancel} onCancel={() => setDiscard(true)} />
         </Modal>
       )}
       {removeRow && (

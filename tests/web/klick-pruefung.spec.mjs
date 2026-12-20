@@ -204,3 +204,32 @@ test('K9: Selbstreflexion: „PDF / Drucken“ nach dem Tippen speichert den Ent
   expect((await readDoc('teamAppraisals/' + created[0])).formData.strengths1).toBe('Zweiter Stand');
   expect(guard.errors).toEqual([]);
 });
+
+// K10 (Entscheidung vom 20.12.2026): Gehaltsrunde, Rückfrage „inzwischen geändert“: X, Escape und „Aktuellen Stand laden“
+// verwerfen die eigenen Eingaben erst nach einer Rückfrage. Vorher waren sie ohne Nachfrage weg.
+test('K10: Gehalt-Rückfrage: eigene Eingaben werden erst nach Nachfrage verworfen', async ({ page }) => {
+  await login(page, USERS.hr);
+  await nav(page).getByRole('link', { name: 'Gehaltsrunde', exact: true }).click();
+  await expect(page.getByTestId('salary-table')).toBeVisible({ timeout: 15000 });
+  await patchDoc('salaryReviewData/current', { budget: 77777, lastModifiedBy: 'kollegin@test.local', lastModifiedAt: '2031-01-01T10:00:00.000Z' });
+  const other = await readDoc('salaryReviewData/current');
+  const inc = page.getByTestId('salary-table').locator('tr[data-row="1"]').getByLabel('Erhöhung % für Clara Beispiel');
+  await inc.fill('9');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Die Gehaltsdaten wurden inzwischen geändert', { timeout: 10000 });
+  // Escape: erst die Frage, eigene Eingabe bleibt
+  await page.keyboard.press('Escape');
+  await expect(dialog).toContainText('Deine Eingaben gehen verloren');
+  await expect(inc).toHaveValue('9');
+  await dialog.getByRole('button', { name: 'Zurück' }).click();
+  await expect(dialog).toContainText('Die Gehaltsdaten wurden inzwischen geändert');
+  // „Aktuellen Stand laden“: ebenfalls erst die Frage, dann verwerfen
+  await dialog.getByRole('button', { name: 'Aktuellen Stand laden' }).click();
+  await expect(dialog).toContainText('Deine Eingaben gehen verloren');
+  await expect(inc).toHaveValue('9');
+  await dialog.getByRole('button', { name: 'Verwerfen und laden' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByLabel('Budget in €')).toHaveValue('77777');
+  await expect(inc).toHaveValue('3');
+  expect(await readDoc('salaryReviewData/current')).toEqual(other);
+});

@@ -390,7 +390,7 @@ export const de = {
     emptySave: { title: (n: number) => `Alle ${n} Einträge der Gehaltsrunde entfernen?`, text: 'Gespeichert würde eine leere Liste. Gehälter, Boni und Erhöhungen wären weg.', ok: 'Leere Liste speichern' },
     access: {
       title: (n: number) => `Zugriffe (${n})`, lead: 'Wer außer HR die Gehaltsrunde oder das Ziel-Dashboard sehen darf.', none: 'Noch niemand eingeladen.', invite: 'Person einladen', inviteTitle: 'Zugriff vergeben',
-      user: 'Konto', choose: 'Bitte wählen', manual: 'oder E-Mail-Adresse eingeben', role: 'Rolle', roleManager: 'Führungskraft: sieht nur zugewiesene Mitarbeiter', roleExecutive: 'Geschäftsleitung: sieht alle Mitarbeiter',
+      existing: (r: string) => `Diese Person hat schon Zugriff (${r}). Speichern überschreibt Rolle, Bereich und zugewiesene Mitarbeiter.`, overwrite: 'Überschreiben', user: 'Konto', choose: 'Bitte wählen', manual: 'oder E-Mail-Adresse eingeben', role: 'Rolle', roleManager: 'Führungskraft: sieht nur zugewiesene Mitarbeiter', roleExecutive: 'Geschäftsleitung: sieht alle Mitarbeiter',
       scope: 'Zugriff auf', scopeSalary: 'Gehaltsrunde', scopeGoals: 'Ziel-Dashboard', rows: 'Zugewiesene Mitarbeiter', rowsHint: 'Ohne Auswahl sieht die Führungskraft keine Zeile.',
       needScope: 'Bitte wähle mindestens einen Zugriff.', ok: 'Einladen', done: (m: string) => `${m} hat jetzt Zugriff`, failed: 'Das hat nicht geklappt. Bitte versuch es erneut.',
       assigned: (n: number) => (n === 1 ? '1 Mitarbeiter zugewiesen' : `${n} Mitarbeiter zugewiesen`), remove: 'Zugriff entfernen', removeFor: (m: string) => `Zugriff von ${m} entfernen`, removeTitle: 'Zugriff entfernen?', removeText: (m: string) => `${m} sieht danach weder Gehaltsrunde noch Ziel-Dashboard.`, removed: 'Zugriff entfernt',

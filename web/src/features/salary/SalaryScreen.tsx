@@ -303,6 +303,9 @@ function InviteDialog({ list, rows, members, accounts, by, onClose }: { list: Sa
   const email = (picked || manual.trim()).toLowerCase()
   const free = accounts.filter((u) => !list.some((x) => String(x.email || '').toLowerCase() === u.email.toLowerCase())).sort((x, y) => x.name.localeCompare(y.name, 'de'))
   const scopeOk = scope.accessSalary || scope.accessGoals
+  // Entscheidung vom 20.12.2026: Hat die eingetippte Adresse schon Zugriff, steht ein Hinweis da und der Knopf heißt
+  // „Überschreiben“. Gespeichert wird wie bisher (grantAccess), nur nicht mehr still.
+  const existing = email ? list.find((x) => String(x.email || '').toLowerCase() === email) : undefined
   const select = 'h-10 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink transition-[border-color,box-shadow] duration-150 focus:border-nw-blue focus:shadow-[0_0_0_3px_#f2f3f8] focus:outline-none'
   const ok = async () => {
     setBusy(true)
@@ -317,6 +320,7 @@ function InviteDialog({ list, rows, members, accounts, by, onClose }: { list: Sa
       </select>
       <label htmlFor="inv-mail" className="dlg-label mt-3">{a.manual}</label>
       <input id="inv-mail" type="email" className="dlg-input w-full" value={manual} onChange={(e) => { setManual(e.target.value); if (e.target.value) setPicked('') }} />
+      {existing && <p role="alert" data-testid="invite-existing" className="mt-1 text-xs text-warn">{a.existing(existing.role === 'executive' ? a.roleExecutive : a.roleManager)}</p>}
       <label htmlFor="inv-role" className="dlg-label mt-3">{a.role}</label>
       <select id="inv-role" className={select} value={role} onChange={(e) => setRole(e.target.value as typeof role)}>
         <option value="manager">{a.roleManager}</option><option value="executive">{a.roleExecutive}</option>
@@ -338,7 +342,7 @@ function InviteDialog({ list, rows, members, accounts, by, onClose }: { list: Sa
           <p className="mt-1 text-xs text-ink-60">{a.rowsHint}</p>
         </fieldset>
       )}
-      <DialogButtons okLabel={a.ok} okDisabled={!isEmail(email) || !scopeOk || busy} onOk={ok} onCancel={onClose} />
+      <DialogButtons danger={!!existing} okLabel={existing ? a.overwrite : a.ok} okDisabled={!isEmail(email) || !scopeOk || busy} onOk={ok} onCancel={onClose} />
     </Modal>
   )
 }

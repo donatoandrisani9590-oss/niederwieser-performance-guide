@@ -380,7 +380,7 @@ export const en: Texts = {
     emptySave: { title: (n: number) => `Remove all ${n} entries of the salary review?`, text: 'An empty list would be saved. Salaries, bonuses and increases would be gone.', ok: 'Save empty list' },
     access: {
       title: (n: number) => `Access (${n})`, lead: 'Who besides HR may see the salary review or the goal dashboard.', none: 'Nobody invited yet.', invite: 'Invite a person', inviteTitle: 'Grant access',
-      user: 'Account', choose: 'Please choose', manual: 'or enter an e-mail address', role: 'Role', roleManager: 'Manager: sees only assigned employees', roleExecutive: 'Executive: sees all employees',
+      existing: (r: string) => `This person already has access (${r}). Saving overwrites role, scope and assigned employees.`, overwrite: 'Overwrite', user: 'Account', choose: 'Please choose', manual: 'or enter an e-mail address', role: 'Role', roleManager: 'Manager: sees only assigned employees', roleExecutive: 'Executive: sees all employees',
       scope: 'Access to', scopeSalary: 'Salary review', scopeGoals: 'Goal dashboard', rows: 'Assigned employees', rowsHint: 'Without a selection the manager sees no row.',
       needScope: 'Please choose at least one access.', ok: 'Invite', done: (m: string) => `${m} now has access`, failed: 'That did not work. Please try again.',
       assigned: (n: number) => (n === 1 ? '1 employee assigned' : `${n} employees assigned`), remove: 'Remove access', removeFor: (m: string) => `Remove access of ${m}`, removeTitle: 'Remove access?', removeText: (m: string) => `${m} will no longer see the salary review or the goal dashboard.`, removed: 'Access removed',

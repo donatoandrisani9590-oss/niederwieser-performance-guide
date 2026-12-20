@@ -249,3 +249,27 @@ test('K11: Zielvereinbarung: „Alle übernehmen“ zweimal geklickt legt keine 
   const names = await dev.locator('input').evaluateAll((els) => els.map((e) => e.value).filter((v) => v === 'Schulung SAP MM'));
   expect(names).toHaveLength(1);
 });
+
+// K12 (Entscheidung vom 20.12.2026): Gehaltsrunde, „Zugriff vergeben“: Wer eine Adresse eintippt, die schon Zugriff hat,
+// bekommt einen Hinweis, und der Knopf heißt „Überschreiben“. Vorher wurde die Rolle der Person still überschrieben.
+test('K12: Zugriff vergeben: vorhandene Adresse von Hand eingegeben, Hinweis und „Überschreiben“', async ({ page }) => {
+  const id = 'salaryReviewAccess/' + USERS.managerA.email.replace(/[.@]/g, '_');
+  const before = await readDoc(id);
+  expect(before).not.toBeNull();
+  await login(page, USERS.hr);
+  await nav(page).getByRole('link', { name: 'Gehaltsrunde', exact: true }).click();
+  await expect(page.getByTestId('salary-table')).toBeVisible({ timeout: 15000 });
+  await page.getByRole('button', { name: 'Person einladen' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('oder E-Mail-Adresse eingeben').fill(USERS.managerA.email.toUpperCase());
+  await expect(dialog.getByTestId('invite-existing')).toContainText('hat schon Zugriff');
+  await expect(dialog.getByRole('button', { name: 'Einladen', exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Überschreiben', exact: true })).toBeEnabled();
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  expect(await readDoc(id)).toEqual(before);
+  // neue Adresse: kein Hinweis, Knopf „Einladen“
+  await page.getByRole('button', { name: 'Person einladen' }).click();
+  await dialog.getByLabel('oder E-Mail-Adresse eingeben').fill('neu.person@niederwiesergroup.com');
+  await expect(dialog.getByTestId('invite-existing')).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Einladen', exact: true })).toBeEnabled();
+});

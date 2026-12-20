@@ -33,13 +33,11 @@ export function AddMember({ existing = [] }: { existing?: { id: string; name?: u
   const [busy, setBusy] = useState(false)
   const [form, setForm] = useState({ name: '', position: '', email: '' })
   const valid = form.name.trim() && form.position.trim() && (!form.email.trim() || isEmail(form.email.trim()))
-  // Gleicher Name schon im Team (Reihenfolge und Schreibweise egal): erst nachfragen, dann anlegen
+  // Gleicher Name schon im Team (Reihenfolge und Schreibweise egal): Hinweis im Fenster, der Knopf heißt dann
+  // „Trotzdem hinzufügen“ und legt beim ersten Klick an (Entscheidung Auftraggeber 20.12.2026)
   const twin = form.name.trim() ? existing.find((m) => nameKey(m.name) === nameKey(form.name)) : undefined
-  const [confirmed, setConfirmed] = useState('')
-  const needsConfirm = !!twin && confirmed !== nameKey(form.name)
   const save = async () => {
     if (!user || !valid) return
-    if (needsConfirm) { setConfirmed(nameKey(form.name)); return }
     setBusy(true)
     try {
       await addMember({ name: form.name.trim(), position: form.position.trim(), email: form.email.trim().toLowerCase() }, user)

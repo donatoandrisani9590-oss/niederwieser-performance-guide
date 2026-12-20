@@ -488,7 +488,7 @@ test('Mitarbeiter entfernen: Name eintippen, Sicherungsdatei, erst Papierkorb, d
   void PREV_YEAR;
 });
 
-test('Mitarbeiter anlegen: Bei gleichem Namen (auch umgedreht) wird erst nachgefragt', async ({ page }) => {
+test('Mitarbeiter anlegen: Bei gleichem Namen (auch umgedreht) steht ein Hinweis, „Trotzdem hinzufügen“ legt beim ersten Klick an', async ({ page }) => {
   await openTeam(page, USERS.managerA);
   const before = (await listDocs('teamMembers')).length;
   await page.getByRole('button', { name: 'Mitarbeiter hinzufügen' }).click();
@@ -496,13 +496,12 @@ test('Mitarbeiter anlegen: Bei gleichem Namen (auch umgedreht) wird erst nachgef
   await dialog.locator('#add-name').fill('Beispiel  clara');
   await dialog.locator('#add-pos').fill('Einkauf');
   await expect(dialog.getByTestId('add-twin')).toContainText('In deinem Team gibt es schon „Clara Beispiel“');
-  await dialog.getByRole('button', { name: 'Trotzdem hinzufügen' }).click();
-  // der erste Klick bestätigt nur; angelegt wird noch nichts
-  await page.waitForTimeout(800);
-  expect((await listDocs('teamMembers')).length).toBe(before);
-  await expect(dialog).toBeVisible();
+  // Entscheidung vom 20.12.2026: Der Hinweis steht schon da, der erste Klick auf „Trotzdem hinzufügen“ legt an.
+  // Vorher bestätigte der erste Klick nur, sichtbar geschah nichts.
   await dialog.getByRole('button', { name: 'Trotzdem hinzufügen' }).click();
   await expect.poll(async () => (await listDocs('teamMembers')).length).toBe(before + 1);
+  await expect(dialog).toBeHidden();
+  expect((await listDocs('teamMembers')).length).toBe(before + 1);
 });
 
 test('Sammel-Einladung: je Person ein fertiger Entwurf in Outlook mit persönlichem Link; nichts wird geschrieben', async ({ page }) => {

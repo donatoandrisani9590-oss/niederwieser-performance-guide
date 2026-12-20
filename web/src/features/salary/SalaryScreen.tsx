@@ -15,6 +15,8 @@ import { EmptyState, PageHeader, Pane, Skeleton, StatCard } from '@/ui/component
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { TableScroll } from '@/ui/components/TableScroll'
 import { useUiStore } from '@/state/uiStore'
+import { useFormGuard } from '@/features/forms/guard'
+import { useDirtyGuard, useLeaveSave } from '@/features/forms/parts'
 
 // Gehaltsrunde: Budget, Tabelle mit Erhöhungen, Zugriffe (HR) und Verlauf. Gespeichert wird dieselbe Unterlage wie
 // in der bisherigen App (salaryReviewData/current, als Ganzes), zwei Sekunden nach der letzten Eingabe.
@@ -57,22 +59,29 @@ export function SalaryScreen() {
   }, [allowed])
 
   const adopt = (l: Loaded) => { stamp.current = l.stamp; latest.current = { budget: l.budget, rows: l.rows }; setData(latest.current); setState('idle') }
-  const save = async (force: { conflict?: boolean; empty?: boolean } = {}) => {
+  // true: gespeichert (oder nichts zu speichern). false: Konflikt, leere Liste oder Fehler; die Seite zeigt dann ihre Frage.
+  const save = async (force: { conflict?: boolean; empty?: boolean } = {}): Promise<boolean> => {
     const cur = latest.current
-    if (!cur || !user) return
+    if (!cur || !user) return true
     if (timer.current) { clearTimeout(timer.current); timer.current = null }
     setState('saving')
     try {
       const r = await saveSalary(cur.budget, cur.rows, stamp.current, user.email || '', force)
-      if (r.kind === 'saved') { stamp.current = r.stamp; setAsk(null); setState(latest.current === cur ? 'saved' : 'dirty') } else { setAsk(r); setState('dirty') }
-    } catch { setState('failed') }
+      if (r.kind === 'saved') { stamp.current = r.stamp; setAsk(null); setState(latest.current === cur ? 'saved' : 'dirty'); return true }
+      setAsk(r); setState('dirty'); return false
+    } catch { setState('failed'); return false }
   }
   const change = (next: { budget: number; rows: SalaryRow[] }) => {
     latest.current = next; setData(next); setState('dirty')
     if (timer.current) clearTimeout(timer.current)
     timer.current = setTimeout(() => { void save() }, 2000)
   }
-  // Seite verlassen mit offener Eingabe: sofort speichern (ohne Nachfrage wird nie überschrieben)
+  // Wechsel über Menü, Suche, Glocke oder Abmelden mit offener Eingabe (D5): Die Hülle speichert ohne Rückfrage über
+  // save() und wechselt erst danach. Bei Konflikt bleibt die Seite mit der Konflikt-Frage (Entscheidung 20.12.2026).
+  useDirtyGuard(state === 'dirty' || state === 'saving' || state === 'failed')
+  useLeaveSave(true, () => state === 'saving', () => save())
+  useEffect(() => { useFormGuard.getState().setQuiet(true); return () => useFormGuard.getState().setQuiet(false) }, [])
+  // Seite verlassen mit offener Eingabe ohne die Hülle (z. B. Zurück im Browser): sofort speichern (ohne Nachfrage wird nie überschrieben)
   useEffect(() => () => { if (timer.current) { clearTimeout(timer.current); timer.current = null; const cur = latest.current; if (cur && user) void saveSalary(cur.budget, cur.rows, stamp.current, user.email || '').catch(() => {}) } }, [user])
 
   if (user && list && !allowed) return <Pane><div role="alert" data-testid="salary-denied"><EmptyState icon="lock" title={<span className="font-semibold text-ink">{s.denied}</span>} action={<Link href="/" className="text-sm font-medium text-nw-blue underline-offset-2 hover:underline">{t.hr.toStart}</Link>} /></div></Pane>

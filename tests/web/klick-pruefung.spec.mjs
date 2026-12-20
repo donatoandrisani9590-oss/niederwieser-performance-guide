@@ -309,3 +309,27 @@ test('K13: Selbstreflexion: „keine Ziele vereinbart“ fragt, bevor eingetrage
   await expect(sw).toBeChecked();
 });
 
+// K14 (Entscheidung vom 20.12.2026): Gehaltsrunde, Eingabe und gleich (unter 2 Sekunden) über das Menü weg. Vorher wurde
+// beim Verlassen still gespeichert und ein Konflikt verschluckt (die Eingabe war verloren). Jetzt: ohne Konflikt wird
+// gespeichert und gewechselt, mit Konflikt bleibt die Seite und zeigt die Konflikt-Frage.
+test('K14: Gehaltsrunde gleich nach der Eingabe verlassen: speichert, bei Konflikt bleibt die Seite mit der Frage', async ({ page }) => {
+  await login(page, USERS.hr);
+  await nav(page).getByRole('link', { name: 'Gehaltsrunde', exact: true }).click();
+  await expect(page.getByTestId('salary-table')).toBeVisible({ timeout: 15000 });
+  const inc = page.getByTestId('salary-table').locator('tr[data-row="1"]').getByLabel('Erhöhung % für Clara Beispiel');
+  // Ohne Konflikt: sofort weg, gespeichert ist trotzdem
+  await inc.fill('7');
+  await nav(page).getByRole('link', { name: 'Start', exact: true }).click();
+  await expect(page).not.toHaveURL(/gehalt/, { timeout: 10000 });
+  await expect.poll(async () => JSON.stringify((await readDoc('salaryReviewData/current'))?.employees || [])).toContain('"increasePercent":7');
+  // Mit Konflikt: Seite bleibt, Frage erscheint, Eingabe bleibt stehen
+  await nav(page).getByRole('link', { name: 'Gehaltsrunde', exact: true }).click();
+  await expect(page.getByTestId('salary-table')).toBeVisible({ timeout: 15000 });
+  await patchDoc('salaryReviewData/current', { lastModifiedBy: 'kollegin@test.local', lastModifiedAt: '2031-01-01T10:00:00.000Z' });
+  const url = page.url();
+  await inc.fill('8');
+  await nav(page).getByRole('link', { name: 'Start', exact: true }).click();
+  await expect(page.getByRole('dialog')).toContainText('Die Gehaltsdaten wurden inzwischen geändert', { timeout: 10000 });
+  expect(page.url()).toBe(url);
+  await expect(inc).toHaveValue('8');
+});

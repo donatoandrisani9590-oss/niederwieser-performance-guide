@@ -13,9 +13,13 @@ export type SaveDraft = () => Promise<LeaveSaveResult>
 export const useFormGuard = create<{
   dirty: boolean; setDirty: (dirty: boolean) => void; leaveTo: string | null; askLeave: (href: string | null) => void
   saveDraft: SaveDraft | null; setSaveDraft: (saveDraft: SaveDraft | null) => void
+  /** Ohne Rückfrage speichern und dann wechseln (Gehaltsrunde, D5): Die Seite speichert ohnehin selbst nach 2 Sekunden.
+   *  Klappt das Speichern nicht (z. B. Konflikt), bleibt die Seite und zeigt ihre eigene Frage. */
+  quiet: boolean; setQuiet: (quiet: boolean) => void
 }>((set) => ({
   dirty: false, setDirty: (dirty) => set({ dirty }), leaveTo: null, askLeave: (leaveTo) => set({ leaveTo }),
   saveDraft: null, setSaveDraft: (saveDraft) => set({ saveDraft }),
+  quiet: false, setQuiet: (quiet) => set({ quiet }),
 }))
 
 /**

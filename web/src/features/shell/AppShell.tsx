@@ -159,6 +159,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (outcome !== 'go') return
     if (to === SIGN_OUT) signOut(); else router.push(to)
   }
+  const quiet = useFormGuard((g) => g.quiet)
   // Wegweiser „Mein Team“ auf den Team-Unterseiten: derselbe Rückweg wie die Knöpfe der Bögen, mit dem zuletzt gewählten
   // Jahr und Filter (U02). Menüpunkt und untere Leiste bleiben ein frischer Einstieg auf /team.
   const teamHref = useTeamHref()
@@ -182,6 +183,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     window.addEventListener('offline', sync); window.addEventListener('online', sync)
     return () => { window.removeEventListener('offline', sync); window.removeEventListener('online', sync) }
   }, [])
+  // Gehaltsrunde (D5): beim Wechsel ohne Rückfrage speichern, dann wechseln. Bei Konflikt bleibt die Seite mit ihrer
+  // eigenen Frage. Ohne Netz oder in der Leseprobe gilt die normale Rückfrage (sonst käme man nicht mehr weg).
+  const quietLeave = !!leaveTo && quiet && showLeaveSave({ registered: !!saveDraft, offline, readOnly })
+  useEffect(() => { if (quietLeave) void saveAndLeave() }, [quietLeave, leaveTo]) // eslint-disable-line react-hooks/exhaustive-deps
   // Wird das Fenster breit, gibt es die Schublade nicht mehr: schließen, sonst bliebe die Seite gesperrt
   useEffect(() => {
     if (!open) return
@@ -359,7 +364,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
       <TourLayer pathname={pathname} role={roles[0]} />
       <KiPanel role={role} />
-      {leaveTo && (
+      {leaveTo && !quietLeave && (
         <Modal title={t.form.leave.title} onClose={closeLeave}>
           <p className="text-sm text-ink">{t.form.leave.text}</p>
           <DialogButtons danger okLabel={t.form.leave.ok} cancelLabel={t.form.leave.keep} okDisabled={leaveSaving} onCancel={closeLeave}

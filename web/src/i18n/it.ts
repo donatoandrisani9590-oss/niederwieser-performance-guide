@@ -299,7 +299,7 @@ export const it: Texts = {
     sent: 'Autovalutazione inviata. Ora il tuo responsabile la vede.', sentTo: (mail: string) => `Autovalutazione inviata per ${mail}.`,
     sections: { about: 'Dati', goals: 'Obiettivi', comps: 'Competenze', strengths: 'Punti di forza e aree di sviluppo', career: 'Carriera e desideri', feedback: 'Feedback' },
     hints: { goals: 'In che misura hai raggiunto i tuoi obiettivi?', career: 'In quale direzione vuoi svilupparti? Sono possibili più risposte.', comps: 'Quale descrizione corrisponde meglio al tuo anno? Il livello 3 è lo standard.' },
-    noGoals: 'Per quest’anno non sono stati concordati obiettivi', managerEmail: 'Indirizzo e-mail del tuo responsabile', managerEmailHint: 'Così la tua autovalutazione arriva alla persona giusta.',
+    noGoals: 'Per quest’anno non sono stati concordati obiettivi', noGoalsAsk: { title: 'Rimuovere gli obiettivi inseriti?', text: 'Gli obiettivi inseriti e il loro raggiungimento verranno tolti dal modulo.', ok: 'Rimuovi obiettivi', cancel: 'Annulla' }, managerEmail: 'Indirizzo e-mail del tuo responsabile', managerEmailHint: 'Così la tua autovalutazione arriva alla persona giusta.',
     take: {
       has: (n: number) => (n === 1 ? 'Il tuo accordo contiene 1 obiettivo.' : `Il tuo accordo contiene ${n} obiettivi.`), button: 'Riprendi gli obiettivi',
       toast: (n: number) => `${n} obiettivi ripresi. Indica ora per ciascuno quanto lo hai raggiunto.`,

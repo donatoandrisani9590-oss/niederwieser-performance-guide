@@ -308,7 +308,7 @@ export const de = {
     sent: 'Selbstreflexion abgeschickt. Deine Führungskraft sieht sie jetzt.', sentTo: (mail: string) => `Selbstreflexion abgeschickt für ${mail}.`,
     sections: { about: 'Angaben', goals: 'Ziele', comps: 'Kompetenzen', strengths: 'Stärken und Entwicklungsfelder', career: 'Karriere und Wünsche', feedback: 'Feedback' },
     hints: { goals: 'Wie weit hast du deine Ziele erreicht?', career: 'Wohin möchtest du dich entwickeln? Mehrere Antworten sind möglich.', comps: 'Welche Beschreibung passt am besten zu deinem Jahr? Stufe 3 ist der Standard.' },
-    noGoals: 'Für dieses Jahr wurden keine Ziele vereinbart', managerEmail: 'E-Mail-Adresse deiner Führungskraft', managerEmailHint: 'Damit landet deine Selbstreflexion bei der richtigen Person.',
+    noGoals: 'Für dieses Jahr wurden keine Ziele vereinbart', noGoalsAsk: { title: 'Eingetragene Ziele entfernen?', text: 'Die eingetragenen Ziele und ihre Erreichung werden aus dem Bogen genommen.', ok: 'Ziele entfernen', cancel: 'Abbrechen' }, managerEmail: 'E-Mail-Adresse deiner Führungskraft', managerEmailHint: 'Damit landet deine Selbstreflexion bei der richtigen Person.',
     take: {
       has: (n: number) => (n === 1 ? 'Deine Zielvereinbarung enthält 1 Ziel.' : `Deine Zielvereinbarung enthält ${n} Ziele.`), button: 'Ziele übernehmen',
       toast: (n: number) => `${n} Ziele übernommen. Trag jetzt bei jedem Ziel ein, wie weit du es erreicht hast.`,

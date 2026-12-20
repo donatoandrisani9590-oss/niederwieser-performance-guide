@@ -299,7 +299,7 @@ export const en: Texts = {
     sent: 'Self-reflection submitted. Your manager can see it now.', sentTo: (mail: string) => `Self-reflection submitted for ${mail}.`,
     sections: { about: 'Details', goals: 'Goals', comps: 'Competencies', strengths: 'Strengths and development areas', career: 'Career and wishes', feedback: 'Feedback' },
     hints: { goals: 'How far did you achieve your goals?', career: 'Where would you like to develop? Several answers are possible.', comps: 'Which description fits your year best? Level 3 is the standard.' },
-    noGoals: 'No goals were agreed for this year', managerEmail: 'Your manager’s email address', managerEmailHint: 'This makes sure your self-reflection reaches the right person.',
+    noGoals: 'No goals were agreed for this year', noGoalsAsk: { title: 'Remove the goals you entered?', text: 'The goals you entered and their achievement will be removed from the form.', ok: 'Remove goals', cancel: 'Cancel' }, managerEmail: 'Your manager’s email address', managerEmailHint: 'This makes sure your self-reflection reaches the right person.',
     take: {
       has: (n: number) => (n === 1 ? 'Your goal agreement contains 1 goal.' : `Your goal agreement contains ${n} goals.`), button: 'Take over goals',
       toast: (n: number) => `${n} goals taken over. Now enter for each goal how far you achieved it.`,

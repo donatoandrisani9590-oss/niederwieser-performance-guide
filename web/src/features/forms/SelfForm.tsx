@@ -79,7 +79,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
   const [restoreAsk, setRestoreAsk] = useState<SelfVersion | null>(null)
   const [saving, setSaving] = useState(false)
   const [autoAt, setAutoAt] = useState<string | null>(null)
-  const [ask, setAsk] = useState<null | 'submit' | 'take'>(null)
+  const [ask, setAsk] = useState<null | 'submit' | 'take' | 'noGoals'>(null)
   const [paper, setPaper] = useState(false)
   const [savedDoc, setSavedDoc] = useState<AppraisalDoc | null>(ctx.existing || null)
   const [thanks, setThanks] = useState(false)
@@ -400,7 +400,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
                 <Button size="sm" onClick={() => (foreign.length > 0 ? setAsk('take') : take(false))}>{sf.take.button}</Button>
               </div>
             )}
-            <Toggle checked={s.noGoals} onChange={(v) => change(v ? { noGoals: true, goals: [] } : { noGoals: false, goals: [{ id: Date.now(), name: '', weight: 60, achievement: 0 }, { id: Date.now() + 1, name: '', weight: 40, achievement: 0 }] })} label={sf.noGoals} />
+            <Toggle checked={s.noGoals} onChange={(v) => (v && s.goals.some((g) => String(g.name || '').trim() || Number(g.achievement) > 0) ? setAsk('noGoals') : change(v ? { noGoals: true, goals: [] } : { noGoals: false, goals: [{ id: Date.now(), name: '', weight: 60, achievement: 0 }, { id: Date.now() + 1, name: '', weight: 40, achievement: 0 }] }))} label={sf.noGoals} />
             {!s.noGoals && <div className="mt-4"><GoalsEditor goals={s.goals} onChange={(goals) => change({ goals })} withAchievement /></div>}
             {prevAt(2) && prevGoals.length > 0 && (
               <div className="no-print mt-3"><LastYear label={`${prevTag}: ${f.selfPeek.goals}`} testid="last-goals">
@@ -548,6 +548,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
       {/* Inzwischen gelöscht G3: „Erneut speichern“ wiederholt den gewählten Weg (Entwurf oder Abschicken), ohne Papierkorb-Link;
           gesperrt nur, solange ausdrücklich gespeichert wird, nicht während des automatischen Speicherns */}
       {deleted?.open && <DeletedDialog variant={deleted.variant} hr={false} busy={saving && !autoRun} again={deleted.again} onRetry={() => (deleted.status === 'completed' ? void submit() : void saveDraft())} onBack={() => setDeleted({ ...deleted, open: false })} />}
+      {ask === 'noGoals' && <Confirm danger title={sf.noGoalsAsk.title} text={sf.noGoalsAsk.text} okLabel={sf.noGoalsAsk.ok} cancelLabel={sf.noGoalsAsk.cancel} onOk={() => { setAsk(null); change({ noGoals: true, goals: [] }) }} onCancel={() => setAsk(null)} />}
       {ask === 'take' && (
         <Modal title={sf.take.askTitle} onClose={() => setAsk(null)}>
           <p className="text-sm text-ink">{sf.take.askText(foreign.length)}</p>

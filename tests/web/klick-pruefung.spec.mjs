@@ -273,3 +273,39 @@ test('K12: Zugriff vergeben: vorhandene Adresse von Hand eingegeben, Hinweis und
   await expect(dialog.getByTestId('invite-existing')).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: 'Einladen', exact: true })).toBeEnabled();
 });
+
+// K13 (Entscheidung vom 20.12.2026): Selbstreflexion, Schalter „Für dieses Jahr wurden keine Ziele vereinbart“: Sind schon
+// Ziele eingetragen, wird vor dem Entfernen gefragt. Vorher waren sie sofort weg.
+test('K13: Selbstreflexion: „keine Ziele vereinbart“ fragt, bevor eingetragene Ziele entfernt werden', async ({ page }) => {
+  const EMIL = { email: 'test.e.probe@niederwiesergroup.com', password: 'Test-1234', name: 'Emil Probe' };
+  await createUser({ ...EMIL, verified: true });
+  await patchDoc('teamMembers/tm-emil', { email: EMIL.email });
+  await login(page, EMIL);
+  await nav(page).getByRole('link', { name: 'Mein Bereich' }).click();
+  await page.getByTestId('my-next').getByRole('link', { name: 'Selbstreflexion starten' }).click();
+  const sec = page.getByTestId('sec-goals');
+  await expect(sec).toBeVisible({ timeout: 15000 });
+  const goal = sec.getByLabel('Ziel', { exact: true }).first();
+  await goal.fill('Rüstzeiten senken');
+  // Zustand am Eingabefeld prüfen, geklickt wird wie ein Mensch auf den sichtbaren Text des Schalters
+  const sw = sec.getByRole('checkbox', { name: 'Für dieses Jahr wurden keine Ziele vereinbart' });
+  const label = sec.getByText('Für dieses Jahr wurden keine Ziele vereinbart', { exact: true });
+  await label.click();
+  const ask = page.getByRole('dialog', { name: 'Eingetragene Ziele entfernen?' });
+  await expect(ask).toBeVisible();
+  await ask.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(ask).toBeHidden();
+  await expect(goal).toHaveValue('Rüstzeiten senken');
+  await expect(sw).not.toBeChecked();
+  await label.click();
+  await page.getByRole('dialog', { name: 'Eingetragene Ziele entfernen?' }).getByRole('button', { name: 'Ziele entfernen' }).click();
+  await expect(sw).toBeChecked();
+  await expect(sec.getByLabel('Ziel', { exact: true })).toHaveCount(0);
+  // ohne eingetragene Ziele: keine Rückfrage
+  await label.click();
+  await expect(sw).not.toBeChecked();
+  await label.click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(sw).toBeChecked();
+});
+

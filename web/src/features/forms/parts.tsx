@@ -650,10 +650,23 @@ export function ResultHint({ empty }: { empty: boolean }) {
 
 /** In jedem Bogen sichtbar: den gespeicherten Stand als PDF ansehen und drucken. Ungespeicherte Eingaben zuerst speichern.
  *  Der Knopf ist nie ausgegraut: Ohne gespeicherten Stand sagt er, was fehlt (vorher wirkte er wie „geht nicht“). */
-export function PdfButton({ saved, dirty, onOpen }: { saved: boolean; dirty: boolean; onOpen: () => void }) {
+// onSave (Entscheidung vom 20.12.2026, nur Selbstreflexion als Entwurf): Getipptes wird vorher als Entwurf gespeichert,
+// dann öffnet das PDF. Ohne onSave bleibt es bei der Bitte, zuerst zu speichern.
+export function PdfButton({ saved, dirty, onOpen, onSave }: { saved: boolean; dirty: boolean; onOpen: () => void; onSave?: () => Promise<boolean> }) {
   const t = useTexts().form.pdf
-  return <Button size="sm" icon="download" data-testid="form-pdf" title={saved ? t.hint : t.needsSave}
-    onClick={() => (!saved ? useUiStore.getState().showToast(t.needsSave, 'info') : dirty ? useUiStore.getState().showToast(t.dirty, 'info') : onOpen())}>{t.button}</Button>
+  const [busy, setBusy] = useState(false)
+  const click = async () => {
+    if (dirty && onSave) {
+      if (busy) return
+      setBusy(true)
+      try { if (await onSave()) onOpen() } finally { setBusy(false) }
+      return
+    }
+    if (!saved) useUiStore.getState().showToast(t.needsSave, 'info')
+    else if (dirty) useUiStore.getState().showToast(t.dirty, 'info')
+    else onOpen()
+  }
+  return <Button size="sm" icon="download" data-testid="form-pdf" title={saved || (dirty && onSave) ? t.hint : t.needsSave} loading={busy} onClick={click}>{t.button}</Button>
 }
 
 export function StatusChip({ status }: { status: string | undefined }) {

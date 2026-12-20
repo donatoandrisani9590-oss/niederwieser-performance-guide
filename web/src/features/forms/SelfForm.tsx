@@ -195,6 +195,13 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
   }, [])
 
   const [draftInfo, setDraftInfo] = useState(false)
+  // PDF nach dem Tippen (Entscheidung vom 20.12.2026): erst als Entwurf speichern, dann das PDF. Nur für Entwürfe; eine
+  // abgeschickte Selbstreflexion wird so nie zum Entwurf zurückgestuft (wie beim automatischen Speichern).
+  const pdfSave = async () => {
+    if (!(await write('draft'))) return false
+    toast(sf.savedDraft(clock()))
+    return true
+  }
   // leaving (U19): nur Anzeige, beim Verlassen entfällt das Fenster „Als Entwurf gespeichert“; gespeichert wird dasselbe
   const saveDraft = async (view: { leaving?: boolean } = {}) => {
     if (!(await write('draft'))) return false
@@ -346,7 +353,7 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
 
   return (
     <>
-      <PageHeader title={sf.title(year)} meta={<span className="max-sm:hidden">{sf.lead}</span>} actions={<><PdfButton saved={!!savedDoc} dirty={dirty} onOpen={() => setPaper(true)} /><StatusChip status={status} /></>} />
+      <PageHeader title={sf.title(year)} meta={<span className="max-sm:hidden">{sf.lead}</span>} actions={<><PdfButton saved={!!savedDoc} dirty={dirty} onOpen={() => setPaper(true)} onSave={submitted ? undefined : pdfSave} /><StatusChip status={status} /></>} />
       {locked && <div role="status" data-testid="year-locked" className="mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-white px-3 py-2.5 text-sm text-ink"><Icon name="lock" size={16} className="mt-0.5 shrink-0" /><span><span className="font-semibold">{f.locked.title(year)}.</span> {f.locked.text}</span></div>}
       <div data-testid="self-who" className="no-print mb-5 rounded-card border border-line bg-white px-4 py-3.5 text-sm shadow-card">
         <div className="flex items-center gap-2 font-semibold text-nw-blue"><Icon name={submitted ? 'check-circle' : 'pencil'} size={16} />{submitted ? sf.who.sentTitle(day(submittedAt)) : sf.who.draftTitle}</div>

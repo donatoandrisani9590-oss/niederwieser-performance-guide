@@ -170,3 +170,37 @@ test('K8: Selbstreflexion: „Jetzt abschicken“ wartet sichtbar auf das automa
   expect(created).toHaveLength(1);
   expect((await readDoc('teamAppraisals/' + created[0])).status).toBe('completed');
 });
+
+// K9 (Entscheidung vom 20.12.2026): Selbstreflexion: Wer etwas getippt hat und „PDF / Drucken“ klickt, bekommt das PDF.
+// Der Knopf speichert vorher als Entwurf (wie das automatische Speichern). Vorher kam nur „Bitte zuerst speichern“.
+test('K9: Selbstreflexion: „PDF / Drucken“ nach dem Tippen speichert den Entwurf und öffnet das PDF', async ({ page, guard }) => {
+  const EMIL = { email: 'test.e.probe@niederwiesergroup.com', password: 'Test-1234', name: 'Emil Probe' };
+  await createUser({ ...EMIL, verified: true });
+  await patchDoc('teamMembers/tm-emil', { email: EMIL.email });
+  const selfIds = async () => (await listDocs('teamAppraisals')).filter((d) => /^self/.test(d.fields.type?.stringValue || '')).map((d) => d.name.split('/').pop());
+  const before = await selfIds();
+  await login(page, EMIL);
+  await nav(page).getByRole('link', { name: 'Mein Bereich' }).click();
+  await page.getByTestId('my-next').getByRole('link', { name: 'Selbstreflexion starten' }).click();
+  const field = page.getByTestId('sec-strengths').getByRole('textbox', { name: /Fachliche Stärken/ });
+  await expect(field).toBeVisible({ timeout: 15000 });
+  await field.fill('Steht sofort im PDF');
+  await page.getByTestId('form-pdf').click();
+  const reader = page.getByTestId('doc-reader');
+  await expect(reader).toBeVisible({ timeout: 15000 });
+  await expect(reader).toContainText('Steht sofort im PDF');
+  const created = (await selfIds()).filter((id) => !before.includes(id));
+  expect(created).toHaveLength(1);
+  const doc = await readDoc('teamAppraisals/' + created[0]);
+  expect(doc.status).toBe('draft');
+  expect(doc.formData.strengths1).toBe('Steht sofort im PDF');
+  // zurück in den Bogen: Text steht da, nichts ungespeichert; ein zweites Mal tippen und drucken legt keine zweite Unterlage an
+  await reader.getByRole('button', { name: 'Zurück' }).click();
+  await expect(field).toHaveValue('Steht sofort im PDF');
+  await field.fill('Zweiter Stand');
+  await page.getByTestId('form-pdf').click();
+  await expect(page.getByTestId('doc-reader')).toContainText('Zweiter Stand', { timeout: 15000 });
+  expect((await selfIds()).filter((id) => !before.includes(id))).toEqual(created);
+  expect((await readDoc('teamAppraisals/' + created[0])).formData.strengths1).toBe('Zweiter Stand');
+  expect(guard.errors).toEqual([]);
+});

@@ -233,3 +233,19 @@ test('K10: Gehalt-Rückfrage: eigene Eingaben werden erst nach Nachfrage verworf
   await expect(inc).toHaveValue('3');
   expect(await readDoc('salaryReviewData/current')).toEqual(other);
 });
+
+// K11 (Entscheidung vom 20.12.2026): „Alle übernehmen“ übernimmt nur Maßnahmen, die noch nicht als Entwicklungsziel
+// dastehen. Vorher fügte jeder Klick alle Maßnahmen noch einmal hinzu.
+test('K11: Zielvereinbarung: „Alle übernehmen“ zweimal geklickt legt keine doppelten Entwicklungsziele an', async ({ page }) => {
+  await login(page, USERS.managerA);
+  await page.goto(`/team/ziele?m=tm-clara&jahr=${String(Number(PREV_YEAR) + 2)}`);
+  const box = page.getByTestId('take-measures');
+  await expect(box).toContainText('Schulung SAP MM', { timeout: 15000 });
+  await box.getByRole('button', { name: 'Alle übernehmen' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '1 Maßnahme übernommen' })).toBeVisible();
+  await box.getByRole('button', { name: 'Alle übernehmen' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Alle Maßnahmen sind schon übernommen' })).toBeVisible();
+  const dev = page.getByTestId('sec-dev');
+  const names = await dev.locator('input').evaluateAll((els) => els.map((e) => e.value).filter((v) => v === 'Schulung SAP MM'));
+  expect(names).toHaveLength(1);
+});

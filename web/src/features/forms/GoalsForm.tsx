@@ -3,7 +3,7 @@ import { canWriteYear } from '@/domain/notes'
 import { Icon } from '@/ui/components/Icon'
 import { useClosedYears } from '@/data/notes'
 import { fetchMemberDocs } from '@/data/memberDocs'
-import { devGoalsFromMeasures, latestReview, measuresOf, type DevMeasure } from '@/domain/documents'
+import { devGoalsFromMeasures, missingMeasures, latestReview, measuresOf, type DevMeasure } from '@/domain/documents'
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/features/auth/auth'
@@ -160,7 +160,7 @@ function Form({ ctx: initial, hint }: { ctx: FormContext; hint?: GoalsHint }) {
       <Section n={3} title={f.sections.devGoals} hint={f.hints.devGoals} testid="sec-dev">
         {measures.length > 0 && (
           <div className="mb-4 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2.5" data-testid="take-measures">
-            <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-semibold text-ink">{f.measures.title}</span><Button size="sm" onClick={() => { change({ devGoals: devGoalsFromMeasures(s.devGoals, measures) }); useUiStore.getState().showToast(f.measures.done(measures.length), 'success') }}>{f.measures.take}</Button></div>
+            <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-semibold text-ink">{f.measures.title}</span><Button size="sm" onClick={() => { const add = missingMeasures(s.devGoals, measures); if (!add.length) return useUiStore.getState().showToast(f.measures.none, 'info'); change({ devGoals: devGoalsFromMeasures(s.devGoals, add) }); useUiStore.getState().showToast(f.measures.done(add.length), 'success') }}>{f.measures.take}</Button></div>
             <p className="mt-1 text-sm text-ink-60">{f.measures.text}</p>
             <ul className="mt-2 list-disc pl-5 text-sm text-ink">{measures.map((d, i) => <li key={i}>{d.measure}{d.responsible ? ` · ${f.measures.responsible}: ${d.responsible}` : ''}{d.deadline ? ` · ${f.measures.until} ${new Date(d.deadline).toLocaleDateString(locale())}` : ''}</li>)}</ul>
           </div>

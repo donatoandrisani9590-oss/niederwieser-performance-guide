@@ -340,6 +340,13 @@ export function latestReview(docs: AppraisalDoc[]): AppraisalDoc | null {
 }
 export const measuresOf = (review: AppraisalDoc | null): DevMeasure[] => (Array.isArray(review?.devPlan) ? (review.devPlan as DevMeasure[]) : []).filter((d) => d && d.measure)
 /** Maßnahmen als Entwicklungsziele übernehmen: leere Zeilen fallen weg, die neuen kommen dahinter. */
+/** „Alle übernehmen“ (Entscheidung vom 20.12.2026): nur Maßnahmen, die noch nicht als Entwicklungsziel dastehen
+ *  (gleicher Name, ohne Leerzeichen am Rand, ohne Groß/klein). Leere Maßnahmen fallen weg. */
+export function missingMeasures(current: DevGoal[], measures: DevMeasure[]): DevMeasure[] {
+  const key = (v: unknown) => String(v ?? '').trim().toLowerCase()
+  const have = new Set(current.map((g) => key(g.name)).filter(Boolean))
+  return measures.filter((d) => key(d.measure) && !have.has(key(d.measure)))
+}
 export function devGoalsFromMeasures(current: DevGoal[], measures: DevMeasure[], now = Date.now()): DevGoal[] {
   return [...current.filter((g) => g.name), ...measures.map((d, idx) => ({ id: now + idx, name: d.measure, target: '', deadline: d.deadline || '', category: 'skill' }))]
 }

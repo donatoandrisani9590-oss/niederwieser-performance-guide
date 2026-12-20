@@ -9,7 +9,7 @@ import type { AppraisalDoc } from './placement.ts'
 import { CORE_IDS, LEAD_IDS } from './gps.ts'
 import {
   agreementGoalsAsRows, buildGoalsDoc, buildReviewDoc, completionCheck, displayNameOf, goalsStateFrom, nextVersionHistory, reviewStateFrom, reviewStateFromVersion,
-  scheduleFromForm, withSaveMeta, type FormContext, cleanReason, reviewContentChanged, devGoalsFromMeasures, latestReview, measuresOf } from './documents.ts'
+  scheduleFromForm, withSaveMeta, type FormContext, cleanReason, reviewContentChanged, devGoalsFromMeasures, missingMeasures, latestReview, measuresOf } from './documents.ts'
 import { ownerForNewDoc } from './goalsBackfill.ts'
 
 const NOW = new Date('2026-11-29T10:00:00.000Z')
@@ -275,4 +275,11 @@ test('Frühere Fassung ohne Karriere und Maßnahmen (ältere Einträge): diese T
   assert.equal(back.devPlan[0].measure, 'Kurs')
   assert.equal(back.goals[0].name, 'Alt')
   assert.equal(back.core[0].rating, 4)
+})
+
+test('„Alle übernehmen“: nur Maßnahmen, die noch nicht als Entwicklungsziel dastehen', () => {
+  const m = [{ id: 1, measure: 'Schulung', responsible: '', deadline: '' }, { id: 2, measure: ' Coaching ', responsible: '', deadline: '' }, { id: 3, measure: '', responsible: '', deadline: '' }]
+  assert.deepEqual(missingMeasures([], m).map((d) => d.id), [1, 2])
+  assert.deepEqual(missingMeasures([{ id: 9, name: 'schulung ', target: '', deadline: '', category: 'skill' }], m).map((d) => d.id), [2])
+  assert.deepEqual(missingMeasures([{ id: 9, name: 'Schulung', target: '', deadline: '', category: 'skill' }, { id: 8, name: 'Coaching', target: '', deadline: '', category: 'skill' }], m), [])
 })

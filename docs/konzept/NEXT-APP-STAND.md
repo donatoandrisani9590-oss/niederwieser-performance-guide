@@ -2350,4 +2350,10 @@ gespeichert:** Das ist erst mit den engeren Datenbankregeln (Stufe 1c) oder eine
 
 **Geprüft (21.12.2026):** `npm run check` 317 bestanden, 4 übersprungen; Browser-Tests der neuen App 459 bestanden,
 1 übersprungen; Fingerprint „Schutzbereich unverändert“; Platz-Prüfung gegen die Sicherung: „Jede Unterlage steht an ihrem
-Platz“. Noch nicht in Produktion.
+Platz“.
+
+**Produktion (21.12.2026):** Freigabe des Auftraggebers, Deploy `dpl_7kRUHdDhm1b2wCFbncGEc8wJPhbm` von Commit `b48d07e`,
+Status READY, auf nw-performance-next.vercel.app. Der Schalter `NEXT_PUBLIC_NW_ABGLEICH` ist in Vercel **nicht** gesetzt,
+die Abgleich-Seite bleibt aus. Lesend geprüft: Seiten erreichbar, ohne Anmeldung führt jede Adresse zur Anmeldung,
+Mitteilungen ohne Anmeldung 401, keine Konsolen- und keine Laufzeitfehler. Zurücknehmen: in Vercel auf den vorherigen
+Stand `dpl_BaGvXwhfS5ZQ3b9DxQJYJYtrALdj` (Commit `5e60e1f`) zurückgehen; es sind keine Daten betroffen.

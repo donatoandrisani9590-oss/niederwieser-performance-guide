@@ -2285,3 +2285,8 @@ Server liest dafür `teamAppraisals` mit `sharedChangedAt` in den letzten 60 Tag
 `notices.test.ts`, Browser-Test `tests/web/nachaendern.spec.mjs` (ohne Schalter kein Eintrag; mit Schalter Dialog mit alt
 und neu, Begründungspflicht, geschriebene Felder, Glocke und Verlauf der Mitarbeiterin, frühere Fassung, erneute
 Bestätigung, Glocke bei HR).
+
+**Produktion (21.12.2026):** Schalter `NEXT_PUBLIC_NW_NACHAENDERN=on` in Vercel für Production gesetzt (Auftrag
+„Deploy mit Schalter an“). Deploy `dpl_BaGvXwhfS5ZQ3b9DxQJYJYtrALdj` von Commit `5e60e1f`, Status READY, auf
+nw-performance-next.vercel.app; frischer Build, danach keine Laufzeitfehler. Zurücknehmen: Schalter entfernen und neu
+deployen, gespeicherte Felder bleiben unverändert.

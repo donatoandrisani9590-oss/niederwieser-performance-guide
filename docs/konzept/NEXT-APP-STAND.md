@@ -2227,3 +2227,12 @@ K7 und ist angepasst, danach grün); Tests der bisherigen App 179 bestanden. Sch
 
 **Ausgeliefert in Production am 19.12.2026** (Stand 3efe446, Deployment dpl_Dcew7V6xuaEXwXpxSQ42QQz9zmLi; keine
 Laufzeitfehler).
+
+### Klick-Prüfung, Entscheidungen D1–D7 ausgeliefert (21.12.2026)
+
+Production-Deploy dpl_7C1pxABxQLmzmmxMJ5PnccssDD5s, Stand 6a50176, READY, keine Laufzeitfehler.
+PDF nach dem Tippen speichert selbst (D1), Gehalt-Konflikt verwirft erst nach Rückfrage (D2), „Alle übernehmen“ nur
+fehlende Maßnahmen (D3), Zugriff vergeben warnt vor Überschreiben (D4), Gehaltsrunde gleich nach der Eingabe verlassen
+speichert zuerst und bleibt bei Konflikt (D5), „Keine Ziele vereinbart“ fragt vorher (D6), „Trotzdem hinzufügen“ legt
+beim ersten Klick an (D7). Keine Datenmodell-Änderung; neu nur der flüchtige Schalter `quiet` im Zustand der Hülle.
+Tests: neue App 430 grün, bisherige App 179 grün (ein Zugänge-Test im langen Lauf einmal gestört, einzeln grün).

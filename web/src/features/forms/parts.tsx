@@ -349,7 +349,7 @@ export function PrintText({ value }: { value: string }) {
 /** UX U1: Das Textfeld selbst weicht im Druck der Druckfassung, sobald es Text enthält. */
 export const printSwap = (value: string) => (value.trim() ? ' print:hidden' : '')
 
-export function Field({ label, optional, value, onChange, type = 'text', placeholder, className, inputMode, rows, min, max, foldable, fold, context, hints }: {
+export function Field({ label, optional, value, onChange, type = 'text', placeholder, className, inputMode, rows, line, min, max, foldable, fold, context, hints }: {
   label: string; optional?: string; value: string | number; onChange: (v: string) => void
   type?: 'text' | 'date' | 'number'; placeholder?: string; className?: string; inputMode?: 'decimal' | 'numeric'; rows?: number; min?: number; max?: number
   /** Am Handy erst auf Antippen zeigen, solange das Feld leer ist (spart je Kompetenz einen Bildschirm Höhe). */
@@ -360,6 +360,10 @@ export function Field({ label, optional, value, onChange, type = 'text', placeho
   fold?: boolean
   /** Kompetenz-Karte K9: Zusatz für Vorleser am Knopf „… hinzufügen“ (sr-only, kein aria-label), etwa der Kompetenzname. */
   context?: string
+  /** Breite Zielfelder (21.12.2026): Der Wert bleibt eine Zeile wie bisher (keine Umbrüche in den Daten, auch nicht beim
+   *  Einfügen). Am Bildschirm bricht er um und das Feld wächst mit, statt rechts abgeschnitten zu sein. 'ki' zeigt dort
+   *  zusätzlich die Schreibhilfe. */
+  line?: true | 'ki'
   /** UX U13: Hinweise zu diesem Feld (Selbstreflexion vor Vorjahr). Sie stehen überall zwischen Beschriftung und Eingabe. */
   hints?: ReactNode
 }) {
@@ -372,6 +376,8 @@ export function Field({ label, optional, value, onChange, type = 'text', placeho
   const [opened, setOpened] = useState(false)
   const [kept, setKept] = useState(false)
   const ro = useReadOnly()
+  const area = rows ?? (line ? 1 : undefined)
+  const apply = (v: string) => onChange(line ? v.replace(/\s*\n\s*/g, ' ') : v)
   const empty = !String(value ?? '').trim()
   if (ro && (foldable || fold) && empty) return null
   const folded = !opened && !kept && empty && (fold !== undefined ? fold : !!foldable && phone)
@@ -389,17 +395,23 @@ export function Field({ label, optional, value, onChange, type = 'text', placeho
         </button>
         <div aria-hidden data-testid="field-print" className="hidden print:block">
           <p className="dlg-label">{label}{optional && <span className="ml-1 font-normal text-ink-60">{optional}</span>}</p>
-          {rows ? <textarea tabIndex={-1} readOnly rows={rows} className="dlg-input w-full resize-none overflow-hidden" /> : <input tabIndex={-1} readOnly className="dlg-input w-full" />}
+          {area ? <textarea tabIndex={-1} readOnly rows={area} className="dlg-input w-full resize-none overflow-hidden" /> : <input tabIndex={-1} readOnly className="dlg-input w-full" />}
         </div>
       </div>
     )
   }
   return (
-    <div className={rows ? `group relative ${className ?? ''}` : className}>
-      <label htmlFor={id} className={rows ? 'dlg-label pr-7' : 'dlg-label'}>{label}{optional && <span className="ml-1 font-normal text-ink-60">{optional}</span>}</label>
+    <div className={area ? `group relative ${className ?? ''}` : className}>
+      <label htmlFor={id} className={area ? 'dlg-label pr-7' : 'dlg-label'}>{label}{optional && <span className="ml-1 font-normal text-ink-60">{optional}</span>}</label>
       {hints && <div className="mb-2 empty:hidden">{hints}</div>}
-      {rows
-        ? <><textarea ref={grow} id={id} rows={rows} autoFocus={(foldable || fold) && opened} value={value} placeholder={placeholder} readOnly={ro} onChange={(e) => onChange(e.target.value)} className={`dlg-input w-full resize-none overflow-hidden${printSwap(String(value ?? ''))}`} /><PrintText value={String(value ?? '')} />{!ro && <KiWrite value={String(value ?? '')} onApply={onChange} field={context ? `${label} (${context})` : label} />}</>
+      {area
+        ? <><textarea ref={grow} id={id} rows={area} autoFocus={(foldable || fold) && opened} value={value} placeholder={placeholder} readOnly={ro}
+          onKeyDown={line ? (e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.preventDefault() } : undefined}
+          onChange={(e) => {
+            // Zeilenumbruch gegen Leerzeichen, eins zu eins: So bleibt der Cursor nach dem Einfügen, wo er war
+            if (line && e.target.value.includes('\n')) { const at = e.target.selectionStart; e.target.value = e.target.value.replace(/\n/g, ' '); e.target.setSelectionRange(at, at) }
+            onChange(e.target.value)
+          }} className={`dlg-input w-full resize-none overflow-hidden${line ? ' py-1.25 max-sm:py-2.75' : ''}${printSwap(String(value ?? ''))}`} /><PrintText value={String(value ?? '')} />{!ro && (rows && !line || line === 'ki') && <KiWrite value={String(value ?? '')} onApply={apply} field={context ? `${label} (${context})` : label} />}</>
         : <input id={id} type={type} inputMode={inputMode} min={min} max={max} value={value} placeholder={placeholder} readOnly={ro} onChange={(e) => onChange(e.target.value)} className="dlg-input w-full" />}
     </div>
   )
@@ -445,9 +457,11 @@ export function GoalsEditor({ goals, onChange, withAchievement, bonus = 0, note,
               <span className="eyebrow">{f.n(i + 1)}</span>
               {!ro && <Button variant="ghost" size="sm" icon="trash" iconOnly aria-label={f.remove(i + 1)} title={f.remove(i + 1)} onClick={() => onChange(goals.filter((_, k) => k !== i))} />}
             </div>
-            <div className={`grid gap-3 ${withAchievement ? 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)_64px] md:grid-cols-[minmax(0,1fr)_110px_120px_70px]' : 'md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_110px]'}`}>
-              <Field className={withAchievement ? 'col-span-full md:col-span-1' : undefined} label={f.name} value={String(g.name ?? '')} placeholder={f.namePh} onChange={(v) => set(i, { name: v })} />
-              {!withAchievement && <Field label={f.target} value={String(g.target ?? '')} placeholder={f.targetPh} onChange={(v) => set(i, { target: v })} />}
+            {/* Breite Zielfelder (Auftrag vom 21.12.2026): Das Ziel nimmt die ganze Breite ein und wächst mit dem Text. Darunter
+                stehen Messgröße und Gewicht, in Beurteilung und Selbstreflexion Gewicht, Erreichung und Stufe. */}
+            <div className={`grid gap-3 ${withAchievement ? 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)_64px] md:grid-cols-[130px_150px_80px_minmax(0,1fr)]' : 'md:grid-cols-[minmax(0,1fr)_110px]'}`}>
+              <Field line rows={withAchievement ? 1 : 2} className="col-span-full" label={f.name} value={String(g.name ?? '')} placeholder={f.namePh} onChange={(v) => set(i, { name: v })} />
+              {!withAchievement && <Field line label={f.target} value={String(g.target ?? '')} placeholder={f.targetPh} onChange={(v) => set(i, { target: v })} />}
               <Field label={f.weight} type="number" inputMode="decimal" min={0} max={100} value={g.weight ?? ''} onChange={(v) => set(i, { weight: num(v, 100) })} />
               {withAchievement && <Field label={t.form.achievement} type="number" inputMode="decimal" min={0} max={300} value={g.achievement ?? ''} onChange={(v) => set(i, { achievement: num(v, 300) })} />}
               {withAchievement && (
@@ -457,7 +471,7 @@ export function GoalsEditor({ goals, onChange, withAchievement, bonus = 0, note,
             {hint?.(g, i)}
             {!withAchievement && (String(g.name || '').trim() || String(g.target || '').trim()) && smartTips(g).length > 0 && <p className="mt-2 text-xs text-ink-60" data-testid={`smart-${i}`}><span className="font-medium">{t.form.smart.lead}</span> {smartTips(g).map((k) => t.form.smart[k]).join(' · ')}</p>}
             {!withAchievement && bonus > 0 && (parseFloat(String(g.weight)) || 0) > 0 && <p className="mt-1 text-xs tnum text-ink-60" data-testid={`goal-bonus-${i}`}>{t.form.bonusCalc.at100}: {Math.round(bonus * (parseFloat(String(g.weight)) || 0) / 100).toLocaleString(locale())} €</p>}
-            {withAchievement && <Field foldable className="mt-3" label={t.form.review.goalComment} optional={t.form.fields.optional} value={String(g.comment ?? '')} onChange={(v) => set(i, { comment: v })} />}
+            {withAchievement && <Field line="ki" context={f.n(i + 1)} foldable className="mt-3" label={t.form.review.goalComment} optional={t.form.fields.optional} value={String(g.comment ?? '')} onChange={(v) => set(i, { comment: v })} />}
             {!withAchievement && !ro && <KiSmart n={i + 1} goal={g} onApply={(next) => set(i, { name: next.name, target: next.target })} />}
             {note?.(g)}
           </li>

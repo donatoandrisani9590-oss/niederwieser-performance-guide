@@ -646,8 +646,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
                     <span className="eyebrow">{r.measure.n(i + 1)}</span>
                     {!readOnly && <Button variant="ghost" size="sm" icon="trash" iconOnly aria-label={r.measure.remove(i + 1)} title={r.measure.remove(i + 1)} onClick={() => change({ devPlan: s.devPlan.filter((_, k) => k !== i) })} />}
                   </div>
-                  <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_200px_170px]">
-                    <Field label={r.measure.measure} value={d.measure || ''} onChange={(v) => measure(i, { measure: v })} />
+                  <div className="grid gap-3 md:grid-cols-[minmax(0,320px)_170px_minmax(0,1fr)]">
+                    <Field line="ki" context={r.measure.n(i + 1)} className="col-span-full" label={r.measure.measure} value={d.measure || ''} onChange={(v) => measure(i, { measure: v })} />
                     <Field label={r.measure.responsible} value={d.responsible || ''} onChange={(v) => measure(i, { responsible: v })} />
                     <Field label={r.measure.deadline} type="date" value={d.deadline || ''} onChange={(v) => measure(i, { deadline: v })} />
                   </div>

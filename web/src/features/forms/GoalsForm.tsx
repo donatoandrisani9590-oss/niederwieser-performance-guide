@@ -180,9 +180,9 @@ function Form({ ctx: initial, hint }: { ctx: FormContext; hint?: GoalsHint }) {
                 <span className="eyebrow">{f.dev.n(i + 1)}</span>
                 <Button variant="ghost" size="sm" icon="trash" iconOnly aria-label={f.dev.remove(i + 1)} title={f.dev.remove(i + 1)} onClick={() => change({ devGoals: s.devGoals.filter((_, k) => k !== i) })} />
               </div>
-              <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_170px_150px]">
-                <Field label={f.dev.name} value={d.name || ''} onChange={(v) => dev(i, { name: v })} />
-                <Field label={f.dev.target} value={d.target || ''} onChange={(v) => dev(i, { target: v })} />
+              <div className="grid gap-3 md:grid-cols-[240px_170px_minmax(0,1fr)]">
+                <Field line className="col-span-full" label={f.dev.name} value={d.name || ''} onChange={(v) => dev(i, { name: v })} />
+                <Field line="ki" context={f.dev.n(i + 1)} className="col-span-full" label={f.dev.target} value={d.target || ''} onChange={(v) => dev(i, { target: v })} />
                 <div>
                   <label htmlFor={`dev-cat-${d.id}`} className="dlg-label">{f.dev.category}</label>
                   <select id={`dev-cat-${d.id}`} value={d.category || 'skill'} onChange={(e) => dev(i, { category: e.target.value })} className="dlg-input w-full">

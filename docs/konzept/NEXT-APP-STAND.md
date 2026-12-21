@@ -2357,3 +2357,38 @@ Status READY, auf nw-performance-next.vercel.app. Der Schalter `NEXT_PUBLIC_NW_A
 die Abgleich-Seite bleibt aus. Lesend geprüft: Seiten erreichbar, ohne Anmeldung führt jede Adresse zur Anmeldung,
 Mitteilungen ohne Anmeldung 401, keine Konsolen- und keine Laufzeitfehler. Zurücknehmen: in Vercel auf den vorherigen
 Stand `dpl_BaGvXwhfS5ZQ3b9DxQJYJYtrALdj` (Commit `5e60e1f`) zurückgehen; es sind keine Daten betroffen.
+
+## KI mit Sonnet 5.6, Datenschutz im Chat, breite Zielfelder (21.12.2026, Auftrag des Auftraggebers)
+
+### KI-Assistent
+
+- Alle Funktionen laufen mit `claude-sonnet-5-6`, Haiku wird nirgends mehr benutzt. Neue Anweisungen, mehr Zusammenhang,
+  Anschlussfragen, Anhalten, noch einmal versuchen, großes Fenster, fertige Formulierung für ein Ziel. Einzelheiten,
+  Grenzen und Kosten: `KI-ASSISTENT.md`, Nachtrag vom 21.12.2026.
+- **Niemand kommt über den Chat an Werte anderer.** Mitarbeitende: nur eigene Unterlagen, von der Beurteilung nur die
+  freigegebene Fassung. Führungskräfte: nur das eigene und das mit ihnen geteilte Team. HR: was HR in der App sieht. Bonus,
+  Aufstockung und Gehalt gehen nie mit, Namen werden immer ersetzt. Geprüft in `tests/web/ki-datenschutz.spec.mjs`.
+
+### Anmeldeseite (Fehlerbehebung)
+
+Wer sich abmeldete und im selben Fenster wieder anmelden wollte, fand Adresse und Passwort der vorigen Person noch im
+Formular und einen gesperrten Knopf „Anmelden“; nur Neuladen half. Ursache: Next hält verlassene Seiten im Hintergrund am
+Leben. Das Formular leert sich jetzt beim Verlassen. An der Anmeldung selbst ist nichts geändert.
+
+### Breite Zielfelder
+
+- Ziel, Messgröße, Zielkommentar, Entwicklungsziel und Maßnahme nehmen die ganze Breite ein und wachsen mit dem Text, statt
+  ihn rechts abzuschneiden. Gewicht, Erreichung, Stufe, Bereich, Verantwortlich und Termin stehen darunter.
+- Gespeichert wird wie bisher: dieselben Felder, eine Zeile ohne Umbrüche (Eingabetaste und Einfügen erzeugen keine).
+- Zielkommentar, Maßnahme und Ergebnis eines Entwicklungsziels haben jetzt auch die Schreibhilfe (nur mit KI-Schalter).
+- Geprüft in `tests/web/ziel-felder.spec.mjs`, am Rechner und am Handy.
+
+**Datenmodell:** keine Ergänzung. **Im Browser:** neuer Schlüssel `nw_web_ki_wide` (großes KI-Fenster ja oder nein).
+
+**Geprüft:** 473 Browser-Tests der neuen App grün, 1 übersprungen, 328 Rechen- und Texttests grün, Schutzbereich
+unverändert, Platz-Prüfung bestanden. Zwei Tests suchten das Entwicklungsziel noch als Eingabezeile und sind angepasst
+(`bogen-details`, `klick-pruefung`); geprüft wird dasselbe wie vorher. Ein Rundgang-Test (HR, italienisch) war rot,
+während andere Prüfungen den Rechner auslasteten; allein wiederholt ist er grün. Die Antworten der KI sind mit einer
+Nachbildung geprüft, nicht mit echten Aufrufen beim Anbieter.
+
+**Offen, Entscheidung des Auftraggebers:** engere Datenbankregeln (Stufe 1c, vorbereitet, nicht eingespielt).

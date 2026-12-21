@@ -463,8 +463,8 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
                     <span className="eyebrow">{f.review.measure.n(i + 1)}</span>
                     <Button variant="ghost" size="sm" icon="trash" iconOnly aria-label={f.review.measure.remove(i + 1)} title={f.review.measure.remove(i + 1)} onClick={() => change({ devPlan: s.devPlan.filter((_, k) => k !== i) })} />
                   </div>
-                  <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_200px_170px]">
-                    <Field label={f.review.measure.measure} value={d.measure || ''} onChange={(v) => measure(i, { measure: v })} />
+                  <div className="grid gap-3 md:grid-cols-[minmax(0,320px)_170px_minmax(0,1fr)]">
+                    <Field line="ki" context={f.review.measure.n(i + 1)} className="col-span-full" label={f.review.measure.measure} value={d.measure || ''} onChange={(v) => measure(i, { measure: v })} />
                     <Field label={f.review.measure.responsible} value={d.responsible || ''} onChange={(v) => measure(i, { responsible: v })} />
                     <Field label={f.review.measure.deadline} type="date" value={d.deadline || ''} onChange={(v) => measure(i, { deadline: v })} />
                   </div>

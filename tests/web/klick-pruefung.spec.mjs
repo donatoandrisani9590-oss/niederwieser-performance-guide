@@ -246,7 +246,8 @@ test('K11: Zielvereinbarung: „Alle übernehmen“ zweimal geklickt legt keine 
   await box.getByRole('button', { name: 'Alle übernehmen' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Alle Maßnahmen sind schon übernommen' })).toBeVisible();
   const dev = page.getByTestId('sec-dev');
-  const names = await dev.locator('input').evaluateAll((els) => els.map((e) => e.value).filter((v) => v === 'Schulung SAP MM'));
+  // Angepasst (21.12.2026): Das Entwicklungsziel ist jetzt ein mitwachsendes Textfeld
+  const names = await dev.getByLabel('Entwicklungsziel', { exact: true }).evaluateAll((els) => els.map((e) => e.value).filter((v) => v === 'Schulung SAP MM'));
   expect(names).toHaveLength(1);
 });
 

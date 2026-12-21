@@ -58,7 +58,8 @@ test('Zielvereinbarung: Maßnahmen aus der letzten Beurteilung als Entwicklungsz
   await box.getByRole('button', { name: 'Alle übernehmen' }).click();
   await expect(page.getByRole('status').filter({ hasText: '1 Maßnahme übernommen' })).toBeVisible();
   const dev = page.getByTestId('sec-dev');
-  await expect(dev.locator('input').first()).toHaveValue('Schulung SAP MM');
+  // Angepasst (21.12.2026): Das Entwicklungsziel ist jetzt ein mitwachsendes Textfeld statt einer Eingabezeile, deshalb über die Beschriftung
+  await expect(dev.getByLabel('Entwicklungsziel', { exact: true }).first()).toHaveValue('Schulung SAP MM');
 });
 
 test('HR ändert eine abgeschlossene Beurteilung: Begründung ist Pflicht und steht im Versionsverlauf', async ({ page }) => {

@@ -1,6 +1,6 @@
 'use client'
 import { sendPasswordResetEmail } from '@/data/write'
-import { useState, type FormEvent } from 'react'
+import { useLayoutEffect, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { signInWithEmailAndPassword } from 'firebase/auth'
 import { firebase } from '@/data/firebase'
@@ -25,6 +25,9 @@ export function LoginForm() {
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
   const { lockedOut: locked } = useAuth()
+  // Next hält die verlassene Seite im Hintergrund am Leben. Ohne dieses Aufräumen stünden nach dem Abmelden Adresse und
+  // Passwort der vorigen Person noch im Formular, und der Knopf bliebe gesperrt („läuft“) bis zum Neuladen.
+  useLayoutEffect(() => () => { setEmail(''); setPassword(''); setConfirm(''); setFullName(''); setMode('login'); setBusy(false); setError(''); setInfo('') }, [])
 
   const explain = (code: string) =>
     /invalid-credential|wrong-password|user-not-found|invalid-email|invalid-login/.test(code) ? t.errors.invalid

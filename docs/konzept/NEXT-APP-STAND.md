@@ -344,7 +344,7 @@ In „Mein Bereich“ steht der Abschnitt „Mein Konto“.
   Kennungen, keine Adressen, kein Bonus, kein Gehalt; Namen ersetzt der Server (`web/src/domain/kiText.ts`).
 - **Datenmodell:** keine Ergänzung in der Datenbank, es wird nur gelesen. Neu im Browser: der Schlüssel
   `nw_web_ki_pos` (Platz des Fensters, zwei Zahlen). Schnittstelle `/api/ki` unverändert; die Grenze für Fragen liegt
-  jetzt bei 60 000 Zeichen, das Modell für Fragen ist `claude-sonnet-5-5`.
+  jetzt bei 60 000 Zeichen, das Modell für Fragen ist `claude-sonnet-5-5` (seit 21.12.2026 `claude-sonnet-5-6`, siehe unten).
 - **Offen:** Eine echte Antwort der KI ist nur im Test mit Nachbildung geprüft, nicht gegen Anthropic.
 
 ## Frühere Fassung zurückholen und Sprachregel im KI-Chat (03.12.2026, Auftrag des Auftraggebers)

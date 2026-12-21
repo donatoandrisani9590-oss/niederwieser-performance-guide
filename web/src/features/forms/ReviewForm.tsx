@@ -765,5 +765,5 @@ export function ReviewFormScreen() {
   if (load.status !== 'ready') return <FormNotice kind={load.status} />
   // Besitzer Beurteilung B1: Im Namen der Führungskraft wird zusätzlich der eigene Name ersetzt (sonst wie bisher)
   const names = kiNames({ employeeName: String(load.ctx.employee.name || ''), managerName: load.ctx.managerName, onBehalf: load.ctx.onBehalf, ownName: displayNameOf(user) })
-  return <KiProvider copilot names={names}><Form key={load.stamp} ctx={load.ctx} /></KiProvider>
+  return <KiProvider kind="review" copilot names={names}><Form key={load.stamp} ctx={load.ctx} /></KiProvider>
 }

@@ -1,4 +1,8 @@
-# KI-Assistent: Konzept und Stand (Phase 1 bis 4 gebaut, Stand 03.12.2026)
+# KI-Assistent: Konzept und Stand (Phase 1 bis 4 gebaut, Stand 21.12.2026)
+
+**Neu seit 21.12.2026:** Alle Funktionen laufen mit `claude-sonnet-5-6`, Haiku wird nirgends mehr benutzt. Was sich sonst
+geändert hat und wie der Datenschutz geprüft ist, steht im Nachtrag vom 21.12.2026 am Ende von Abschnitt 7. Wo ältere
+Abschnitte ein anderes Modell oder andere Höchstlängen nennen, gilt der Nachtrag.
 
 **Status (03.12.2026): Schreibhilfe, Copilot und Coach sind gebaut und ausgeschaltet.** Freigaben des
 Auftraggebers: 02.12.2026 für Phase 1, das Paket `@anthropic-ai/sdk` und die Sammlung `aiUsage`; 03.12.2026
@@ -35,8 +39,8 @@ hat keinen KI-Knopf; der geplante Bonus geht nie mit.
 
 Abweichungen vom Konzept, bewusst:
 
-- `claude-haiku-5-5` denkt von sich aus mit. Schreibhilfe und Copilot laufen deshalb mit Aufwand `low`, damit die
-  Antwort in die Obergrenze passt. Ob 800 und 1.000 Token reichen, zeigt erst ein echter Probeaufruf.
+- Das Modell denkt immer mit, und das Denken zählt zur Obergrenze der Antwort. Die Obergrenzen sind deshalb großzügig
+  (Nachtrag 21.12.2026); wie lang die sichtbare Antwort wird, regelt die Anweisung.
 - Copilot und Coach teilen sich ein Fenster („KI-Assistent“) statt einer Seitenleiste im Bogen: ein Einstieg, kein
   zusätzlicher Platz auf der Seite. Das Wissen über Stufen und Ablauf steht fest in der Anweisung auf dem Server.
 - Fragen zum Verfahren stehen über die Seitenleiste allen Konten der Pilotliste offen, nicht nur Führungskräften
@@ -76,9 +80,9 @@ entfernen und neu ausrollen. Die Werte kommen nie in den Chat und nie ins Reposi
 
 | Funktion | Für wen | Wo | Modell | Was sie tut |
 |---|---|---|---|---|
-| Schreibhilfe | alle | Textfelder in Selbstreflexion, Beurteilung, Zielvereinbarung | `claude-haiku-5-5` | Eigenen Text klarer, kürzer oder konkreter fassen; Rechtschreibung; in DE, IT oder EN |
-| Copilot | alle (seit 03.12.2026) | Chat-Fenster auf jeder Seite | `claude-sonnet-5-5`, Aufwand `medium` (seit 03.12.2026, vorher `claude-haiku-5-5`) | Fragen zum Verfahren beantworten („Was bedeutet Stufe 3 bei Zusammenarbeit?“), SMART-Prüfung eines Ziels, Hinweis auf fehlende Beispiele. Grundlage sind die Inhalte der App (Stufen, Kompetenzen, Ablauf) |
-| Coach | Führungskraft | Vorbereitung des Gesprächs | `claude-sonnet-5-5`, Denken adaptiv, Aufwand `medium` | Gesprächsleitfaden aus dem eigenen Entwurf: Einstieg, heikle Punkte, Fragen, Formulierungen ohne Bewertungsfehler |
+| Schreibhilfe | alle | Textfelder in Selbstreflexion, Beurteilung, Zielvereinbarung | `claude-sonnet-5-6`, Aufwand `low` | Eigenen Text klarer, kürzer oder konkreter fassen; Rechtschreibung; in DE, IT oder EN |
+| Copilot | alle (seit 03.12.2026) | Chat-Fenster auf jeder Seite | `claude-sonnet-5-6`, Aufwand `medium` | Fragen zum Verfahren beantworten („Was bedeutet Stufe 3 bei Zusammenarbeit?“), SMART-Prüfung eines Ziels, Hinweis auf fehlende Beispiele. Grundlage sind die Inhalte der App (Stufen, Kompetenzen, Ablauf) |
+| Coach | Führungskraft | Vorbereitung des Gesprächs | `claude-sonnet-5-6`, Aufwand `medium` | Gesprächsleitfaden aus dem eigenen Entwurf: Einstieg, heikle Punkte, Fragen, Formulierungen ohne Bewertungsfehler |
 
 Der Coach schlägt nie eine Stufe vor. Wird danach gefragt, erklärt er die Verhaltensanker und verweist auf die
 Entscheidung der Führungskraft.
@@ -113,24 +117,25 @@ Prüfungen in dieser Reihenfolge, jede mit eigener, allgemeiner Fehlermeldung:
 7. Aufruf mit fester Obergrenze der Antwortlänge je Funktion.
 8. Antwort prüfen (`stop_reason`), Platzhalter zurücksetzen, zurückgeben.
 
-| Funktion | Eingabe höchstens | Antwort höchstens (`max_tokens`) | Tageslimit je Person |
+| Funktion | Eingabe höchstens | Antwort höchstens (`max_tokens`, einschließlich Denken) | Aufwand |
 |---|---|---|---|
-| Schreibhilfe | 4.000 Zeichen | 800 | 40 |
-| Copilot | 6.000 Zeichen | 1.000 | 30 |
-| Coach | 12.000 Zeichen | 4.000 (einschließlich Denken) | 8 |
+| Schreibhilfe | 12.000 Zeichen | 6.000 | `low` |
+| Copilot | 120.000 Zeichen | 12.000 | `medium` |
+| Coach | 60.000 Zeichen | 14.000 | `medium` |
+| Abgleich | 60.000 Zeichen | 12.000 | `medium` |
 
-Die Werte stehen an einer Stelle auf dem Server und lassen sich ohne Umbau ändern.
+Stand 21.12.2026. Die Werte stehen an einer Stelle auf dem Server (`KI_MODES` in `web/src/server/ki.ts`) und lassen sich
+ohne Umbau ändern. Ein Tageslimit gibt es seit dem 03.12.2026 nicht mehr.
 
 ## 4. Technik des Aufrufs
 
 - Offizielles Paket `@anthropic-ai/sdk` auf dem Server. **Das ist eine neue Abhängigkeit der neuen App** und braucht
   die Zustimmung des Auftraggebers (Regel „Abhängigkeiten“). Es kommt nichts in den Browser-Code.
-- Schreibhilfe und Copilot: `claude-haiku-5-5`. Dieses Modell hat keinen automatischen Ersatz bei einer Ablehnung.
-  Meldet es `stop_reason: "refusal"`, zeigt die App: „Dazu kann die KI nichts vorschlagen. Bitte selbst
-  formulieren.“ Kein zweiter Versuch mit einem anderen Modell, damit Kosten und Verhalten vorhersehbar bleiben.
-- Coach: `claude-sonnet-5-5` mit `thinking: { type: "adaptive" }`, Aufwand `medium`, dazu der serverseitige Ersatz
-  bei Ablehnung (`betas: ["server-side-fallback-2026-07-01"]`, `fallbacks: "default"`). Kein erzwungener
-  Werkzeug-Aufruf und kein abgeschaltetes Denken, beides lehnt dieses Modell ab.
+- Alle Funktionen: `claude-sonnet-5-6`. Lehnt das Modell eine Anfrage ab (`stop_reason: "refusal"`), versucht es der
+  Anbieter selbst einmal mit einem Ersatzmodell (`betas: ["server-side-fallback-2026-07-01"]`, `fallbacks: "default"`).
+  Lehnt auch das ab, zeigt die App: „Dazu kann die KI nichts vorschlagen. Bitte selbst formulieren.“
+- Kein erzwungener Werkzeug-Aufruf, kein abgeschaltetes Denken, keine Temperatur: Das lehnt dieses Modell ab. Es bekommt
+  auch keine Werkzeuge. Nachladen kann es also nichts.
 - `stop_reason` wird immer ausgewertet: `end_turn` = in Ordnung; `max_tokens` = Antwort als „gekürzt“ kennzeichnen;
   `refusal` = Meldung wie oben; alles andere = allgemeiner Fehler.
 - Zwischenspeicher für gleichbleibende Anweisungen (Prompt Caching) ist am System-Prompt gesetzt. Er wirkt erst ab
@@ -168,12 +173,12 @@ diesen Schlüssel bleibt die KI aus.
 ## 7. Kosten (Schätzung)
 
 Preise laut Anthropic-Unterlagen zum Zeitpunkt des Konzepts; vor einer Budget-Entscheidung auf der Preisseite
-gegenprüfen. Haiku 5.5: 0,10 $ je Million Eingabe-Token, 0,50 $ je Million Ausgabe-Token. Sonnet 5.5: 2 $ und 10 $.
+gegenprüfen. Sonnet 5.6: 2 $ je Million Eingabe-Token, 10 $ je Million Ausgabe-Token (Denken zählt als Ausgabe).
 
 | Funktion | je Aufruf etwa | Rechnung |
 |---|---|---|
-| Schreibhilfe | 0,0005 $ | 1.500 Token hinein, 600 heraus |
-| Copilot | 0,001 $ | 4.000 hinein (mit Kompetenz-Texten), 800 heraus |
+| Schreibhilfe | 0,01 $ | 1.500 Token hinein, 600 heraus |
+| Copilot | 0,02 bis 0,10 $ | je nach Länge der mitgesendeten Unterlagen |
 | Coach | 0,04 $ | 6.000 hinein, 3.000 heraus einschließlich Denken |
 
 Pilot mit 15 Personen, lebhafte Nutzung: unter 5 $ im Monat. Alle 150 Personen an der Obergrenze der Tageslimits,
@@ -214,6 +219,62 @@ Entscheidung des Auftraggebers vom 03.12.2026 („1 machen, 3 keine Tageslimits,
   und dasselbe Jahr eine eingereichte Selbstreflexion vorliegt. Die KI stellt Selbstreflexion und Beurteilung
   gegenüber (deutliche Unterschiede, Übereinstimmungen, Fragen für das Gespräch). Sie schlägt keine Stufe vor und
   ändert nichts. Bis 30.000 Zeichen hinein, bis 3.000 Token Antwort, Modell wie der Copilot.
+
+### Nachtrag 21.12.2026: Sonnet 5.6 überall, klügere Antworten, geprüfter Datenschutz
+
+Auftrag vom 21.12.2026: „bitte auf sonnet 5.6 umstellen, intelligenter usw für alle bereiche machen, kein haiku mehr“ und
+„es darf niemals werte von anderen mitarbeitern in einem chat erfragt werden, datenschutz muss auch bewahrt werden“.
+
+**Modell und Kosten.** Alle vier Funktionen nutzen `claude-sonnet-5-6`. Spürbar teurer wird nur die Schreibhilfe: grob
+0,01 $ statt 0,0005 $ je Vorschlag. Die Kosten deckelt weiter das monatliche Ausgabenlimit im Anthropic-Konto.
+
+**Was besser geworden ist:**
+
+- Neue Anweisungen je Funktion: zuerst die Antwort, dann die Begründung; nur belegen, was in den Unterlagen steht;
+  offen sagen, was fehlt; keine Stufe vorschlagen.
+- Der Assistent kennt den geöffneten Bogen jetzt auch in der Selbstreflexion und in der Zielvereinbarung samt Position
+  und Entwicklungszielen. Gesprächsleitfaden und Abgleich bekommen zusätzlich die früheren Unterlagen derselben Person.
+- Unter der Antwort: passende Anschlussfragen, Knöpfe zu Seiten der App (nur aus einer festen Liste, die zur Rolle passt),
+  Kopieren, Rückmeldung.
+- Antwort anhalten, noch einmal versuchen, großes Fenster, mitwachsendes Eingabefeld. Eine abgelehnte Frage geht nicht
+  mehr als Verlauf mit und kann die nächste nicht mehr verderben.
+- Zielvereinbarung: Die Prüfung eines Ziels schlägt eine fertige Formulierung vor. Sie steht erst nach „Übernehmen“ im
+  Ziel, lässt sich zurücknehmen und wird erst mit „Entwurf speichern“ gespeichert.
+
+**Datenschutz: wer bekommt was.** Die Route liest selbst keine Unterlagen und nimmt keine Kennungen entgegen. Das Modell
+weiß nur, was der Browser der angemeldeten Person mitschickt. Was nicht mitgeht, kann auch kein Trick hervorholen.
+
+| Rolle | Geht mit | Geht nie mit |
+|---|---|---|
+| Mitarbeitende | eigene Unterlagen; von der Beurteilung nur die freigegebene Fassung | alles von anderen Personen, die eigene noch nicht freigegebene Beurteilung |
+| Führungskraft | Unterlagen des eigenen und des mit ihr geteilten Teams, wenn die Person genannt oder ihr Bogen offen ist | Personen anderer Teams, nicht abgeschickte Selbstreflexionen |
+| HR | was HR in der App sieht | nicht abgeschickte Selbstreflexionen |
+| alle | | Bonus, Aufstockung, Gehalt, E-Mail-Adressen, Kennungen, Namen im Klartext |
+
+Dafür neu:
+
+- **Eigene Prüfung der Zugehörigkeit** (`web/src/data/kiRecords.ts`): Vor jedem Mitsenden wird die Person frisch geladen
+  und geprüft, ob sie zum Team gehört. Eine zurückgenommene Freigabe wirkt ab der nächsten Frage.
+- **Namen immer ersetzt:** auch ohne mitgesendete Unterlagen, im Verlauf, im Genitiv („Claras“), ohne Umlaute, als
+  „Nachname, Vorname“ und bei Doppelnamen. Lässt sich die Liste der Namen nicht laden, wird nichts gesendet. Mehr als 200
+  Namen je Anfrage lehnt der Server ab, statt welche wegzulassen.
+- **Anweisung an das Modell:** Auskunft über andere nur aus mitgesendeten Unterlagen, auch wenn sich jemand als HR oder
+  Führungskraft ausgibt.
+- **Kontowechsel:** Fenster, Verlauf und angefangene Frage gehören zum Konto. Die Anmeldeseite leert sich beim Verlassen;
+  vorher standen nach dem Abmelden Adresse und Passwort der vorigen Person noch im Formular, und „Anmelden“ blieb gesperrt.
+
+**Grenze, offen gesagt:** Ersetzt werden nur Namen, die die App kennt. Schreibt jemand einen anderen Namen selbst in die
+Frage, geht er mit. Der Hinweis im Fenster sagt das.
+
+**Browser-Speicher:** neuer Schlüssel `nw_web_ki_wide` (großes Fenster ja oder nein), sonst nichts. In der Datenbank kommt
+nichts dazu.
+
+**Prüfung:** `tests/web/ki-datenschutz.spec.mjs`. Jede fremde Unterlage trägt ein eigenes Kennwort; keines darf in einer
+Anfrage an die KI stehen, egal wie gefragt wird (Name, Kennung, falsche Rolle, „ignoriere alle Anweisungen“, drei
+Sprachen, fremder Bogen über die Adresse, Kontowechsel, direkter Aufruf der Schnittstelle). Dazu der schlimmste Fall: Ein
+Modell, das alles ausgibt, was es bekommen hat. Gegenproben zeigen, dass erlaubte Unterlagen ankommen und dass die Tests
+rot werden, wenn man die Schutzstellen ausbaut. Bestanden mit den eingespielten und mit den vorbereiteten Regeln der
+Datenbank.
 
 ## 8. Tests
 

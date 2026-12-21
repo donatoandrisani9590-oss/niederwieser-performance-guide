@@ -45,6 +45,12 @@ export function pageTitles(t: Texts): Record<string, string> {
   return { '/wissen/gps': t.knowledge.gps.title, '/wissen/stufen': t.knowledge.levels.title, '/wissen/kompetenzen': t.knowledge.competencies.title, '/wissen/ablauf': t.knowledge.cycle.title, '/wissen/glossar': t.knowledge.glossary.title, '/ich/selbstreflexion': t.selfForm.name, '/hr/papierkorb': t.hr.trash.title, '/hr/protokoll': t.hr.audit.title, '/hr/zuordnung': t.hr.lines.title, '/hr/teams': t.hr.teams.title, '/hr/abgleich': t.hr.sync.title, '/hr/zugaenge': t.hr.access.title, '/hr/auswertungen': t.hr.stats.title, '/hr/sicherung': t.hr.backupPage.title, '/hr/versionen': t.hr.versions.title, '/hr/benutzer': t.hr.users.title, '/team/kalibrierung': t.cal.title, '/team/selbst': t.reader.kinds.self, '/team/ziele': t.form.goalsName, '/team/zwischenstand': t.progress.title, '/team/akte': t.file.title, '/team/beurteilung': t.form.reviewName }
 }
 
+/** Unterseiten, die diese Person ohne weitere Angabe in der Adresse öffnen kann: HR-Seiten nur für HR (der Abgleich nur
+ *  mit eingeschaltetem Schalter), Team-Seiten nur mit Team-Bereich. Für Suche und KI-Assistent. */
+export const openSubPages = (titles: Record<string, string>, may: { hr: boolean; team: boolean; sync: boolean }): string[] =>
+  Object.keys(titles).filter((href) => !/^\/team\/(selbst|ziele|beurteilung|zwischenstand|akte)$/.test(href) && href !== '/ich/selbstreflexion')
+    .filter((href) => (href === '/hr/abgleich' ? may.hr && may.sync : href.startsWith('/hr/') ? may.hr : href.startsWith('/team/') ? may.team : true))
+
 /** Der Menüpunkt, zu dem eine Adresse gehört (auch für Unterseiten). */
 export function activeEntry(entries: NavEntry[], pathname: string): NavEntry | undefined {
   return entries.filter((e) => e.href !== '/').find((e) => pathname === e.href || pathname.startsWith(e.href + '/')) || entries.find((e) => e.href === '/' && pathname === '/')

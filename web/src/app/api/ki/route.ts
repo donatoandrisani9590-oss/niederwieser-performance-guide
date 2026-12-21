@@ -10,7 +10,7 @@ import { isCompanyEmail } from '@/domain/roles'
 const json = (status: number, body: Record<string, unknown>) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } })
 const ID = /^[A-Za-z0-9_-]{1,128}$/
 let client: Anthropic | null = null
-// Der Coach denkt nach und darf länger brauchen als eine gewöhnliche Anfrage
+// Das Modell denkt vor jeder Antwort nach und darf länger brauchen als eine gewöhnliche Anfrage
 export const maxDuration = 150
 
 const ready = () => state() === 'ready' && !!process.env.ANTHROPIC_API_KEY
@@ -38,9 +38,9 @@ export async function POST(request: Request) {
     caller: caller && ID.test(caller.uid) ? caller : null,
     isCompany: isCompanyEmail,
     usage: { bump: (uid, day, mode) => bumpCounter(`aiUsage/${uid}_${day}`, mode, { uid, date: day, updatedAt: new Date().toISOString() }) },
-    call: async (req) => (req.beta ? api().beta.messages.create(req.params) : api().messages.create(req.params)),
+    call: async (req) => api().beta.messages.create(req),
     stream: async function* (req) {
-      const run = req.beta ? api().beta.messages.stream(req.params) : api().messages.stream(req.params)
+      const run = api().beta.messages.stream(req)
       for await (const ev of run) if (ev.type === 'content_block_delta' && ev.delta.type === 'text_delta') yield { text: ev.delta.text }
       const done = await run.finalMessage()
       yield { final: { stop_reason: done.stop_reason, usage: done.usage } }

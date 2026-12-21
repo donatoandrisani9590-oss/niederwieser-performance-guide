@@ -45,9 +45,15 @@ test('Schreibhilfe: Vorschlag steht getrennt, Namen gehen nicht hinaus, übernom
   await expect(field).toHaveValue(own);
   // hinausgegangen ist nur der Text mit Platzhaltern: kein Name, keine Adresse
   const lastCall = (await (await request.get(MOCK + '/last')).json()).last;
-  expect(lastCall.model).toBe('claude-haiku-5-5');
+  expect(lastCall.model).toBe('claude-sonnet-5-6');
   const sent = JSON.stringify(lastCall.messages);
   expect(sent).toContain('[Person 1]');
+  // die KI weiß, in welchem Bogen und Feld der Text steht
+  expect(sent).toContain('Bogen: Beurteilung');
+  expect(sent).toContain('Feld: ');
+  // Tipp zur fehlenden Angabe: steht getrennt vom Vorschlag, mit richtigem Namen, und wird nie mit übernommen
+  await expect(card.getByTestId('ki-tip')).toHaveText('Tipp: Welches Beispiel von Clara Beispiel passt dazu?');
+  await expect(card).not.toContainText('@@');
   expect(sent).toContain('[E-Mail]');
   expect(sent).not.toContain('Clara');
   expect(sent).not.toContain('Beispiel');
@@ -60,12 +66,21 @@ test('Schreibhilfe: Vorschlag steht getrennt, Namen gehen nicht hinaus, übernom
   await box.getByTestId('ki-suggestion').getByRole('button', { name: 'Übernehmen' }).click();
   await expect(field).toHaveValue('Überarbeitet: Clara Beispiel liefert Bestellungen zuverlässig und pünktlich ab.');
   await expect(page.getByTestId('form-dirty')).toBeVisible();
+  // „Rückgängig“ holt den eigenen Text zurück
+  await box.getByTestId('ki-undo').click();
+  await expect(field).toHaveValue(own);
+  await expect(box.getByTestId('ki-undo')).toHaveCount(0);
+  // Ton ändern: ein neuer Vorschlag, das Feld bleibt unverändert, bis jemand übernimmt
+  await box.getByRole('button', { name: 'Formulierung verbessern' }).first().click();
+  await box.getByTestId('ki-tone-shorter').click();
+  await expect(box.getByTestId('ki-suggestion-text')).toHaveText('Kürzer: Clara Beispiel liefert pünktlich.');
+  await expect(field).toHaveValue(own);
   // in der Datenbank steht nichts Neues außer dem Tageszähler
   expect(await snapshot()).toBe(before);
   const counters = await listDocs('aiUsage');
   expect(counters.length).toBe(1);
   const counter = await readDoc('aiUsage/' + counters[0].name.split('/').pop());
-  expect(counter.write).toBe(2);
+  expect(counter.write).toBe(4);
   expect(Object.keys(counter).sort()).toEqual(['date', 'uid', 'updatedAt', 'write']);
 });
 
@@ -89,11 +104,11 @@ test('Copilot und Coach: Antwort im Fenster, Bonus geht nicht mit, am Bogen änd
   const panel = page.getByRole('dialog', { name: 'KI-Assistent' });
   const copilot = panel.getByTestId('ki-copilot');
   await expect(copilot.getByRole('checkbox', { name: 'Bogen und frühere Unterlagen mitsenden' })).toBeChecked();
-  await expect(panel.getByTestId('ki-privacy')).toContainText('Namen werden vor dem Senden durch Platzhalter ersetzt.');
+  await expect(panel.getByTestId('ki-privacy')).toContainText('Dein Name und die Namen aus deinem Team werden vor dem Senden durch Platzhalter ersetzt.');
   await copilot.getByRole('button', { name: 'Woran erkenne ich Stufe 3?' }).click();
   await expect(copilot.getByTestId('ki-copilot-answer')).toContainText('Woran misst du den Erfolg?');
   let sent = (await (await request.get(MOCK + '/last')).json()).last;
-  expect(sent.model).toBe('claude-sonnet-5-5');
+  expect(sent.model).toBe('claude-sonnet-5-6');
   // der Assistent hat das Handbuch vor sich: Ablauf, Seiten der App und die Kompetenzen mit Verhaltensankern
   const system = JSON.stringify(sent.system);
   expect(system).toContain('Aufgabe: Assistent im Performance Manager');
@@ -125,8 +140,11 @@ test('Copilot und Coach: Antwort im Fenster, Bonus geht nicht mit, am Bogen änd
   await panel.getByRole('group', { name: 'Bereich' }).getByRole('button', { name: 'Fragen' }).click();
   await expect(copilot.getByTestId('ki-copilot-answer')).toBeVisible();
   sent = (await (await request.get(MOCK + '/last')).json()).last;
-  expect(sent.model).toBe('claude-sonnet-5-5');
+  expect(sent.model).toBe('claude-sonnet-5-6');
   const text = JSON.stringify(sent.messages);
+  // der Leitfaden kennt auch die Selbstreflexion und frühere Unterlagen, nicht aber den gespeicherten Stand dieses Bogens
+  expect(text).toContain('Ich kenne mich gut aus');
+  expect(text).not.toContain('## Beurteilung 2026');
   expect(text).not.toContain('Clara');
   expect(text).not.toMatch(/Bonus|plannedBonus/i);
   await page.keyboard.press('Escape');
@@ -169,7 +187,7 @@ test('Abgleich und Rückmeldung: Selbstreflexion gegen Beurteilung im eigenen Re
   expect(await snapshot()).toBe(before);
 });
 
-test('Zielvereinbarung: SMART-Prüfung je Ziel stellt Rückfragen und ändert das Ziel nicht', async ({ page }) => {
+test('Zielvereinbarung: SMART-Prüfung stellt Rückfragen und schlägt eine Formulierung vor; das Ziel ändert sich erst mit „Übernehmen“', async ({ page, request }) => {
   await kiOn(page);
   await login(page, USERS.managerA);
   await nav(page).getByRole('link', { name: 'Mein Team' }).click();
@@ -177,11 +195,27 @@ test('Zielvereinbarung: SMART-Prüfung je Ziel stellt Rückfragen und ändert da
   const rows = page.getByTestId('goal-rows');
   await expect(rows).toBeVisible({ timeout: 15000 });
   const first = rows.locator('li').first();
-  const name = first.locator('input').first();
+  const name = first.getByLabel('Ziel', { exact: true });
   if (!(await name.inputValue())) await name.fill('Lieferantenquote verbessern');
   const value = await name.inputValue();
   await first.getByRole('button', { name: 'Ziel 1 mit KI auf SMART prüfen' }).click();
-  await expect(first.getByTestId('ki-smart-answer')).toContainText('Bis wann soll es erreicht sein?');
+  const card = first.getByTestId('ki-smart-answer');
+  await expect(card).toContainText('Terminiert: Bis wann soll es erreicht sein?');
+  await expect(card).not.toContainText('@@');
+  await expect(card).not.toContainText('**');
+  await expect(card.getByTestId('ki-goal-draft')).toContainText('Lieferantenquote bis 30.09.2027 auf ___ % steigern');
+  await expect(card.getByTestId('ki-goal-draft')).toContainText('Die Stellen „___“ füllst du selbst aus.');
+  await expect(name).toHaveValue(value);
+  // der ganze Bogen geht als Hintergrund mit, ohne Namen und ohne Bonus
+  const sent = JSON.stringify((await (await request.get(MOCK + '/last')).json()).last.messages);
+  expect(sent).toContain('Ziel-Karte: ja');
+  expect(sent).toContain('Bogen: Zielvereinbarung');
+  expect(sent).not.toContain('Clara');
+  expect(sent).not.toMatch(/Bonus|plannedBonus/i);
+  await card.getByTestId('ki-goal-apply').click();
+  await expect(name).toHaveValue('Lieferantenquote bis 30.09.2027 auf ___ % steigern');
+  await expect(first.getByLabel('Messgröße oder Zielwert', { exact: true })).toHaveValue('Quote aus dem Monatsbericht');
+  await first.getByTestId('ki-undo').click();
   await expect(name).toHaveValue(value);
 });
 
@@ -425,4 +459,117 @@ test('Gesprächstermin über die KI: Hinweis beim Öffnen, Vorschlag als Karte, 
   // der Termin steht in der Team-Übersicht
   await page.goto('/team');
   await expect(page.getByTestId('team-table').locator('tr[data-member="tm-david"]')).toContainText('14.01.', { timeout: 15000 });
+});
+
+test('Antwort im Chat: Schritte und Fettes sauber gesetzt, Verweis nur auf eigene Seiten, passende Anschlussfragen, kopieren ohne Zeichen', async ({ page, request, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await kiOn(page);
+  await login(page, USERS.managerA);
+  await page.getByTestId('ki-nav').filter({ visible: true }).click();
+  const panel = page.getByRole('dialog', { name: 'KI-Assistent' });
+  await panel.getByLabel('Deine Frage').fill('SEITENTEST Wie lade ich ein?');
+  await page.keyboard.press('Enter');
+  const answer = panel.getByTestId('ki-copilot-answer');
+  await expect(answer.locator('ol > li')).toHaveCount(2);
+  await expect(answer.locator('strong').first()).toHaveText('Mein Team');
+  await expect(answer).not.toContainText('**');
+  await expect(answer).not.toContainText('@@');
+  // die KI nannte auch eine HR-Seite: Für eine Führungskraft entsteht daraus kein Verweis
+  await expect(answer.getByTestId('ki-pages').getByRole('link')).toHaveCount(1);
+  await expect(answer.getByRole('link', { name: 'Mein Team öffnen' })).toHaveAttribute('href', '/team');
+  const sent = JSON.stringify((await (await request.get(MOCK + '/last')).json()).last.messages);
+  expect(sent).toContain('Seiten für diese Person');
+  expect(sent).toContain('/team = Mein Team');
+  expect(sent).not.toContain('/hr/');
+  await expect(panel.getByTestId('ki-follow').getByRole('button')).toHaveText(['Wer fehlt noch?', 'Was schreibe ich in die Einladung?']);
+  await answer.getByTestId('ki-copy').click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('So lädst du dein Team ein:\n1. Öffne Mein Team.\n2. Klick bei der Person auf Aktionen.');
+  await answer.getByRole('link', { name: 'Mein Team öffnen' }).click();
+  await expect(page).toHaveURL(/\/team$/);
+  // das Gespräch bleibt beim Seitenwechsel stehen; der Verweis auf die Seite, auf der man schon ist, fällt weg
+  await expect(panel.getByTestId('ki-chat-me')).toHaveCount(1);
+  await expect(answer.getByTestId('ki-pages')).toHaveCount(0);
+});
+
+test('Anhalten und noch einmal versuchen: Der Anfang bleibt stehen, eine Ablehnung lässt sich neu stellen, danach geht es normal weiter', async ({ page, request }) => {
+  await kiOn(page);
+  await login(page, USERS.managerA);
+  await page.getByTestId('ki-nav').filter({ visible: true }).click();
+  const panel = page.getByRole('dialog', { name: 'KI-Assistent' });
+  await panel.getByLabel('Deine Frage').fill('LANGSAM bitte');
+  await page.keyboard.press('Enter');
+  await expect(panel.getByText('Erster Satz')).toBeVisible();
+  await panel.getByTestId('ki-chat-stop').click();
+  await expect(panel.getByTestId('ki-stopped')).toHaveText('Angehalten.');
+  await expect(panel.getByTestId('ki-copilot-answer')).toContainText('Erster Satz');
+  await expect(panel.getByTestId('ki-chat-send')).toBeVisible();
+  const before = (await (await request.get(MOCK + '/last')).json()).count;
+  await panel.getByLabel('Deine Frage').fill('ABLEHNEN');
+  await page.keyboard.press('Enter');
+  await expect(panel.getByTestId('ki-error')).toContainText('Dazu kann die KI nichts vorschlagen.');
+  await panel.getByTestId('ki-retry').click();
+  await expect.poll(async () => (await (await request.get(MOCK + '/last')).json()).count).toBe(before + 2);
+  await expect(panel.getByTestId('ki-error')).toHaveCount(1);
+  await expect(panel.getByTestId('ki-chat-me')).toHaveCount(2); // die Frage steht nicht doppelt da
+  // die abgelehnte Frage geht nicht als Verlauf mit: Die nächste Frage wird normal beantwortet
+  await panel.getByLabel('Deine Frage').fill('Was bedeutet Baseline?');
+  await page.keyboard.press('Enter');
+  await expect(panel.getByTestId('ki-copilot-answer')).toContainText('Woran misst du den Erfolg?');
+  const history = JSON.stringify((await (await request.get(MOCK + '/last')).json()).last.messages);
+  expect(history).toContain('LANGSAM bitte');
+  expect(history).not.toContain('ABLEHNEN');
+  // „Neues Gespräch“ während einer laufenden Antwort: Es kommt nichts mehr nach
+  await panel.getByLabel('Deine Frage').fill('LANGSAM noch einmal');
+  await page.keyboard.press('Enter');
+  await expect(panel.getByTestId('ki-chat-stop')).toBeVisible();
+  await panel.getByRole('button', { name: 'Neues Gespräch' }).click();
+  await expect(panel.getByTestId('ki-chat-send')).toBeVisible();
+  await page.waitForTimeout(800);
+  await expect(panel.getByTestId('ki-chat-me')).toHaveCount(0);
+  await expect(panel.getByTestId('ki-copilot-answer')).toHaveCount(0);
+  await expect(panel.getByTestId('ki-stopped')).toHaveCount(0);
+});
+
+test('Großes Fenster: umschaltbar, bleibt ganz im Bild und wird gemerkt; am Handy gibt es den Knopf nicht', async ({ page }) => {
+  await kiOn(page);
+  await login(page, USERS.managerA);
+  await page.getByTestId('ki-nav').filter({ visible: true }).click();
+  const win = page.getByTestId('ki-window');
+  await expect(win).toBeVisible();
+  const inView = async () => { const b = await win.boundingBox(), v = page.viewportSize(); return b.x >= 0 && b.y >= 0 && b.x + b.width <= v.width && b.y + b.height <= v.height; };
+  const small = await win.boundingBox();
+  expect(small.width).toBe(440);
+  expect(await inView()).toBe(true);
+  await win.getByRole('button', { name: 'Fenster vergrößern' }).click();
+  await expect.poll(async () => (await win.boundingBox()).width).toBe(680);
+  expect(await inView()).toBe(true);
+  await page.reload();
+  await page.getByTestId('ki-nav').filter({ visible: true }).click();
+  await expect.poll(async () => (await win.boundingBox()).width).toBe(680);
+  await win.getByRole('button', { name: 'Fenster verkleinern' }).click();
+  await expect.poll(async () => (await win.boundingBox()).width).toBe(440);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(win.getByTestId('ki-wide')).toBeHidden();
+});
+
+test('Selbstreflexion: Der Assistent kennt den offenen Bogen; abgeschaltet geht nichts daraus mit', async ({ page, request }) => {
+  await kiOn(page);
+  await login(page, USERS.managerA);
+  await page.goto('/ich/selbstreflexion');
+  const box = page.getByTestId('sec-strengths');
+  await expect(box).toBeVisible({ timeout: 15000 });
+  await box.locator('textarea').first().fill('Ich habe das Lager neu organisiert.');
+  await page.getByTestId('ki-launch').click();
+  const panel = page.getByRole('dialog', { name: 'KI-Assistent' });
+  await panel.getByRole('button', { name: 'Was gehört in eine gute Selbstreflexion?' }).click();
+  await expect(panel.getByTestId('ki-copilot-answer')).toBeVisible();
+  const first = JSON.stringify((await (await request.get(MOCK + '/last')).json()).last.messages);
+  expect(first).toContain('Bogen: Selbstreflexion');
+  expect(first).toContain('Ich habe das Lager neu organisiert.');
+  expect(first).not.toMatch(/Anna Testleiterin|Bonus|test\.fk\.anna/i);
+  await panel.getByText('Bogen und frühere Unterlagen mitsenden').click();
+  await panel.getByLabel('Deine Frage').fill('Und jetzt?');
+  await page.keyboard.press('Enter');
+  await expect(panel.getByTestId('ki-chat-answer')).toHaveCount(1);
+  expect(JSON.stringify((await (await request.get(MOCK + '/last')).json()).last.messages)).not.toContain('Lager neu organisiert');
 });

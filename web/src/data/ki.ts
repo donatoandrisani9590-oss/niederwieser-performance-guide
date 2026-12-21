@@ -8,7 +8,7 @@ import { isReadOnly, serverGet, serverPost, ServerError } from './write'
 export type KiMode = 'write' | 'copilot' | 'coach' | 'compare'
 export type KiAnswer = { text: string; truncated: boolean }
 /** Höchstlänge der Eingabe je Funktion (wie auf dem Server; der Server prüft selbst noch einmal). */
-export const KI_MAX: Record<KiMode, number> = { write: 4000, copilot: 60000, coach: 12000, compare: 30000 }
+export const KI_MAX: Record<KiMode, number> = { write: 12000, copilot: 120000, coach: 60000, compare: 60000 }
 
 /** Im Teststand lassen sich die Knöpfe für Prüfungen einschalten (Browser-Schlüssel nw_web_ki, nur ohne echte Daten). */
 const testFlag = () => { try { return typeof window !== 'undefined' && window.sessionStorage.getItem('nw_web_ki') === '1' } catch { return false } }
@@ -32,14 +32,16 @@ export function useKiAllowed(uid: string | undefined): boolean {
 type KiBody = { mode: KiMode; text: string; context?: string; names?: string[]; lang: string }
 /**
  * Fragt die KI. Mit onText läuft die Antwort mit: onText bekommt jeweils den ganzen bisherigen Text. Antwortet der
- * Server in einem Stück (ältere Fassung, Fehler vor dem Aufruf), wird das genauso verstanden.
+ * Server in einem Stück (ältere Fassung, Fehler vor dem Aufruf), wird das genauso verstanden. signal bricht eine
+ * mitlaufende Antwort ab; der Server beendet dann auch seinen Aufruf.
  */
-export async function askKi(body: KiBody, onText?: (soFar: string) => void): Promise<KiAnswer> {
+export async function askKi(body: KiBody, onText?: (soFar: string) => void, signal?: AbortSignal): Promise<KiAnswer> {
+  signal?.throwIfAborted() // inzwischen angehalten, Seite verlassen oder abgemeldet: Es geht nichts mehr hinaus
   if (!onText) return serverPost('/api/ki', body) as unknown as Promise<KiAnswer>
   if (isReadOnly()) throw new ServerError('nw/read-only', 403)
   const user = firebase().auth.currentUser
   if (!user) throw new ServerError('nw/not-signed-in', 401)
-  const res = await fetch('/api/ki', { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (await user.getIdToken()) }, body: JSON.stringify({ ...body, stream: true }) })
+  const res = await fetch('/api/ki', { method: 'POST', signal, cache: 'no-store', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (await user.getIdToken()) }, body: JSON.stringify({ ...body, stream: true }) })
   if (!res.ok || !res.body || !/ndjson/.test(res.headers.get('content-type') || '')) {
     const data = await res.json().catch(() => ({}))
     if (!res.ok) throw new ServerError(String(data.code || 'nw/failed'), res.status)

@@ -124,7 +124,15 @@ function Form({ ctx: initial, hint }: { ctx: FormContext; hint?: GoalsHint }) {
   useLeaveSave(teamLeaveSave({ locked, status: ctx.existing?.status, readOnly: isReadOnly() }),
     () => leave.current.saving, () => leave.current.save('draft'))
 
-  useKiForm(() => [`${t.ki.coach.parts.goals}:`, ...s.goals.filter((g) => String(g.name || '').trim()).map((g, i) => `${i + 1}. ${String(g.name)} | ${t.ki.copilot.target}: ${String(g.target || '-')} | ${t.ki.copilot.weight}: ${String(g.weight ?? '-')} %`)].join('\n'), false, memberId)
+  // Stand des Bogens als Text für den KI-Assistenten. Ohne Bonus und ohne Kennungen; Namen ersetzt der Server.
+  useKiForm(() => {
+    const p = t.ki.coach.parts, c = t.ki.copilot
+    return [
+      `${p.person}: ${who}`, ctx.employee.position ? `${p.position}: ${ctx.employee.position}` : '',
+      `${p.goals}:`, ...s.goals.filter((g) => String(g.name || '').trim()).map((g, i) => `${i + 1}. ${String(g.name)} | ${c.target}: ${String(g.target || '-')} | ${c.weight}: ${String(g.weight ?? '-')} %`),
+      ...(s.devGoals.some((d) => String(d.name || '').trim()) ? [`${f.sections.devGoals}:`, ...s.devGoals.filter((d) => String(d.name || '').trim()).map((d) => `- ${d.name}${d.target ? ` | ${f.dev.target}: ${d.target}` : ''}${d.deadline ? ` | ${f.dev.deadline}: ${d.deadline}` : ''}`)] : []),
+    ].filter(Boolean).join('\n')
+  }, false, memberId, String(year))
   const onDraft = () => (ctx.existing?.status === 'completed' ? setAsk('reopen') : save('draft'))
   const onComplete = () => setAsk(check.blockedTotal !== null ? 'blocked' : 'complete')
   const onClose = () => leaveForm(dirty, teamHref, (h) => router.push(h))
@@ -211,5 +219,5 @@ export function GoalsFormScreen() {
   if (load.status !== 'ready') return <FormNotice kind={load.status} />
   // Ziele-Nachtrag Z1: Im Namen der Führungskraft wird zusätzlich der eigene Name ersetzt (sonst wie bisher)
   const names = kiNames({ employeeName: String(load.ctx.employee.name || ''), managerName: load.ctx.managerName, onBehalf: load.ctx.onBehalf, ownName: displayNameOf(user) })
-  return <KiProvider copilot names={names}><Form key={load.stamp} ctx={load.ctx} hint={load.hint} /></KiProvider>
+  return <KiProvider kind="goals" copilot names={names}><Form key={load.stamp} ctx={load.ctx} hint={load.hint} /></KiProvider>
 }

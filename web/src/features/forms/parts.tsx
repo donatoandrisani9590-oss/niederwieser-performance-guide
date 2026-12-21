@@ -399,7 +399,7 @@ export function Field({ label, optional, value, onChange, type = 'text', placeho
       <label htmlFor={id} className={rows ? 'dlg-label pr-7' : 'dlg-label'}>{label}{optional && <span className="ml-1 font-normal text-ink-60">{optional}</span>}</label>
       {hints && <div className="mb-2 empty:hidden">{hints}</div>}
       {rows
-        ? <><textarea ref={grow} id={id} rows={rows} autoFocus={(foldable || fold) && opened} value={value} placeholder={placeholder} readOnly={ro} onChange={(e) => onChange(e.target.value)} className={`dlg-input w-full resize-none overflow-hidden${printSwap(String(value ?? ''))}`} /><PrintText value={String(value ?? '')} />{!ro && <KiWrite value={String(value ?? '')} onApply={onChange} />}</>
+        ? <><textarea ref={grow} id={id} rows={rows} autoFocus={(foldable || fold) && opened} value={value} placeholder={placeholder} readOnly={ro} onChange={(e) => onChange(e.target.value)} className={`dlg-input w-full resize-none overflow-hidden${printSwap(String(value ?? ''))}`} /><PrintText value={String(value ?? '')} />{!ro && <KiWrite value={String(value ?? '')} onApply={onChange} field={context ? `${label} (${context})` : label} />}</>
         : <input id={id} type={type} inputMode={inputMode} min={min} max={max} value={value} placeholder={placeholder} readOnly={ro} onChange={(e) => onChange(e.target.value)} className="dlg-input w-full" />}
     </div>
   )
@@ -458,7 +458,7 @@ export function GoalsEditor({ goals, onChange, withAchievement, bonus = 0, note,
             {!withAchievement && (String(g.name || '').trim() || String(g.target || '').trim()) && smartTips(g).length > 0 && <p className="mt-2 text-xs text-ink-60" data-testid={`smart-${i}`}><span className="font-medium">{t.form.smart.lead}</span> {smartTips(g).map((k) => t.form.smart[k]).join(' · ')}</p>}
             {!withAchievement && bonus > 0 && (parseFloat(String(g.weight)) || 0) > 0 && <p className="mt-1 text-xs tnum text-ink-60" data-testid={`goal-bonus-${i}`}>{t.form.bonusCalc.at100}: {Math.round(bonus * (parseFloat(String(g.weight)) || 0) / 100).toLocaleString(locale())} €</p>}
             {withAchievement && <Field foldable className="mt-3" label={t.form.review.goalComment} optional={t.form.fields.optional} value={String(g.comment ?? '')} onChange={(v) => set(i, { comment: v })} />}
-            {!withAchievement && <KiSmart n={i + 1} goal={g} />}
+            {!withAchievement && !ro && <KiSmart n={i + 1} goal={g} onApply={(next) => set(i, { name: next.name, target: next.target })} />}
             {note?.(g)}
           </li>
         ))}

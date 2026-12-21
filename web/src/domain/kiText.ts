@@ -70,24 +70,42 @@ export function recordsText(docs: AppraisalDoc[], L: KiTextLabels, max = 40000):
 export function recordNames(docs: AppraisalDoc[]): string[] {
   const names = new Set<string>()
   for (const d of docs) for (const v of [d.employeeName, d.managerName, rec(d.formData).employee, rec(d.formData).manager]) { const n = text(v); if (n.length >= 3 && n.length <= 80) names.add(n) }
-  return [...names].slice(0, 8)
+  return [...names].slice(0, 40)
 }
 
 /** Mitarbeiter, die zur angemeldeten Führungskraft gehören (eigene und mit ihr geteilte; für HR alle). */
 export interface KiMember { id: string; name: string; position: string }
 const fold = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-const tokens = (v: string) => fold(v).split(/[^a-z0-9]+/).filter((w) => w.length >= 3)
+// „Müller“, „Muller“ und „Mueller“, „Groß“ und „Gross“ gelten als dieselbe Schreibweise
+const spellings = (w: string) => [w, w.replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u'), w.replace(/ß/g, 'ss')]
+const tokens = (v: string) => fold(v).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3)
 /**
  * Wen meint die Frage? Verglichen werden ganze Wörter mit den Namensteilen der Team-Mitglieder (ohne Akzente, Groß- und
  * Kleinschreibung egal). Wer mit vollem Namen genannt ist, steht vorn. Höchstens `max` Personen.
  */
 export function mentionedMembers(question: string, members: KiMember[], max = 3): KiMember[] {
-  const words = new Set(tokens(question))
+  const words = new Set(tokens(question).flatMap((w) => [w, w.replace(/s$/, '')]).flatMap(spellings)) // auch „Claras Ziele“
   return members
-    .map((m) => { const parts = tokens(m.name); const hit = parts.filter((w) => words.has(w)).length; return { m, hit, full: parts.length > 0 && hit === parts.length } })
+    .map((m) => { const parts = tokens(m.name); const hit = parts.filter((w) => spellings(w).some((x) => words.has(x))).length; return { m, hit, full: parts.length > 0 && hit === parts.length } })
     .filter((x) => x.hit > 0)
     .sort((a, b) => Number(b.full) - Number(a.full) || b.hit - a.hit)
     .slice(0, max).map((x) => x.m)
+}
+/**
+ * Welche der bekannten Namen (Team, Unterlagen, eigener Name) stehen im Text, ganz oder als Vor- oder Nachname? Nur diese
+ * gehen zum Ersetzen mit. Wer mit vollem Namen vorkommt, steht vorn; ein Namensteil zählt einmal, auch wenn ihn viele tragen.
+ */
+export function namesIn(text: string, known: (string | undefined | null)[]): string[] {
+  const words = new Set(tokens(text).flatMap((w) => [w, w.replace(/s$/, '')]).flatMap(spellings))
+  const people = [...new Set(known.map((n) => String(n || '').trim().slice(0, 80)).filter((n) => n.length >= 3))]
+    .map((name) => { const parts = tokens(name), hits = parts.filter((p) => spellings(p).some((s) => words.has(s))); return { name, hits, full: parts.length > 0 && hits.length === parts.length } })
+    .filter((x) => x.hits.length > 0).sort((a, b) => Number(b.full) - Number(a.full))
+  const covered = new Set<string>(), out: string[] = []
+  for (const x of people) {
+    if (!x.full && x.hits.every((h) => covered.has(h))) continue
+    x.hits.forEach((h) => covered.add(h)); out.push(x.name)
+  }
+  return out
 }
 /** Liste des Teams für die Anfrage: Name und Position, höchstens `max` Zeilen; der Rest wird nur gezählt. */
 export function rosterText(members: KiMember[], more: (n: number) => string, max = 30): { text: string; names: string[] } {

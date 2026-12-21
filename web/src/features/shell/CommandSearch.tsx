@@ -16,7 +16,7 @@ import glossary from '@/content/glossary.json'
 import { Icon, type IconName } from '@/ui/components/Icon'
 import { Modal } from '@/ui/components/Modal'
 import { useIsMac } from '@/ui/components/shortcut'
-import { entriesFor, pageTitles } from './nav'
+import { entriesFor, openSubPages, pageTitles } from './nav'
 import { syncOn } from '@/data/syncFlag'
 
 // Suche über die ganze App (Strg K oder Cmd K): Seiten, Personen des eigenen Teams (HR: alle), deren Unterlagen
@@ -92,9 +92,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
   const entries = entriesFor(t, roles, { salary, goals: goalsBoard })
   const titles = pageTitles(t)
   const hasTeam = entries.some((e) => e.href === '/team')
-  // Unterseiten ohne Angabe in der Adresse; HR-Seiten nur für HR, Team-Seiten nur mit Team-Bereich
-  const sub = Object.keys(titles).filter((href) => !/^\/team\/(selbst|ziele|beurteilung|zwischenstand|akte)$/.test(href) && href !== '/ich/selbstreflexion')
-    .filter((href) => (href === '/hr/abgleich' ? isHr && syncOn() : href.startsWith('/hr/') ? isHr : href.startsWith('/team/') ? hasTeam : true))
+  const sub = openSubPages(titles, { hr: isHr, team: hasTeam, sync: syncOn() })
   const people = (isHr && everyone ? everyone.members : team.members) as MemberDoc[]
   const docs = isHr && everyone ? everyone.docs : team.appraisals
   const year = currentCycleYear()

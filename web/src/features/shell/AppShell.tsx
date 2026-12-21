@@ -24,7 +24,7 @@ import { Skeleton } from '@/ui/components/Layout'
 import { Initials } from '@/ui/components/Avatar'
 import { VerifyGate } from '@/features/auth/VerifyGate'
 import { PasswordGate } from '@/features/auth/PasswordGate'
-import { activeEntry, crumbs, entriesFor, entryCurrent, hrPages, isCurrent, pageTitles, revealDelta, showHrAreas, type SubPageGroup } from './nav'
+import { activeEntry, crumbs, entriesFor, entryCurrent, hrPages, isCurrent, openSubPages, pageTitles, revealDelta, showHrAreas, type SubPageGroup } from './nav'
 import { TourLayer, TourReplay } from '@/features/tour/Tour'
 import { useTeamHref } from '@/state/teamNav'
 import { KiNavEntry, KiPanel } from '@/features/ki/Ki'
@@ -202,6 +202,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const active = activeEntry(entries, pathname)
   const trail = crumbs(entries, pageTitles(t), pathname)
   const role = roles[0] ? t.nav.roles[roles[0]] : ''
+  // Seiten, die der KI-Assistent dieser Person als Verweis anbieten darf (dieselbe Auswahl wie die Suche)
+  const titles = pageTitles(t)
+  const kiPages = [...entries.map((e) => ({ href: e.href, label: e.label })), ...openSubPages(titles, { hr: roles.includes('hr'), team: entries.some((e) => e.href === '/team'), sync: syncOn() }).map((href) => ({ href, label: titles[href] }))]
   // Seitentitel in der gewählten Sprache (Deutsch liefert bereits der Server aus)
   const lang = useLang()
   const pageLabel = trail.length ? trail[trail.length - 1].label : active?.label
@@ -364,7 +367,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
       )}
       <TourLayer pathname={pathname} role={roles[0]} />
-      <KiPanel role={role} />
+      <KiPanel role={role} pages={kiPages} />
       {leaveTo && !quietLeave && (
         <Modal title={t.form.leave.title} onClose={closeLeave}>
           <p className="text-sm text-ink">{t.form.leave.text}</p>

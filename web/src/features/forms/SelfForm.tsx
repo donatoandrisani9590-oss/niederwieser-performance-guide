@@ -36,7 +36,8 @@ import { Icon } from '@/ui/components/Icon'
 import { PageHeader, Pane, PaneHeader, Skeleton } from '@/ui/components/Layout'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { useUiStore } from '@/state/uiStore'
-import { KiProvider } from '@/features/ki/Ki'
+import { KiProvider, useKiForm, useKiLabels } from '@/features/ki/Ki'
+import { docText } from '@/domain/kiText'
 import { DocReader } from '@/features/reader/DocReader'
 import type { AppraisalDoc } from '@/domain/placement'
 import { isReadOnly } from '@/data/write'
@@ -219,6 +220,14 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
   useEffect(() => { leave.current = { saving, saveDraft } })
   useLeaveSave(selfLeaveSave({ guest: !!guest, submitted, locked, readOnly: isReadOnly() }),
     () => latest.current.saving || leave.current.saving, () => leave.current.saveDraft({ leaving: true }))
+  // Stand des offenen Bogens für den KI-Assistenten, in derselben Form wie gespeicherte Unterlagen (ohne Bonus, Adressen
+  // und Kennungen). Er geht nur mit einer eigenen Frage hinaus und nur, solange der Schalter im Fenster an ist.
+  const kiLabels = useKiLabels()
+  useKiForm(() => {
+    const map = (list: SelfRated[], key: 'rating' | 'comment') => Object.fromEntries(list.map((c) => [c.id, c[key]]))
+    return docText({ id: '', type: 'self_assessment', status: submitted ? 'completed' : 'draft', period: year, goals: s.noGoals ? [] : s.goals, formData: { ...s.formData }, devPlan: s.devPlan,
+      selfCoreScores: map(s.core, 'rating'), selfCoreComments: map(s.core, 'comment'), ...(s.isLeader ? { selfLeaderScores: map(s.lead, 'rating'), selfLeaderComments: map(s.lead, 'comment') } : {}) } as unknown as AppraisalDoc, kiLabels)
+  }, false, '', year)
   const flow = useFlow()
   // Pflichtangaben (Name; ohne Mitarbeiter-Eintrag die Adresse der Führungskraft): eine Prüfung für das Abschicken und
   // die Markierung „noch offen“ am Abschnitt Angaben (N2b)
@@ -581,5 +590,5 @@ export function SelfFormScreen() {
   // Ohne geladenen Stand wird nichts angeboten: Ein Speichern würde sonst eine zweite Unterlage anlegen
   if (mine?.error) return <FormNotice kind="error" self />
   if (!user || !mine?.ctx) return <div aria-busy="true" className="space-y-3"><Skeleton className="h-10 w-1/2" /><Skeleton className="h-40 w-full" /><Skeleton className="h-64 w-full" /></div>
-  return <KiProvider names={[String(mine.ctx.member?.name || ''), user.displayName, mine.ctx.managerName]}><SelfReflectionForm key={mine.stamp} ctx={mine.ctx} user={user} /></KiProvider>
+  return <KiProvider kind="self" names={[String(mine.ctx.member?.name || ''), user.displayName, mine.ctx.managerName]}><SelfReflectionForm key={mine.stamp} ctx={mine.ctx} user={user} /></KiProvider>
 }

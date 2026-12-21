@@ -65,3 +65,18 @@ test('Gruß: Vorname aus dem Anzeigenamen, nur vor der ersten Antwort', async ()
   assert.equal(greetingLine('Anna Muster', true), '')
   assert.equal(greetingLine('', false), '')
 })
+
+test('Namen zum Ersetzen: nur was im Text vorkommt, auch Genitiv, Umschreibung und umgedrehte Schreibweise; keine Obergrenze, die still Namen weglässt', async () => {
+  const { namesIn, mentionedMembers } = await import('./kiText.ts')
+  const known = ['David Muster', 'Clara Beispiel', 'Müller, Jörg', 'Anna-Maria Groß', 'Clara Zweite', undefined, '', 'Li']
+  assert.deepEqual(namesIn('Claras Ziele stehen fest.', known), ['Clara Beispiel'])
+  assert.deepEqual(namesIn('Was sagt Joerg Mueller dazu?', known), ['Müller, Jörg'])
+  assert.deepEqual(namesIn('beispiel clara und Maria', known), ['Clara Beispiel', 'Anna-Maria Groß'])
+  assert.deepEqual(namesIn('Frau Gross', known), ['Anna-Maria Groß'])
+  assert.deepEqual(namesIn('Niemand Bekanntes', known), [])
+  // auch bei einem sehr großen Team fehlt kein Name, der im Text steht
+  const many = Array.from({ length: 300 }, (_, i) => `Vor${String.fromCharCode(97 + (i % 26))}${i} Nach${i}`)
+  assert.equal(namesIn(many.slice(0, 120).join(', '), many).length, 120)
+  assert.deepEqual(namesIn('Nach299 war im Urlaub', many), [many[299]])
+  assert.deepEqual(mentionedMembers('Was steht in Davids Zielen?', [{ id: '1', name: 'David Muster', position: '' }]).map((m) => m.id), ['1'])
+})

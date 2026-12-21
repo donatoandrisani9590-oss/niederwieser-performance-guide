@@ -110,6 +110,7 @@ const GLYPHS = {
     </>
   ),
   minus: <path d="M5 12h14" />,
+  stop: <rect width="12" height="12" x="6" y="6" rx="2" />,
   x: (
     <>
       <path d="M18 6 6 18" />

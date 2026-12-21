@@ -96,7 +96,8 @@ export function noticeHref(n: Notice): string {
   const m = encodeURIComponent(n.memberId)
   if (n.gone) return ''
   if (n.kind === 'self_submitted') return `/team/selbst?m=${m}${n.year ? `&jahr=${encodeURIComponent(n.year)}` : ''}`
-  if (n.kind === 'review_shared' || n.kind === 'review_changed') return '/ich'
+  // Rollen-Durchgang M1: gleich die Beurteilung dieses Jahres; gibt es sie nicht mehr, steht „Mein Bereich“ wie immer da
+  if (n.kind === 'review_shared' || n.kind === 'review_changed') return n.year ? `/ich?beurteilung=${encodeURIComponent(n.year)}` : '/ich'
   if (n.kind === 'review_changed_hr') return n.memberId && n.year ? `/team/beurteilung?m=${m}&jahr=${encodeURIComponent(n.year)}${n.docId ? `&id=${encodeURIComponent(n.docId)}` : ''}` : ''
   if (n.kind === 'share_ended' && n.role === 'removed') return ''
   return n.memberId ? `/team/akte?m=${m}` : ''

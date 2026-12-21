@@ -1,6 +1,7 @@
 // „Mein Bereich“: die eigenen Unterlagen je Jahr ordnen. Dieselbe Auswahl wie in der bisherigen App (renderMyArea):
 // Zielvereinbarungen stehen unter ihrem eigenen Jahr, Selbstreflexion und Beurteilung unter dem Beurteilungsjahr.
 import { cycleYear, docYear, isGoalDoc, selfCycleYear, type AppraisalDoc } from './placement.ts'
+import { acknowledgedCurrent } from './reviewChanges.ts'
 
 export interface MyAreaYear {
   year: string
@@ -42,6 +43,31 @@ export function myAreaYears(docs: AppraisalDoc[], current: string): MyAreaYear[]
         review: g.review.slice().sort(newest)[0] || null,
       }
     })
+}
+
+/**
+ * „So geht es weiter“ (Rollen-Durchgang M1): der eigene Weg nach der Selbstreflexion. Gerechnet wird nur aus dem, was die
+ * Person ohnehin sehen darf: Ein Entwurf oder eine nicht freigegebene Beurteilung wird nie geladen, also auch nie verraten.
+ * Liegt die Beurteilung schon freigegeben vor, gelten Beurteilung und Gespräch als erledigt.
+ */
+export type PathStep = 'self' | 'review' | 'share' | 'read'
+export type PathState = 'done' | 'now' | 'later'
+export function myPath(y: MyAreaYear | null): Record<PathStep, PathState> {
+  const self = !!y && ((!!y.self && isSubmitted(y.self)) || (!y.self && !!y.selfPdf))
+  const shared = !!y?.review, read = shared && acknowledgedCurrent(y!.review)
+  return {
+    self: self || shared ? 'done' : 'now',
+    review: shared ? 'done' : self ? 'now' : 'later',
+    share: shared ? 'done' : 'later',
+    read: read ? 'done' : shared ? 'now' : 'later',
+  }
+}
+
+/** Freigegebene Beurteilungen, die noch nicht (oder nach einer Änderung noch nicht wieder) bestätigt sind: nur das laufende
+ *  Jahr und das davor, damit alte Freigaben die Startseite nicht füllen. Neueste zuerst. */
+export function reviewsToRead(years: MyAreaYear[], current: string): { year: string; changed: boolean }[] {
+  return years.filter((y) => y.review && Number(y.year) >= Number(current) - 1 && !acknowledgedCurrent(y.review))
+    .map((y) => ({ year: y.year, changed: !!y.review!.sharedChangedAt && !!y.review!.employeeAcknowledgedAt }))
 }
 
 /** Benannte Ziele einer Zielvereinbarung (leere Zeilen zählen nicht). */

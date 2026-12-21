@@ -103,10 +103,10 @@ test('Änderung freigeben: alt und neu, Begründung Pflicht; Mitarbeiterin sieht
   await bell(page).click();
   await expect(newItems(page).first()).toContainText(`Deine Beurteilung ${YEAR} wurde nachträglich geändert von ${USERS.managerA.name}.`);
   await newItems(page).first().getByRole('link').click();
-  await expect(page).toHaveURL(/\/ich$/);
-  await expect(page.getByTestId('my-area')).toBeVisible({ timeout: 15000 });
-  await page.getByTestId('my-year-' + YEAR).getByTestId('row-review').getByRole('button', { name: 'Beurteilung: Ansehen' }).click();
+  // Angepasst (Rollen-Durchgang M1, 21.12.2026): Die Mitteilung öffnet die Beurteilung direkt, ohne Umweg über „Mein Bereich“
+  await expect(page).toHaveURL(new RegExp(`/ich\\?beurteilung=${YEAR}$`));
   const reader = page.getByTestId('doc-reader');
+  await expect(reader).toBeVisible({ timeout: 15000 });
   await expect(reader.getByTestId('reader-goals')).toContainText('120 %');
   await expect(reader.getByTestId('reader-ack-again')).toBeVisible();
   const history = page.getByTestId('review-history');

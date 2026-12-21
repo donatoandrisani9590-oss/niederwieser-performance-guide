@@ -7,15 +7,16 @@ import Link from 'next/link'
 import { useAuth } from '@/features/auth/auth'
 import { useMyArea } from '@/data/myArea'
 import { useTeam } from '@/data/team'
-import { isSubmitted, myAreaYears } from '@/domain/myArea'
+import { isSubmitted, myAreaYears, reviewsToRead } from '@/domain/myArea'
 import { currentCycleYear, memberStatus } from '@/domain/placement'
-import { nextStep, openSteps, teamHrefForSteps, teamStats } from '@/domain/teamView'
+import { nextStep, nextTarget, openSteps, teamHrefForSteps, teamStats } from '@/domain/teamView'
 import { mostUrgentSelfDue } from '@/domain/hrView'
 import { KiStartCard } from '@/features/ki/Ki'
 import { dueFollowUps } from '@/domain/progress'
 import { YearCycle } from '@/features/common/YearCycle'
 import { DueNote } from '@/features/common/DueNote'
 import { StartHrOverdue } from '@/features/start/HrOverdue'
+import { MyPath } from '@/features/start/MyPath'
 import { entriesFor } from '@/features/shell/nav'
 import { locale, useTexts } from '@/i18n'
 import { shownName } from '@/domain/memberActions'
@@ -31,23 +32,32 @@ export function StartScreen() {
   const team = useTeam(user?.uid, user?.email)
   const area = useMyArea(user)
   const year = currentCycleYear(), nextYear = String(Number(year) + 1)
-  const statuses = team.members.map((m) => ({ who: m.name || '–', status: memberStatus(m, year, team.appraisals) }))
+  const statuses = team.members.map((m) => ({ who: { id: m.id, name: m.name || '–' }, status: memberStatus(m, year, team.appraisals) }))
+  const statusOf = new Map(statuses.map((x) => [x.who.id, x.status]))
   const steps = openSteps(statuses)
   // Selbstreflexion des Teams (U07b): Frist je Person aus dem eingetragenen Gesprächstermin, erst ab 2 Tage davor.
   // Gezeigt wird die dringendste; stehen mehrere in der Gruppe, mit dem Namen dieser Person. Hat niemand eine solche
   // Frist, bekommt DueNote keinen Termin und zeigt ab 01.02. einmal ohne Namen die abgelaufene Beurteilungsfrist (U07c)
-  const teamSelfDue = mostUrgentSelfDue(statuses.filter((x) => nextStep(x.status) === 'self').map((x) => ({ who: x.who, scheduledAt: x.status.scheduledAt })), year)
+  const teamSelfDue = mostUrgentSelfDue(statuses.filter((x) => nextStep(x.status) === 'self').map((x) => ({ who: x.who.name, scheduledAt: x.status.scheduledAt })), year)
   const stats = teamStats(statuses.map((x) => x.status))
   const pct = (n: number) => (stats.total > 0 ? Math.round((n / stats.total) * 100) : 0)
   // Fällige Wiedervorlagen zu Entwicklungsmaßnahmen (eigene Zeile je Mitarbeiter, führt zum Zwischenstand)
   const followUps = dueFollowUps(team.members, team.appraisals).slice(0, 5)
   const stepIcon: Record<(typeof steps)[number]['step'], IconName> = { self: 'send', reviewStart: 'pencil', reviewFinish: 'check-circle', meeting: 'calendar', goalsStart: 'file-text', goalsFinish: 'check-circle' }
   // Die eigene Selbstreflexion steht an, solange sie nicht abgeschickt ist
-  const mySelf = myAreaYears(area.docs, year).find((y) => y.year === year)?.self || null
+  const myYears = myAreaYears(area.docs, year)
+  const myYear = myYears.find((y) => y.year === year) || null
+  const mySelf = myYear?.self || null
   const selfDue = area.status === 'ready' && !(mySelf && isSubmitted(mySelf))
   const loading = team.loading || area.status === 'loading'
-  const openCount = (selfDue ? 1 : 0) + steps.length + followUps.length
-  const names = (who: string[]) => who.slice(0, 3).join(', ') + (who.length > 3 ? ' ' + t.start.more(who.length - 3) : '')
+  // Rollen-Durchgang M1: eine freigegebene Beurteilung, die noch niemand bestätigt hat, steht an (auch nach einer Änderung)
+  const toRead = area.status === 'ready' ? reviewsToRead(myYears, year) : []
+  const readHref = (y: string) => `/ich?beurteilung=${y}`
+  const openCount = (selfDue ? 1 : 0) + toRead.length + steps.length + followUps.length
+  const names = (who: { name: string }[]) => who.slice(0, 3).map((x) => x.name).join(', ') + (who.length > 3 ? ' ' + t.start.more(who.length - 3) : '')
+  // Ohne eigenes Team: „So geht es weiter“, sobald die eigene Selbstreflexion abgeschickt ist. Mit nicht bestätigter oder
+  // doppelter Adresse zeigt „Mein Bereich“ nichts von der Führungskraft, dann wäre der Weg hier falsch
+  const showPath = !loading && area.status === 'ready' && team.members.length === 0 && !selfDue && !area.unverified && !area.conflict
   // Begrüßung mit dem Vornamen; steht im Konto kein Name, mit dem lesbaren Namen aus der Adresse („D. Muster“)
   const nice = shownName(user?.displayName, user?.email) || displayName
   const first = user?.displayName ? (displayName.split(/[\s.]+/)[0] || displayName) : nice
@@ -74,9 +84,9 @@ export function StartScreen() {
           <p className="mt-1 text-sm text-ink-60" data-testid="start-lead">{loading ? t.start.lead : openCount > 0 ? t.start.openCount(openCount) : t.start.allDone}</p>
         </div>
         {/* Ist die eigene Selbstreflexion fällig, führt der Knopf dorthin; sonst in die passend gefilterte Team-Liste (U10) */}
-        {!loading && (selfDue || steps.length > 0) && (
-          <Link href={selfDue ? '/ich/selbstreflexion' : teamHrefForSteps(steps.map((g) => g.step))} data-testid="start-cta" className={linkButton('primary', 'lg')}>
-            {selfDue ? t.start.mySelf.cta : t.start.toTeam}<Icon name="arrow-right" size={16} />
+        {!loading && (selfDue || toRead.length > 0 || steps.length > 0) && (
+          <Link href={selfDue ? '/ich/selbstreflexion' : toRead.length > 0 ? readHref(toRead[0].year) : teamHrefForSteps(steps.map((g) => g.step))} data-testid="start-cta" className={linkButton('primary', 'lg')}>
+            {selfDue ? t.start.mySelf.cta : toRead.length > 0 ? t.start.read.cta : t.start.toTeam}<Icon name="arrow-right" size={16} />
           </Link>
         )}
       </header>
@@ -99,9 +109,9 @@ export function StartScreen() {
         <PaneHeader title={t.start.nowTitle} hint={team.members.length > 0 ? t.start.nowTeam(year) : undefined} />
         {loading ? (
           <div aria-busy="true" className="space-y-2 p-4"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
-        ) : !selfDue && team.members.length === 0 ? (
-          <EmptyState icon="check-circle" title={<span className="font-semibold text-ink">{t.start.nowEmpty}</span>} hint={t.start.nowEmptyHint} />
-        ) : !selfDue && steps.length === 0 && followUps.length === 0 ? (
+        ) : !selfDue && toRead.length === 0 && team.members.length === 0 ? (
+          <EmptyState icon="check-circle" title={<span className="font-semibold text-ink">{t.start.nowEmpty}</span>} hint={showPath ? undefined : t.start.nowEmptyHint} />
+        ) : !selfDue && toRead.length === 0 && steps.length === 0 && followUps.length === 0 ? (
           <EmptyState icon="check-circle" title={<span className="font-semibold text-ink">{t.start.nowDone(year)}</span>} hint={t.start.nowDoneHint} />
         ) : (
           <ul data-testid="now-list">
@@ -118,15 +128,31 @@ export function StartScreen() {
                 </Link>
               </li>
             )}
+            {toRead.map((x) => (
+              <li key={'read' + x.year} className="border-b border-line last:border-0">
+                <Link href={readHref(x.year)} data-testid="now-review" className="group flex items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-nw-blue-06/60">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-nw-blue-06 text-nw-blue"><Icon name={x.changed ? 'pencil' : 'file-text'} size={18} /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold text-ink">{t.start.read.title(x.year)}</span>
+                    <span className="block text-sm text-ink-60">{x.changed ? t.start.read.changed : t.start.read.text}</span>
+                  </span>
+                  <span className="hidden shrink-0 text-sm font-medium text-nw-blue sm:inline">{t.start.read.open}</span>
+                  <Icon name="chevron-right" size={16} className="shrink-0 text-ink-60 transition-transform duration-150 group-hover:translate-x-0.5" />
+                </Link>
+              </li>
+            ))}
             {/* Jeder Schritt öffnet die Team-Liste mit dem passenden Filter (U10): Selbstreflexion „Wartet auf Mitarbeiter“,
-                alle anderen „Bei mir offen“ */}
-            {steps.map((g) => (
-              <li key={g.step} className="border-b border-line last:border-0">
-                <Link href={teamHrefForSteps([g.step])} className="group flex items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-nw-blue-06/60">
+                alle anderen „Bei mir offen“. Rollen-Durchgang F1: Die Namen darunter öffnen den Bogen der Person direkt
+                (dieselbe Adresse wie der Knopf in der Team-Liste), wo der Schritt in einem Bogen erledigt wird. */}
+            {steps.map((g) => {
+              const direct = g.who.map((x) => ({ ...x, href: nextTarget(x.id, year, statusOf.get(x.id)!).href })).filter((x): x is typeof x & { href: string } => !!x.href)
+              return (
+              <li key={g.step} className="border-b border-line transition-colors duration-150 last:border-0 hover:bg-nw-blue-06/60">
+                <Link href={teamHrefForSteps([g.step])} className={`group flex items-center gap-3 px-4 ${direct.length > 0 ? 'pb-1 pt-3' : 'py-3'}`}>
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-nw-blue-06 text-nw-blue"><Icon name={stepIcon[g.step]} size={18} /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold text-ink">{t.start.tasks[g.step](g.who.length, nextYear)}</span>
-                    <span className="block text-sm text-ink-60 sm:truncate">{names(g.who)}</span>
+                    {direct.length === 0 && <span className="block text-sm text-ink-60 sm:truncate">{names(g.who)}</span>}
                     {/* Frist des Schritts: Datum immer, die Tage nur kurz davor, nach der Frist als Warnung (U07) */}
                     {g.step === 'self'
                       ? <DueNote step="self" year={year} scheduledAt={teamSelfDue?.scheduledAt ?? null} who={g.who.length > 1 && teamSelfDue?.who !== '–' ? teamSelfDue?.who : undefined} className="mt-1" />
@@ -135,8 +161,15 @@ export function StartScreen() {
                   <span className="hidden shrink-0 text-sm font-medium text-nw-blue sm:inline">{t.start.toTeam}</span>
                   <Icon name="chevron-right" size={16} className="shrink-0 text-ink-60 transition-transform duration-150 group-hover:translate-x-0.5" />
                 </Link>
+                {direct.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-x-4 pb-2 pl-16 pr-4 text-sm" data-testid="now-people">
+                    {direct.slice(0, 3).map((x) => <Link key={x.id} href={x.href} aria-label={t.start.openFor(x.name)} title={t.start.openFor(x.name)} className="inline-flex min-h-7 items-center gap-1 rounded-sm font-medium text-nw-blue underline-offset-2 hover:underline max-sm:min-h-11">{x.name}<Icon name="arrow-right" size={14} /></Link>)}
+                    {direct.length > 3 && <span className="text-ink-60">{t.start.more(direct.length - 3)}</span>}
+                  </div>
+                )}
               </li>
-            ))}
+              )
+            })}
             {followUps.map((x) => (
               <li key={x.member.id} className="border-b border-line last:border-0" data-testid="followup-task">
                 <Link href={`/team/zwischenstand?m=${encodeURIComponent(x.member.id)}`} className="group flex items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-nw-blue-06/60">
@@ -153,6 +186,8 @@ export function StartScreen() {
           </ul>
         )}
       </Pane>
+
+      {showPath && <MyPath y={myYear} />}
 
       {/* Nur HR (U12): überfällige Schritte der Jahresrunde je Führungskraft, eigener Abschnitt außerhalb von „Jetzt dran“.
           Lädt seine Daten selbst; „Jetzt dran“, Zähler im Kopf und Ladezustand warten nicht darauf. */}

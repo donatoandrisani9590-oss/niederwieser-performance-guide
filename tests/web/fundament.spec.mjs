@@ -69,7 +69,7 @@ test('Führungskraft: Startseite mit Begrüßung, Jahreskreis und nur den eigene
   // Angepasst für U10 (Entscheidung des Auftraggebers vom 04.12.2026): Der Schritt öffnet die Team-Liste schon gefiltert
   // (vorher /team ohne Filter). „Beurteilung abschließen“ liegt bei der Führungskraft, also „Bei mir offen“: Clara, David
   // und Frieda. Das Framework hält die vorige Seite unsichtbar bereit; deshalb nur Sichtbares prüfen.
-  await now.nth(2).getByRole('link').click();
+  await now.nth(2).getByRole('link').first().click();
   await expect(page).toHaveURL(/\/team\?filter=mine$/);
   await expect(page.getByTestId('team-filter').filter({ visible: true }).getByRole('button', { name: 'Bei mir offen (3)' })).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 });
   await expect(page.getByTestId('team-table').filter({ visible: true }).locator('tbody tr')).toHaveCount(3);
@@ -91,11 +91,11 @@ test('Führungskraft: „Jetzt dran“ öffnet die passend gefilterte Team-Liste
   const done = filter.getByRole('button', { name: 'Fertig (0)' });
   // Ziele der Einträge: Selbstreflexion „Wartet auf Mitarbeiter“, Beurteilung, Gespräch und Ziele „Bei mir offen“; Text bleibt
   await expect(now.nth(1)).toContainText('1 Selbstreflexion fehlt noch');
-  await expect(now.nth(1).getByRole('link')).toHaveAttribute('href', '/team?filter=waiting');
-  for (const i of [2, 3, 4]) await expect(now.nth(i).getByRole('link')).toHaveAttribute('href', '/team?filter=mine');
-  for (const i of [1, 2, 3, 4]) await expect(now.nth(i).getByRole('link')).toContainText('Zum Team');
+  await expect(now.nth(1).getByRole('link').first()).toHaveAttribute('href', '/team?filter=waiting');
+  for (const i of [2, 3, 4]) await expect(now.nth(i).getByRole('link').first()).toHaveAttribute('href', '/team?filter=mine');
+  for (const i of [1, 2, 3, 4]) await expect(now.nth(i).getByRole('link').first()).toContainText('Zum Team');
   // Selbstreflexion fehlt (Emil): genau diese eine Zeile
-  await now.nth(1).getByRole('link').click();
+  await now.nth(1).getByRole('link').first().click();
   await expect(page).toHaveURL(/\/team\?filter=waiting$/);
   await expect(waiting).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 });
   await expect(all).toHaveAttribute('aria-pressed', 'false');
@@ -113,7 +113,7 @@ test('Führungskraft: „Jetzt dran“ öffnet die passend gefilterte Team-Liste
   await expect(done).toHaveAttribute('aria-pressed', 'true');
   await nav(page).getByRole('link', { name: 'Start', exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
-  await now.nth(1).getByRole('link').click();
+  await now.nth(1).getByRole('link').first().click();
   await expect(page).toHaveURL(/\/team\?filter=waiting$/);
   await expect(waiting).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 });
   await expect(done).toHaveAttribute('aria-pressed', 'false');
@@ -124,7 +124,7 @@ test('Führungskraft: „Jetzt dran“ öffnet die passend gefilterte Team-Liste
   await expect(page).toHaveURL(/\/team\?filter=done$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
-  await now.nth(3).getByRole('link').click();
+  await now.nth(3).getByRole('link').first().click();
   await expect(page).toHaveURL(/\/team\?filter=mine$/);
   await expect(filter.getByRole('button', { name: 'Bei mir offen (3)' })).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 });
   await expect.poll(ids).toEqual(['tm-clara', 'tm-david', 'tm-frieda']);

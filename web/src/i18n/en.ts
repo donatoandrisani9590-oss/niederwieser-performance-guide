@@ -42,6 +42,14 @@ export const en: Texts = {
     hello: (name: string) => `Hello ${name}`, lead: 'Here is what is coming up for you.',
     nowTitle: 'Up next', nowEmpty: 'There is nothing to do right now.',
     nowEmptyHint: 'As soon as something is due for you, it appears here.',
+    read: { title: (y: string) => `Your ${y} review has been shared with you`, text: 'Read it and confirm that you have talked about it.', changed: 'It was changed after you confirmed it. Please confirm the new version.', open: 'Read', cta: 'Read review' },
+    path: {
+      title: 'What happens next', finished: 'done', sent: (d: string) => `Submitted on ${d}`, shared: (d: string) => `Shared on ${d}`, confirmed: (d: string) => `Confirmed on ${d}`,
+      steps: { self: 'Self-reflection', review: 'Review and conversation', share: 'Sharing', read: 'Read and discussed' },
+      now: { self: 'It is your turn.', review: 'Your manager reviews your year and talks to you about it. You do not need to do anything.', share: 'Your manager shares the review with you.', read: 'Read the review and confirm that you have talked about it.' },
+      later: { self: '', review: 'After that your manager reviews your year and talks to you about it.', share: 'After that your manager shares the review with you. You get a notification in the bell.', read: 'At the end you read the review and confirm the conversation.' },
+    },
+    openFor: (n: string) => `${n}: open form`,
     openCount: (n: number) => (n === 1 ? 'One item is waiting for you.' : `${n} items are waiting for you.`), allDone: 'Nothing is waiting for you right now.',
     statTeam: 'My team', statYear: (y: string) => `Financial year ${y}`, mySelf: { cta: 'Fill in self-reflection', open: 'Fill in now', title: (y: string) => `Your self-reflection ${y}`, notStarted: 'Not started yet', draft: 'Saved as a draft, not submitted yet' }, toMe: 'To my area',
     nowTeam: (y: string) => `Your team in ${y}`, nowDone: (y: string) => `Your team is done for ${y}.`, nowDoneHint: 'All self-reflections, reviews, meetings and goal agreements are complete.',
@@ -479,6 +487,7 @@ export const en: Texts = {
     title: 'HR', lead: 'Status by manager and all documents of the company.', onlyHr: 'This area is reserved for HR.', toStart: 'To the home page',
     errorTitle: 'The data could not be loaded', errorHint: 'Check your connection and reload the page.',
     process: {
+      openTeam: (n: string) => `Open the team of ${n}`,
       overdue: { col: 'Overdue', none: 'Nothing overdue', item: (s: string, n: number) => `${s}: ${n}`, since: (d: string) => `Due ${d}`, steps: { self: 'Self-reflection', review: 'Appraisal', goals: 'Goal agreement' },
         remind: 'Remind', remindFor: (n: string) => `Remind ${n}`, title: (n: string) => `Reminder for ${n}`, lead: 'The app does not send anything itself. Open the reminder as a draft in Outlook, check it and send it from there.', to: (m: string) => `To: ${m}`, noMail: 'No e-mail address is known for this manager.',
         subject: (y: string) => `Performance Manager ${y}: open steps in your team`, hello: (n: string) => `Hello ${n},`, intro: 'a step is overdue for these employees:', line: (s: string, d: string, names: string) => `- ${s} (due ${d}): ${names}`, bye: 'Please catch up in the next few days. Thank you!',

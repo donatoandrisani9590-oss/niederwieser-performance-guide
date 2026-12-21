@@ -42,6 +42,14 @@ export const it: Texts = {
     hello: (name: string) => `Ciao ${name}`, lead: 'Ecco cosa ti aspetta.',
     nowTitle: 'Da fare ora', nowEmpty: 'Al momento non c’è nulla da fare.',
     nowEmptyHint: 'Non appena c’è qualcosa da fare, compare qui.',
+    read: { title: (y: string) => `La tua valutazione ${y} è stata condivisa`, text: 'Leggila e conferma che ne avete parlato.', changed: 'È stata modificata dopo la tua conferma. Conferma la nuova versione.', open: 'Leggi', cta: 'Leggi la valutazione' },
+    path: {
+      title: 'Come si prosegue', finished: 'fatto', sent: (d: string) => `Inviata il ${d}`, shared: (d: string) => `Condivisa il ${d}`, confirmed: (d: string) => `Confermata il ${d}`,
+      steps: { self: 'Autovalutazione', review: 'Valutazione e colloquio', share: 'Condivisione', read: 'Letta e discussa' },
+      now: { self: 'Tocca a te.', review: 'Il tuo responsabile valuta il tuo anno e ne parla con te. Non devi fare nulla.', share: 'Il tuo responsabile condivide la valutazione con te.', read: 'Leggi la valutazione e conferma che ne avete parlato.' },
+      later: { self: '', review: 'Poi il tuo responsabile valuta il tuo anno e ne parla con te.', share: 'Poi il tuo responsabile condivide la valutazione con te. Ricevi un avviso nella campanella.', read: 'Alla fine leggi la valutazione e confermi il colloquio.' },
+    },
+    openFor: (n: string) => `${n}: apri la scheda`,
     openCount: (n: number) => (n === 1 ? 'Un punto ti aspetta.' : `${n} punti ti aspettano.`), allDone: 'Al momento non c’è nulla da fare.',
     statTeam: 'Il mio team', statYear: (y: string) => `Anno d’esercizio ${y}`, mySelf: { cta: 'Compila l’autovalutazione', open: 'Compila ora', title: (y: string) => `La tua autovalutazione ${y}`, notStarted: 'Non ancora iniziata', draft: 'Salvata come bozza, non ancora inviata' }, toMe: 'Alla mia area',
     nowTeam: (y: string) => `Il tuo team nell’anno ${y}`, nowDone: (y: string) => `Il tuo team ha completato il ${y}.`, nowDoneHint: 'Tutte le autovalutazioni, le valutazioni, i colloqui e gli accordi sugli obiettivi sono conclusi.',
@@ -479,6 +487,7 @@ export const it: Texts = {
     title: 'HR', lead: 'Stato per responsabile e tutti i documenti dell’azienda.', onlyHr: 'Quest’area è riservata a HR.', toStart: 'Alla pagina iniziale',
     errorTitle: 'Impossibile caricare i dati', errorHint: 'Controlla la connessione e ricarica la pagina.',
     process: {
+      openTeam: (n: string) => `Apri il team di ${n}`,
       overdue: { col: 'In ritardo', none: 'Nessun ritardo', item: (s: string, n: number) => `${s}: ${n}`, since: (d: string) => `Scadenza ${d}`, steps: { self: 'Autovalutazione', review: 'Valutazione', goals: 'Accordo sugli obiettivi' },
         remind: 'Ricorda', remindFor: (n: string) => `Ricorda a ${n}`, title: (n: string) => `Promemoria per ${n}`, lead: 'L’app non invia nulla da sola. Apri il promemoria come bozza in Outlook, controllalo e invialo da lì.', to: (m: string) => `A: ${m}`, noMail: 'Per questo responsabile non è noto alcun indirizzo e-mail.',
         subject: (y: string) => `Performance Manager ${y}: passi aperti nel tuo team`, hello: (n: string) => `Ciao ${n},`, intro: 'per questi collaboratori un passo è in ritardo:', line: (s: string, d: string, names: string) => `- ${s} (scadenza ${d}): ${names}`, bye: 'Ti chiedo di recuperare nei prossimi giorni. Grazie!',

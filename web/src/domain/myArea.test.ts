@@ -2,7 +2,7 @@ process.env.TZ = 'Europe/Rome'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { AppraisalDoc } from './placement.ts'
-import { myAreaYears, nameKey, namedGoals } from './myArea.ts'
+import { myAreaYears, myPath, nameKey, namedGoals, reviewsToRead } from './myArea.ts'
 
 const d = (id: string, type: string, status: string, period: string, createdAt: string, extra: Record<string, unknown> = {}): AppraisalDoc =>
   ({ id, type, status, period, createdAt, updatedAt: createdAt, ...extra })
@@ -44,4 +44,29 @@ test('Selbst begonnener Entwurf ohne Anlagedatum steht beim Geschäftsjahr seine
   assert.deepEqual(myAreaYears([{ id: 'e', type: 'self_assessment_standalone', status: 'draft', period: '2026' }], '2026').map((y) => [y.year, y.self?.id || null]), [['2026', 'e']])
   // mit Anlagedatum bleibt alles wie bisher
   assert.deepEqual(myAreaYears([{ ...draft, createdAt: '2026-08-01T10:00:00.000Z' }], '2026').map((y) => [y.year, y.self?.id || null]), [['2026', 'e']])
+})
+
+test('So geht es weiter: der eigene Weg nur aus dem, was die Person sehen darf', () => {
+  const self = d('s', 'self_assessment', 'completed', '2026', '2026-11-05T09:00:00.000Z')
+  const review = d('r', 'review', 'completed', '2026', '2026-12-01T09:00:00.000Z', { sharedWithEmployeeAt: '2026-12-02T09:00:00.000Z' })
+  const of = (...docs: AppraisalDoc[]) => myPath(myAreaYears(docs, '2026')[0])
+  assert.deepEqual(of(), { self: 'now', review: 'later', share: 'later', read: 'later' })
+  assert.deepEqual(of({ ...self, status: 'draft' }), { self: 'now', review: 'later', share: 'later', read: 'later' })
+  assert.deepEqual(of(self), { self: 'done', review: 'now', share: 'later', read: 'later' })
+  assert.deepEqual(of(d('p', 'self_pdf', 'pdf_uploaded', '2026', '2026-11-05T09:00:00.000Z')), { self: 'done', review: 'now', share: 'later', read: 'later' })
+  assert.deepEqual(of(self, review), { self: 'done', review: 'done', share: 'done', read: 'now' })
+  assert.deepEqual(of(review), { self: 'done', review: 'done', share: 'done', read: 'now' }) // ohne Selbstreflexion freigegeben
+  assert.deepEqual(of(self, { ...review, employeeAcknowledgedAt: '2026-12-03T09:00:00.000Z' }), { self: 'done', review: 'done', share: 'done', read: 'done' })
+  // nach einer nachträglichen Änderung gilt die alte Bestätigung nicht mehr
+  assert.equal(of(self, { ...review, employeeAcknowledgedAt: '2026-12-03T09:00:00.000Z', sharedChangedAt: '2026-12-10T09:00:00.000Z' }).read, 'now')
+  assert.deepEqual(myPath(null), { self: 'now', review: 'later', share: 'later', read: 'later' })
+})
+
+test('Beurteilung zu lesen: nur unbestätigte Freigaben des laufenden Jahres und des Jahres davor, mit Hinweis auf eine Änderung', () => {
+  const r = (year: string, extra: Record<string, unknown>) => d('r' + year, 'review', 'completed', year, `${year}-12-01T09:00:00.000Z`, { sharedWithEmployeeAt: `${year}-12-02T09:00:00.000Z`, ...extra })
+  const of = (...docs: AppraisalDoc[]) => reviewsToRead(myAreaYears(docs, '2026'), '2026')
+  assert.deepEqual(of(), [])
+  assert.deepEqual(of(r('2026', {}), r('2025', {}), r('2023', {})), [{ year: '2026', changed: false }, { year: '2025', changed: false }])
+  assert.deepEqual(of(r('2026', { employeeAcknowledgedAt: '2026-12-05T09:00:00.000Z' })), [])
+  assert.deepEqual(of(r('2026', { employeeAcknowledgedAt: '2026-12-05T09:00:00.000Z', sharedChangedAt: '2026-12-10T09:00:00.000Z' })), [{ year: '2026', changed: true }])
 })

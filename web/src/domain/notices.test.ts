@@ -29,7 +29,8 @@ test('Beurteilung freigegeben: nur Art review mit Freigabe seit dem Stichtag', (
   const r = reviewNotices(members, docs, since)
   assert.equal(r.length, 1)
   assert.equal(r[0].year, '2026')
-  assert.equal(noticeHref(r[0]), '/ich')
+  assert.equal(noticeHref(r[0]), '/ich?beurteilung=2026') // Rollen-Durchgang M1: öffnet die Beurteilung direkt
+  assert.equal(noticeHref({ ...r[0], year: '' }), '/ich')
 })
 
 test('Gespeicherte Mitteilung, Reihenfolge, Zähler und Links beim Teilen', () => {
@@ -55,7 +56,7 @@ test('Nachträgliche Änderung: Mitarbeiter bekommt eigenen Eintrag, HR einen mi
   const mine = reviewNotices(members, [doc], since)
   assert.deepEqual(mine.map((n) => n.kind), ['review_shared', 'review_changed'])
   assert.equal(mine[1].byName, 'Anna Leitung')
-  assert.equal(noticeHref(mine[1]), '/ich')
+  assert.equal(noticeHref(mine[1]), '/ich?beurteilung=2026')
   assert.equal(reviewNotices(members, [{ ...doc, sharedChangedAt: '2026-10-01T00:00:00.000Z' }], since).length, 1)
   const hr = changedReviewNotices([doc, { ...doc, id: 'r2', sharedChangedAt: '' }], new Map([['m1', 'Clara Beispiel']]), since)
   assert.equal(hr.length, 1)

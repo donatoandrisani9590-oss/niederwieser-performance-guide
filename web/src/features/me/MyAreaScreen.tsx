@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { useAuth } from '@/features/auth/auth'
 import { useMyArea } from '@/data/myArea'
 import { acknowledgeReview } from '@/data/documents'
@@ -160,23 +161,28 @@ export function MyAreaScreen() {
   const cur = currentCycleYear()
   const years = myAreaYears(area.docs, cur)
   const curSelf = years.find((y) => y.year === cur)?.self || null
-  const [opened, setOpened] = useState<{ doc: AppraisalDoc; kind: ReaderKind; year: string } | null>(null)
+  // Verweis von der Startseite (Rollen-Durchgang M1): /ich?beurteilung=2026 öffnet gleich die freigegebene Beurteilung dieses
+  // Jahres. Neuer, freiwilliger Parameter; gibt es sie nicht, steht „Mein Bereich“ wie immer da.
+  const wanted = useSearchParams().get('beurteilung')
+  const linkedReview = wanted ? years.find((y) => y.year === wanted)?.review || null : null
+  const [picks, setOpened] = useState<{ doc: AppraisalDoc; kind: ReaderKind; year: string } | null>(null)
+  const opened = picks || (linkedReview && wanted ? { doc: linkedReview, kind: 'review' as const, year: wanted } : null)
   // Frühere freigegebene Fassung einer Beurteilung (nur lesen), geöffnet aus „Nachträgliche Änderungen“
   const [prev, setPrev] = useState<SharedHistoryEntry | null>(null)
+  // Gezeigt wird ein Geschäftsjahr zur Zeit; vorgewählt ist das laufende
+  const [picked, setPicked] = useState<string | null>(null)
   // Die Lese-Ansicht hat keine eigene Adresse. Damit „Zurück“ im Browser wieder zu „Mein Bereich“ führt (und nicht zur
   // Seite davor), bekommt sie einen Eintrag im Verlauf auf derselben Adresse. Keine neue Route, kein neuer Parameter.
   const openDoc = (o: { doc: AppraisalDoc; kind: ReaderKind; year: string }) => {
     setOpened(o)
     try { window.history.pushState({ ...(window.history.state || {}), nwReader: true }, '') } catch { /* ohne Verlauf bleibt es beim Knopf „Zurück“ der Ansicht */ }
   }
-  const closeDoc = () => { setPrev(null); if ((window.history.state as { nwReader?: boolean } | null)?.nwReader) window.history.back(); else setOpened(null) }
+  const closeDoc = () => { setPrev(null); if ((window.history.state as { nwReader?: boolean } | null)?.nwReader) window.history.back(); else { setOpened(null); if (wanted) { setPicked(wanted); window.history.replaceState(null, '', '/ich') } } }
   useEffect(() => {
     const pop = () => setOpened(null)
     window.addEventListener('popstate', pop)
     return () => window.removeEventListener('popstate', pop)
   }, [])
-  // Gezeigt wird ein Geschäftsjahr zur Zeit; vorgewählt ist das laufende
-  const [picked, setPicked] = useState<string | null>(null)
   // Klick-Prüfung 19.12.2026: „Gelesen und besprochen“ nur einmal schreiben, auch bei Doppelklick
   const [acking, setAcking] = useState(false)
   const range = yearRange(years.map((y) => y.year), cur)

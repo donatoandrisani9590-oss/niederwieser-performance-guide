@@ -89,6 +89,8 @@ export function HrScreen() {
   // Zwei Zeilen mit demselben Namen sind zwei verschiedene Konten (oder ein altes und ein neues). Sie werden nicht
   // zusammengelegt; die Adresse darunter zeigt, welches Konto gemeint ist.
   const sameName = new Set(managers.map((r) => r.name).filter((n, i, list) => list.indexOf(n) !== i))
+  // Rollen-Durchgang H1: Der Name führt zum Team der Führungskraft, wenn es das Konto gibt und es nicht gesperrt ist
+  const active = new Set(users.filter((u) => u.disabled !== true).map((u) => String(u.uid || u.id || '')).filter(Boolean))
   const total = managers.reduce((acc, r) => ({ n: acc.n + r.n, review: acc.review + r.review }), { n: 0, review: 0 })
   const all = docRows(members, appraisals, managers, year)
   // Der Name führt nur dann in die Akte, wenn es den Mitarbeiter noch gibt (sonst landete man bei „nicht gefunden“)
@@ -232,7 +234,7 @@ export function HrScreen() {
                   <tbody>
                     {managers.map((r) => (
                       <tr key={r.uid || 'none'} className="border-b border-line align-top last:border-0">
-                        <th scope="row" className="py-2.5 pr-3 text-left font-medium text-ink">{r.name}{sameName.has(r.name) && r.email && <span className="block break-all text-xs font-normal text-ink-60" data-testid="hr-manager-mail">{r.email}</span>}<span className="block text-xs font-normal text-ink-60">{h.process.employees(r.n)}</span></th>
+                        <th scope="row" className="py-2.5 pr-3 text-left font-medium text-ink">{r.uid && active.has(r.uid) ? <Link href={`/hr/teams?fk=${encodeURIComponent(r.uid)}`} title={h.process.openTeam(r.name)} data-testid="hr-manager-link" className="inline-flex min-h-6 items-center text-nw-blue underline-offset-2 hover:underline max-sm:min-h-11">{r.name}</Link> : r.name}{sameName.has(r.name) && r.email && <span className="block break-all text-xs font-normal text-ink-60" data-testid="hr-manager-mail">{r.email}</span>}<span className="block text-xs font-normal text-ink-60">{h.process.employees(r.n)}</span></th>
                         <td className="px-3 py-2.5">{bar(r.self, r.n)}</td>
                         <td className="px-3 py-2.5">{bar(r.review, r.n)}</td>
                         <td className="px-3 py-2.5">{bar(r.goals, r.n)}</td>

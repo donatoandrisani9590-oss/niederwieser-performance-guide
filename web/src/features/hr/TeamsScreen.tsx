@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { useAuth } from '@/features/auth/auth'
 import { useHrData } from '@/data/hr'
 import { hrShareMember, hrUnshareMember, reassignMember } from '@/data/members'
@@ -25,7 +26,10 @@ export function TeamsScreen() {
   const { user, roles } = useAuth()
   const isHr = roles.includes('hr')
   const { members, users, loading, error } = useHrData(user?.uid, isHr)
-  const [uid, setUid] = useState('')
+  // Rollen-Durchgang H2: Die gewählte Führungskraft steht in der Adresse (/hr/teams?fk=<Konto>), damit Verweise dorthin
+  // führen und die Wahl beim Neuladen bleibt. Unbekannte Kennung: wie ohne Auswahl. Ersetzt den Eintrag im Verlauf.
+  const uid = useSearchParams().get('fk') || ''
+  const setUid = (id: string) => window.history.replaceState(null, '', id ? `/hr/teams?fk=${encodeURIComponent(id)}` : '/hr/teams')
   const [add, setAdd] = useState('')
   const [mode, setMode] = useState<'assign' | 'share'>('share')
   const [busy, setBusy] = useState(false)
@@ -90,7 +94,7 @@ export function TeamsScreen() {
             <Pane>
               <div className="p-4">
                 <label htmlFor="teams-manager" className="dlg-label">{h.pick}</label>
-                <select id="teams-manager" className="dlg-input w-full max-w-md" value={uid} onChange={(e) => { setUid(e.target.value); setAdd('') }}>
+                <select id="teams-manager" className="dlg-input w-full max-w-md" value={manager?.uid || ''} onChange={(e) => { setUid(e.target.value); setAdd('') }}>
                   <option value="">{h.choose}</option>
                   {accounts.map((p) => <option key={p.uid} value={p.uid}>{h.option(p.name, ownOf(p).length + sharedFor(p).length)}</option>)}
                 </select>

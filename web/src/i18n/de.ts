@@ -41,6 +41,14 @@ export const de = {
     hello: (name: string) => `Hallo ${name}`, lead: 'Das steht für dich an.',
     nowTitle: 'Jetzt dran', nowEmpty: 'Im Moment ist nichts zu tun.',
     nowEmptyHint: 'Sobald etwas für dich ansteht, erscheint es hier.',
+    read: { title: (y: string) => `Deine Beurteilung ${y} ist freigegeben`, text: 'Lies sie und bestätige, dass ihr darüber gesprochen habt.', changed: 'Sie wurde nach deiner Bestätigung geändert. Bitte bestätige die neue Fassung.', open: 'Lesen', cta: 'Beurteilung lesen' },
+    path: {
+      title: 'So geht es weiter', finished: 'erledigt', sent: (d: string) => `Abgeschickt am ${d}`, shared: (d: string) => `Freigegeben am ${d}`, confirmed: (d: string) => `Bestätigt am ${d}`,
+      steps: { self: 'Selbstreflexion', review: 'Beurteilung und Gespräch', share: 'Freigabe', read: 'Gelesen und besprochen' },
+      now: { self: 'Du bist dran.', review: 'Deine Führungskraft beurteilt dein Jahr und spricht mit dir darüber. Du musst dafür nichts tun.', share: 'Deine Führungskraft gibt die Beurteilung für dich frei.', read: 'Lies die Beurteilung und bestätige, dass ihr darüber gesprochen habt.' },
+      later: { self: '', review: 'Danach beurteilt deine Führungskraft dein Jahr und spricht mit dir darüber.', share: 'Danach gibt deine Führungskraft die Beurteilung für dich frei. Du bekommst eine Mitteilung in der Glocke.', read: 'Zum Schluss liest du die Beurteilung und bestätigst das Gespräch.' },
+    },
+    openFor: (n: string) => `${n}: Bogen öffnen`,
     openCount: (n: number) => (n === 1 ? 'Ein Punkt steht für dich an.' : `${n} Punkte stehen für dich an.`), allDone: 'Im Moment steht nichts für dich an.',
     statTeam: 'Mein Team', statYear: (y: string) => `Geschäftsjahr ${y}`, mySelf: { cta: 'Selbstreflexion ausfüllen', open: 'Jetzt ausfüllen', title: (y: string) => `Deine Selbstreflexion ${y}`, notStarted: 'Noch nicht begonnen', draft: 'Als Entwurf gespeichert, noch nicht abgeschickt' }, toMe: 'Zu meinem Bereich',
     nowTeam: (y: string) => `Dein Team im Jahr ${y}`, nowDone: (y: string) => `Dein Team ist für ${y} durch.`, nowDoneHint: 'Alle Selbstreflexionen, Beurteilungen, Gespräche und Zielvereinbarungen sind erledigt.',
@@ -490,6 +498,7 @@ export const de = {
     title: 'HR', lead: 'Stand je Führungskraft und alle Unterlagen des Unternehmens.', onlyHr: 'Dieser Bereich ist HR vorbehalten.', toStart: 'Zur Startseite',
     errorTitle: 'Die Daten konnten nicht geladen werden', errorHint: 'Prüfe deine Verbindung und lade die Seite neu.',
     process: {
+      openTeam: (n: string) => `Team von ${n} öffnen`,
       overdue: { col: 'Überfällig', none: 'Nichts überfällig', item: (s: string, n: number) => `${s}: ${n}`, since: (d: string) => `Frist ${d}`, steps: { self: 'Selbstreflexion', review: 'Beurteilung', goals: 'Zielvereinbarung' },
         remind: 'Erinnern', remindFor: (n: string) => `${n} erinnern`, title: (n: string) => `Erinnerung an ${n}`, lead: 'Die App verschickt nichts selbst. Öffne die Erinnerung als Entwurf in Outlook, prüfe sie und sende sie von dort.', to: (m: string) => `An: ${m}`, noMail: 'Zu dieser Führungskraft ist keine E-Mail-Adresse bekannt.',
         subject: (y: string) => `Performance Manager ${y}: offene Schritte in deinem Team`, hello: (n: string) => `Hallo ${n},`, intro: 'für diese Mitarbeiter ist ein Schritt überfällig:', line: (s: string, d: string, names: string) => `- ${s} (Frist ${d}): ${names}`, bye: 'Bitte hole das in den nächsten Tagen nach. Danke!',

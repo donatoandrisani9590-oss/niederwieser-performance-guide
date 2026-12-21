@@ -38,6 +38,9 @@ Einzelheiten, Grenzen und offene Entscheidungen stehen in `NEXT-APP-STAND.md` im
 
 ## Welle 2: lohnt sich, mehr Aufwand
 
+**Stand 21.12.2026:** U6 (Rest), U7, U8, U9, U10, U12, U13, U14, U15, U16 sowie U19 und U20 aus Welle 3 sind umgesetzt
+(`NEXT-APP-STAND.md`, „Rollen-Durchgang“).
+
 | Nr. | Was wird besser | Wo | Nutzen | Aufwand | Risiko |
 |---|---|---|---|---|---|
 | U6 | „Kommentieren“ drängt sich nicht mehr vor die Bewertung | Beurteilung · Ziele, Kompetenzen, Stärken | mittel | S | gering |

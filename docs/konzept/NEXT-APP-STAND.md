@@ -2290,3 +2290,60 @@ Bestätigung, Glocke bei HR).
 „Deploy mit Schalter an“). Deploy `dpl_BaGvXwhfS5ZQ3b9DxQJYJYtrALdj` von Commit `5e60e1f`, Status READY, auf
 nw-performance-next.vercel.app; frischer Build, danach keine Laufzeitfehler. Zurücknehmen: Schalter entfernen und neu
 deployen, gespeicherte Felder bleiben unverändert.
+
+## Rollen-Durchgang und Abgleich mit dem Personalsystem (21.12.2026, Auftrag des Auftraggebers)
+
+Grundlage: `ANALYSE-ROLLEN-2026-12.md` (Sicht der Mitarbeiter, Führungskräfte und People & Culture). **Kein vorhandenes
+Feld ändert sich, es gibt keine neuen Felder und Sammlungen, keine Unterlage wird umgeschrieben.**
+
+### Bögen (nur Anzeige)
+
+- **Selbstreflexion und Vorjahr** stehen zwischen Beschriftung und Feld, jede Quelle mit eigenem Symbol (U13).
+- **Ziele der Selbstreflexion** stehen am passenden Ziel; was kein Gegenstück hat, gesammelt unter der Liste (U12,
+  Zuordnung in `domain/selfGoals.ts`). **Karriere** zeigt, was die Person angekreuzt und dazu geschrieben hat (U16).
+- **Was noch fehlt**, steht am Abschnitt und verschwindet, sobald es eingetragen ist (U15). Die Prüfung beim Abschließen
+  und Abschicken bleibt dieselbe.
+- **Work-Life-Balance** ist eine Liste zum Anklicken (U7); gespeichert wird derselbe Wert wie bisher. Abschnitt 6
+  spricht in der Beurteilung die Führungskraft an (U8).
+- **Leiste oben** (U14, U20), **interne Notiz** am Handy als eine Zeile (U9), „Kommentieren“ leise (Rest U6), „keine
+  Zielvereinbarung“ ruhig, sobald Ziele da sind (U19), „keine Ziele vereinbart“ unter der Liste, wenn es Ziele gibt (U10),
+  nach dem Abschicken ein Kasten statt zwei (M2).
+
+### Startseite, Mein Bereich, HR (nur Anzeige und Verweise)
+
+- **„So geht es weiter“** für alle ohne eigenes Team, sobald die Selbstreflexion abgeschickt ist: Selbstreflexion,
+  Beurteilung und Gespräch, Freigabe, Gelesen und besprochen (M1, `domain/myArea.ts` `myPath`). Die Anzeige kommt nur aus
+  Unterlagen, die die Person selbst sehen darf. Eine schon abgeschlossene, aber nicht freigegebene Beurteilung verrät sie nicht.
+- **Freigegebene Beurteilung** steht unter „Jetzt dran“, bis sie bestätigt ist, auch nach einer nachträglichen Änderung.
+  Neuer freiwilliger Teil der Adresse: `/ich?beurteilung=2026` öffnet sie direkt; auch die Glocke führt dorthin (vorher `/ich`).
+- **Namen unter „Jetzt dran“** öffnen den Bogen der Person direkt (F1). Die Zeile selbst führt weiter in die gefilterte
+  Team-Liste (Entscheidung U10 vom 04.12.2026).
+- **Stand je Führungskraft:** Der Name führt zum Team (H1). `/hr/teams?fk=<Konto>` wählt die Führungskraft vor (H2).
+
+### Abgleich mit dem Personalsystem (`/hr/abgleich`, Schalter, Standard aus)
+
+**Schalter:** `NEXT_PUBLIC_NW_ABGLEICH=on` (Ein- und Ausschalten heißt neu veröffentlichen). Ohne Schalter gibt es keinen
+Verweis, und die Seite sagt nur, dass sie nicht freigeschaltet ist.
+
+**Was:** HR liest eine Personenliste (CSV) ein. Die App erkennt die Spalten (Deutsch, Italienisch, Englisch, von Hand
+änderbar) und zeigt: andere Führungskraft, bitte prüfen, stimmt überein, nicht in der App, nicht in der Liste.
+
+**Regeln** (`domain/personnelList.ts`):
+
+- Eine Person wird nur über ihre E-Mail-Adresse erkannt. Ein gleicher Name ist ein Hinweis zum Prüfen, nie eine Zuordnung.
+- Nicht eindeutig (doppelt, Vorgesetzter ohne Konto oder mit mehreren, eigener Vorgesetzter) heißt: nicht übernehmbar.
+- Nichts ist vorausgewählt, jede Übernahme wird mit alt und neu bestätigt. Es wird niemand angelegt und niemand entfernt.
+
+**Was gespeichert wird, wo und von wem:** nur nach Bestätigung durch HR, über zwei vorhandene Wege in `teamMembers`:
+
+| Aktion | Weg | Felder (alle schon vorhanden) |
+|---|---|---|
+| Wechsel übernehmen | `reassignMember` (wie „Neu zuordnen“) | `userId`, `ownerEmail`, `managerHistory`, auf Wunsch `sharedWith` |
+| Adresse ergänzen (nur, wenn keine da ist) | `hrEditMember` (wie „Korrigieren“) | `email`, `masterChanges` |
+
+Beides steht im Protokoll. Die Datei bleibt im Browser. **Personalnummer und Gesellschaft werden bewusst nicht
+gespeichert:** Das ist erst mit den engeren Datenbankregeln (Stufe 1c) oder einer eigenen Ablage nur für HR sinnvoll
+(H8 bleibt offen).
+
+**Tests:** `web/src/domain/personnelList.test.ts`, `myArea.test.ts`, `selfGoals.test.ts`, `hrAreas.test.ts`;
+`tests/web/bogen-ruhe.spec.mjs`, `rollen-start.spec.mjs`, `abgleich.spec.mjs`.

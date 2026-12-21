@@ -130,10 +130,12 @@ test('Selbstreflexion danebenlegen und Vorjahr je Feld: nur Anzeige, abschaltbar
   // An den Feldern: Selbstsicht und Vorjahr. Hinweise je Abschnitt sind beim Öffnen aus (Wunsch des Auftraggebers vom 07.12.2026), die Schalter oben blenden alle Abschnitte auf einmal ein
   const strengths = page.getByTestId('sec-strengths');
   const bar = page.getByTestId('context-bar');
-  for (const id of ['self-goals', 'self-strength', 'last-year', 'last-measures', 'last-comp']) await expect(page.getByTestId(id)).toHaveCount(0);
+  for (const id of ['self-goal', 'self-goals', 'self-strength', 'last-year', 'last-measures', 'last-comp']) await expect(page.getByTestId(id)).toHaveCount(0);
   await bar.getByText(`Vorjahr ${PREV_YEAR} einblenden`).click();
   await bar.getByText('Selbstreflexion im Bogen einblenden').click();
-  await expect(page.getByTestId('self-goals')).toContainText('Lieferantenbasis erweitern: 105 %');
+  // UX U12 (Test angepasst): die Selbsteinschätzung steht direkt am gleichen Ziel, die Liste darunter nur für Ziele ohne Gegenstück
+  await expect(page.getByTestId('self-goal')).toHaveText(['Selbsteinschätzung: 105 %']);
+  await expect(page.getByTestId('self-goals')).toHaveCount(0);
   await expect(strengths.getByTestId('self-strength')).toContainText('Verhandeln unter Zeitdruck');
   await expect(strengths.getByTestId('self-development')).toContainText('Englisch in Verhandlungen');
   await expect(strengths.getByTestId('last-year').first()).toContainText(`Beurteilung ${PREV_YEAR}`);
@@ -170,7 +172,7 @@ test('Hinweise je Abschnitt: Knöpfe nur, wo es etwas gibt; je Abschnitt ein- un
   // beim Öffnen ist alles aus
   await expect(prevAll).not.toBeChecked();
   await expect(selfAll).not.toBeChecked();
-  for (const id of ['self-goals', 'self-rating', 'self-strength', 'self-development', 'self-wish', 'last-year', 'last-comp', 'last-measures', 'last-career']) await expect(page.getByTestId(id)).toHaveCount(0);
+  for (const id of ['self-goal', 'self-goals', 'self-rating', 'self-strength', 'self-development', 'self-wish', 'last-year', 'last-comp', 'last-measures', 'last-career']) await expect(page.getByTestId(id)).toHaveCount(0);
   // Knöpfe nur dort, wo es etwas zu zeigen gibt
   await expect(sec('sec-talk').getByTestId('section-tools')).toHaveCount(0);
   await expect(sec('sec-feedback').getByTestId('section-tools')).toHaveCount(0); // UX U5: Claras Selbstreflexion hat keine Feedback-Antworten (mit Antworten: feedback-selbst.spec.mjs)
@@ -200,11 +202,11 @@ test('Hinweise je Abschnitt: Knöpfe nur, wo es etwas gibt; je Abschnitt ein- un
   // Selbstreflexion nur bei den Zielen, mit der Tastatur
   await sec('sec-goals').getByTestId('hint-self').focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('self-goals')).toContainText('Lieferantenbasis erweitern: 105 %');
+  await expect(page.getByTestId('self-goal')).toHaveText(['Selbsteinschätzung: 105 %']);
   await expect(page.getByTestId('self-strength')).toHaveCount(0);
   await expect(page.getByTestId('self-rating')).toHaveCount(0);
   await page.keyboard.press('Space');
-  await expect(page.getByTestId('self-goals')).toHaveCount(0);
+  await expect(page.getByTestId('self-goal')).toHaveCount(0);
   // die übrigen Abschnitte einzeln einschalten: dann steht auch der Schalter oben auf an
   await sec('sec-comps').getByTestId('hint-prev').click();
   await sec('sec-career').getByTestId('hint-prev').click();
@@ -222,7 +224,7 @@ test('Hinweise je Abschnitt: Knöpfe nur, wo es etwas gibt; je Abschnitt ein- un
   for (const id of ['sec-comps', 'sec-strengths', 'sec-career']) await expect(sec(id).getByTestId('hint-prev')).toHaveAttribute('aria-pressed', 'false');
   await bar.getByText('Selbstreflexion im Bogen einblenden').click();
   await expect(selfAll).toBeChecked();
-  await expect(page.getByTestId('self-goals')).toBeVisible();
+  await expect(page.getByTestId('self-goal')).toBeVisible();
   await expect(fach.getByTestId('self-rating')).toContainText('Ich kenne mich gut aus');
   await expect(sec('sec-strengths').getByTestId('self-strength')).toContainText('Verhandeln unter Zeitdruck');
   await expect(page.getByTestId('self-wish')).toContainText('Mehr Verantwortung im Einkauf');
@@ -231,7 +233,7 @@ test('Hinweise je Abschnitt: Knöpfe nur, wo es etwas gibt; je Abschnitt ein- un
   await sec('sec-career').getByTestId('hint-self').click();
   await expect(page.getByTestId('self-wish')).toHaveCount(0);
   await expect(selfAll).not.toBeChecked();
-  await expect(page.getByTestId('self-goals')).toBeVisible();
+  await expect(page.getByTestId('self-goal')).toBeVisible();
   // nur Anzeige: der Bogen gilt nicht als geändert, gespeichert wird nichts
   await expect(page.getByTestId('form-dirty')).toHaveCount(0);
   expect(await axe(page)).toEqual([]);
@@ -240,7 +242,7 @@ test('Hinweise je Abschnitt: Knöpfe nur, wo es etwas gibt; je Abschnitt ein- un
   await sec('sec-career').getByTestId('hint-self').click();
   await expect(prevAll).toBeChecked();
   await expect(selfAll).toBeChecked();
-  const hints = [page.getByTestId('self-goals'), fach.getByTestId('self-rating'), sec('sec-strengths').getByTestId('self-strength').first(),
+  const hints = [page.getByTestId('self-goal'), fach.getByTestId('self-rating'), sec('sec-strengths').getByTestId('self-strength').first(),
     page.getByTestId('self-wish'), fach.getByTestId('last-comp'), sec('sec-strengths').getByTestId('last-year').first(), sec('sec-career').getByTestId('last-career')];
   for (const el of hints) await expect(el).toBeVisible();
   await page.emulateMedia({ media: 'print' });

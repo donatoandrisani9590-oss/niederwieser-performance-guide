@@ -81,5 +81,8 @@ export function useSectionHints(sections: number[]) {
   // idsOf: je Abschnitt die Kompetenzen mit Inhalt; „alle“ gilt nur, wenn jeder dieser Abschnitte ganz offen ist
   const all = (kind: HintKind, ns: number[] = sections, idsOf: Partial<Record<number, string[]>> = {}) =>
     ns.length > 0 && ns.every((n) => state(kind, n, idsOf[n] ?? []) === true)
-  return { shown, item, state, toggleItem, set, setAll, all }
+  // UX U14: Stand über alle Abschnitte für den Schalter oben: an, aus oder „teilweise“ (nur manche Abschnitte oder Kompetenzen)
+  const overall = (kind: HintKind, ns: number[] = sections, idsOf: Partial<Record<number, string[]>> = {}): HintState =>
+    all(kind, ns, idsOf) ? true : ns.some((n) => state(kind, n, idsOf[n] ?? []) !== false) ? 'mixed' : false
+  return { shown, item, state, toggleItem, set, setAll, all, overall }
 }

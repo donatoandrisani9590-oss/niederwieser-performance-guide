@@ -54,7 +54,7 @@ test('Feedback-Fragen: Knopf „Selbstreflexion“ in Abschnitt 6, beim Öffnen 
   await expect(sec.getByTestId('self-wlb').getByRole('button')).toHaveCount(0);
   await expect(q('feedbackQ2').locator('textarea')).toHaveValue('');
   // die anderen Abschnitte bleiben aus
-  for (const id of ['self-goals', 'self-strength', 'self-wish']) await expect(page.getByTestId(id)).toHaveCount(0);
+  for (const id of ['self-goal', 'self-strength', 'self-wish']) await expect(page.getByTestId(id)).toHaveCount(0);
   await expect(page.getByTestId('form-dirty')).toHaveCount(0);
   expect(await axe(page)).toEqual([]);
   // nicht im Druck
@@ -86,14 +86,14 @@ test('Feedback-Fragen: der Schalter oben schaltet Abschnitt 6 mit und zählt ihn
   await bar.getByText('Selbstreflexion im Bogen einblenden').click();
   await expect(selfAll).not.toBeChecked();
   await expect(sec('sec-feedback').getByTestId('hint-self')).toHaveAttribute('aria-pressed', 'false');
-  for (const id of ['self-feedback', 'self-wlb', 'self-goals', 'self-strength']) await expect(page.getByTestId(id)).toHaveCount(0);
+  for (const id of ['self-feedback', 'self-wlb', 'self-goal', 'self-strength']) await expect(page.getByTestId(id)).toHaveCount(0);
   // und wieder ein
   await bar.getByText('Selbstreflexion im Bogen einblenden').click();
   await expect(selfAll).toBeChecked();
   await expect(sec('sec-feedback').getByTestId('hint-self')).toHaveAttribute('aria-pressed', 'true');
   await expect(sec('sec-feedback').getByTestId('self-feedback')).toHaveCount(2);
   await expect(sec('sec-feedback').getByTestId('self-wlb')).toContainText(WLB_2);
-  await expect(page.getByTestId('self-goals')).toBeVisible();
+  await expect(page.getByTestId('self-goal')).toBeVisible(); // UX U12: am Ziel statt in einer Liste
   await expect(page.getByTestId('form-dirty')).toHaveCount(0);
   expect(await snapshot()).toBe(before);
   expect(guard.errors).toEqual([]);

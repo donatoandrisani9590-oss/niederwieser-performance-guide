@@ -11,13 +11,16 @@ import { Icon } from '@/ui/components/Icon'
 
 // Interne Notiz zur Beurteilung: gehört nicht zur Beurteilung, wird nicht geteilt, nicht gedruckt und liegt in einer
 // eigenen Sammlung, die die beurteilte Person nicht lesen kann. Jede Person sieht nur ihre eigene Notiz.
-export function InternalNote({ appraisalId, employeeId, saved }: { appraisalId: string; employeeId: string; saved: boolean }) {
+// folding (UX U9): am Handy im geführten Ablauf nur eine Zeile zum Aufklappen. Zugeklappt bleibt alles geladen, eine noch nicht
+// gespeicherte Notiz geht also nicht verloren; die Zeile sagt dann „Nicht gespeichert“.
+export function InternalNote({ appraisalId, employeeId, saved, folding = false }: { appraisalId: string; employeeId: string; saved: boolean; folding?: boolean }) {
   const t = useTexts().form.note
   const { user } = useAuth()
   const [stored, setStored] = useState<NoteDoc | null>(null)
   const [text, setText] = useState('')
   const [state, setState] = useState<'loading' | 'ready' | 'unavailable'>('loading')
   const [busy, setBusy] = useState(false)
+  const [open, setOpen] = useState(false)
 
   useEffect(() => {
     if (!user || !saved) return
@@ -33,10 +36,20 @@ export function InternalNote({ appraisalId, employeeId, saved }: { appraisalId: 
   }
   const when = stored ? new Date(stored.updatedAt).toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''
   const dirty = text.replace(/\s+$/, '') !== (stored?.note || '')
+  const away = folding && !open
 
   return (
-    <section aria-labelledby="internal-note-title" data-testid="internal-note" className="mt-5 rounded-xl border border-dashed border-line bg-white p-4 print:hidden">
-      <h2 id="internal-note-title" className="flex items-center gap-2 text-base font-semibold text-nw-blue"><Icon name="lock" size={16} />{t.title}</h2>
+    <section aria-labelledby="internal-note-title" data-testid="internal-note" className={`mt-5 rounded-xl border border-dashed border-line bg-white print:hidden ${folding ? 'px-4 py-1' : 'p-4'}`}>
+      <h2 id="internal-note-title" className="text-base font-semibold text-nw-blue">
+        {folding
+          ? <button type="button" aria-expanded={open} aria-controls="internal-note-body" data-testid="note-toggle" onClick={() => setOpen((v) => !v)} className="flex min-h-11 w-full items-center gap-2 text-left">
+              <Icon name="lock" size={16} />{t.title}
+              {dirty && state === 'ready' && <span className="text-xs font-normal text-ink-60">{t.unsaved}</span>}
+              <Icon name={open ? 'chevron-up' : 'chevron-down'} size={16} className="ml-auto" />
+            </button>
+          : <span className="flex items-center gap-2"><Icon name="lock" size={16} />{t.title}</span>}
+      </h2>
+      <div id="internal-note-body" hidden={away} className={folding ? 'pb-3' : undefined}>
       <p className="mt-1 text-sm text-ink-60">{t.lead}</p>
       {!saved ? <p className="mt-3 text-sm text-ink-60" data-testid="note-later">{t.later}</p>
         : state === 'unavailable' ? <p role="status" className="mt-3 text-sm text-warn" data-testid="note-unavailable">{t.unavailable}</p>
@@ -50,6 +63,7 @@ export function InternalNote({ appraisalId, employeeId, saved }: { appraisalId: 
             </div>
           </>
         )}
+      </div>
     </section>
   )
 }

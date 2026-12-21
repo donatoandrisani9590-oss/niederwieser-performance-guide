@@ -4,6 +4,7 @@ import { CompetencyCard, type CardRow } from './CompetencyCard'
 import { FlowNumber } from '@/ui/components/FlowNumber'
 import { ResultBand } from '@/ui/components/ResultBand'
 import { HintToggle, LastYear, useSectionHints } from './LastYear'
+import { HintBar } from './HintBar'
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -263,6 +264,16 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
   const resultAway = phone && flow.stepping && !flow.last
   // U16: Markierung „noch offen“ je Abschnitt, nur aus den Prüfungen oben und den Pflichtangaben wie in trySubmit
   const openSteps = selfOpenSteps(open, { aboutMissing: required !== null, goalsUnrated })
+  // UX U15: dieselben Sätze wie im Dialog beim Abschicken, je Abschnitt. Nach dem Abschicken stehen sie nicht mehr da.
+  const gapLine = (...parts: (string | false)[]) => { const has = parts.filter(Boolean); return has.length ? `${sf.check.empty} ${has.join(', ')}` : null }
+  const openGaps = [
+    required === null ? null : required === 'name' ? sf.nameMissing : sf.managerMissing,
+    gapLine((open.goals || goalsUnrated) && (goalsUnrated && !open.goals ? f.achievement : sf.check.goals)),
+    gapLine(open.noComment > 0 && sf.check.noComment(open.noComment, s.core.length)),
+    gapLine(open.strengths && sf.check.strengths, open.development && sf.check.development, open.measures && sf.check.measures),
+    gapLine(open.wishes && sf.check.wishes),
+    gapLine(open.feedback && sf.check.feedback),
+  ]
   const openList = [(open.goals || goalsUnrated) && sf.check.goals, open.noComment > 0 && sf.check.noComment(open.noComment, s.core.length), open.strengths && sf.check.strengths, open.development && sf.check.development,
     open.measures && sf.check.measures, open.wishes && sf.check.wishes, open.feedback && sf.check.feedback].filter((x): x is string => !!x)
 
@@ -338,6 +349,8 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
     )
   }
 
+  const noGoalsToggle = <Toggle checked={s.noGoals} onChange={(v) => (v && s.goals.some((g) => String(g.name || '').trim() || Number(g.achievement) > 0) ? setAsk('noGoals') : change(v ? { noGoals: true, goals: [] } : { noGoals: false, goals: [{ id: Date.now(), name: '', weight: 60, achievement: 0 }, { id: Date.now() + 1, name: '', weight: 40, achievement: 0 }] }))} label={sf.noGoals} />
+
   // Wer bekommt die Selbstreflexion: die Führungskraft des Eintrags und alle, mit denen der Eintrag geteilt ist
   const ownerMail = String(ctx.member?.ownerEmail || '').trim() || String(ctx.managerName || '').trim()
   const typedMail = String(s.formData.managerEmail || '').trim().toLowerCase()
@@ -355,29 +368,22 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
     <>
       <PageHeader title={sf.title(year)} meta={<span className="max-sm:hidden">{sf.lead}</span>} actions={<><PdfButton saved={!!savedDoc} dirty={dirty} onOpen={() => setPaper(true)} onSave={submitted ? undefined : pdfSave} /><StatusChip status={status} /></>} />
       {locked && <div role="status" data-testid="year-locked" className="mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-white px-3 py-2.5 text-sm text-ink"><Icon name="lock" size={16} className="mt-0.5 shrink-0" /><span><span className="font-semibold">{f.locked.title(year)}.</span> {f.locked.text}</span></div>}
-      <div data-testid="self-who" className="no-print mb-5 rounded-card border border-line bg-white px-4 py-3.5 text-sm shadow-card">
-        <div className="flex items-center gap-2 font-semibold text-nw-blue"><Icon name={submitted ? 'check-circle' : 'pencil'} size={16} />{submitted ? sf.who.sentTitle(day(submittedAt)) : sf.who.draftTitle}</div>
+      <div data-testid="self-who" className={`no-print mb-5 rounded-card border px-4 py-3.5 text-sm ${submitted ? 'border-nw-blue-25 bg-nw-blue-06' : 'border-line bg-white shadow-card'}`}>
+        {/* Nach dem Abschicken ein Kasten statt zwei fast gleicher (Rollen-Durchgang M2, 21.12.2026) */}
+        <div role={submitted ? 'status' : undefined} data-testid={submitted ? 'self-submitted' : undefined} className="flex items-center gap-2 font-semibold text-nw-blue"><Icon name={submitted ? 'check-circle' : 'pencil'} size={16} />{submitted ? sf.who.sentTitle(day(submittedAt)) : sf.who.draftTitle}</div>
         <p className="mt-1.5 text-ink" data-testid="self-receivers" title={receiverMails || undefined}>{receivers}</p>
         <p className="mt-1 hidden text-ink-60 sm:block">{whoRule}</p>
         <details className="mt-1 text-ink-60 sm:hidden"><summary className="cursor-pointer text-sm font-medium text-nw-blue">{sf.who.more}</summary><p className="mt-1">{whoRule}</p></details>
       </div>
-      {submitted && (
-        <div role="status" data-testid="self-submitted" className="mb-5 flex gap-3 rounded-card border border-nw-blue-25 bg-nw-blue-06 px-4 py-3.5 text-sm text-ink">
-          <Icon name="check-circle" size={18} className="mt-0.5 shrink-0 text-nw-blue" />{sf.submittedAt(day(submittedAt))}
-        </div>
-      )}
 
-      {prevSections.length > 0 && (
-        <div data-testid="context-bar" className="no-print mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-white px-3 py-2">
-          <Toggle className="max-sm:min-h-11" checked={hints.all('prev', prevSections, hintIds)} onChange={(v) => hints.setAll('prev', v)} label={f.lastYear.toggle(prevYear)} />
-        </div>
-      )}
+      {/* UX U14: dieselbe Leiste wie in der Beurteilung */}
+      <HintBar switches={prevSections.length > 0 ? [{ key: 'prev', label: f.lastYear.toggle(prevYear), state: hints.overall('prev', prevSections, hintIds), onChange: (v) => hints.setAll('prev', v) }] : []} />
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
         <div className="min-w-0">
           {/* „noch offen“ nur, solange sich der Bogen bearbeiten lässt (N2b): nicht im gesperrten Jahr, nicht in der Leseprobe.
               Eine abgeschickte Selbstreflexion lässt sich ändern und erneut abschicken, dort bleibt die Markierung. */}
-          <StepFlow steps={[sf.sections.about, sf.sections.goals, sf.sections.comps, sf.sections.strengths, sf.sections.career, sf.sections.feedback]} open={locked || isReadOnly() ? undefined : openSteps}>
+          <StepFlow steps={[sf.sections.about, sf.sections.goals, sf.sections.comps, sf.sections.strengths, sf.sections.career, sf.sections.feedback]} open={locked || isReadOnly() ? undefined : openSteps} gaps={locked || isReadOnly() || submitted ? undefined : openGaps}>
           <Section n={1} title={sf.sections.about} testid="sec-about">
             <div className="grid gap-3 md:grid-cols-2">
               <Field label={f.fields.employee} value={s.formData.employee} onChange={(v) => fd({ employee: v })} />
@@ -400,13 +406,15 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
                 <Button size="sm" onClick={() => (foreign.length > 0 ? setAsk('take') : take(false))}>{sf.take.button}</Button>
               </div>
             )}
-            <Toggle checked={s.noGoals} onChange={(v) => (v && s.goals.some((g) => String(g.name || '').trim() || Number(g.achievement) > 0) ? setAsk('noGoals') : change(v ? { noGoals: true, goals: [] } : { noGoals: false, goals: [{ id: Date.now(), name: '', weight: 60, achievement: 0 }, { id: Date.now() + 1, name: '', weight: 40, achievement: 0 }] }))} label={sf.noGoals} />
-            {!s.noGoals && <div className="mt-4"><GoalsEditor goals={s.goals} onChange={(goals) => change({ goals })} withAchievement /></div>}
+            {ctx.agreed.length === 0 && <div className="mb-4">{noGoalsToggle}</div>}
             {prevAt(2) && prevGoals.length > 0 && (
-              <div className="no-print mt-3"><LastYear label={`${prevTag}: ${f.selfPeek.goals}`} testid="last-goals">
+              <div className="no-print mb-3"><LastYear label={`${prevTag}: ${f.selfPeek.goals}`} testid="last-goals">
                 <ul className="mt-1 grid gap-1 text-ink">{prevGoals.map((g, i) => <li key={i}><span className="font-medium">{String(g.name)}</span><span className="text-ink-60 tnum"> · {f.selfPeek.achieved} {Number(g.achievement) || 0} %</span></li>)}</ul>
               </LastYear></div>
             )}
+            {!s.noGoals && <GoalsEditor goals={s.goals} onChange={(goals) => change({ goals })} withAchievement />}
+            {/* UX U10: Gibt es vereinbarte Ziele, steht der Sonderfall leise unter der Liste statt direkt unter „enthält 2 Ziele“ */}
+            {ctx.agreed.length > 0 && <div className={`text-ink-60 ${s.noGoals ? '' : 'mt-4 border-t border-line-2 pt-3'}`}>{noGoalsToggle}</div>}
           </Section>
 
           <Section n={3} title={sf.sections.comps} hint={sf.hints.comps} testid="sec-comps" tools={tools(3, sf.sections.comps)}>
@@ -427,14 +435,15 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
 
           <Section n={4} title={sf.sections.strengths} testid="sec-strengths" tools={tools(4, sf.sections.strengths)}>
             <div className="grid gap-3">
-              <div><Field label={labels.strengthsProfessional} rows={3} value={s.formData.strengths1} onChange={(v) => fd({ strengths1: v })} />{prevAt(4) && <LastYear label={prevTag} text={prevFd.strengths1} />}</div>
-              <div><Field label={labels.strengthsPersonal} rows={3} value={s.formData.strengths2} onChange={(v) => fd({ strengths2: v })} />{prevAt(4) && <LastYear label={prevTag} text={prevFd.strengths2} />}</div>
+              {/* UX U13: überall Beschriftung, Vorjahr, Feld (wie in der Beurteilung) */}
+              <Field label={labels.strengthsProfessional} rows={3} value={s.formData.strengths1} onChange={(v) => fd({ strengths1: v })} hints={prevAt(4) && <LastYear label={prevTag} text={prevFd.strengths1} />} />
+              <Field label={labels.strengthsPersonal} rows={3} value={s.formData.strengths2} onChange={(v) => fd({ strengths2: v })} hints={prevAt(4) && <LastYear label={prevTag} text={prevFd.strengths2} />} />
               {(ctx.devGoals || []).length > 0 && (
-                <LastYear label={f.lastYear.devGoals(year)} testid="agreed-dev" print>
+                <LastYear icon="file-text" label={f.lastYear.devGoals(year)} testid="agreed-dev" print>
                   <ul className="mt-1 grid gap-1 text-ink">{(ctx.devGoals || []).map((d, i) => <li key={i}><span className="font-medium">{d.name}</span>{d.target && <span className="text-ink-60"> · {d.target}</span>}</li>)}</ul>
                 </LastYear>
               )}
-              <div><Field label={sf.fields.development1} rows={2} value={s.formData.development1} onChange={(v) => fd({ development1: v })} />{prevAt(4) && <LastYear label={prevTag} text={[String(prevFd.development1 || '').trim(), String(prevFd.development2 || '').trim()].filter(Boolean).join('\n')} />}</div>
+              <Field label={sf.fields.development1} rows={2} value={s.formData.development1} onChange={(v) => fd({ development1: v })} hints={prevAt(4) && <LastYear label={prevTag} text={[String(prevFd.development1 || '').trim(), String(prevFd.development2 || '').trim()].filter(Boolean).join('\n')} />} />
               <Field label={sf.fields.development2} rows={2} value={s.formData.development2} onChange={(v) => fd({ development2: v })} />
             </div>
             <h3 className="mb-3 mt-5 text-sm font-semibold text-nw-blue">{f.review.measure.title}</h3>
@@ -472,21 +481,19 @@ export function SelfReflectionForm({ ctx, user, guest }: { ctx: SelfContext; use
                 <ul className="mt-1 grid gap-1 text-ink">{prevCareer.map((c) => <li key={c}>{c}</li>)}</ul>
               </LastYear>
             )}
-            <Field className="mt-3" label={labels.comments} rows={2} value={s.formData.careerComment} onChange={(v) => fd({ careerComment: v })} />
-            {prevAt(5) && <LastYear label={prevTag} text={prevFd.careerComment} testid="last-career" />}
-            <Field className="mt-3" label={sf.fields.wishes} rows={3} value={s.formData.wishesNextYear} onChange={(v) => fd({ wishesNextYear: v })} />
-            {prevAt(5) && <LastYear label={prevTag} text={prevFd.wishesNextYear} />}
+            <Field className="mt-3" label={labels.comments} rows={2} value={s.formData.careerComment} onChange={(v) => fd({ careerComment: v })} hints={prevAt(5) && <LastYear label={prevTag} text={prevFd.careerComment} testid="last-career" />} />
+            <Field className="mt-3" label={sf.fields.wishes} rows={3} value={s.formData.wishesNextYear} onChange={(v) => fd({ wishesNextYear: v })} hints={prevAt(5) && <LastYear label={prevTag} text={prevFd.wishesNextYear} />} />
           </Section>
 
           <Section n={6} title={sf.sections.feedback} hint={labels.feedbackIntro} testid="sec-feedback" tools={tools(6, sf.sections.feedback)}>
             <div className="grid gap-3">
               {(['feedbackQ1', 'feedbackQ2', 'feedbackQ3', 'feedbackQ4', 'feedbackQ5', 'feedbackQ6'] as const).map((q) => (
-                <div key={q}><Field label={labels[q]} rows={2} value={String(s.formData[q] ?? '')} onChange={(v) => fd({ [q]: v })} />{prevAt(6) && <LastYear label={prevTag} text={prevFd[q]} testid="last-feedback" />}</div>
+                <Field key={q} label={labels[q]} rows={2} value={String(s.formData[q] ?? '')} onChange={(v) => fd({ [q]: v })} hints={prevAt(6) && <LastYear label={prevTag} text={prevFd[q]} testid="last-feedback" />} />
               ))}
               <div>
                 <WlbScale label={labels.feedbackQ7} value={Number(s.formData.feedbackQ7) || 0} onChange={(n) => fd({ feedbackQ7: n })} />
               </div>
-              <div><Field label={sf.fields.feedbackManager} rows={3} value={s.formData.feedbackManager} onChange={(v) => fd({ feedbackManager: v })} />{prevAt(6) && <LastYear label={prevTag} text={prevFd.feedbackManager} testid="last-feedback" />}</div>
+              <Field label={sf.fields.feedbackManager} rows={3} value={s.formData.feedbackManager} onChange={(v) => fd({ feedbackManager: v })} hints={prevAt(6) && <LastYear label={prevTag} text={prevFd.feedbackManager} testid="last-feedback" />} />
             </div>
           </Section>
           </StepFlow>

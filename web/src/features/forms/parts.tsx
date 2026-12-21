@@ -51,7 +51,9 @@ const useFlowMode = create<{ mode: FlowMode; step: number; count: number; titles
 function OpenMark({ label, onDark }: { label: string; onDark?: boolean }) {
   return <><span aria-hidden data-testid="open-mark" className={`h-2 w-2 shrink-0 rounded-full ${onDark ? 'bg-warn-bg' : 'bg-warn'}`} /><span className="sr-only"> ({label})</span></>
 }
-const FlowContext = createContext<{ mode: FlowMode; current: number } | null>(null)
+// gaps (UX U15): je Abschnitt ein Satz, was noch fehlt, oder null. Dieselben Sätze wie im Dialog beim Abschließen.
+const FlowContext = createContext<{ mode: FlowMode; current: number; gaps: readonly (string | null | undefined)[] } | null>(null)
+const NO_GAPS: readonly string[] = []
 /** Lesemodus eines Bogens (abgeschlossene Beurteilung vor „Bearbeiten“): Felder zeigen, aber nichts ändern. */
 export const ReadOnlyContext = createContext(false)
 export const useReadOnly = () => useContext(ReadOnlyContext)
@@ -102,10 +104,12 @@ export function useFlow() {
   return { mode, current, count, stepping: mode === 'steps' && count > 0, last: current >= count, go }
 }
 
-export function StepFlow({ steps, open, children }: {
+export function StepFlow({ steps, open, gaps, children }: {
   steps: string[]
   /** Je Schritt: noch offen laut den vorhandenen Prüfungen des Bogens (U16). Ohne Angabe keine Markierung. */
   open?: boolean[]
+  /** UX U15: Je Schritt ein Satz, was noch fehlt; steht im Kopf des Abschnitts. Ohne Angabe steht dort nichts. */
+  gaps?: readonly (string | null | undefined)[]
   children: ReactNode
 }) {
   const t = useTexts().form.flow
@@ -123,14 +127,14 @@ export function StepFlow({ steps, open, children }: {
   const { current, go } = useFlow()
   const view = <Segmented size="sm" ariaLabel={t.label} value={mode} onChange={setMode} options={[{ value: 'all', label: t.all }, { value: 'steps', label: t.steps }]} />
   return (
-    <FlowContext.Provider value={{ mode, current }}>
+    <FlowContext.Provider value={{ mode, current, gaps: gaps ?? NO_GAPS }}>
       {phone && mode === 'steps' ? (
         // Handy: ein Kopf, der immer sichtbar bleibt. Er sagt, wo man ist, und öffnet die Liste aller Schritte.
         <div id="step-flow" data-testid="step-flow" className="no-print sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 -mx-4 mb-4 scroll-mt-16 border-b border-line bg-white/95 px-4 pb-2.5 pt-2 backdrop-blur">
           <button type="button" data-testid="step-open" aria-haspopup="dialog" onClick={() => setSheet(true)} className="flex min-h-11 w-full items-center justify-between gap-2 text-left">
             <span className="min-w-0">
               <span className="block text-xs text-ink-60" role="status" data-testid="step-count">{t.count(current, steps.length)}</span>
-              <span className="block truncate text-base font-semibold text-nw-blue">{steps[current - 1]}</span>
+              <span className="flex min-w-0 items-center gap-2 text-base font-semibold text-nw-blue"><span className="truncate">{steps[current - 1]}</span>{isOpen(current - 1) && <OpenMark label={t.openMark} />}</span>
             </span>
             <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-nw-blue">{t.overview}<Icon name="chevron-down" size={16} /></span>
           </button>
@@ -261,12 +265,19 @@ export function FlowOutline() {
 // tools: kleine Umschalter für Hilfen dieses Abschnitts (Vorjahr, Selbstreflexion). Rechts im Kopf; am Handy im geführten
 // Ablauf, wo der Kopf nur für Vorleser da ist, als eigene Zeile über dem Inhalt. Nicht im Druck.
 export function Section({ n, title, hint, children, testid, tools }: { n: number; title: string; hint?: string; children: ReactNode; testid?: string; tools?: ReactNode }) {
+  const t = useTexts()
   const flow = useContext(FlowContext)
   const phone = usePhone()
   // Im geführten Ablauf ist nur der aktuelle Abschnitt zu sehen; im Druck immer alle
   const away = !!flow && flow.mode === 'steps' && flow.current !== n
   // Handy im geführten Ablauf: Der Titel steht schon im Kopf. Die Karte beginnt deshalb gleich mit dem Inhalt.
   const slim = phone && !!flow && flow.mode === 'steps'
+  // UX U15: was in diesem Abschnitt noch fehlt, leise unter dem Titel (am Handy über dem Inhalt). Kein Live-Bereich: Sonst
+  // würde beim Tippen ständig vorgelesen. Nicht im Druck.
+  const gap = flow?.gaps[n - 1]
+  const gapLine = gap ? <span className="flex items-start gap-1.5 text-xs text-ink-60" data-testid="section-gap"><span aria-hidden className="mt-1 h-2 w-2 shrink-0 rounded-full bg-warn" /><span className="min-w-0">{gap}</span></span> : null
+  // UX U14: „Einblenden:“ sagt, was die Knöpfe daneben tun
+  const showLabel = <span className="self-center text-xs text-ink-60">{t.form.lastYear.showLabel}</span>
   return (
     <div id={flow ? `flow-sec-${n}` : undefined} data-flow-sec={flow ? n : undefined} className={away ? 'hidden print:block' : 'scroll-mt-4'}>
       <Pane as="section" className="mb-5">
@@ -274,11 +285,12 @@ export function Section({ n, title, hint, children, testid, tools }: { n: number
           <div className={slim ? 'sr-only print:not-sr-only' : 'flex flex-wrap items-start gap-x-3 gap-y-2 border-b border-line px-4 py-3'}>
             <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-nw-blue-06 text-sm font-semibold tnum text-nw-blue">{n}</span>
             {/* UX U2: per Programm fokussierbar (Ziel nach einem Schrittwechsel), nicht per Tab erreichbar */}
-            <div className="min-w-0 flex-1 basis-48"><h2 tabIndex={-1} className="text-base font-semibold text-nw-blue focus:outline-none">{title}</h2>{hint && <p className="mt-0.5 text-sm text-ink-60">{hint}</p>}</div>
-            {tools && !slim && <div className="no-print ml-auto flex flex-wrap justify-end gap-1.5" data-testid="section-tools">{tools}</div>}
+            <div className="min-w-0 flex-1 basis-48"><h2 tabIndex={-1} className="text-base font-semibold text-nw-blue focus:outline-none">{title}</h2>{hint && <p className="mt-0.5 text-sm text-ink-60">{hint}</p>}{gapLine && !slim && <div className="no-print mt-1">{gapLine}</div>}</div>
+            {tools && !slim && <div className="no-print ml-auto flex flex-wrap justify-end gap-1.5" data-testid="section-tools">{showLabel}{tools}</div>}
           </div>
           {slim && hint && <p aria-hidden className="border-b border-line px-4 py-3 text-sm text-ink-60">{hint}</p>}
-          {slim && tools && <div className="no-print flex flex-wrap gap-1.5 border-b border-line px-4 py-2" data-testid="section-tools">{tools}</div>}
+          {slim && gapLine && <div className="no-print border-b border-line px-4 py-2">{gapLine}</div>}
+          {slim && tools && <div className="no-print flex flex-wrap gap-1.5 border-b border-line px-4 py-2" data-testid="section-tools">{showLabel}{tools}</div>}
           <div className="p-4">{children}</div>
         </div>
       </Pane>
@@ -337,7 +349,7 @@ export function PrintText({ value }: { value: string }) {
 /** UX U1: Das Textfeld selbst weicht im Druck der Druckfassung, sobald es Text enthält. */
 export const printSwap = (value: string) => (value.trim() ? ' print:hidden' : '')
 
-export function Field({ label, optional, value, onChange, type = 'text', placeholder, className, inputMode, rows, min, max, foldable, fold, context }: {
+export function Field({ label, optional, value, onChange, type = 'text', placeholder, className, inputMode, rows, min, max, foldable, fold, context, hints }: {
   label: string; optional?: string; value: string | number; onChange: (v: string) => void
   type?: 'text' | 'date' | 'number'; placeholder?: string; className?: string; inputMode?: 'decimal' | 'numeric'; rows?: number; min?: number; max?: number
   /** Am Handy erst auf Antippen zeigen, solange das Feld leer ist (spart je Kompetenz einen Bildschirm Höhe). */
@@ -348,6 +360,8 @@ export function Field({ label, optional, value, onChange, type = 'text', placeho
   fold?: boolean
   /** Kompetenz-Karte K9: Zusatz für Vorleser am Knopf „… hinzufügen“ (sr-only, kein aria-label), etwa der Kompetenzname. */
   context?: string
+  /** UX U13: Hinweise zu diesem Feld (Selbstreflexion vor Vorjahr). Sie stehen überall zwischen Beschriftung und Eingabe. */
+  hints?: ReactNode
 }) {
   const id = useId()
   const t = useTexts().form.flow
@@ -383,6 +397,7 @@ export function Field({ label, optional, value, onChange, type = 'text', placeho
   return (
     <div className={rows ? `group relative ${className ?? ''}` : className}>
       <label htmlFor={id} className={rows ? 'dlg-label pr-7' : 'dlg-label'}>{label}{optional && <span className="ml-1 font-normal text-ink-60">{optional}</span>}</label>
+      {hints && <div className="mb-2 empty:hidden">{hints}</div>}
       {rows
         ? <><textarea ref={grow} id={id} rows={rows} autoFocus={(foldable || fold) && opened} value={value} placeholder={placeholder} readOnly={ro} onChange={(e) => onChange(e.target.value)} className={`dlg-input w-full resize-none overflow-hidden${printSwap(String(value ?? ''))}`} /><PrintText value={String(value ?? '')} />{!ro && <KiWrite value={String(value ?? '')} onApply={onChange} />}</>
         : <input id={id} type={type} inputMode={inputMode} min={min} max={max} value={value} placeholder={placeholder} readOnly={ro} onChange={(e) => onChange(e.target.value)} className="dlg-input w-full" />}
@@ -412,7 +427,8 @@ export function AuthorNote({ text }: { text: string }) {
   return <p className="no-print mt-1 flex items-center gap-1 text-xs text-ink-60" data-testid="author-note"><Icon name="user" size={12} />{text}</p>
 }
 
-export function GoalsEditor({ goals, onChange, withAchievement, bonus = 0, note }: { goals: Goal[]; onChange: (goals: Goal[]) => void; withAchievement?: boolean; bonus?: number; note?: (g: Goal) => ReactNode }) {
+/** hint: ruhige Zeile direkt unter Gewicht und Erreichung (UX U12); note: Vermerk und „Kommentieren“ am Ende der Karte. */
+export function GoalsEditor({ goals, onChange, withAchievement, bonus = 0, note, hint }: { goals: Goal[]; onChange: (goals: Goal[]) => void; withAchievement?: boolean; bonus?: number; note?: (g: Goal) => ReactNode; hint?: (g: Goal, i: number) => ReactNode }) {
   const t = useTexts()
   const f = t.form.goal
   const ro = useReadOnly()
@@ -424,7 +440,7 @@ export function GoalsEditor({ goals, onChange, withAchievement, bonus = 0, note 
     <>
       <ol className="space-y-3" data-testid="goal-rows">
         {goals.map((g, i) => (
-          <li key={g.id} className="relative rounded-lg border border-line p-3">
+          <li key={g.id} className="group/card relative rounded-lg border border-line p-3">
             <div className="mb-2 flex items-center justify-between gap-2">
               <span className="eyebrow">{f.n(i + 1)}</span>
               {!ro && <Button variant="ghost" size="sm" icon="trash" iconOnly aria-label={f.remove(i + 1)} title={f.remove(i + 1)} onClick={() => onChange(goals.filter((_, k) => k !== i))} />}
@@ -438,6 +454,7 @@ export function GoalsEditor({ goals, onChange, withAchievement, bonus = 0, note 
                 <div><div className="dlg-label">{t.gps.level}</div><div className="grid h-9 place-items-center rounded-lg bg-nw-blue-06 text-sm font-semibold tnum text-nw-blue" data-testid={`goal-level-${i}`}>{achievementToLevel(g.achievement)}</div></div>
               )}
             </div>
+            {hint?.(g, i)}
             {!withAchievement && (String(g.name || '').trim() || String(g.target || '').trim()) && smartTips(g).length > 0 && <p className="mt-2 text-xs text-ink-60" data-testid={`smart-${i}`}><span className="font-medium">{t.form.smart.lead}</span> {smartTips(g).map((k) => t.form.smart[k]).join(' · ')}</p>}
             {!withAchievement && bonus > 0 && (parseFloat(String(g.weight)) || 0) > 0 && <p className="mt-1 text-xs tnum text-ink-60" data-testid={`goal-bonus-${i}`}>{t.form.bonusCalc.at100}: {Math.round(bonus * (parseFloat(String(g.weight)) || 0) / 100).toLocaleString(locale())} €</p>}
             {withAchievement && <Field foldable className="mt-3" label={t.form.review.goalComment} optional={t.form.fields.optional} value={String(g.comment ?? '')} onChange={(v) => set(i, { comment: v })} />}
@@ -467,21 +484,36 @@ export function LevelPicker({ label, value, onChange }: { label: string; value: 
   )
 }
 
-/** Work-Life-Balance: fünf beschriebene Stufen statt „sehr schlecht bis sehr gut“ (Wunsch HR vom 04.12.2026). Der Wert bleibt 1 bis 5. */
-export function WlbScale({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+/**
+ * Work-Life-Balance: fünf beschriebene Stufen statt „sehr schlecht bis sehr gut“ (Wunsch HR vom 04.12.2026). Der Wert bleibt
+ * 1 bis 5. UX U7: Man klickt die passende Beschreibung direkt an (vorher runde Knöpfe und darunter dieselbe Liste noch
+ * einmal, nicht anklickbar). Der Name jedes Knopfs beginnt mit dem sichtbaren Text und endet mit der Zahl. Gewählt zeigen
+ * Rand, Fläche und Haken (nicht nur Farbe, auch im Druck ohne Hintergründe).
+ * lead: UX U8, in der Beurteilung schreibt die Führungskraft, dort steht ein anderer Satz.
+ */
+export function WlbScale({ label, value, onChange, lead, hints }: { label: string; value: number; onChange: (v: number) => void; lead?: string; hints?: ReactNode }) {
   const t = useTexts()
+  const ro = useReadOnly()
   const q = wlbQuestion(label)
   return (
-    <div data-testid="wlb">
+    <div data-testid="wlb" role="group" aria-label={q}>
       <div className="dlg-label">{q}</div>
-      <p className="mb-2 text-xs text-ink-60">{t.gps.wlbLead}</p>
-      <LevelPicker label={q} value={value} onChange={onChange} />
-      <ol className="mt-2 grid gap-1 text-sm" data-testid="wlb-levels">
-        {t.gps.wlbLevels.map((text, i) => (
-          <li key={i} aria-current={value === i + 1 || undefined} className={`flex gap-2 rounded-md px-2 py-1 ${value === i + 1 ? 'bg-nw-blue-06 text-ink' : 'text-ink-60'}`}>
-            <span className={`w-4 shrink-0 font-semibold tnum ${value === i + 1 ? 'text-nw-blue' : ''}`}>{i + 1}</span><span>{text}</span>
-          </li>
-        ))}
+      <p className="mb-2 text-xs text-ink-60">{lead ?? t.gps.wlbLead}</p>
+      {hints && <div className="mb-2">{hints}</div>}
+      <ol className="grid gap-1.5 text-sm" data-testid="wlb-levels">
+        {t.gps.wlbLevels.map((text, i) => {
+          const n = i + 1, on = value === n
+          return (
+            <li key={n} aria-current={on || undefined}>
+              <button type="button" aria-pressed={on} aria-disabled={ro || undefined} onClick={() => { if (!ro) onChange(n) }}
+                className={`flex w-full items-start gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors duration-150 max-sm:min-h-11 ${on ? 'border-nw-blue bg-nw-blue-06 text-ink' : `border-line bg-white text-ink-60 ${ro ? 'cursor-default' : 'hover:border-nw-blue-25 hover:text-ink'}`}`}>
+                <span aria-hidden className={`w-4 shrink-0 font-semibold tnum ${on ? 'text-nw-blue' : ''}`}>{n}</span>
+                <span className="min-w-0 flex-1">{text}<span className="sr-only">: {n}</span></span>
+                {on && <Icon name="check" size={16} className="mt-0.5 shrink-0 text-nw-blue" />}
+              </button>
+            </li>
+          )
+        })}
       </ol>
     </div>
   )
@@ -510,6 +542,16 @@ export function gapTexts(c: CompletionCheck, t: Texts['form']['check']): string[
   if (c.noAchievement > 0) out.push(t.noAch(c.noAchievement, c.named))
   if (c.noDevelopment) out.push(t.noDev)
   return out
+}
+
+/** UX U15: dieselben offenen Punkte je Abschnitt (1 Gesprächsdaten, 2 Ziele, dann die Entwicklungsmaßnahmen im Abschnitt dev).
+ *  topUp: Satz zur fehlenden Begründung der Sonderaufstockung (nur Beurteilung). */
+export function sectionGaps(c: CompletionCheck, t: Texts['form']['check'], dev: 3 | 4, topUp?: string): (string | null)[] {
+  const line = (parts: string[]) => (parts.length ? `${t.open} ${parts.join('; ')}` : null)
+  const goals = gapTexts({ ...c, noDevelopment: false }, t)
+  if (c.blockedTotal !== null) goals.push(t.blockedText(c.blockedTotal))
+  if (topUp) goals.push(topUp)
+  return Array.from({ length: dev }, (_, i) => line(i === 1 ? goals : i === dev - 1 && c.noDevelopment ? [t.noDev] : []))
 }
 
 /** Merkt ungespeicherte Eingaben: Der Browser fragt beim Schließen des Fensters, die Hülle beim Seitenwechsel. */
@@ -548,7 +590,7 @@ export function useLeaveSave(offer: boolean, busy: () => boolean, save: () => Pr
   }, [offer])
 }
 
-export function FormBar({ dirty, saving, onDraft, onComplete, onClose, completeLabel, stateText, stateId = 'form-dirty', savedText, readOnly }: {
+export function FormBar({ dirty, saving, onDraft, onComplete, onClose, completeLabel, stateText, stateId = 'form-dirty', savedText, readOnly, extra = [] }: {
   /** Lesemodus: statt Speichern und Abschließen nur „Schließen“ und (wenn erlaubt) „Bearbeiten“ */
   readOnly?: { note: string; onEdit?: () => void }
   dirty: boolean; saving: boolean; onDraft?: () => void; onComplete: () => void; onClose?: () => void
@@ -559,6 +601,8 @@ export function FormBar({ dirty, saving, onDraft, onComplete, onClose, completeL
   stateId?: string
   /** Ruhiger Hinweis, wenn alles gespeichert ist (z. B. „Entwurf gespeichert · 14:32“); weicht dem Stand „nicht gespeichert“ */
   savedText?: string
+  /** UX U14: weitere Einträge im Menü „…“ am Handy (Selbstreflexion danebenlegen), aus jedem Schritt erreichbar */
+  extra?: MenuItem[]
 }) {
   const t = useTexts().form
   const phone = usePhone()
@@ -606,6 +650,7 @@ export function FormBar({ dirty, saving, onDraft, onComplete, onClose, completeL
   }
   if (phone && flow.stepping) {
     const items: MenuItem[] = [
+      ...extra,
       ...(onDraft ? [{ label: t.saveDraft, icon: 'check' as const, onSelect: onDraft }] : []),
       ...(!flow.last ? [{ label: done, icon: 'send' as const, onSelect: onComplete }] : []),
       ...(onClose ? [{ label: t.close, icon: 'x' as const, separatorBefore: true, onSelect: onClose }] : []),

@@ -17,7 +17,7 @@ import { PageHeader, Skeleton } from '@/ui/components/Layout'
 import { useUiStore } from '@/state/uiStore'
 import { useTeamHref } from '@/state/teamNav'
 import { DocReader } from '@/features/reader/DocReader'
-import { PdfButton, Confirm, Field, FormBar, FormNotice, GoalsEditor, Section, StatusChip, gapTexts, leaveForm, useDirtyGuard, useLeaveSave, StepFlow } from './parts'
+import { PdfButton, Confirm, Field, FormBar, FormNotice, GoalsEditor, Section, StatusChip, gapTexts, leaveForm, sectionGaps, useDirtyGuard, useLeaveSave, StepFlow } from './parts'
 import { useFormContext, type GoalsHint } from './useFormContext'
 import { DeletedDialog } from './DeletedDialog'
 import { KiOpen, KiProvider, useKiForm } from '@/features/ki/Ki'
@@ -142,7 +142,7 @@ function Form({ ctx: initial, hint }: { ctx: FormContext; hint?: GoalsHint }) {
       {hint === 'goals-pdf' && !ctx.existing && !isReadOnly() && <FormNotice kind="pdf" />}
 
       {/* „noch offen“ nur, solange sich der Bogen bearbeiten lässt (N2b): nicht im gesperrten Jahr, nicht in der Leseprobe */}
-      <StepFlow steps={[f.sections.talk, f.sections.goals, f.sections.devGoals]} open={locked || isReadOnly() ? undefined : goalsOpenSteps(check)}>
+      <StepFlow steps={[f.sections.talk, f.sections.goals, f.sections.devGoals]} open={locked || isReadOnly() ? undefined : goalsOpenSteps(check)} gaps={locked || isReadOnly() ? undefined : sectionGaps(check, f.check, 3)}>
       <Section n={1} title={f.sections.talk} testid="sec-talk">
         <div className="grid gap-3 md:grid-cols-2">
           <Field label={f.fields.employee} value={s.formData.employee} onChange={(v) => fd({ employee: v })} />

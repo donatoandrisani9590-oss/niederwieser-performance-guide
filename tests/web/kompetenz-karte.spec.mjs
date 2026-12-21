@@ -1068,13 +1068,19 @@ test('T10 U6: „Kommentieren“ leise in der Fußzeile, erscheint bei Zeiger od
   await expect(done).toHaveAccessibleName(`1 Kommentar, erledigt, neu für dich: Problemlösekompetenz ${WHO}`);
   await expect.poll(opacity(done)).toBe('1');
 
-  // Ziele und Stärken: neuer Name, Aussehen und Ort wie bisher (immer sichtbar)
+  // Ziele und Stärken: UX U6, Rest (Test angepasst): ohne Kommentar jetzt ebenso leise wie an den Kompetenzen, erscheint bei
+  // Zeiger oder Fokus im Ziel bzw. im Feld
   const goal = page.locator('[data-testid="comment-mark"][data-anchor="goal:1"]');
   await expect(goal).toHaveAccessibleName(`Kommentieren: Ziel: Lieferantenbasis erweitern ${WHO}`);
+  await expect.poll(opacity(goal)).toBe('0');
+  await page.getByTestId('sec-goals').getByRole('textbox').first().hover();
   await expect.poll(opacity(goal)).toBe('1');
   const strength = page.locator('[data-testid="comment-mark"][data-anchor="fd:strengths1"]');
   await expect(strength).toHaveText('Kommentieren');
   await expect(strength).toHaveAccessibleName(new RegExp(`^Kommentieren: .+ \\(nur für Führungskräfte dieser Person und HR\\)$`));
+  await away(page);
+  await expect.poll(opacity(strength)).toBe('0');
+  await page.getByTestId('sec-strengths').getByRole('textbox').first().focus();
   await expect.poll(opacity(strength)).toBe('1');
 
   // der Knopf tut weiter, was er sagt: der Zeiger dorthin genügt, um ihn zu treffen

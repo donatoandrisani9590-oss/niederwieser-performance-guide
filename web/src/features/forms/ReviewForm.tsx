@@ -9,7 +9,7 @@ import { topUpInputOn } from '@/data/bonusTopUp'
 import { BonusTopUp } from './BonusTopUp'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
 import { bonusPayout } from '@/domain/gps'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { goalRows, measureRows } from '@/domain/progress'
@@ -24,6 +24,8 @@ import { ResultBand } from '@/ui/components/ResultBand'
 import { CompetencyCard, type CardRow } from './CompetencyCard'
 import { HintToggle, LastYear, useSectionHints, type HintKind } from './LastYear'
 import { SelfPeek, type PeekRating } from './SelfPeek'
+import { HintBar, type HintSwitch } from './HintBar'
+import { matchSelfGoals, selfPercent } from '@/domain/selfGoals'
 import { useAuth } from '@/features/auth/auth'
 import { kiNames } from '@/domain/goalsBackfill'
 import { formTexts } from '@/content/formTexts'
@@ -45,7 +47,7 @@ import { TableScroll } from '@/ui/components/TableScroll'
 import { useUiStore } from '@/state/uiStore'
 import { useTeamHref } from '@/state/teamNav'
 import { DocReader } from '@/features/reader/DocReader'
-import { PdfButton, AuthorNote, Confirm, Field, FormBar, FormNotice, GoalsEditor, WlbScale, ResultHint, FlowOutline, Section, StatusChip, gapTexts, leaveForm, useDirtyGuard, useFlow, useLeaveSave, StepFlow, ReadOnlyContext, revealField } from './parts'
+import { PdfButton, AuthorNote, Confirm, Field, FormBar, FormNotice, GoalsEditor, WlbScale, ResultHint, FlowOutline, Section, StatusChip, gapTexts, leaveForm, useDirtyGuard, useFlow, useLeaveSave, StepFlow, ReadOnlyContext, revealField, sectionGaps, usePhone } from './parts'
 import { useFormContext } from './useFormContext'
 import { DeletedDialog } from './DeletedDialog'
 import { OwnerNote } from './OwnerNote'
@@ -286,6 +288,9 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   // Kompetenz-Karte K8: quiet = leise Marke in der Fußzeile der Kompetenz-Karte (U6)
   const cm = (key: string, label: string, value = '', scale = false, quiet = false) => (comments.state === 'ready' ? <CommentMark threads={comments.threads} anchor={{ key, label, value, scale }} onOpen={setCommentAt} quiet={quiet} /> : null)
 
+  // UX U6: Fußzeile eines Ziels oder einer Stärke, Vermerk links und das leise „Kommentieren“ rechts, wie an den Kompetenzen
+  const foot = (left: ReactNode, right: ReactNode) => (left || right ? <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><div className="min-w-0">{left}</div>{right}</div> : null)
+
   const selfScores = (key: 'selfCoreScores' | 'selfLeaderScores') => ((linked?.self?.[key] && typeof linked.self[key] === 'object' ? linked.self[key] : {}) as Record<string, unknown>)
   const selfComments = (key: 'selfCoreComments' | 'selfLeaderComments') => ((linked?.self?.[key] && typeof linked.self[key] === 'object' ? linked.self[key] : {}) as Record<string, unknown>)
 
@@ -330,6 +335,12 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const selfFd = ((linked?.self?.formData || {}) as Record<string, unknown>)
   const selfWlb = wlbAnswer(selfFd.feedbackQ7, t.gps.wlbLevels)
   const selfGoals = ((linked?.self && Array.isArray(linked.self.goals) ? linked.self.goals : []) as Record<string, unknown>[]).filter((g) => g && String(g.name || '').trim())
+  // UX U12: Selbsteinschätzung direkt am Ziel; nur Ziele ohne Gegenstück bleiben im Sammelkasten
+  const noGoalsYet = !readOnly && !s.goals.some((g) => String(g.name || '').trim())
+  const selfByGoal = matchSelfGoals(s.goals, selfGoals)
+  // UX U16: was die Person bei der Karriere angekreuzt und erläutert hat, nur Anzeige
+  const selfCareer = (Array.isArray(linked?.self?.careerChecks) ? (linked.self.careerChecks as unknown[]) : []).map(Boolean)
+  const selfCareerNote = String(selfFd.careerComment ?? '').trim()
   const peekRatings: PeekRating[] = !linked?.self ? [] : ([['core', 'selfCoreScores', 'selfCoreComments', t.gps.coreNames], ['lead', 'selfLeaderScores', 'selfLeaderComments', t.gps.leadNames]] as const).flatMap(([key, sc, co, names]) =>
     s[key].map((c, i) => ({ name: names[i], rating: Number(selfScores(sc)[c.id]) || 0, comment: String(selfComments(co)[c.id] || '').trim(), anchor: labels.anchors[c.id as keyof typeof labels.anchors]?.[(Number(selfScores(sc)[c.id]) || 0) - 1] || '' })).filter((c) => c.rating > 0 && (key === 'core' || !!linked.self?.isManager || s.isLeader)))
 
@@ -356,11 +367,12 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
     4: !!prevDoc && (!!textOf(prevFd.strengths1) || !!textOf(prevFd.strengths2) || prevMeasures.length > 0),
     5: !!prevDoc && (prevCareer.length > 0 || !!textOf(prevFd.careerComment) || !!textOf(prevFd.wishesNextYear)),
   }
+  const wishOpen = !!selfWish && !readOnly && selfWish !== String(s.formData.wishesNextYear || '')
   const hasSelf: Record<number, boolean> = {
     2: selfGoals.length > 0,
     3: selfKeys.length > 0,
     4: [selfFd.strengths1, selfFd.strengths2, selfFd.development1, selfFd.development2].some((x) => !!textOf(x)),
-    5: !!selfWish && !readOnly && selfWish !== String(s.formData.wishesNextYear || ''),
+    5: wishOpen || selfCareer.some(Boolean) || !!selfCareerNote,
     // UX U5: nur die Fragen, die auch die Beurteilung hat (das Feedback an die Führungskraft steht weiter in der Seitenleiste)
     6: FEEDBACK_QS.some((q) => !!textOf(selfFd[q])) || !!selfWlb,
   }
@@ -374,6 +386,17 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       {hasSelf[n] && <HintToggle kind="self" on={hints.state('self', n, hintIds.self[n])} onChange={(v) => hints.set('self', n, v)} label={n === 3 ? t.form.selfPeek.sectionComps : t.form.selfPeek.section} where={where} title={t.form.lastYear.here} />}
     </>
   ) : undefined)
+
+  // Schalter der Leiste oben. Kompetenz-Karte K4: an nur, wenn alle Abschnitte ganz offen sind (in Abschnitt 3 alle
+  // Kompetenzen mit Begründung); UX U14: sind es nur manche, steht „(teilweise)“ dabei.
+  const switches: HintSwitch[] = [
+    ...(prevSections.length > 0 ? [{ key: 'prev', label: t.form.lastYear.toggle(prevYear), state: hints.overall('prev', prevSections, hintIds.prev), onChange: (v: boolean) => hints.setAll('prev', v) }] : []),
+    ...(selfSections.length > 0 ? [{ key: 'self', label: t.form.selfPeek.toggleAll, state: hints.overall('self', selfSections, hintIds.self), onChange: (v: boolean) => hints.setAll('self', v) }] : []),
+  ]
+  const selfNote = !linked ? null : linked.selfDraft ? r.self.draft(day(linked.selfDraft.updatedAt || linked.selfDraft.createdAt)) : !linked.self ? r.self.none
+    : !isSelfSubmitted(linked.self) ? r.self.draftHr(day(linked.self.updatedAt || linked.self.createdAt)) : r.self.has(day(linked.self.submittedAt || linked.self.updatedAt || linked.self.createdAt))
+  // UX U13: ein Kasten „Aus der Selbstreflexion“ mit Personen-Symbol, überall zwischen Beschriftung und Feld, vor dem Vorjahr
+  const fromSelf = (n: number, label: string, text: unknown, testid: string) => (selfAt(n) && !!textOf(text) ? <LastYear icon="user" label={label} text={text} testid={testid} /> : null)
 
   // Stand des Bogens als Text für Copilot und Coach. Ohne Bonus und ohne Kennungen; Namen ersetzt der Server.
   const kiDraft = () => {
@@ -433,6 +456,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   // Geprüft wird die gewählte Ansicht (wie bei den Abschnitten), nicht flow.stepping: Das gilt erst, wenn der Ablauf seine
   // Schritte gezählt hat, und ließe den Kasten beim Öffnen kurz aufblitzen.
   const flow = useFlow(), stepping = flow.mode === 'steps'
+  const phone = usePhone()
+  const editable = !(readOnly || locked || isReadOnly())
   const resultStep = stepping && RESULT_STEPS.includes(flow.current)
   const resultMid = !stepping || (resultStep && flow.current <= 3)
   const resultEnd = resultStep && flow.current > 3
@@ -488,15 +513,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       <OwnerNote kind="review" ctx={ctx} />
       {resharePending && <div role="status" data-testid="reshare-pending" className="no-print mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-white px-3 py-2.5 text-sm text-ink"><Icon name="send" size={16} className="mt-0.5 shrink-0" /><span>{t.reshare.pending}</span></div>}
 
-      {/* nur mit Inhalt: ein Vorjahr ohne etwas zum Zeigen ergäbe sonst einen leeren Kasten */}
-      {(linked?.self || prevSections.length > 0) && (
-        <div className="no-print mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-card border border-line bg-white px-3 py-2 shadow-card" data-testid="context-bar">
-          {linked?.self && <Button size="sm" icon="panel-right" aria-pressed={peek} onClick={() => setPeek((v) => !v)}>{t.form.selfPeek.open}</Button>}
-          {/* Kompetenz-Karte K4: an nur, wenn alle Abschnitte ganz offen sind (in Abschnitt 3 alle Kompetenzen mit Begründung) */}
-          {prevSections.length > 0 && <Toggle className="max-sm:min-h-11" checked={hints.all('prev', prevSections, hintIds.prev)} onChange={(v) => hints.setAll('prev', v)} label={t.form.lastYear.toggle(prevYear)} />}
-          {selfSections.length > 0 && <Toggle className="max-sm:min-h-11" checked={hints.all('self', selfSections, hintIds.self)} onChange={(v) => hints.setAll('self', v)} label={t.form.selfPeek.toggleAll} />}
-        </div>
-      )}
+      {/* UX U14 und U20: Satz zur Selbstreflexion, ihr Knopf und die Schalter in einer Leiste. Ohne Inhalt keine Schalter. */}
+      <HintBar note={selfNote} peek={linked?.self ? { label: t.form.selfPeek.open, on: peek, toggle: () => setPeek((v) => !v) } : undefined} switches={switches} />
       {team.length > 0 && (
         <div className="no-print mb-4 rounded-card border border-line bg-white px-3 py-2 text-sm shadow-card" data-testid="authors-bar">
           <span className="font-semibold text-nw-blue">{f.authors.title}:</span>{' '}
@@ -513,7 +531,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
         <div className="min-w-0">
           {/* „noch offen“ nur, solange sich der Bogen bearbeiten lässt: nicht im Lesemodus, (N2b) nicht im gesperrten Jahr und nicht in der Leseprobe */}
-          <StepFlow steps={[f.sections.talk, f.sections.goals, r.sections.comps, r.sections.strengths, r.sections.career, r.sections.feedback]} open={readOnly || locked || isReadOnly() ? undefined : reviewOpenSteps(check).map((v, i) => (i === 1 ? v || topUpBlocked : v))}>
+          <StepFlow steps={[f.sections.talk, f.sections.goals, r.sections.comps, r.sections.strengths, r.sections.career, r.sections.feedback]} open={editable ? reviewOpenSteps(check).map((v, i) => (i === 1 ? v || topUpBlocked : v)) : undefined}
+            gaps={editable ? sectionGaps(check, f.check, 4, topUpBlocked ? f.bonusCalc.blockTitle : undefined) : undefined}>
           <Section n={1} title={f.sections.talk} testid="sec-talk">
             <div className="grid gap-3 md:grid-cols-2">
               <Field label={f.fields.employee} value={s.formData.employee} onChange={(v) => fd({ employee: v })} />
@@ -522,29 +541,25 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
               <Field label={f.fields.date} type="date" value={s.formData.date} onChange={(v) => fd({ date: v })} />
               <Field label={f.fields.bonus} optional={f.fields.optional} inputMode="decimal" value={s.formData.plannedBonus} onChange={(v) => fd({ plannedBonus: v })} />
             </div>
-            {linked && (
-              <p className="mt-3 flex items-start gap-2 text-sm text-ink-60" data-testid="self-note">
-                <Icon name="info" size={16} className="mt-0.5 shrink-0" />
-                {linked.selfDraft ? r.self.draft(day(linked.selfDraft.updatedAt || linked.selfDraft.createdAt)) : !linked.self ? r.self.none : !isSelfSubmitted(linked.self) ? r.self.draftHr(day(linked.self.updatedAt || linked.self.createdAt)) : r.self.has(day(linked.self.submittedAt || linked.self.updatedAt || linked.self.createdAt))}
-              </p>
-            )}
           </Section>
 
+          {/* UX U19: gelb nur, solange noch keine Ziele eingetragen sind und der Bogen sich bearbeiten lässt */}
           <Section n={2} title={f.sections.goals} hint={r.hints.goals} testid="sec-goals" tools={tools(2, f.sections.goals)}>
             {linked && (
-              <div data-testid="take-goals" className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3 py-2.5 ${linked.agreement ? 'border-nw-blue-25 bg-nw-blue-06' : 'border-warn/30 bg-white'}`}>
-                <span className="text-sm text-ink">
-                  {!linked.agreement ? r.take.none(year) : taken ? r.take.taken(docYear(linked.agreement)) : r.take.has(docYear(linked.agreement), named(linked.agreement))}
+              <div data-testid="take-goals" className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3 py-2.5 ${linked.agreement ? 'border-nw-blue-25 bg-nw-blue-06' : noGoalsYet ? 'border-warn/30 bg-white' : 'border-line bg-white'}`}>
+                <span className={`text-sm ${linked.agreement || noGoalsYet ? 'text-ink' : 'text-ink-60'}`}>
+                  {!linked.agreement ? (noGoalsYet ? r.take.none(year) : r.take.noneQuiet(year)) : taken ? r.take.taken(docYear(linked.agreement)) : r.take.has(docYear(linked.agreement), named(linked.agreement))}
                 </span>
                 {linked.agreement && !taken && !readOnly && <Button size="sm" onClick={() => (s.goals.some((g) => String(g.name || '').trim()) ? setAsk('replace') : takeGoals())}>{r.take.button}</Button>}
               </div>
             )}
-            <GoalsEditor goals={s.goals} onChange={(goals) => change({ goals })} withAchievement note={(g) => <>{by('goal:' + String(g.id))}{String(g.name || '').trim() ? <div>{cm('goal:' + String(g.id), f.comments.anchors.goal(String(g.name)), f.comments.anchors.percent(String(g.achievement ?? '-')))}</div> : null}</>} />
-            {selfGoals.length > 0 && selfAt(2) && (
-              <div className="no-print mt-3 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2 text-sm" data-testid="self-goals">
-                <div className="text-xs font-semibold text-nw-blue">{t.form.selfPeek.goalsInline}</div>
-                <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-ink">{selfGoals.map((g, i) => <li key={i}>{String(g.name)}: <span className="font-semibold tnum">{String(g.achievement ?? 0)} %</span></li>)}</ul>
-              </div>
+            <GoalsEditor goals={s.goals} onChange={(goals) => change({ goals })} withAchievement 
+              hint={(_, i) => { const mine = selfAt(2) ? selfByGoal.matched[i] : undefined; return mine ? <p className="no-print mt-2 flex items-center gap-1.5 text-sm text-ink" data-testid="self-goal"><Icon name="user" size={14} className="shrink-0 text-nw-blue" /><span className="tnum">{t.form.selfPeek.goalInline(selfPercent(mine))}</span></p> : null }}
+              note={(g) => foot(by('goal:' + String(g.id)), String(g.name || '').trim() ? cm('goal:' + String(g.id), f.comments.anchors.goal(String(g.name)), f.comments.anchors.percent(String(g.achievement ?? '-')), false, true) : null)} />
+            {selfAt(2) && selfByGoal.rest.length > 0 && (
+              <div className="no-print mt-3"><LastYear icon="user" label={selfByGoal.rest.length < selfGoals.length ? t.form.selfPeek.goalsRest : t.form.selfPeek.goalsInline} testid="self-goals">
+                <ul className="mt-1 grid gap-1 text-ink">{selfByGoal.rest.map((g, i) => <li key={i}>{String(g.name)}: <span className="font-semibold tnum">{selfPercent(g)} %</span></li>)}</ul>
+              </LastYear></div>
             )}
             {suggestions.length > 0 && !readOnly && (
               <ul className="mt-3 space-y-2" data-testid="goal-suggestions">
@@ -600,28 +615,22 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
 
           <Section n={4} title={r.sections.strengths} testid="sec-strengths" tools={tools(4, r.sections.strengths)}>
             <div className="grid gap-3">
-              <div>
-                <Field label={labels.strengthsProfessional} rows={3} value={s.formData.strengths1} onChange={(v) => fd({ strengths1: v })} />
-                {by('fd:strengths1')}
-                <div>{cm('fd:strengths1', labels.strengthsProfessional)}</div>
-                {selfAt(4) && String(selfFd.strengths1 || '').trim() && <LastYear label={t.form.selfPeek.strengthsInline} text={selfFd.strengths1} testid="self-strength" />}
-                {prevAt(4) && <LastYear label={prevTag} text={prevFd.strengths1} />}
-              </div>
-              <div>
-                <Field label={labels.strengthsPersonal} rows={3} value={s.formData.strengths2} onChange={(v) => fd({ strengths2: v })} />
-                {by('fd:strengths2')}
-                <div>{cm('fd:strengths2', labels.strengthsPersonal)}</div>
-                {selfAt(4) && String(selfFd.strengths2 || '').trim() && <LastYear label={t.form.selfPeek.strengthsInline} text={selfFd.strengths2} testid="self-strength" />}
-                {prevAt(4) && <LastYear label={prevTag} text={prevFd.strengths2} />}
-              </div>
+              {/* UX U13: überall Beschriftung, Selbstreflexion, Vorjahr, Feld, Vermerk, „Kommentieren“ */}
+              {([['strengths1', labels.strengthsProfessional], ['strengths2', labels.strengthsPersonal]] as const).map(([k, label]) => (
+                <div key={k} className="group/card">
+                  <Field label={label} rows={3} value={s.formData[k]} onChange={(v) => fd({ [k]: v })}
+                    hints={<>{fromSelf(4, t.form.selfPeek.strengthsInline, selfFd[k], 'self-strength')}{prevAt(4) && <LastYear label={prevTag} text={prevFd[k]} />}</>} />
+                  {foot(by(`fd:${k}`), cm(`fd:${k}`, label, '', false, true))}
+                </div>
+              ))}
             </div>
             <h3 className="mb-1 mt-5 text-sm font-semibold text-nw-blue">{r.measure.title}</h3>
             <p className="mb-3 text-sm text-ink-60">{labels.devIntro}</p>
             {selfAt(4) && [String(selfFd.development1 || '').trim(), String(selfFd.development2 || '').trim()].filter(Boolean).length > 0 && (
-              <div className="no-print mb-3"><LastYear label={`${t.form.selfPeek.strengthsInline}: ${t.form.selfPeek.development}`} text={[String(selfFd.development1 || '').trim(), String(selfFd.development2 || '').trim()].filter(Boolean).join('\n')} testid="self-development" /></div>
+              <div className="no-print mb-3"><LastYear icon="user" label={`${t.form.selfPeek.strengthsInline}: ${t.form.selfPeek.development}`} text={[String(selfFd.development1 || '').trim(), String(selfFd.development2 || '').trim()].filter(Boolean).join('\n')} testid="self-development" /></div>
             )}
             {agreedDev.length > 0 && (
-              <div className="mb-3"><LastYear label={t.form.lastYear.devGoals(year)} testid="agreed-dev" print>
+              <div className="mb-3"><LastYear icon="file-text" label={t.form.lastYear.devGoals(year)} testid="agreed-dev" print>
                 <ul className="mt-1 grid gap-1 text-ink">{agreedDev.map((d, i) => <li key={i}><span className="font-medium">{String(d.name)}</span>{String(d.target || '').trim() && <span className="text-ink-60"> · {String(d.target)}</span>}{day(d.deadline) && <span className="text-ink-60"> · {t.form.lastYear.until(day(d.deadline))}</span>}</li>)}</ul>
               </LastYear></div>
             )}
@@ -655,46 +664,51 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
                 <li key={label}>
                   <label className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-lg border border-line px-3 py-2 text-sm text-ink transition-colors duration-150 hover:border-nw-blue-25">
                     <input type="checkbox" className="h-4 w-4 accent-[#232f89]" checked={!!s.careerChecks[i]} disabled={readOnly} onChange={(e) => change({ careerChecks: Array.from({ length: Math.max(s.careerChecks.length, i + 1) }, (_, k) => (k === i ? e.target.checked : !!s.careerChecks[k])) })} />
-                    {label}
+                    <span className="min-w-0 flex-1">{label}</span>
+                    {/* UX U16: hat die Person selbst angekreuzt (mit dem Knopf „Selbstreflexion“, nur Anzeige, nicht im Druck) */}
+                    {selfAt(5) && selfCareer[i] && <span className="no-print inline-flex shrink-0 items-center gap-1 text-xs font-medium text-ok" data-testid="self-career"><Icon name="user" size={12} />{t.form.selfPeek.section}</span>}
                   </label>
                 </li>
               ))}
             </ul>
-            <Field className="mt-3" label={labels.comments} rows={2} value={s.formData.careerComment} onChange={(v) => fd({ careerComment: v })} />
+            <Field className="mt-3" label={labels.comments} rows={2} value={s.formData.careerComment} onChange={(v) => fd({ careerComment: v })}
+              hints={<>
+                {fromSelf(5, t.form.selfPeek.careerInline, selfCareerNote, 'self-career-note')}
+                {prevAt(5) && (prevCareer.length > 0 || String(prevFd.careerComment || '').trim()) && (
+                  <LastYear label={`${prevTag}: ${t.form.lastYear.career}`} text={prevFd.careerComment} testid="last-career">
+                    {prevCareer.length > 0 && <ul className="mt-1 flex flex-wrap gap-1.5">{prevCareer.map((c) => <li key={c}><Chip tone="neutral">{c}</Chip></li>)}</ul>}
+                  </LastYear>
+                )}
+              </>} />
             {by('career', 'fd:careerComment')}
-            {prevAt(5) && (prevCareer.length > 0 || String(prevFd.careerComment || '').trim()) && (
-              <LastYear label={`${prevTag}: ${t.form.lastYear.career}`} text={prevFd.careerComment} testid="last-career">
-                {prevCareer.length > 0 && <ul className="mt-1 flex flex-wrap gap-1.5">{prevCareer.map((c) => <li key={c}><Chip tone="neutral">{c}</Chip></li>)}</ul>}
-              </LastYear>
-            )}
-            {hasSelf[5] && selfAt(5) && (
-              <div className="no-print mt-3 flex flex-wrap items-start justify-between gap-2 rounded-lg border border-nw-blue-25 bg-nw-blue-06 px-3 py-2 text-sm" data-testid="self-wish">
-                <span className="min-w-0 text-ink"><span className="font-medium">{f.wishes.fromSelf}:</span> <span className="whitespace-pre-wrap">{selfWish}</span></span>
-                <Button size="sm" onClick={() => fd({ wishesNextYear: selfWish })}>{f.wishes.take}</Button>
-              </div>
-            )}
-            <Field className="mt-3" label={f.wishes.label} optional={f.fields.optional} rows={2} value={String(s.formData.wishesNextYear || '')} onChange={(v) => fd({ wishesNextYear: v })} />
+            <Field className="mt-3" label={f.wishes.label} optional={f.fields.optional} rows={2} value={String(s.formData.wishesNextYear || '')} onChange={(v) => fd({ wishesNextYear: v })}
+              hints={<>
+                {wishOpen && selfAt(5) && (
+                  <div className="no-print mt-1.5 flex flex-wrap items-start justify-between gap-2 rounded-lg border border-line-2 bg-panel/70 px-3 py-2 text-sm" data-testid="self-wish">
+                    <span className="flex min-w-0 items-start gap-2 text-ink"><Icon name="user" size={14} className="mt-0.5 shrink-0 text-nw-blue" /><span className="min-w-0"><span className="block text-xs font-semibold text-nw-blue">{f.wishes.fromSelf}</span><span className="whitespace-pre-wrap">{selfWish}</span></span></span>
+                    <Button size="sm" onClick={() => fd({ wishesNextYear: selfWish })}>{f.wishes.take}</Button>
+                  </div>
+                )}
+                {prevAt(5) && <LastYear label={`${prevTag}: ${t.form.lastYear.wishes}`} text={prevFd.wishesNextYear} />}
+              </>} />
             {by('fd:wishesNextYear')}
-            {prevAt(5) && <LastYear label={`${prevTag}: ${t.form.lastYear.wishes}`} text={prevFd.wishesNextYear} />}
           </Section>
 
-          <Section n={6} title={r.sections.feedback} hint={labels.feedbackIntro} testid="sec-feedback" tools={tools(6, r.sections.feedback)}>
+          <Section n={6} title={r.sections.feedback} hint={r.hints.feedback} testid="sec-feedback" tools={tools(6, r.sections.feedback)}>
             <div className="grid gap-3">
-              {/* UX U5: unter jeder Frage die Antwort aus der Selbstreflexion, nur Anzeige (nichts wird übernommen), nicht im Druck (LastYear) */}
+              {/* UX U5: bei jeder Frage die Antwort aus der Selbstreflexion, nur Anzeige (nichts wird übernommen), nicht im Druck (LastYear) */}
               {FEEDBACK_QS.map((q) => (
                 <div key={q} data-q={q}>
-                  <Field label={labels[q]} rows={2} value={String(s.formData[q] ?? '')} onChange={(v) => fd({ [q]: v })} />{by('fd:' + q)}
-                  {selfAt(6) && !!textOf(selfFd[q]) && <LastYear label={t.form.selfPeek.feedbackInline} text={selfFd[q]} testid="self-feedback" />}
+                  <Field label={labels[q]} rows={2} value={String(s.formData[q] ?? '')} onChange={(v) => fd({ [q]: v })} hints={fromSelf(6, t.form.selfPeek.feedbackInline, selfFd[q], 'self-feedback')} />{by('fd:' + q)}
                 </div>
               ))}
               <div data-q="feedbackQ7">
-                <WlbScale label={labels.feedbackQ7} value={Number(s.formData.feedbackQ7) || 0} onChange={(n) => fd({ feedbackQ7: n })} />
+                <WlbScale label={labels.feedbackQ7} lead={r.hints.wlb} value={Number(s.formData.feedbackQ7) || 0} onChange={(n) => fd({ feedbackQ7: n })} hints={fromSelf(6, t.form.selfPeek.feedbackInline, selfWlb, 'self-wlb')} />
                 {by('fd:feedbackQ7')}
-                {selfAt(6) && selfWlb && <LastYear label={t.form.selfPeek.feedbackInline} text={selfWlb} testid="self-wlb" />}
               </div>
               {/* Feedback der Person an die Führungskraft aus der abgeschickten Selbstreflexion: immer sichtbar (nicht hinter dem
                   Schalter), damit es nicht übersehen wird. Nur Anzeige, nichts wird übernommen oder gespeichert, nicht im Druck. */}
-              {!!textOf(selfFd.feedbackManager) && <LastYear label={t.form.selfPeek.feedbackToManager} text={selfFd.feedbackManager} testid="self-feedback-manager" icon="message" />}
+              {!!textOf(selfFd.feedbackManager) && <LastYear label={t.form.selfPeek.feedbackToManager} text={selfFd.feedbackManager} testid="self-feedback-manager" icon="user" />}
             </div>
           </Section>
           {/* UX U3: im geführten Ablauf unter dem Abschnitt (Schritte ab 4, siehe RESULT_STEPS); gedruckt wird die Stelle oben */}
@@ -704,14 +718,15 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
               dessen Sperre; der Stufen-Vorschlag ließ sich dann nicht wählen (Klick-Prüfung 19.12.2026). Der Bogen selbst
               bleibt gesperrt, Kommentare liegen in der eigenen Sammlung. */}
           {commentAt && <ReadOnlyContext.Provider value={false}><CommentsDialog threads={comments.threads} anchor={commentAt === 'all' ? null : commentAt} appraisalId={ctx.appraisalId} employeeId={employeeId} onClose={() => setCommentAt(null)} /></ReadOnlyContext.Provider>}
-          <InternalNote appraisalId={ctx.appraisalId} employeeId={String(ctx.employee.id || '')} saved={!!ctx.existing} />
+          <InternalNote appraisalId={ctx.appraisalId} employeeId={String(ctx.employee.id || '')} saved={!!ctx.existing} folding={phone && stepping} />
         </div>
 
         <aside className="hidden lg:sticky lg:top-6 lg:block lg:self-start">{result}<FlowOutline /></aside>
       </div>
       </ReadOnlyContext.Provider>
 
-      <FormBar readOnly={readOnly ? { note: locked ? f.read.locked : f.read.note, onEdit: locked ? undefined : () => setUnlocked(true) } : undefined} dirty={dirty} saving={saving} stateText={deleted ? f.deleted.state : undefined} savedText={savedAt ? t.selfForm.savedDraft(savedAt) : undefined} onDraft={() => (ctx.existing?.status === 'completed' ? setAsk('reopen') : save('draft'))} onComplete={() => setAsk(check.blockedTotal !== null ? 'blocked' : topUpBlocked ? 'topup' : 'complete')} onClose={() => leaveForm(dirty, teamHref, (h) => router.push(h))} />
+      <FormBar readOnly={readOnly ? { note: locked ? f.read.locked : f.read.note, onEdit: locked ? undefined : () => setUnlocked(true) } : undefined} dirty={dirty} saving={saving} stateText={deleted ? f.deleted.state : undefined} savedText={savedAt ? t.selfForm.savedDraft(savedAt) : undefined} onDraft={() => (ctx.existing?.status === 'completed' ? setAsk('reopen') : save('draft'))} onComplete={() => setAsk(check.blockedTotal !== null ? 'blocked' : topUpBlocked ? 'topup' : 'complete')} onClose={() => leaveForm(dirty, teamHref, (h) => router.push(h))}
+        extra={linked?.self ? [{ label: t.form.selfPeek.open, icon: 'panel-right', onSelect: () => setPeek(true) }] : undefined} />
 
       {ask === 'blocked' && <Confirm title={f.check.blockedTitle} text={f.check.blockedText(check.blockedTotal ?? 0)} note={f.check.blockedNote} okLabel={f.check.understood} cancelLabel={f.check.keep} onOk={() => setAsk(null)} onCancel={() => setAsk(null)} />}
       {ask === 'topup' && <Confirm title={f.bonusCalc.blockTitle} text={f.bonusCalc.blockText(eur(topUpOf(s.formData)))} note={f.bonusCalc.blockNote} okLabel={f.check.understood} cancelLabel={f.check.keep} onOk={() => { setAsk(null); setTopUpAsked(true); revealField(2, '[data-testid="bonus-topup-reason"]') }} onCancel={() => { setAsk(null); setTopUpAsked(true) }} />}

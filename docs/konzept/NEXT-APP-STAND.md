@@ -2347,3 +2347,7 @@ gespeichert:** Das ist erst mit den engeren Datenbankregeln (Stufe 1c) oder eine
 
 **Tests:** `web/src/domain/personnelList.test.ts`, `myArea.test.ts`, `selfGoals.test.ts`, `hrAreas.test.ts`;
 `tests/web/bogen-ruhe.spec.mjs`, `rollen-start.spec.mjs`, `abgleich.spec.mjs`.
+
+**Geprüft (21.12.2026):** `npm run check` 317 bestanden, 4 übersprungen; Browser-Tests der neuen App 459 bestanden,
+1 übersprungen; Fingerprint „Schutzbereich unverändert“; Platz-Prüfung gegen die Sicherung: „Jede Unterlage steht an ihrem
+Platz“. Noch nicht in Produktion.

@@ -2236,3 +2236,52 @@ fehlende Maßnahmen (D3), Zugriff vergeben warnt vor Überschreiben (D4), Gehalt
 speichert zuerst und bleibt bei Konflikt (D5), „Keine Ziele vereinbart“ fragt vorher (D6), „Trotzdem hinzufügen“ legt
 beim ersten Klick an (D7). Keine Datenmodell-Änderung; neu nur der flüchtige Schalter `quiet` im Zustand der Hülle.
 Tests: neue App 430 grün, bisherige App 179 grün (ein Zugänge-Test im langen Lauf einmal gestört, einzeln grün).
+
+## Nachträgliche Änderung einer freigegebenen Beurteilung (21.12.2026, Wunsch der Führungskräfte, hinter Schalter)
+
+**Was:** Eine Führungskraft kann eine abgeschlossene und für den Mitarbeiter freigegebene Beurteilung nachträglich ändern
+(zum Beispiel die Zielerreichung erhöhen) und die Änderung erneut freigeben. Ablauf: Bogen öffnen, ändern, abschließen
+(das gab es schon), dann in der Team-Liste unter Aktionen „Änderung freigeben“. Der Dialog zeigt jede Änderung mit alt
+und neu und verlangt eine Begründung (mindestens 10 Zeichen). Bis dahin zeigt der Bogen der Führungskraft den Hinweis,
+dass der Mitarbeiter noch die bisherige Fassung sieht.
+
+Entscheidungen des Auftraggebers vom 21.12.2026: Der Mitarbeiter sieht alt und neu je geändertem Feld mit Datum und
+Namen der Führungskraft; die Begründung ist Pflicht und für ihn sichtbar; frühere Fassungen kann er nur lesen; HR
+bekommt ebenfalls eine Mitteilung in der Glocke. Eine Auszahlung erscheint nie in der Liste (R3), nur was auch in der
+Lese-Fassung steht.
+
+**Schalter:** `NEXT_PUBLIC_NW_NACHAENDERN=on` (im Test der sessionStorage-Schlüssel `nw_web_nachaendern`). Ohne Schalter
+gibt es den Eintrag „Änderung freigeben“ und den Hinweis im Bogen nicht. Ein bereits gespeicherter Änderungsverlauf
+bleibt auch ohne Schalter für den Mitarbeiter sichtbar. Die Glocke selbst hängt weiter an ihrem eigenen Schalter.
+
+**Neue optionale Felder in `teamAppraisals`** (nur Beurteilungen, geschrieben von der Führungskraft beim Klick auf
+„Änderung freigeben“, `reshareReview` in `web/src/data/members.ts`):
+
+- `sharedChangedAt` (ISO-Zeit), `sharedChangedBy` (E-Mail), `sharedChangedByName` (Anzeigename): letzte nachträgliche
+  Freigabe.
+- `sharedHistory` (Liste): je nachträgliche Freigabe ein Eintrag `{ at, by, byName, reason, prevAt, prev, changes,
+  prevAcknowledgedAt? }`. `prev` ist die bis dahin freigegebene Lese-Fassung (ohne `versionHistory`, `sharedSnapshot`,
+  `sharedHistory`, `id`), `changes` die Liste der Unterschiede, `prevAcknowledgedAt` die Bestätigung dieser Fassung.
+
+Dabei wird `sharedSnapshot` (vorhandenes Feld, gleiche Bedeutung) durch die neue Lese-Fassung ersetzt; die alte steht
+unverändert in `sharedHistory`. Nicht angefasst werden `sharedWithEmployee`, `sharedWithEmployeeAt`,
+`sharedWithEmployeeBy`, `sharedEmployeeEmail`, `employeeAcknowledgedAt`, `employeeAcknowledgedBy` und alle Inhalte der
+Beurteilung. Fehlen die neuen Felder (alle bisherigen Unterlagen), verhält sich die App wie vorher. Die bisherige App
+liest nur `sharedSnapshot` und zeigt die neue Fassung; die neuen Felder ignoriert sie.
+
+**Mitarbeiter:** In „Mein Bereich“ zeigt der Bogen „Geändert am“, darunter „Nachträgliche Änderungen“ mit Datum, Name,
+Begründung, alt und neu und „Fassung vom … öffnen“ (nur lesen). „Gelesen und besprochen“ erscheint wieder, bis er die
+neue Fassung bestätigt; die frühere Bestätigung bleibt im Verlauf.
+
+**Glocke:** Mitarbeiter: „Deine Beurteilung … wurde nachträglich geändert von …“ (abgeleitet aus `sharedChangedAt`).
+HR-Admins: „Die Beurteilung … von … wurde nachträglich geändert und erneut freigegeben von …“ mit Link zum Bogen; der
+Server liest dafür `teamAppraisals` mit `sharedChangedAt` in den letzten 60 Tagen. Nichts davon wird gespeichert.
+
+**Protokoll:** neue Aktion `review_reshared` im zentralen Protokoll (`auditLog`) mit Begründung und Zahl der Änderungen.
+
+**Regeln:** keine Änderung; `teamAppraisals` erlaubt die neuen Felder schon (live eingespielte Regeln vom 23.11.2026).
+
+**Tests:** `web/src/domain/reviewChanges.test.ts` (Unterschiede, Verlauf, Bestätigung), Glocken-Test in
+`notices.test.ts`, Browser-Test `tests/web/nachaendern.spec.mjs` (ohne Schalter kein Eintrag; mit Schalter Dialog mit alt
+und neu, Begründungspflicht, geschriebene Felder, Glocke und Verlauf der Mitarbeiterin, frühere Fassung, erneute
+Bestätigung, Glocke bei HR).

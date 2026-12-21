@@ -52,7 +52,8 @@ export async function loadMyArea(user: User): Promise<Omit<MyAreaData, 'status'>
         const snap = x.sharedSnapshot && typeof x.sharedSnapshot === 'object' ? (x.sharedSnapshot as AppraisalDoc) : null
         // gezeigt wird ausschließlich die freigegebene, abgeschlossene Fassung
         if (!snap || snap.status !== 'completed') continue
-        found.set(x.id, { ...snap, id: x.id, type: 'review', sharedWithEmployeeAt: x.sharedWithEmployeeAt || '', employeeAcknowledgedAt: x.employeeAcknowledgedAt || '' })
+        // Nachträgliche Änderungen (21.12.2026): Zeitpunkt, wer und frühere Fassungen mit den Unterschieden (nur lesen)
+        found.set(x.id, { ...snap, id: x.id, type: 'review', sharedWithEmployeeAt: x.sharedWithEmployeeAt || '', employeeAcknowledgedAt: x.employeeAcknowledgedAt || '', sharedChangedAt: x.sharedChangedAt || '', sharedChangedByName: x.sharedChangedByName || '', sharedHistory: Array.isArray(x.sharedHistory) ? x.sharedHistory : [] })
       }
     }
   }

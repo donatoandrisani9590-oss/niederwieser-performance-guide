@@ -3,6 +3,8 @@ import { cleanReason, reviewContentChanged, reviewStateFromVersion } from '@/dom
 import { logHrChange } from '@/data/documents'
 import { sharedTopUpStale, topUpMissingReason, topUpOf, withTopUpOf } from '@/domain/bonusTopUp'
 import { isSupervisorOf } from '@/domain/roles'
+import { reviewChanges } from '@/domain/reviewChanges'
+import { reshareOn } from '@/data/reshareFlag'
 import { topUpInputOn } from '@/data/bonusTopUp'
 import { BonusTopUp } from './BonusTopUp'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
@@ -307,6 +309,12 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   // ein Entwurf oder hat ungespeicherte Änderungen, nennt der Hinweis zuerst „speichern und abschließen“. Sonst würde die
   // Führungskraft die Freigabe zurücknehmen, die Person verlöre den Zugriff, und neu teilen ginge noch nicht.
   const staleReady = ctx.existing?.status === 'completed' && !dirty
+  // Nachträgliche Änderung (21.12.2026, Schalter NEXT_PUBLIC_NW_NACHAENDERN): Weicht die gespeicherte Beurteilung von der
+  // freigegebenen Fassung ab, sagt der Hinweis der Führungskraft, dass die Person noch die bisherige Fassung sieht.
+  // Gezählt wird der gespeicherte Stand (Freigabe-Felder aus initial.existing, Inhalt aus ctx.existing nach dem Speichern).
+  const savedDoc = { ...(initial.existing || {}), ...(ctx.existing || {}) } as Record<string, unknown>
+  const resharePending = supervisor && reshareOn() && savedDoc.sharedWithEmployee === true && !!savedDoc.sharedSnapshot
+    && typeof savedDoc.sharedSnapshot === 'object' && reviewChanges(savedDoc.sharedSnapshot as Record<string, unknown>, savedDoc).length > 0
   const selfWish = String(((linked?.self?.formData || {}) as Record<string, unknown>).wishesNextYear || '').trim()
   // Vorjahr: die Beurteilung des Jahres davor, nur zum Nachlesen neben den Feldern
   const prevYear = String(Number(year) - 1)
@@ -478,6 +486,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       {locked && <div role="status" data-testid="year-locked" className="mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-white px-3 py-2.5 text-sm text-ink"><Icon name="lock" size={16} className="mt-0.5 shrink-0" /><span><span className="font-semibold">{f.locked.title(year)}.</span> {f.locked.text}</span></div>}
       {/* Besitzer Beurteilung B2: wem die neue Beurteilung gehört (nur HR im Namen der Führungskraft, nur mit Schalter) */}
       <OwnerNote kind="review" ctx={ctx} />
+      {resharePending && <div role="status" data-testid="reshare-pending" className="no-print mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-white px-3 py-2.5 text-sm text-ink"><Icon name="send" size={16} className="mt-0.5 shrink-0" /><span>{t.reshare.pending}</span></div>}
 
       {/* nur mit Inhalt: ein Vorjahr ohne etwas zum Zeigen ergäbe sonst einen leeren Kasten */}
       {(linked?.self || prevSections.length > 0) && (

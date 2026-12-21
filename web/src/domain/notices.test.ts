@@ -48,3 +48,17 @@ test('Gespeicherte Mitteilung, Reihenfolge, Zähler und Links beim Teilen', () =
   assert.equal(newCount(list, '2026-12-06T12:00:00.000Z'), 1)
   assert.equal(newCount(list, ''), 2)
 })
+
+test('Nachträgliche Änderung: Mitarbeiter bekommt eigenen Eintrag, HR einen mit Link zur Beurteilung', async () => {
+  const { changedReviewNotices } = await import('./notices.ts')
+  const doc = { id: 'r1', type: 'review', employeeId: 'm1', sharedWithEmployee: true, sharedWithEmployeeAt: '2026-11-03T00:00:00.000Z', sharedChangedAt: '2026-12-21T10:00:00.000Z', sharedChangedByName: 'Anna Leitung', sharedChangedBy: 'fk@test.local', period: '2026', formData: { date: '2026-11-02' } }
+  const mine = reviewNotices(members, [doc], since)
+  assert.deepEqual(mine.map((n) => n.kind), ['review_shared', 'review_changed'])
+  assert.equal(mine[1].byName, 'Anna Leitung')
+  assert.equal(noticeHref(mine[1]), '/ich')
+  assert.equal(reviewNotices(members, [{ ...doc, sharedChangedAt: '2026-10-01T00:00:00.000Z' }], since).length, 1)
+  const hr = changedReviewNotices([doc, { ...doc, id: 'r2', sharedChangedAt: '' }], new Map([['m1', 'Clara Beispiel']]), since)
+  assert.equal(hr.length, 1)
+  assert.equal(hr[0].kind, 'review_changed_hr')
+  assert.match(noticeHref(hr[0]), /^\/team\/beurteilung\?m=m1&jahr=\d{4}&id=r1$/)
+})

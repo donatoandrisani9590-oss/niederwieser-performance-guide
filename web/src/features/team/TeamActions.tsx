@@ -3,7 +3,10 @@ import { useId, useState, type ReactElement } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/features/auth/auth'
 import type { TeamMember } from '@/data/team'
-import { addMember, clearSchedule, removeMember, saveMemberEmail, setMeeting, setSchedule, shareReview, shareWithManager, unshareAll, unshareManager } from '@/data/members'
+import { addMember, clearSchedule, NothingToReshare, removeMember, reshareReview, saveMemberEmail, setMeeting, setSchedule, shareReview, shareWithManager, unshareAll, unshareManager } from '@/data/members'
+import { reshareOn } from '@/data/reshareFlag'
+import { canReshare, changeReasonOk, reviewChanges } from '@/domain/reviewChanges'
+import { ChangeList } from '@/features/reader/ChangeList'
 import { deletePdf, pdfViewUrl, uploadPdf } from '@/data/pdf'
 import { isEmail, mailName, nameConfirmed } from '@/domain/memberActions'
 import { checkPdfFile, pdfPeriod, type PdfKind } from '@/domain/pdf'
@@ -150,7 +153,7 @@ export function RowActions({ m, s, year, docs, inFile = false, onChanged }: { m:
   const router = useRouter()
   const a = t.teamActions
   const { user } = useAuth()
-  const [dialog, setDialog] = useState<null | 'schedule' | 'email' | 'share' | 'unshare' | 'shareMgr' | 'remove' | 'leave' | 'pdf' | 'invite'>(null)
+  const [dialog, setDialog] = useState<null | 'schedule' | 'email' | 'share' | 'unshare' | 'reshare' | 'shareMgr' | 'remove' | 'leave' | 'pdf' | 'invite'>(null)
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
   const name = String(m.name || '')
@@ -184,6 +187,8 @@ export function RowActions({ m, s, year, docs, inFile = false, onChanged }: { m:
     items.push(shared
       ? { label: a.unshare, icon: 'lock', groupLabel: a.groups.review, onSelect: () => setDialog('unshare') }
       : { label: a.share, icon: 'eye', groupLabel: a.groups.review, disabled: !ready || !String(m.email || '').trim(), title: !ready ? a.shareNeedsDone : !String(m.email || '').trim() ? a.shareNeedsEmail(name) : undefined, onSelect: () => setDialog('share') })
+    // Nachträgliche Änderung (Schalter NEXT_PUBLIC_NW_NACHAENDERN): nur wenn seit der Freigabe etwas geändert wurde
+    if (shared && reshareOn() && canReshare(review)) items.push({ label: t.reshare.menu, icon: 'send', onSelect: () => { setValue(''); setDialog('reshare') } })
   }
 
   // Akte und Zwischenstand verlassen die Liste: Die Person wird gemerkt, damit sie beim Zurückkommen wieder im Blick steht.
@@ -243,6 +248,24 @@ export function RowActions({ m, s, year, docs, inFile = false, onChanged }: { m:
         <Modal title={a.unshareTitle} onClose={() => setDialog(null)} busy={busy}>
           <p className="text-sm text-ink">{a.unshareText(name)}</p>
           <DialogButtons danger okLabel={a.unshare} okDisabled={busy} onOk={() => run(() => shareReview(m, review, false, user!), a.unshared)} onCancel={() => setDialog(null)} />
+        </Modal>
+      )}
+      {dialog === 'reshare' && review && (
+        <Modal title={t.reshare.title(name)} onClose={() => setDialog(null)} busy={busy}>
+          <p className="text-sm text-ink">{t.reshare.text(name)}</p>
+          <h3 className="mb-2 mt-4 text-sm font-semibold text-nw-blue">{t.reshare.changesTitle}</h3>
+          <div className="max-h-64 overflow-y-auto rounded-lg border border-line bg-white px-3 py-2"><ChangeList changes={reviewChanges(review.sharedSnapshot as AppraisalDoc, review)} testid="reshare-changes" /></div>
+          <label htmlFor={`reshare-${m.id}`} className="dlg-label mt-4">{t.reshare.reason}</label>
+          <textarea id={`reshare-${m.id}`} rows={3} className="dlg-input w-full" value={value} onChange={(e) => setValue(e.target.value)} />
+          <p className="mt-1 text-xs text-ink-60">{t.reshare.reasonHint}</p>
+          <DialogButtons okLabel={t.reshare.ok} okDisabled={!changeReasonOk(value) || busy} okLoading={busy}
+            onOk={async () => {
+              if (!user) return
+              setBusy(true)
+              try { await reshareReview(m, review, value, user); toast(t.reshare.done(name)); setDialog(null); onChanged?.() }
+              catch (err) { toast(err instanceof NothingToReshare ? t.reshare.nothing : a.failed, err instanceof NothingToReshare ? 'info' : 'error') }
+              finally { setBusy(false) }
+            }} onCancel={() => setDialog(null)} />
         </Modal>
       )}
       {dialog === 'shareMgr' && (

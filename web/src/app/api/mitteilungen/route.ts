@@ -6,14 +6,14 @@
 // Selbstreflexionen im eigenen Team, freigegebene eigene Beurteilung). An Unterlagen wird nichts geschrieben.
 // POST { action: 'seen' } merkt den Besuch; POST { action: 'share_ended' | 'share_started', memberId, emails } meldet
 // ein Teilen, das die App schon in sharedWith geschrieben hat (der Server prüft das nach, siehe noticeRules.ts).
-import { FIRST_VISIT_DAYS, mergeNotices, NOTICE_DAYS, reviewNotices, selfNotices, storedNotice, type Notice } from '@/domain/notices'
+import { changedReviewNotices, FIRST_VISIT_DAYS, mergeNotices, NOTICE_DAYS, reviewNotices, selfNotices, storedNotice, type Notice } from '@/domain/notices'
 import { isHrAdmin } from '@/domain/roles'
 import type { AppraisalDoc } from '@/domain/placement'
 import { shareNoticeTargets, type ShareKind } from '@/server/noticeRules'
 import { accountOf, addEntry, callerOf, mergeFields, queryDocs, readDoc, state } from '@/server/google'
 
 const json = (status: number, body: Record<string, unknown>) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } })
-const DOC_FIELDS = ['employeeId', 'type', 'status', 'period', 'createdAt', 'updatedAt', 'submittedAt', 'formData.date', 'sharedWithEmployee', 'sharedWithEmployeeAt']
+const DOC_FIELDS = ['employeeId', 'type', 'status', 'period', 'createdAt', 'updatedAt', 'submittedAt', 'formData.date', 'sharedWithEmployee', 'sharedWithEmployeeAt', 'sharedChangedAt', 'sharedChangedBy', 'sharedChangedByName']
 const daysAgo = (n: number) => new Date(Date.now() - n * 864e5).toISOString()
 
 async function docsOf(ids: string[]): Promise<AppraisalDoc[]> {
@@ -48,6 +48,16 @@ export async function GET(request: Request) {
     if (account?.verified && caller.email) {
       const mine = uniq(await queryDocs('teamMembers', { field: 'email', op: 'EQUAL', value: caller.email }, { limit: 20, select: ['name'] }))
       if (mine.length) lists.push(reviewNotices(mine, await docsOf(mine.map((m) => m.id)), since))
+    }
+    // HR: nachträglich geänderte, erneut freigegebene Beurteilungen (Entscheidung vom 21.12.2026). Nur lesen; ohne das
+    // neue Feld sharedChangedAt (Schalter aus) findet die Abfrage nichts.
+    if (isHrAdmin(caller.email)) {
+      const changed = await queryDocs('teamAppraisals', { field: 'sharedChangedAt', op: 'GREATER_THAN_OR_EQUAL', value: since }, { limit: 200, select: DOC_FIELDS })
+      if (changed.length) {
+        const ids = [...new Set(changed.map((r) => String(r.data.employeeId || '')).filter(Boolean))]
+        const names = new Map((await Promise.all(ids.map(async (id) => [id, String((await readDoc('teamMembers/' + id))?.name || '')] as const))))
+        lists.push(changedReviewNotices(changed.map((r) => ({ id: r.id, ...r.data }) as AppraisalDoc), names, since))
+      }
     }
     const seenAt = typeof seen?.seenAt === 'string' && seen.seenAt ? seen.seenAt : daysAgo(FIRST_VISIT_DAYS)
     return json(200, { seenAt, items: mergeNotices(lists) })

@@ -3,7 +3,7 @@
 import { cycleYear, selfCycleYear, type AppraisalDoc } from './placement.ts'
 import { isSelfSubmitted } from './selfDoc.ts'
 
-export type NoticeKind = 'share_ended' | 'share_started' | 'self_submitted' | 'review_shared'
+export type NoticeKind = 'share_ended' | 'share_started' | 'self_submitted' | 'review_shared' | 'review_changed' | 'review_changed_hr'
 export interface Notice {
   id: string
   kind: NoticeKind
@@ -21,6 +21,8 @@ export interface Notice {
   /** Die Person ist nicht (mehr) im eigenen Team: kein Link */
   gone?: boolean
   year?: string
+  /** Nachträgliche Änderung (HR): die Unterlage, die geöffnet wird */
+  docId?: string
 }
 
 /** So weit reicht die Glocke zurück. */
@@ -54,6 +56,21 @@ export function reviewNotices(members: { id: string; name?: unknown }[], docs: A
     const at = str(d.sharedWithEmployeeAt)
     if (!at || at < since) continue
     out.push({ id: `review:${d.id}:${at}`, kind: 'review_shared', at, memberId, memberName: names.get(memberId) || '', year: cycleYear(d) })
+    // Nachträgliche Änderung (21.12.2026): eigener Eintrag zur letzten erneuten Freigabe, mit wer
+    const changed = str(d.sharedChangedAt)
+    if (changed && changed >= since) out.push({ id: `review-changed:${d.id}:${changed}`, kind: 'review_changed', at: changed, memberId, memberName: names.get(memberId) || '', byName: str(d.sharedChangedByName), byEmail: str(d.sharedChangedBy), year: cycleYear(d) })
+  }
+  return out
+}
+
+/** HR: jede nachträglich geänderte und erneut freigegebene Beurteilung (Bonus kann betroffen sein). */
+export function changedReviewNotices(docs: AppraisalDoc[], names: Map<string, string>, since: string): Notice[] {
+  const out: Notice[] = []
+  for (const d of docs) {
+    const at = str(d.sharedChangedAt)
+    if (str(d.type) !== 'review' || d.sharedWithEmployee !== true || !at || at < since) continue
+    const memberId = str(d.employeeId)
+    out.push({ id: `review-changed-hr:${d.id}:${at}`, kind: 'review_changed_hr', at, memberId, memberName: names.get(memberId) || '', byName: str(d.sharedChangedByName), byEmail: str(d.sharedChangedBy), year: cycleYear(d), docId: d.id })
   }
   return out
 }
@@ -79,7 +96,8 @@ export function noticeHref(n: Notice): string {
   const m = encodeURIComponent(n.memberId)
   if (n.gone) return ''
   if (n.kind === 'self_submitted') return `/team/selbst?m=${m}${n.year ? `&jahr=${encodeURIComponent(n.year)}` : ''}`
-  if (n.kind === 'review_shared') return '/ich'
+  if (n.kind === 'review_shared' || n.kind === 'review_changed') return '/ich'
+  if (n.kind === 'review_changed_hr') return n.memberId && n.year ? `/team/beurteilung?m=${m}&jahr=${encodeURIComponent(n.year)}${n.docId ? `&id=${encodeURIComponent(n.docId)}` : ''}` : ''
   if (n.kind === 'share_ended' && n.role === 'removed') return ''
   return n.memberId ? `/team/akte?m=${m}` : ''
 }

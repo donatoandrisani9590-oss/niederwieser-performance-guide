@@ -9,6 +9,7 @@ import { displayNameOf } from '@/domain/documents'
 import { docNameUpdate, masterUpdate, mergeDocUpdate, mergePlan, type MasterChange, type MasterInput, hrShareUpdate, reassignUpdate, type Person, shareWithManagerUpdate, trashHead, unshareManagerUpdate, emailUpdate, meetingUpdate, newAccessCode, newMemberDoc, scheduleClear, scheduleUpdate, shareUpdate } from '@/domain/memberActions'
 import type { AppraisalDoc, MemberDoc } from '@/domain/placement'
 import { reportShare } from './notices'
+import { canReshare, reshareUpdate, reviewChanges } from '@/domain/reviewChanges'
 
 type Who = { uid: string; email?: string | null; displayName?: string | null }
 const member = (id: string) => doc(firebase().db, 'teamMembers', id)
@@ -37,6 +38,23 @@ export async function saveMemberEmail(m: MemberDoc, email: string, user: Who) {
 export async function shareReview(m: MemberDoc, review: AppraisalDoc, share: boolean, user: Who) {
   await updateDoc(doc(firebase().db, 'teamAppraisals', review.id), shareUpdate(m, review, share, user.email || ''))
   await audit(user, { action: share ? 'share_with_employee' : 'unshare_with_employee', target: review.id, employeeId: m.id, docType: review.type || 'review' })
+}
+
+/** Nichts geändert seit der letzten Freigabe (oder nicht mehr abgeschlossen/freigegeben): Es wird nichts geschrieben. */
+export class NothingToReshare extends Error { constructor() { super('nw/nothing-to-reshare') } }
+/**
+ * Nachträgliche Änderung freigeben (Entscheidungen vom 21.12.2026): liest den aktuellen Stand vom Server, hängt die
+ * bisherige Lese-Fassung mit den Unterschieden und der Begründung an sharedHistory und schreibt die neue Lese-Fassung.
+ * Andere Felder der Unterlage bleiben unberührt. Protokoll: review_reshared.
+ */
+export async function reshareReview(m: MemberDoc, review: AppraisalDoc, reason: string, user: Who) {
+  const ref = doc(firebase().db, 'teamAppraisals', review.id)
+  const snap = await getDoc(ref)
+  const cur = snap.exists() ? ({ ...snap.data(), id: snap.id } as AppraisalDoc) : null
+  if (!cur || !canReshare(cur)) throw new NothingToReshare()
+  const update = reshareUpdate(cur, user.email || '', displayNameOf(user) || '', reason)
+  await updateDoc(ref, update)
+  await audit(user, { action: 'review_reshared', target: review.id, employeeId: m.id, docType: 'review', reason: reason.trim(), changes: reviewChanges(cur.sharedSnapshot as AppraisalDoc, cur).length })
 }
 
 /** Mit einer zweiten Führungskraft teilen. Gibt false zurück, wenn schon geteilt. */

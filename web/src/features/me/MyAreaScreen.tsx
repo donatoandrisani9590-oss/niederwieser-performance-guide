@@ -5,6 +5,8 @@ import { useAuth } from '@/features/auth/auth'
 import { useMyArea } from '@/data/myArea'
 import { acknowledgeReview } from '@/data/documents'
 import { DocReader, type ReaderKind } from '@/features/reader/DocReader'
+import { ReviewHistory } from '@/features/reader/ReviewHistory'
+import { acknowledgedCurrent, type SharedHistoryEntry } from '@/domain/reviewChanges'
 import type { AppraisalDoc } from '@/domain/placement'
 import { Button, linkButton } from '@/ui/components/Button'
 import { useUiStore } from '@/state/uiStore'
@@ -159,13 +161,15 @@ export function MyAreaScreen() {
   const years = myAreaYears(area.docs, cur)
   const curSelf = years.find((y) => y.year === cur)?.self || null
   const [opened, setOpened] = useState<{ doc: AppraisalDoc; kind: ReaderKind; year: string } | null>(null)
+  // Frühere freigegebene Fassung einer Beurteilung (nur lesen), geöffnet aus „Nachträgliche Änderungen“
+  const [prev, setPrev] = useState<SharedHistoryEntry | null>(null)
   // Die Lese-Ansicht hat keine eigene Adresse. Damit „Zurück“ im Browser wieder zu „Mein Bereich“ führt (und nicht zur
   // Seite davor), bekommt sie einen Eintrag im Verlauf auf derselben Adresse. Keine neue Route, kein neuer Parameter.
   const openDoc = (o: { doc: AppraisalDoc; kind: ReaderKind; year: string }) => {
     setOpened(o)
     try { window.history.pushState({ ...(window.history.state || {}), nwReader: true }, '') } catch { /* ohne Verlauf bleibt es beim Knopf „Zurück“ der Ansicht */ }
   }
-  const closeDoc = () => { if ((window.history.state as { nwReader?: boolean } | null)?.nwReader) window.history.back(); else setOpened(null) }
+  const closeDoc = () => { setPrev(null); if ((window.history.state as { nwReader?: boolean } | null)?.nwReader) window.history.back(); else setOpened(null) }
   useEffect(() => {
     const pop = () => setOpened(null)
     window.addEventListener('popstate', pop)
@@ -180,6 +184,12 @@ export function MyAreaScreen() {
   const shownYear = years.find((y) => y.year === year) || { year, goals: null, self: null, selfOthers: 0, selfPdf: null, review: null }
   const next = !curSelf ? t.next.notStarted : isSubmitted(curSelf) ? t.next.submitted(day(curSelf.submittedAt || curSelf.updatedAt)) : t.next.draft(day(curSelf.updatedAt || curSelf.createdAt))
 
+  if (opened && area.status === 'ready' && prev && opened.kind === 'review') {
+    const c = all.reshare
+    const when = day(prev.prevAt || prev.at)
+    return <DocReader doc={{ ...(prev.prev as AppraisalDoc), id: opened.doc.id }} kind="review" year={opened.year} title={c.prevTitle(when)} onBack={() => setPrev(null)}
+      extra={<div className="no-print mb-4 rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink" role="note" data-testid="reader-prev">{c.prevNote} <Button size="sm" variant="ghost" className="text-nw-blue" onClick={() => setPrev(null)}>{c.backToCurrent}</Button></div>} />
+  }
   if (opened && area.status === 'ready') {
     const d = opened.doc
     const ack = async () => {
@@ -193,10 +203,16 @@ export function MyAreaScreen() {
     }
     return <DocReader doc={d} kind={opened.kind} year={opened.year} onBack={closeDoc}
       extra={opened.kind === 'review' ? (
-        <div className="no-print mb-4 flex flex-wrap items-center gap-2" data-testid="reader-shared">
-          <Chip tone="ok">{all.reader.sharedOn(day(d.sharedWithEmployeeAt))}</Chip>
-          {d.employeeAcknowledgedAt ? <Chip tone="neutral">{all.reader.readOn(day(d.employeeAcknowledgedAt))}</Chip> : <Button size="sm" variant="primary" onClick={ack} loading={acking}>{all.reader.ack}</Button>}
-        </div>
+        <>
+          <div className="no-print mb-4 flex flex-wrap items-center gap-2" data-testid="reader-shared">
+            <Chip tone="ok">{all.reader.sharedOn(day(d.sharedWithEmployeeAt))}</Chip>
+            {d.sharedChangedAt ? <Chip tone="warn" icon="pencil">{all.reshare.changedOn(day(d.sharedChangedAt), String(d.sharedChangedByName || ''))}</Chip> : null}
+            {/* Nach einer nachträglichen Änderung gilt die frühere Bestätigung für die frühere Fassung (steht im Verlauf) */}
+            {d.employeeAcknowledgedAt && acknowledgedCurrent(d) ? <Chip tone="neutral">{all.reader.readOn(day(d.employeeAcknowledgedAt))}</Chip> : <Button size="sm" variant="primary" onClick={ack} loading={acking}>{all.reader.ack}</Button>}
+          </div>
+          {d.employeeAcknowledgedAt && !acknowledgedCurrent(d) && <p className="no-print -mt-2 mb-4 text-sm text-ink-60" data-testid="reader-ack-again">{all.reshare.ackAgain}</p>}
+          <ReviewHistory doc={d} onOpenPrev={setPrev} />
+        </>
       ) : opened.kind === 'self' && opened.year === cur && curSelf && d.id === curSelf.id ? (
         <div className="no-print mb-4 flex flex-wrap items-center gap-2" data-testid="reader-self-edit">
           <Link href="/ich/selbstreflexion" className={linkButton('primary', 'lg')}><Icon name="pencil" size={14} />{isSubmitted(curSelf) ? all.selfForm.edit : all.selfForm.resume}</Link>

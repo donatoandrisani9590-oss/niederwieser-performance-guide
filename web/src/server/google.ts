@@ -156,7 +156,7 @@ export async function readDoc(path: string): Promise<Record<string, unknown> | n
   return data ? decodeFields(data.fields) : null
 }
 /** Unterlagen einer Sammlung mit einer Bedingung (gleich, enthält, in Liste), wahlweise nur ausgewählte Felder. */
-export async function queryDocs(collection: string, where: { field: string; op: 'EQUAL' | 'ARRAY_CONTAINS' | 'IN'; value: string | string[] }, opts: { limit: number; select?: string[] }): Promise<{ id: string; data: Record<string, unknown> }[]> {
+export async function queryDocs(collection: string, where: { field: string; op: 'EQUAL' | 'ARRAY_CONTAINS' | 'IN' | 'GREATER_THAN_OR_EQUAL'; value: string | string[] }, opts: { limit: number; select?: string[] }): Promise<{ id: string; data: Record<string, unknown> }[]> {
   const value = Array.isArray(where.value) ? { arrayValue: { values: where.value.map((v) => ({ stringValue: v })) } } : { stringValue: where.value }
   const structuredQuery: Record<string, unknown> = { from: [{ collectionId: collection }], where: { fieldFilter: { field: { fieldPath: where.field }, op: where.op, value } }, limit: opts.limit }
   if (opts.select) structuredQuery.select = { fields: opts.select.map((f) => ({ fieldPath: f })) }

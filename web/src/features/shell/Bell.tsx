@@ -13,7 +13,7 @@ import { leaveGuard } from '@/features/forms/guard'
 // Glocke „Neu seit deinem letzten Besuch“ (Auftrag des Auftraggebers vom 07.12.2026, hinter dem Schalter bellOn).
 // Zeigt Mitteilungen der letzten 60 Tage: abgegebene Selbstreflexionen im eigenen Team, die eigene freigegebene
 // Beurteilung, Teilen begonnen und beendet. Öffnen merkt den Besuch; neue Einträge bleiben bis zum Schließen markiert.
-const ICON: Record<Notice['kind'], IconName> = { self_submitted: 'file-text', review_shared: 'check-circle', share_started: 'users', share_ended: 'user-minus' }
+const ICON: Record<Notice['kind'], IconName> = { self_submitted: 'file-text', review_shared: 'check-circle', share_started: 'users', share_ended: 'user-minus', review_changed: 'pencil', review_changed_hr: 'pencil' }
 const POLL_MS = 120_000
 
 export function Bell({ compact = false }: { compact?: boolean }) {
@@ -57,6 +57,8 @@ export function Bell({ compact = false }: { compact?: boolean }) {
     const others = (n.othersNames || '').split(',').map((e) => e.trim()).filter(Boolean).map((x) => (x.includes('@') ? mailName(x) : x)).join(', ') || list.map(mailName).join(', ')
     if (n.kind === 'self_submitted') return b.selfSubmitted(m, n.year || '')
     if (n.kind === 'review_shared') return b.reviewShared(n.year || '')
+    if (n.kind === 'review_changed') return b.reviewChanged(n.year || '', by)
+    if (n.kind === 'review_changed_hr') return b.reviewChangedHr(m, n.year || '', by)
     if (n.kind === 'share_started') return n.role === 'owner' ? b.shareStartedOwner(m, by, others) : b.shareStartedYou(m, by)
     return n.role === 'owner' ? b.shareEndedOwner(m, by, others, list.length === 1 && list[0] === (n.byEmail || '').toLowerCase()) : b.shareEndedYou(m, by)
   }

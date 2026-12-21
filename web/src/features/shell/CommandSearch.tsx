@@ -17,6 +17,7 @@ import { Icon, type IconName } from '@/ui/components/Icon'
 import { Modal } from '@/ui/components/Modal'
 import { useIsMac } from '@/ui/components/shortcut'
 import { entriesFor, pageTitles } from './nav'
+import { syncOn } from '@/data/syncFlag'
 
 // Suche über die ganze App (Strg K oder Cmd K): Seiten, Personen des eigenen Teams (HR: alle), deren Unterlagen
 // als direktes Sprungziel, Kompetenzen und Fachbegriffe. Mehrere Wörter, Umlaute und Tippfehler werden verstanden.
@@ -33,6 +34,7 @@ const KEYWORDS: Record<string, string> = {
   '/hr/auswertungen': 'statistik verteilung bias radar analyse analytics',
   '/hr/benutzer': 'konto konten passwort sperren löschen rolle user account',
   '/hr/zugaenge': 'einladung import zugang liste excel csv',
+  '/hr/abgleich': 'liste csv vergleich personalsystem führungskraft vorgesetzter hr system sistema personale',
   '/hr/zuordnung': 'führungskraft wechsel vorgesetzter berichtslinie neu zuordnen',
   '/hr/teams': 'team führungskraft wer führt wen teilen dazunehmen zuordnen',
   '/hr/versionen': 'verlauf historie fassung änderung',
@@ -92,7 +94,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
   const hasTeam = entries.some((e) => e.href === '/team')
   // Unterseiten ohne Angabe in der Adresse; HR-Seiten nur für HR, Team-Seiten nur mit Team-Bereich
   const sub = Object.keys(titles).filter((href) => !/^\/team\/(selbst|ziele|beurteilung|zwischenstand|akte)$/.test(href) && href !== '/ich/selbstreflexion')
-    .filter((href) => (href.startsWith('/hr/') ? isHr : href.startsWith('/team/') ? hasTeam : true))
+    .filter((href) => (href === '/hr/abgleich' ? isHr && syncOn() : href.startsWith('/hr/') ? isHr : href.startsWith('/team/') ? hasTeam : true))
   const people = (isHr && everyone ? everyone.members : team.members) as MemberDoc[]
   const docs = isHr && everyone ? everyone.docs : team.appraisals
   const year = currentCycleYear()

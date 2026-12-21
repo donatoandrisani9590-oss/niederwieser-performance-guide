@@ -1,4 +1,5 @@
 'use client'
+import { syncOn } from '@/data/syncFlag'
 import { useSyncExternalStore } from 'react'
 import { useUiStore } from '@/state/uiStore'
 import { isReadOnly } from '@/data/write'
@@ -253,7 +254,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         )
       })}
     </nav>
-    {showHrAreas(roles, pathname) && <HrAreasNav label={t.nav.hrAreas} groups={hrPages(t)} titles={pageTitles(t)} pathname={pathname} guard={guard} />}
+    {showHrAreas(roles, pathname) && <HrAreasNav label={t.nav.hrAreas} groups={hrPages(t, syncOn())} titles={pageTitles(t)} pathname={pathname} guard={guard} />}
     </SideScroll>
   )
 

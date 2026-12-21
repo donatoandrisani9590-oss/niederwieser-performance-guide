@@ -30,6 +30,16 @@ test('HR-Unterseiten: jede hat in allen drei Sprachen einen Seitentitel; nur „
   assert.deepEqual([pageTitles(de)['/hr/sicherung'], pageTitles(it)['/hr/sicherung'], pageTitles(en)['/hr/sicherung']], ['Sicherung', 'Backup', 'Backup'])
 })
 
+test('Abgleich mit dem Personalsystem: nur mit Schalter, dann als letzter Punkt bei „Personen und Zugänge“, sonst alles wie bisher', () => {
+  for (const t of [de, it, en]) {
+    assert.deepEqual(hrPages(t, false), hrPages(t))
+    const withSync = hrPages(t, true).flatMap((g) => g.items.map((p) => p.href))
+    assert.deepEqual(withSync.filter((h) => h !== '/hr/abgleich'), HREFS)
+    assert.equal(hrPages(t, true)[1].items.at(-1)?.href, '/hr/abgleich')
+    assert.equal(pageTitles(t)['/hr/abgleich'], t.hr.sync.title)
+  }
+})
+
 test('Name der Unter-Navigation: eigener Name, der den Namen der Hauptnavigation nicht enthält (Tests suchen als Teilstring)', () => {
   assert.deepEqual([de.nav.hrAreas, it.nav.hrAreas, en.nav.hrAreas], ['HR-Bereiche', 'Aree HR', 'HR areas'])
   for (const t of [de, it, en]) {

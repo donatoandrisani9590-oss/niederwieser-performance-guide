@@ -2504,4 +2504,5 @@ die Seite. Wer genau davor im Inhaltsverzeichnis klickt, landet etwas zu hoch. D
 Status READY, auf nw-performance-next.vercel.app. Lesend geprüft: Seiten erreichbar, das neue Fenster ist ausgeliefert, KI
 ohne Anmeldung abgewiesen, keine Laufzeitfehler. Mit einem echten Konto nicht ausprobiert. Zurücknehmen: in Vercel auf
 `dpl_738T1cozQYSbbYVeZp7rnZL66f8K` (Commit `58b98ca`) zurückgehen; Beurteilungen, Begründungen und Freigaben bleiben erhalten,
-der ältere Stand zeigt nur das Feld `changeNote` nicht an.
+der ältere Stand zeigt `changeNote` nicht an und bietet bei einer Änderung aus der ersten Freigabe einen Knopf
+„Fassung öffnen“ ohne Inhalt.

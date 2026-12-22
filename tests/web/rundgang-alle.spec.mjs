@@ -92,14 +92,18 @@ async function run(page, role, lang, pages) {
     expect.soft(shown.length, where + ': gezeigte Stellen').toBeGreaterThanOrEqual(min);
   }
 }
+// Eine abgeschlossene Beurteilung bleibt hier im Lesemodus, wie bei echten Nutzern. Der Helfer, der sonst von selbst
+// „Bearbeiten“ klickt, kam sonst manchmal erst, wenn der Rundgang die Seite schon abdeckte, und blieb daran hängen.
+test.use({ readMode: 'keep' });
 const users = { employee: DAVID, manager: USERS.managerA, hr: USERS.hr };
 async function prepare(page) {
   await seed();
   await createUser({ email: DAVID.email, password: DAVID.password, name: DAVID.name, verified: true });
   await patchDoc('teamMembers/' + DAVID.id, { email: DAVID.email });
   // Seit 03.12.2026 startet der Rundgang nicht mehr von selbst als Fenster: Ein Hinweis am Rand bietet ihn an.
-  // Die Tests nehmen das Angebot gleich an.
-  await page.addInitScript(() => { window.__nwTourAuto = true; new MutationObserver(() => { if (!window.__nwOfferManual) document.querySelector('[data-testid="tour-offer-start"]')?.click(); }).observe(document, { childList: true, subtree: true }); });
+  // Die Tests nehmen das Angebot gleich an; in der Beurteilung erst, wenn die Selbstreflexion nachgeladen ist (Leiste
+  // oben), weil der Rundgang seine Stellen beim Start festlegt.
+  await page.addInitScript(() => { window.__nwTourAuto = true; new MutationObserver(() => { if (!window.__nwOfferManual && (window.location.pathname !== '/team/beurteilung' || document.querySelector('[data-testid="context-bar"]'))) document.querySelector('[data-testid="tour-offer-start"]')?.click(); }).observe(document, { childList: true, subtree: true }); });
 }
 
 test('Die Texte aller drei Sprachen sind vollständig: jede Seite, jede Stelle, jede Rollen-Fassung', () => {

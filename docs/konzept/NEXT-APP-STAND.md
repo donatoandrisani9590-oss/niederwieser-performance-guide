@@ -2546,3 +2546,9 @@ erneut. Bisherige App 184 Tests: zwei waren rot und schwankten auch ohne Last, b
 des Knopfs wechselt nach 120 ms von „Löschen“ zu „Entfernen“; `zugaenge`: Datensatz gelesen, bevor der Server ihn bestätigt
 hat). Beide Tests warten jetzt richtig und waren sechsmal hintereinander grün; `index.html` ist unverändert. Mit einem echten
 Konto ist die Seite nicht ausprobiert.
+
+**Produktion (22.12.2026):** Freigabe des Auftraggebers („Deploy mit Übergabe an“), Schalter `NEXT_PUBLIC_NW_UEBERGABE=on` in
+Production gesetzt, Deploy `dpl_CpEBLYN5zNtBdmpoJZ8qoaVVXCCN` von Commit `831693d`, Status READY, auf
+nw-performance-next.vercel.app. Lesend geprüft: Seiten erreichbar, Schalter im ausgelieferten Stand an, KI ohne Anmeldung
+abgewiesen, keine Laufzeitfehler. Nur ausschalten: Variable in Vercel löschen und neu veröffentlichen. Zurücknehmen: in Vercel
+auf `dpl_3wmyj7iHk7t6i4z5Et9r5quweVf9` (Commit `cbddb91`) zurückgehen; Daten sind in beiden Fällen nicht betroffen.

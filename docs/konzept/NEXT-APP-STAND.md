@@ -2447,5 +2447,7 @@ Bei Unterlagen aus früheren Jahren kann damals jemand anderes zuständig gewese
   Erwartungen „ohne Schalter wie heute“ und „Mitbeurteilende bei Beurteilungen wie heute“ entsprachen dem Fehler).
 - Geprüft (22.12.2026): `npm run check` ohne Fehler; Browser-Tests der neuen App 482 bestanden, 1 übersprungen, bisherige
   App 184 bestanden (drei Tests erst in der Wiederholung ohne Last); Schutzbereich unverändert; Platz-Prüfung Selbsttest
-  bestanden. Noch nicht in Produktion.
+  bestanden.
+- Produktion (22.12.2026): Freigabe des Auftraggebers, Deploy `dpl_738T1cozQYSbbYVeZp7rnZL66f8K` von Commit `58b98ca`,
+  Seiten erreichbar, KI ohne Anmeldung abgewiesen, keine Laufzeitfehler. Rückweg: `dpl_pSrkGpm7qJyrL8UX4NX3NqczuXfi`.
 - Zurücknehmen: diesen Commit rückgängig machen und neu ausrollen.

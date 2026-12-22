@@ -1,4 +1,5 @@
 'use client'
+import { handoverOn } from '@/data/handoverFlag'
 import { syncOn } from '@/data/syncFlag'
 import { KiFeedbackCard } from '@/features/ki/Ki'
 import { Icon } from '@/ui/components/Icon'
@@ -184,7 +185,7 @@ export function HrScreen() {
             </nav>
             <div id="hr-werkzeuge" className="mb-5 grid scroll-mt-20 gap-3 md:grid-cols-3" data-testid="hr-tools">
               {/* Liste aus shell/nav (hrPages): dieselbe Quelle wie die Unter-Navigation der Seitenleiste (U08) */}
-              {hrPages(t, syncOn()).map(({ group: title, items: links }, g) => (
+              {hrPages(t, syncOn(), handoverOn()).map(({ group: title, items: links }, g) => (
                 <div key={title} className="rounded-card border border-line bg-white p-2 shadow-card">
                   <div className="eyebrow px-2 pb-1 pt-1.5">{title}</div>
                   <ul>

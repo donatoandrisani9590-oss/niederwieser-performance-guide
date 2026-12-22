@@ -17,6 +17,7 @@ import { Icon, type IconName } from '@/ui/components/Icon'
 import { Modal } from '@/ui/components/Modal'
 import { useIsMac } from '@/ui/components/shortcut'
 import { entriesFor, openSubPages, pageTitles } from './nav'
+import { handoverOn } from '@/data/handoverFlag'
 import { syncOn } from '@/data/syncFlag'
 
 // Suche über die ganze App (Strg K oder Cmd K): Seiten, Personen des eigenen Teams (HR: alle), deren Unterlagen
@@ -35,6 +36,7 @@ const KEYWORDS: Record<string, string> = {
   '/hr/benutzer': 'konto konten passwort sperren löschen rolle user account',
   '/hr/zugaenge': 'einladung import zugang liste excel csv',
   '/hr/abgleich': 'liste csv vergleich personalsystem führungskraft vorgesetzter hr system sistema personale',
+  '/hr/uebergabe': 'export datei personalsystem bereit vollständig hr system sistema personale handover consegna',
   '/hr/zuordnung': 'führungskraft wechsel vorgesetzter berichtslinie neu zuordnen',
   '/hr/teams': 'team führungskraft wer führt wen teilen dazunehmen zuordnen',
   '/hr/versionen': 'verlauf historie fassung änderung',
@@ -92,7 +94,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
   const entries = entriesFor(t, roles, { salary, goals: goalsBoard })
   const titles = pageTitles(t)
   const hasTeam = entries.some((e) => e.href === '/team')
-  const sub = openSubPages(titles, { hr: isHr, team: hasTeam, sync: syncOn() })
+  const sub = openSubPages(titles, { hr: isHr, team: hasTeam, sync: syncOn(), handover: handoverOn() })
   const people = (isHr && everyone ? everyone.members : team.members) as MemberDoc[]
   const docs = isHr && everyone ? everyone.docs : team.appraisals
   const year = currentCycleYear()

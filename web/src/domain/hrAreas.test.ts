@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { de } from '../i18n/de.ts'
 import { it } from '../i18n/it.ts'
 import { en } from '../i18n/en.ts'
-import { hrPages, isCurrent, pageTitles, showHrAreas } from '../features/shell/nav.ts'
+import { hrPages, isCurrent, openSubPages, pageTitles, showHrAreas } from '../features/shell/nav.ts'
 
 // U08: Die HR-Unterseiten kommen aus einer Quelle (Werkzeug-Karten auf /hr und Unter-Navigation der Seitenleiste).
 
@@ -66,4 +66,15 @@ test('Aktueller Unterpunkt: genau die Seite oder ein tieferer Pfad darunter, kei
   assert.equal(isCurrent('/hr/teams', '/hr/teamsx'), false)
   assert.equal(isCurrent('/hr/teams', '/hr'), false)
   assert.equal(HREFS.filter((h) => isCurrent(h, '/hr/benutzer')).length, 1)
+})
+
+test('Übergabe: nur mit Schalter, dann als letzter Punkt bei „Daten sichern“; Suche und KI-Assistent nennen sie nur HR', () => {
+  for (const t of [de, it, en]) {
+    assert.deepEqual(hrPages(t, false, false), hrPages(t))
+    const groups = hrPages(t, false, true)
+    assert.deepEqual(groups.flatMap((g) => g.items.map((p) => p.href)), [...HREFS, '/hr/uebergabe'])
+    assert.equal(groups[2].items.at(-1)?.label, pageTitles(t)['/hr/uebergabe'])
+    const open = (hr: boolean, handover: boolean) => openSubPages(pageTitles(t), { hr, team: true, sync: false, handover }).includes('/hr/uebergabe')
+    assert.deepEqual([open(true, true), open(true, false), open(false, true)], [true, false, false])
+  }
 })

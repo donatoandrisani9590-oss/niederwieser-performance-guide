@@ -1,4 +1,5 @@
 'use client'
+import { handoverOn } from '@/data/handoverFlag'
 import { syncOn } from '@/data/syncFlag'
 import { useSyncExternalStore } from 'react'
 import { useUiStore } from '@/state/uiStore'
@@ -204,7 +205,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const role = roles[0] ? t.nav.roles[roles[0]] : ''
   // Seiten, die der KI-Assistent dieser Person als Verweis anbieten darf (dieselbe Auswahl wie die Suche)
   const titles = pageTitles(t)
-  const kiPages = [...entries.map((e) => ({ href: e.href, label: e.label })), ...openSubPages(titles, { hr: roles.includes('hr'), team: entries.some((e) => e.href === '/team'), sync: syncOn() }).map((href) => ({ href, label: titles[href] }))]
+  const kiPages = [...entries.map((e) => ({ href: e.href, label: e.label })), ...openSubPages(titles, { hr: roles.includes('hr'), team: entries.some((e) => e.href === '/team'), sync: syncOn(), handover: handoverOn() }).map((href) => ({ href, label: titles[href] }))]
   // Seitentitel in der gewählten Sprache (Deutsch liefert bereits der Server aus)
   const lang = useLang()
   const pageLabel = trail.length ? trail[trail.length - 1].label : active?.label
@@ -257,7 +258,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         )
       })}
     </nav>
-    {showHrAreas(roles, pathname) && <HrAreasNav label={t.nav.hrAreas} groups={hrPages(t, syncOn())} titles={pageTitles(t)} pathname={pathname} guard={guard} />}
+    {showHrAreas(roles, pathname) && <HrAreasNav label={t.nav.hrAreas} groups={hrPages(t, syncOn(), handoverOn())} titles={pageTitles(t)} pathname={pathname} guard={guard} />}
     </SideScroll>
   )
 

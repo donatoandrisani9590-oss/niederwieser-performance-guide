@@ -2452,7 +2452,7 @@ Bei Unterlagen aus früheren Jahren kann damals jemand anderes zuständig gewese
   Seiten erreichbar, KI ohne Anmeldung abgewiesen, keine Laufzeitfehler. Rückweg: `dpl_pSrkGpm7qJyrL8UX4NX3NqczuXfi`.
 - Zurücknehmen: diesen Commit rückgängig machen und neu ausrollen.
 
-## Änderung begründen und informieren, direkt beim Abschließen (22.12.2026, freigegeben: „So bauen“, noch nicht in Produktion)
+## Änderung begründen und informieren, direkt beim Abschließen (22.12.2026, freigegeben: „So bauen“)
 
 **Wunsch:** Wird eine schon abgeschlossene Beurteilung geändert, soll die App sofort fragen, was geändert wurde und warum,
 und der Mitarbeiter soll informiert werden. Entwurf, Tabelle der Fälle und verglichene Wege: `AENDERUNG-BEGRUENDEN.md`.
@@ -2499,3 +2499,9 @@ neuen App grün, 1 übersprungen; 184 Tests der bisherigen App grün, zwei davon
 `bogen-fuehrung:10` war auch am Stand davor rot: Vorjahr und Zielvereinbarung kommen kurz nach dem Öffnen nach und schieben
 die Seite. Wer genau davor im Inhaltsverzeichnis klickt, landet etwas zu hoch. Der Test wartet jetzt das Nachladen ab
 (sechsmal grün), die Anzeige selbst ist unverändert.
+
+**Produktion (22.12.2026):** Freigabe des Auftraggebers, Deploy `dpl_3wmyj7iHk7t6i4z5Et9r5quweVf9` von Commit `cbddb91`,
+Status READY, auf nw-performance-next.vercel.app. Lesend geprüft: Seiten erreichbar, das neue Fenster ist ausgeliefert, KI
+ohne Anmeldung abgewiesen, keine Laufzeitfehler. Mit einem echten Konto nicht ausprobiert. Zurücknehmen: in Vercel auf
+`dpl_738T1cozQYSbbYVeZp7rnZL66f8K` (Commit `58b98ca`) zurückgehen; Beurteilungen, Begründungen und Freigaben bleiben erhalten,
+der ältere Stand zeigt nur das Feld `changeNote` nicht an.

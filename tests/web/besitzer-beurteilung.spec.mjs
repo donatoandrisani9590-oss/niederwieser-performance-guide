@@ -37,6 +37,9 @@ async function saveNew(page, member, year, text) {
   await strengths(page).fill(text);
   await saveDraft(page);
   await expect.poll(async () => (await reviewDocs(member, year)).length, { timeout: 10000 }).toBe(1);
+  // Die Datenbank hat die Unterlage etwas früher als der Bogen seine Bestätigung. Wer dazwischen auf „Abmelden“ klickt,
+  // bekommt zu Recht die Frage „Bogen schließen?“, deshalb erst weiter, wenn der Bogen „gespeichert“ sagt.
+  await expect(page.getByText(/^Entwurf gespeichert · /).first()).toBeVisible();
   return (await reviewDocs(member, year))[0];
 }
 const logout = async (page) => { await page.getByRole('button', { name: 'Abmelden' }).click(); await expect(page).toHaveURL(/\/anmelden$/); };

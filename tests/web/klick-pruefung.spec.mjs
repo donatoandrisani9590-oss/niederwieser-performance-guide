@@ -217,7 +217,8 @@ test('K10: Gehalt-Rückfrage: eigene Eingaben werden erst nach Nachfrage verworf
   await inc.fill('9');
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Die Gehaltsdaten wurden inzwischen geändert', { timeout: 10000 });
-  // Escape: erst die Frage, eigene Eingabe bleibt
+  // Escape: erst die Frage, eigene Eingabe bleibt. Das Fenster hört auf die Tastatur, sobald der Fokus darin liegt
+  await expect(dialog.locator(':focus')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(dialog).toContainText('Deine Eingaben gehen verloren');
   await expect(inc).toHaveValue('9');

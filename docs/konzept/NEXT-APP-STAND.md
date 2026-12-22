@@ -2392,3 +2392,32 @@ während andere Prüfungen den Rechner auslasteten; allein wiederholt ist er gr�
 Nachbildung geprüft, nicht mit echten Aufrufen beim Anbieter.
 
 **Offen, Entscheidung des Auftraggebers:** engere Datenbankregeln (Stufe 1c, vorbereitet, nicht eingespielt).
+
+**Produktion (22.12.2026):** Freigabe des Auftraggebers, Deploy `dpl_7jsnAEbvu1jzMueuXaz6b2imDnZu` von Commit `4d215ba`,
+Status READY, auf nw-performance-next.vercel.app. Lesend geprüft: Seiten erreichbar, KI ohne Anmeldung 401, keine
+Laufzeitfehler. Zurücknehmen: in Vercel auf `dpl_7kRUHdDhm1b2wCFbncGEc8wJPhbm` (Commit `b48d07e`) zurückgehen; es sind
+keine Daten betroffen.
+
+## Abgeschlossene Beurteilung ändern: Sperre sichtbar gemacht (22.12.2026, Rückmeldung einer Führungskraft)
+
+**Rückmeldung:** „Ich kann die Beurteilung nicht ändern.“ **Befund:** Speichern und Datenbankregeln lassen die Änderung zu
+(mit den eingespielten Regeln nachgestellt, auch wenn eine andere Führungskraft den Bogen angelegt hat). Der Bogen öffnet
+aber seit 03.12.2026 zum Lesen, und das stand nur klein in der unteren Leiste. Gesperrte Felder sahen aus wie offene,
+Klicken und Tippen blieb ohne jede Antwort.
+
+- Oben im Bogen steht jetzt „Diese Beurteilung ist abgeschlossen.“ mit dem Knopf „Beurteilung ändern“. „Bearbeiten“ in
+  der unteren Leiste bleibt.
+- Gesperrte Felder sind grau hinterlegt (nur am Bildschirm, nicht im Druck).
+- Wer trotzdem in ein Feld klickt oder tippt, bekommt eine Meldung mit demselben Knopf.
+- Im gesperrten Jahr erscheint der Knopf nicht; dort gilt weiter der Hinweis zum abgeschlossenen Jahr.
+
+**Datenmodell, Speicherweg und Rechte:** unverändert. Entsperren allein schreibt nichts. Geprüft in
+`tests/web/lesemodus.spec.mjs`.
+
+**Geprüft (22.12.2026):** 477 Browser-Tests der neuen App grün, 1 übersprungen; 328 Rechen- und Texttests grün; 184 Tests
+der bisherigen App grün; Schutzbereich unverändert, Platz-Prüfung bestanden. Unter Last waren fünf Tests erst in der
+Wiederholung grün (`bogen-fuehrung`, `besitzer-beurteilung`, `zugaenge`, zweimal `rundgang-alle`). Bei `rundgang-alle` lag
+es am Test selbst (Wettlauf beim Start des Rundgangs); er ist angepasst, geprüft wird dasselbe wie vorher.
+
+**Gut zu wissen:** „Änderung freigeben“ erscheint nur bei Beurteilungen, die vorher schon einmal für den Mitarbeiter
+freigegeben wurden. Ohne erste Freigabe gibt es nichts nachzureichen; dann gilt der normale Eintrag zum Freigeben.

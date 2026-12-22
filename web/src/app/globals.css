@@ -74,3 +74,9 @@ html { color-scheme: light only; }
 
 /* Handy: Eingaben mit einer Tippfläche von mindestens 44 px */
 @media (max-width: 639px) { input.dlg-input, select.dlg-input, textarea.dlg-input { min-height: 44px; } }
+
+/* Abgeschlossene Beurteilung: Gesperrte Felder sehen auch gesperrt aus (Rückmeldung einer Führungskraft, 21.12.2026) */
+@media screen {
+  [data-locked-form] .dlg-input:read-only { background-color: var(--color-nw-grey-40); cursor: default; }
+  [data-locked-form] .dlg-input:read-only:focus { border-color: var(--color-line); box-shadow: none; }
+}

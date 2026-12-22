@@ -145,6 +145,16 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const [unlocked, setUnlocked] = useState(false)
   const readOnly = ctx.existing?.status === 'completed' && !unlocked && !dirty
   const change = (patch: Partial<ReviewState>) => { if (readOnly) return; setS((old) => ({ ...old, ...patch })); setDirty(true) }
+  const unlock = () => setUnlocked(true)
+  // Rückmeldung einer Führungskraft vom 21.12.2026: Wer im Lesemodus in ein Feld klickt oder tippt, bekommt gesagt, warum
+  // nichts passiert, und kann gleich entsperren. Fenster (Kommentare) hängen im selben Baum, zählen aber nicht mit.
+  const hintAt = useRef(0)
+  const lockedHint = (e: { target: EventTarget; currentTarget: HTMLElement }) => {
+    const el = e.target as HTMLElement
+    if (!readOnly || locked || !e.currentTarget.contains(el) || !el.closest('input, textarea, select, [role="radio"]') || Date.now() - hintAt.current < 8000) return
+    hintAt.current = Date.now()
+    useUiStore.getState().showToast(f.read.blocked, 'info', { label: f.read.change, run: unlock })
+  }
   // Hat die beurteilte Person ein Team, ist „Mit Führungsverantwortung“ in der neuen Beurteilung schon eingeschaltet
   // (bleibt abschaltbar). Eine gespeicherte Beurteilung wird nie still geändert: Dort steht nur ein Hinweis mit Knopf.
   const [leadsATeam, setLeadsATeam] = useState(false)
@@ -511,6 +521,13 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       {locked && <div role="status" data-testid="year-locked" className="mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-white px-3 py-2.5 text-sm text-ink"><Icon name="lock" size={16} className="mt-0.5 shrink-0" /><span><span className="font-semibold">{f.locked.title(year)}.</span> {f.locked.text}</span></div>}
       {/* Besitzer Beurteilung B2: wem die neue Beurteilung gehört (nur HR im Namen der Führungskraft, nur mit Schalter) */}
       <OwnerNote kind="review" ctx={ctx} />
+      {readOnly && !locked && (
+        <div data-testid="read-banner" className="no-print mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-line bg-white px-3 py-2.5 text-sm text-ink shadow-card">
+          <Icon name="lock" size={16} className="shrink-0" />
+          <span className="min-w-0 flex-1 basis-60"><span className="font-semibold">{f.read.doneTitle}</span> {f.read.doneText}</span>
+          <Button variant="primary" icon="pencil" className="max-sm:w-full max-sm:justify-center" data-testid="read-unlock" onClick={unlock}>{f.read.change}</Button>
+        </div>
+      )}
       {resharePending && <div role="status" data-testid="reshare-pending" className="no-print mb-4 flex items-start gap-2 rounded-lg border border-warn/30 bg-white px-3 py-2.5 text-sm text-ink"><Icon name="send" size={16} className="mt-0.5 shrink-0" /><span>{t.reshare.pending}</span></div>}
 
       {/* UX U14 und U20: Satz zur Selbstreflexion, ihr Knopf und die Schalter in einer Leiste. Ohne Inhalt keine Schalter. */}
@@ -528,7 +545,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       <ReadOnlyContext.Provider value={readOnly}>
       {/* Kompetenz-Karte, Gesamtprüfung: Die rechte Spalte (Ergebnis und Inhalt) bleibt auch, wenn die Selbstreflexion
           daneben liegt (Plan 11). Die Karte misst sich selbst und steht dann in der schmalen Fassung. */}
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px]" data-locked-form={readOnly || undefined} onClickCapture={lockedHint}
+        onKeyDownCapture={(e) => { if ((e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) || e.key === 'Backspace' || e.key === 'Delete') lockedHint(e) }}>
         <div className="min-w-0">
           {/* „noch offen“ nur, solange sich der Bogen bearbeiten lässt: nicht im Lesemodus, (N2b) nicht im gesperrten Jahr und nicht in der Leseprobe */}
           <StepFlow steps={[f.sections.talk, f.sections.goals, r.sections.comps, r.sections.strengths, r.sections.career, r.sections.feedback]} open={editable ? reviewOpenSteps(check).map((v, i) => (i === 1 ? v || topUpBlocked : v)) : undefined}
@@ -725,7 +743,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       </div>
       </ReadOnlyContext.Provider>
 
-      <FormBar readOnly={readOnly ? { note: locked ? f.read.locked : f.read.note, onEdit: locked ? undefined : () => setUnlocked(true) } : undefined} dirty={dirty} saving={saving} stateText={deleted ? f.deleted.state : undefined} savedText={savedAt ? t.selfForm.savedDraft(savedAt) : undefined} onDraft={() => (ctx.existing?.status === 'completed' ? setAsk('reopen') : save('draft'))} onComplete={() => setAsk(check.blockedTotal !== null ? 'blocked' : topUpBlocked ? 'topup' : 'complete')} onClose={() => leaveForm(dirty, teamHref, (h) => router.push(h))}
+      <FormBar readOnly={readOnly ? { note: locked ? f.read.locked : f.read.note, onEdit: locked ? undefined : unlock } : undefined} dirty={dirty} saving={saving} stateText={deleted ? f.deleted.state : undefined} savedText={savedAt ? t.selfForm.savedDraft(savedAt) : undefined} onDraft={() => (ctx.existing?.status === 'completed' ? setAsk('reopen') : save('draft'))} onComplete={() => setAsk(check.blockedTotal !== null ? 'blocked' : topUpBlocked ? 'topup' : 'complete')} onClose={() => leaveForm(dirty, teamHref, (h) => router.push(h))}
         extra={linked?.self ? [{ label: t.form.selfPeek.open, icon: 'panel-right', onSelect: () => setPeek(true) }] : undefined} />
 
       {ask === 'blocked' && <Confirm title={f.check.blockedTitle} text={f.check.blockedText(check.blockedTotal ?? 0)} note={f.check.blockedNote} okLabel={f.check.understood} cancelLabel={f.check.keep} onOk={() => setAsk(null)} onCancel={() => setAsk(null)} />}

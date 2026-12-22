@@ -4,6 +4,7 @@
 // Eine Auszahlung kommt darin nie vor (R3), nur was auch in der Lese-Fassung steht.
 import { formTexts } from '@/content/formTexts'
 import { CORE_IDS, LEAD_IDS } from '@/domain/gps'
+import { gpsText } from '@/domain/gpsText'
 import type { ReviewChange } from '@/domain/reviewChanges'
 import { wlbAnswer, wlbQuestion } from '@/domain/wlb'
 import { locale, useLang, useTexts } from '@/i18n'
@@ -13,6 +14,8 @@ export function ChangeList({ changes, testid = 'change-list' }: { changes: Revie
   const c = t.reshare, f = t.form, r = t.reader
   const labels = formTexts(useLang())
   const eur = (v: string) => (v ? `${Number(v).toLocaleString(locale())} €` : '')
+  // Gespeichert ist der GPS als „3.70“; gezeigt wird er in der Schreibweise der Sprache
+  const gps = (v: string) => (v && Number.isFinite(Number(v)) ? gpsText(Number(v), locale()) : v)
   const textLabel = (k: string): string => {
     if (k === 'strengths1') return labels.strengthsProfessional
     if (k === 'strengths2') return labels.strengthsPersonal
@@ -32,7 +35,7 @@ export function ChangeList({ changes, testid = 'change-list' }: { changes: Revie
   const row = (x: ReviewChange): { title: string; from: string; to: string } | null => {
     switch (x.area) {
       case 'goal': return { title: `${c.areas.goal} „${x.key}“ · ${fieldLabel(x)}`, from: x.from, to: x.to }
-      case 'gps': return { title: c.areas.gps, from: x.from, to: x.to }
+      case 'gps': return { title: c.areas.gps, from: gps(x.from), to: gps(x.to) }
       case 'core': case 'lead': return { title: `${compName(x.area, x.key)} · ${fieldLabel(x)}`, from: x.from, to: x.to }
       case 'bonus': return { title: c.areas.bonus, from: eur(x.from), to: eur(x.to) }
       case 'topUp': return { title: c.areas.topUp, from: eur(x.from), to: eur(x.to) }

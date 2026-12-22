@@ -65,3 +65,17 @@ test('Begründung und Kenntnisnahme der aktuellen Fassung', () => {
   assert.equal(acknowledgedCurrent({ sharedWithEmployeeAt: '2026-11-03', employeeAcknowledgedAt: '2026-11-05' }), true)
   assert.equal(acknowledgedCurrent({ sharedWithEmployeeAt: '2026-11-03', sharedChangedAt: '2026-12-21', employeeAcknowledgedAt: '2026-11-05' }), false)
 })
+
+test('Berechnete Teilwerte und Vorgabewerte des Bogens sind keine Änderung', () => {
+  assert.deepEqual(reviewChanges({ ...base, wasScore: 88, wieCoreScore: 3, wieLeaderScore: 0 }, { ...base, wasScore: 97, wieCoreScore: 3.2, wieLeaderScore: 3 }), [])
+  const filled = { ...base, coreScores: { c1: 3, c2: 3 }, leaderScores: { l1: 3 }, includeLeadership: false, careerChecks: [false, false], devPlan: [{ id: 201, measure: '', responsible: '', deadline: '' }],
+    managerName: 'Anna Leitung', formData: { ...base.formData, manager: 'Anna Leitung', feedbackQ7: 0 } }
+  assert.deepEqual(reviewChanges(base, filled), [])
+  // Neue Position oder neuer Name in den Stammdaten: keine Änderung der Beurteilung
+  assert.deepEqual(reviewChanges({ ...filled, position: 'Einkauf', employeeName: 'C. Beispiel' }, { ...filled, position: 'Leitung Einkauf', employeeName: 'Clara Beispiel', formData: { ...filled.formData, position: 'Leitung Einkauf' } }), [])
+  // Ein geänderter Name, eine echte Bewertung und eine eingetragene Maßnahme zählen weiter
+  assert.deepEqual(reviewChanges(filled, { ...filled, managerName: 'Bernd' }).map((c) => c.area), ['other'])
+  assert.deepEqual(reviewChanges(base, { ...filled, coreScores: { c1: 3, c2: 4 }, devPlan: [{ id: 201, measure: 'Kurs', responsible: '', deadline: '' }] }).map((c) => c.area), ['core', 'list'])
+  // Führungskompetenzen zählen, sobald die Führungsverantwortung eingeschaltet ist
+  assert.deepEqual(reviewChanges({ ...filled, includeLeadership: true }, { ...filled, includeLeadership: true, leaderScores: { l1: 5 } }).map((c) => c.area), ['lead'])
+})

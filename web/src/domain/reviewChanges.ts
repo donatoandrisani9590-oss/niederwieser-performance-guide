@@ -7,6 +7,7 @@
 // - sharedChangedAt, sharedChangedBy, sharedChangedByName: letzte nachträgliche Freigabe
 // - sharedHistory: Liste früherer freigegebener Fassungen { at, by, byName, reason, prevAt, prev, changes }
 //   prev = die bis dahin freigegebene Lese-Fassung, changes = Unterschiede zur neuen Fassung (alt → neu)
+//   prev ist leer, wenn die Änderung zusammen mit der ersten Freigabe kam (22.12.2026, domain/recompletion.ts)
 // sharedWithEmployeeAt (erste Freigabe) und sharedSnapshot (jetzt die neue Fassung) behalten ihre Bedeutung.
 import { topUpOf, topUpReasonOf } from './bonusTopUp.ts'
 import type { AppraisalDoc } from './placement.ts'
@@ -14,7 +15,9 @@ import type { AppraisalDoc } from './placement.ts'
 type Rec = Record<string, unknown>
 const obj = (v: unknown): Rec => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Rec) : {})
 const list = (v: unknown): Rec[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') as Rec[] : [])
-const s = (v: unknown) => (v === undefined || v === null ? '' : typeof v === 'string' ? v.trim() : typeof v === 'number' || typeof v === 'boolean' ? String(v) : JSON.stringify(v))
+/** Objekte unabhängig von der Reihenfolge ihrer Schlüssel vergleichen (die Datenbank sortiert sie, der Bogen nicht) */
+const sorted = (v: unknown): unknown => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => (x < y ? -1 : 1)).map(([k, x]) => [k, sorted(x)])) : v)
+const s = (v: unknown) => (v === undefined || v === null ? '' : typeof v === 'string' ? v.trim() : typeof v === 'number' || typeof v === 'boolean' ? String(v) : JSON.stringify(sorted(v)))
 const n = (v: unknown) => { const x = parseFloat(s(v)); return isNaN(x) ? 0 : x }
 
 /** Mindestlänge der Begründung (wie bei der HR-Änderung und der Sonderaufstockung). */
@@ -38,8 +41,21 @@ const LIST_FIELDS = ['devPlan', 'devGoals', 'careerChecks'] as const
 /** Verwaltungsfelder, die keine inhaltliche Änderung sind */
 const META = new Set(['id', 'updatedAt', 'lastModified', 'lastModifiedAt', 'lastModifiedBy', 'lastModifiedByName', 'versionHistory', 'sharedSnapshot', 'sharedHistory', 'sharedWithEmployee', 'sharedWithEmployeeAt', 'sharedWithEmployeeBy', 'sharedEmployeeEmail', 'sharedRevokedAt', 'sharedRevokedBy', 'sharedChangedAt', 'sharedChangedBy', 'sharedChangedByName', 'employeeAcknowledgedAt', 'employeeAcknowledgedBy', 'completedAt', 'completedBy', 'hrChangeReason', 'hrChangedAt', 'hrChangedBy', 'lastEditedAt', 'lastEditedBy', 'savedAt', 'createdAt', 'status', 'type', 'userId', 'managerId'])
 
+// Vorgabewerte des Bogens (22.12.2026): Fehlt in einer alten Unterlage ein Feld, trägt der Bogen beim Speichern seinen
+// Vorgabewert ein (Bewertung 3, leere Maßnahme, „nein“, Name der Führungskraft). Das hat niemand geändert und zählt nicht.
+const DEFAULT_RATING = 3
+const AUTO_FILLED = new Set(['managerName', 'manager', 'date', 'period', 'employeeId'])
+/** Name und Position kommen beim Speichern aus dem Mitarbeiter-Eintrag. Ändern sie sich dort, ist das keine Änderung der Beurteilung. */
+const MASTER_DATA = ['employeeName', 'employee', 'position']
+/** Aus Zielen und Kompetenzen berechnet: Die Änderung steht schon beim Ziel, bei der Kompetenz und beim GPS */
+const DERIVED = ['wasScore', 'wieCoreScore', 'wieLeaderScore', 'finalGPS']
+const blank = (v: unknown) => !v || (Array.isArray(v) && v.length === 0)
+const textOf = (key: string, v: unknown) => (key === 'feedbackQ7' && !n(v) ? '' : s(v))
+/** Listen ohne leere Zeilen; angekreuzte Zielvorstellungen als Nummern */
+const listOf = (key: string, v: unknown) => (key === 'careerChecks' ? s((Array.isArray(v) ? v : []).flatMap((on, i) => (on ? [i] : []))) : s(list(v).filter((row) => Object.entries(row).some(([k, x]) => k !== 'id' && k !== 'category' && s(x)))))
+
 function scoreChanges(area: 'core' | 'lead', a: Rec, b: Rec, ac: Rec, bc: Rec, out: ReviewChange[]) {
-  for (const id of [...new Set([...Object.keys(a), ...Object.keys(b)])]) if (n(a[id]) !== n(b[id])) out.push({ area, key: id, field: 'rating', from: n(a[id]) ? String(n(a[id])) : '', to: n(b[id]) ? String(n(b[id])) : '' })
+  for (const id of [...new Set([...Object.keys(a), ...Object.keys(b)])]) if (n(a[id]) !== n(b[id]) && !(a[id] === undefined && n(b[id]) === DEFAULT_RATING)) out.push({ area, key: id, field: 'rating', from: n(a[id]) ? String(n(a[id])) : '', to: n(b[id]) ? String(n(b[id])) : '' })
   for (const id of [...new Set([...Object.keys(ac), ...Object.keys(bc)])]) if (s(ac[id]) !== s(bc[id])) out.push({ area, key: id, field: 'comment', from: s(ac[id]), to: s(bc[id]) })
 }
 
@@ -62,20 +78,20 @@ export function reviewChanges(prev: AppraisalDoc | Rec | null | undefined, next:
   }
   if (Math.abs(n(a.gpsScore) - n(b.gpsScore)) >= 0.005) out.push({ area: 'gps', key: 'gpsScore', from: n(a.gpsScore) ? n(a.gpsScore).toFixed(2) : '', to: n(b.gpsScore) ? n(b.gpsScore).toFixed(2) : '' })
   scoreChanges('core', obj(a.coreScores), obj(b.coreScores), obj(a.coreComments), obj(b.coreComments), out)
-  scoreChanges('lead', obj(a.leaderScores), obj(b.leaderScores), obj(a.leaderComments), obj(b.leaderComments), out)
+  // Führungskompetenzen zählen nur, wenn die Beurteilung (alt oder neu) mit Führungsverantwortung ist
+  if (a.includeLeadership || b.includeLeadership) scoreChanges('lead', obj(a.leaderScores), obj(b.leaderScores), obj(a.leaderComments), obj(b.leaderComments), out)
   const fa = obj(a.formData), fb = obj(b.formData)
   if (n(fa.plannedBonus) !== n(fb.plannedBonus)) out.push({ area: 'bonus', key: 'plannedBonus', from: n(fa.plannedBonus) ? String(Math.round(n(fa.plannedBonus))) : '', to: n(fb.plannedBonus) ? String(Math.round(n(fb.plannedBonus))) : '' })
   if (topUpOf(fa) !== topUpOf(fb)) out.push({ area: 'topUp', key: 'bonusTopUp', from: topUpOf(fa) ? String(topUpOf(fa)) : '', to: topUpOf(fb) ? String(topUpOf(fb)) : '' })
   if (topUpReasonOf(fa).trim() !== topUpReasonOf(fb).trim()) out.push({ area: 'topUpReason', key: 'bonusTopUpReason', from: topUpReasonOf(fa).trim(), to: topUpReasonOf(fb).trim() })
-  for (const k of TEXT_FIELDS) if (s(fa[k]) !== s(fb[k])) out.push({ area: 'text', key: k, from: s(fa[k]), to: s(fb[k]) })
-  for (const k of LIST_FIELDS) if (JSON.stringify(a[k] ?? null) !== JSON.stringify(b[k] ?? null)) out.push({ area: 'list', key: k, from: '', to: '' })
+  for (const k of TEXT_FIELDS) if (textOf(k, fa[k]) !== textOf(k, fb[k])) out.push({ area: 'text', key: k, from: textOf(k, fa[k]), to: textOf(k, fb[k]) })
+  for (const k of LIST_FIELDS) if (listOf(k, a[k]) !== listOf(k, b[k])) out.push({ area: 'list', key: k, from: '', to: '' })
   // Alles andere: nur ein Hinweis, damit keine Änderung unsichtbar bleibt
-  const covered = new Set(['goals', 'gpsScore', 'coreScores', 'coreComments', 'leaderScores', 'leaderComments', 'formData', ...LIST_FIELDS])
-  const coveredFd = new Set(['plannedBonus', 'bonusTopUp', 'bonusTopUpReason', ...TEXT_FIELDS])
-  const rest = (r: Rec, skip: Set<string>) => JSON.stringify(Object.keys(r).filter((k) => !skip.has(k) && !META.has(k)).sort().map((k) => [k, r[k] ?? null]))
-  const otherTop = rest(a, covered) !== rest(b, covered)
-  const otherFd = rest(fa, coveredFd) !== rest(fb, coveredFd)
-  if (otherTop || otherFd) out.push({ area: 'other', key: 'other', from: '', to: '' })
+  const covered = new Set(['goals', 'gpsScore', 'coreScores', 'coreComments', 'leaderScores', 'leaderComments', 'formData', ...DERIVED, ...MASTER_DATA, ...LIST_FIELDS])
+  const coveredFd = new Set(['plannedBonus', 'bonusTopUp', 'bonusTopUpReason', ...MASTER_DATA, ...TEXT_FIELDS])
+  const differs = (x: Rec, y: Rec, skip: Set<string>) => [...new Set([...Object.keys(x), ...Object.keys(y)])].some((k) => !skip.has(k) && !META.has(k)
+    && (blank(x[k]) ? '' : s(x[k])) !== (blank(y[k]) ? '' : s(y[k])) && !(AUTO_FILLED.has(k) && blank(x[k])))
+  if (differs(a, b, covered) || differs(fa, fb, coveredFd)) out.push({ area: 'other', key: 'other', from: '', to: '' })
   return out
 }
 
@@ -104,13 +120,14 @@ export function sharedHistoryOf(doc: AppraisalDoc | Rec | null | undefined): Sha
   })).filter((e) => e.at)
 }
 
+/** Sieht der Mitarbeiter eine Lese-Fassung? „Freigegeben“ ohne Lese-Fassung zeigt ihm nichts (data/myArea.ts). */
+export const isReleased = (doc: AppraisalDoc | Rec | null | undefined): boolean => obj(doc).sharedWithEmployee === true && Object.keys(obj(obj(doc).sharedSnapshot)).length > 0
+
 /** Darf die Führungskraft die Änderung erneut freigeben? Abgeschlossen, schon freigegeben, Lese-Fassung vorhanden, etwas geändert. */
 export function canReshare(doc: AppraisalDoc | Rec | null | undefined): boolean {
   const d = obj(doc)
-  if (s(d.type) !== 'review' || d.status !== 'completed' || d.sharedWithEmployee !== true) return false
-  const snap = obj(d.sharedSnapshot)
-  if (!Object.keys(snap).length) return false
-  return reviewChanges(snap, d).length > 0
+  if (s(d.type) !== 'review' || d.status !== 'completed' || !isReleased(d)) return false
+  return reviewChanges(obj(d.sharedSnapshot), d).length > 0
 }
 
 /**

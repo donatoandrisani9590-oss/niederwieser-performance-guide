@@ -2419,5 +2419,10 @@ der bisherigen App grün; Schutzbereich unverändert, Platz-Prüfung bestanden. 
 Wiederholung grün (`bogen-fuehrung`, `besitzer-beurteilung`, `zugaenge`, zweimal `rundgang-alle`). Bei `rundgang-alle` lag
 es am Test selbst (Wettlauf beim Start des Rundgangs); er ist angepasst, geprüft wird dasselbe wie vorher.
 
+**Produktion (22.12.2026):** Freigabe des Auftraggebers, Deploy `dpl_pSrkGpm7qJyrL8UX4NX3NqczuXfi` von Commit `b8f1dd4`,
+Status READY, auf nw-performance-next.vercel.app. Lesend geprüft: Seiten erreichbar, der neue Hinweis ist ausgeliefert,
+keine Laufzeitfehler. Zurücknehmen: in Vercel auf `dpl_7jsnAEbvu1jzMueuXaz6b2imDnZu` (Commit `4d215ba`) zurückgehen; es
+sind keine Daten betroffen.
+
 **Gut zu wissen:** „Änderung freigeben“ erscheint nur bei Beurteilungen, die vorher schon einmal für den Mitarbeiter
 freigegeben wurden. Ohne erste Freigabe gibt es nichts nachzureichen; dann gilt der normale Eintrag zum Freigeben.

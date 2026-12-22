@@ -2506,3 +2506,43 @@ ohne Anmeldung abgewiesen, keine Laufzeitfehler. Mit einem echten Konto nicht au
 `dpl_738T1cozQYSbbYVeZp7rnZL66f8K` (Commit `58b98ca`) zurückgehen; Beurteilungen, Begründungen und Freigaben bleiben erhalten,
 der ältere Stand zeigt `changeNote` nicht an und bietet bei einer Änderung aus der ersten Freigabe einen Knopf
 „Fassung öffnen“ ohne Inhalt.
+
+## Seite „Übergabe“: Unterlagen für das Personalsystem vorbereiten (22.12.2026, freigegeben: „Seite Übergabe bauen“)
+
+Entwurf mit Begründung: `UEBERGABE.md`. **Keine neuen Felder, keine neue Sammlung, keine Unterlage wird geändert.** Die
+Seite liest nur, merkt sich keinen Stand und sendet nichts. Bisherige App und Datenbankregeln unverändert.
+
+**Schalter:** `NEXT_PUBLIC_NW_UEBERGABE=on` (Ein- und Ausschalten heißt neu veröffentlichen), Standard aus. Ohne Schalter gibt
+es keinen Verweis (Werkzeug-Karten, Seitenleiste, Suche, KI-Assistent), und `/hr/uebergabe` sagt nur, dass die Seite nicht
+freigeschaltet ist. Mit Schalter sieht sie nur HR.
+
+**Was:** alle abgeschlossenen Beurteilungen, Zielvereinbarungen und Selbstreflexionen mit „Bereit“ oder „Es fehlt etwas“
+samt Grund, Hinweise zum Nachsehen, getrennt davon Unterlagen, die es nur als PDF gibt. Je Unterlage eine Vorschau. „Datei
+erstellen“ lädt die bereiten Unterlagen der Auswahl (Jahr, Art) als Tabelle für Excel oder als JSON herunter.
+
+**Regeln** (`domain/handover.ts`, `domain/handover.test.ts`):
+
+- Eine Person wird nur über ihre Firmen-Adresse erkannt. Fehlt sie, ist sie fremd oder mehrfach vergeben, ist nichts bereit.
+- Kennung und Version je Unterlage. Die Version ist ein Prüfwert über den Inhalt: erneut gespeichert ohne Änderung oder nur am
+  Bonus geändert heißt gleiche Version, geänderter Inhalt heißt neue Version.
+- **Schutz:** feste Liste erlaubter Felder, nie ein ganzes Objekt. Geplanter Bonus, Auszahlung, Sonderaufstockung samt
+  Begründung, Feedback an die Führungskraft, Antworten auf die Fragen zur Zusammenarbeit, Notizen, Verlauf und Zugangscodes
+  stehen weder in der Vorschau noch in den Dateien. Eigene Tests prüfen das im Rechenkern und im Browser an der
+  heruntergeladenen Datei. Steht „Sonderaufstockung“ in einem Freitext, sperrt das die Unterlage; andere Wörter zu Geld
+  geben einen Hinweis.
+- Der Gesamtwert wird übergeben, wie er gespeichert ist; weicht die Neuberechnung ab, steht ein Hinweis dabei.
+
+**Grenzen:** Kein gespeicherter Übergabe-Stand („übergeben“, „angekommen“), keine automatische Übertragung und keine
+Zuordnung zu Feldern des Personalsystems. Freitexte kann die App nicht vollständig beurteilen, deshalb die Vorschau.
+
+**Zählung gegen die Sicherung vom 08.12.2026 (nur Zahlen):** 126 abgeschlossene digitale Unterlagen, davon 114 bereit. Es
+fehlt etwas bei 12: mehrere Unterlagen derselben Art im selben Jahr (7), keine Adresse (3), Gewichte nicht 100 % (2), kein
+Ziel (1); eine davon hat zwei Gründe. Dazu 9 Unterlagen nur als PDF. Die Zählung hat keine Unterlage verändert.
+
+**Geprüft (22.12.2026):** neue App 494 Browser-Tests grün, 1 bewusst übersprungen; 355 Rechen- und Texttests; Schutzbereich
+unverändert; Platz-Prüfung gegen die Sicherung ohne Abweichung. Nach dem vollständigen Lauf kamen noch die Angaben zur
+Unterlage (Stelle, Führungskraft, Datum) in die Excel-Tabelle; danach liefen die Tests dieser Seite und alle Rechentests
+erneut. Bisherige App 184 Tests: zwei waren rot und schwankten auch ohne Last, beide wegen des Tests selbst (`audit`: Name
+des Knopfs wechselt nach 120 ms von „Löschen“ zu „Entfernen“; `zugaenge`: Datensatz gelesen, bevor der Server ihn bestätigt
+hat). Beide Tests warten jetzt richtig und waren sechsmal hintereinander grün; `index.html` ist unverändert. Mit einem echten
+Konto ist die Seite nicht ausprobiert.

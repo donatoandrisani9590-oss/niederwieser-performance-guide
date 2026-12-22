@@ -2,7 +2,7 @@
 // Unterlagen lesen und speichern. Geschrieben wird wie in der bisherigen App: bestehende Unterlagen mit „merge“
 // (Felder, die dieser Bogen nicht kennt, bleiben stehen), der Eigentümer bleibt, das Gesprächsdatum wird als
 // Termin am Mitarbeiter-Eintrag nachgezogen.
-import { ReadOnlyError, addDoc, isReadOnly, setDoc, updateDoc } from '@/data/write'
+import { ReadOnlyError, addDoc, isReadOnly, setDoc, updateDoc, writeBatch } from '@/data/write'
 import { collection, doc, getDoc, getDocFromServer } from 'firebase/firestore'
 import { firebase } from './firebase'
 import { deletedNoticeOn } from './deletedFlag'
@@ -10,6 +10,8 @@ import { saveMode } from '@/domain/deletedMeanwhile'
 import { displayNameOf, scheduleFromForm, topUpSource, withSaveMeta, withStoredTopUp } from '@/domain/documents'
 import type { AppraisalDoc, MemberDoc } from '@/domain/placement'
 import { topUpChange } from '@/domain/bonusTopUp'
+import { isReleased } from '@/domain/reviewChanges'
+import { releaseUpdate, type ReleaseMode } from '@/domain/recompletion'
 
 export async function fetchMember(id: string): Promise<MemberDoc | null> {
   const snap = await getDoc(doc(firebase().db, 'teamMembers', id))
@@ -45,8 +47,11 @@ const audit = async (user: { uid: string; email?: string | null }, entry: Record
  * gelöschte Unterlage nicht mehr neu angelegt: Es wird nichts geschrieben (auch mit `force`), sondern `DeletedMeanwhile`
  * gemeldet; in der Leseprobe bleibt es bei `ReadOnlyError`. Ohne Schalter wird sie wie bisher mit derselben ID neu
  * angelegt, das Aufstockungs-Paar kommt dann aus `opened` (topUpSource).
+ * Änderung begründen (22.12.2026): Mit `share` gehen die Freigabe-Felder zusammen mit der Beurteilung in einem Vorgang in
+ * die Datenbank (alles oder nichts). Sie werden aus dem Stand auf dem Server berechnet (releaseUpdate); der zurückgegebene
+ * Stand trägt sie nur, wenn wirklich freigegeben wurde.
  */
-export async function saveDocument(built: AppraisalDoc, user: { uid: string; email?: string | null; displayName?: string | null }, opts: { opened?: AppraisalDoc | null; force?: boolean; hrReason?: boolean; topUpFromStored?: boolean } = {}): Promise<AppraisalDoc> {
+export async function saveDocument(built: AppraisalDoc, user: { uid: string; email?: string | null; displayName?: string | null }, opts: { opened?: AppraisalDoc | null; force?: boolean; hrReason?: boolean; topUpFromStored?: boolean; share?: { mode: ReleaseMode; reason: string; member: MemberDoc } } = {}): Promise<AppraisalDoc> {
   const { db } = firebase()
   const ref = doc(db, 'teamAppraisals', built.id)
   const snap = await getDoc(ref)
@@ -68,13 +73,24 @@ export async function saveDocument(built: AppraisalDoc, user: { uid: string; ema
   }
   const source = topUpSource(stored, opts.opened, !!opts.topUpFromStored)
   const saved = withSaveMeta(opts.topUpFromStored ? withStoredTopUp(built, source) : built, stored, user)
-  if (stored) await setDoc(ref, saved, { merge: true })
+  // Eigener Schritt mit update: Die Lese-Fassung wird ersetzt, „merge“ ließe gelöschte Angaben der alten darin stehen
+  const share = stored && opts.share ? releaseUpdate(stored, saved, opts.share.mode, opts.share.member, { email: user.email || '', name: displayNameOf(user) || '' }, opts.share.reason) : null
+  if (share) {
+    const batch = writeBatch(db)
+    batch.set(ref, saved, { merge: true })
+    batch.update(ref, share)
+    await batch.commit()
+  } else if (stored) await setDoc(ref, saved, { merge: true })
   else await setDoc(ref, saved)
 
   // Protokoll (neue Einträge, ändert keine Unterlage): Abschluss, zurück auf Entwurf, Änderung nach Abschluss
   const was = stored?.status === 'completed', is = saved.status === 'completed'
   const action = is && !was ? 'appraisal_completed' : was && !is ? 'appraisal_reopened' : was && is && !opts.hrReason ? 'appraisal_changed_after_completion' : ''
   if (action) void audit(user, { action, target: saved.id, employeeId: saved.employeeId || '', employeeName: String(saved.employeeName || (saved.formData as Record<string, unknown> | undefined)?.employee || ''), docType: saved.type || 'review', year: String(saved.period || '') })
+  if (share) {
+    const last = (share.sharedHistory as { changes?: unknown[] }[]).at(-1)
+    void audit(user, { action: isReleased(stored) ? 'review_reshared' : 'share_with_employee', target: saved.id, employeeId: saved.employeeId || '', docType: 'review', reason: opts.share!.reason.trim(), changes: last?.changes?.length ?? 0 })
+  }
   // Sonderaufstockung geändert: verglichen wird mit dem Stand direkt vor dem Schreiben (auch nach „Trotzdem speichern“)
   // und mit dem, was nach dem merge in der Unterlage steht. Eigener Eintrag, weil eine reine Änderung der Aufstockung
   // keinen Eintrag im Versionsverlauf erzeugt. Legt ein Konto ohne Eingaberecht eine inzwischen gelöschte Unterlage neu an
@@ -94,7 +110,7 @@ export async function saveDocument(built: AppraisalDoc, user: { uid: string; ema
       if (scheduledAt) await updateDoc(doc(db, 'teamMembers', saved.employeeId), { scheduledAt, scheduledSource: 'form', scheduledByName: displayNameOf(user) || '' })
     } catch (err) { console.warn('Termin konnte nicht übernommen werden:', err) }
   }
-  return saved
+  return share ? { ...saved, ...share } : saved
 }
 
 /** „Gelesen und besprochen“: Die beurteilte Person bestätigt ihre freigegebene Beurteilung (Felder wie in der bisherigen App). */

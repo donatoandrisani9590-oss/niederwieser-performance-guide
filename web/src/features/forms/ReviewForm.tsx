@@ -3,7 +3,8 @@ import { cleanReason, reviewContentChanged, reviewStateFromVersion } from '@/dom
 import { logHrChange } from '@/data/documents'
 import { sharedTopUpStale, topUpMissingReason, topUpOf, withTopUpOf } from '@/domain/bonusTopUp'
 import { isSupervisorOf } from '@/domain/roles'
-import { reviewChanges } from '@/domain/reviewChanges'
+import { isReleased, reviewChanges } from '@/domain/reviewChanges'
+import { recompletion, type Recompletion, type ReleaseMode } from '@/domain/recompletion'
 import { reshareOn } from '@/data/reshareFlag'
 import { topUpInputOn } from '@/data/bonusTopUp'
 import { BonusTopUp } from './BonusTopUp'
@@ -50,6 +51,7 @@ import { DocReader } from '@/features/reader/DocReader'
 import { PdfButton, AuthorNote, Confirm, Field, FormBar, FormNotice, GoalsEditor, WlbScale, ResultHint, FlowOutline, Section, StatusChip, gapTexts, leaveForm, useDirtyGuard, useFlow, useLeaveSave, StepFlow, ReadOnlyContext, revealField, sectionGaps, usePhone } from './parts'
 import { useFormContext } from './useFormContext'
 import { DeletedDialog } from './DeletedDialog'
+import { ChangeDialog } from './ChangeDialog'
 import { OwnerNote } from './OwnerNote'
 import { KiOpen, KiProvider, useKiForm } from '@/features/ki/Ki'
 import { isSelfSubmitted, selfReadable } from '@/domain/selfDoc'
@@ -75,6 +77,11 @@ import { teamLeaveSave } from '@/domain/leaveSave'
 const fmt = (n: number) => n.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const day = (raw: unknown) => { const d = new Date(String(raw || '')); return isNaN(d.getTime()) ? '' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
 const named = (doc: AppraisalDoc | undefined) => ((doc && Array.isArray(doc.goals) ? doc.goals : []) as { name?: unknown }[]).filter((g) => g && String(g.name || '').trim()).length
+
+/** Begründung einer Änderung: von HR (wie bisher) oder beim erneuten Abschließen, dann mit oder ohne Freigabe (22.12.2026) */
+interface Why { reason: string; hr: boolean; share?: ReleaseMode }
+/** Begründung der Führungskraft an einer früheren Fassung (versionHistory.changeNote), sonst null */
+const leadNote = (v: Record<string, unknown>): { reason: string; by?: string; byName?: string } | null => { const x = v.changeNote as { reason?: string } | undefined; return x && typeof x === 'object' && x.reason ? (x as { reason: string }) : null }
 
 function Form({ ctx: initial }: { ctx: FormContext }) {
   const t = useTexts()
@@ -208,12 +215,16 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const hrEdit = roles.includes('hr') && !!ctx.existing && ctx.existing.status === 'completed' && ctx.existing.userId !== user?.uid
   const [reasonFor, setReasonFor] = useState<DocStatus | null>(null)
   const [reason, setReason] = useState('')
-  const [conflict, setConflict] = useState<{ status: DocStatus; why?: string; by: string; at: string } | null>(null)
+  // Änderung begründen (22.12.2026): offenes Fenster beim erneuten Abschließen und der eingetippte Grund. Der Grund bleibt
+  // nach „Abbrechen“ und nach einem fehlgeschlagenen Speichern stehen.
+  const [changeAsk, setChangeAsk] = useState<Recompletion | null>(null)
+  const [note, setNote] = useState('')
+  const [conflict, setConflict] = useState<{ status: DocStatus; why?: Why; by: string; at: string } | null>(null)
   // Inzwischen gelöscht G2: Die geöffnete Unterlage war beim Speichern nicht mehr da (nichts gespeichert). Der Stand bleibt
   // für die Fußleiste, bis wieder gespeichert ist; open zeigt den Hinweis. why: die schon gegebene Begründung (HR), damit
   // „Erneut speichern“ nicht noch einmal danach fragt. Beim erneuten Speichern bleibt der Hinweis offen.
   // again (Nachbesserung nach der Gesamtprüfung): „Erneut speichern“ aus dem offenen Hinweis ging wieder nicht durch.
-  const [deleted, setDeleted] = useState<{ status: DocStatus; why?: string; open: boolean; again?: boolean } | null>(null)
+  const [deleted, setDeleted] = useState<{ status: DocStatus; why?: Why; open: boolean; again?: boolean } | null>(null)
   // Frühere Fassung zurückholen: erst in den Bogen, übernommen wird sie mit dem nächsten Speichern
   const [restoreAsk, setRestoreAsk] = useState<Record<string, unknown> | null>(null)
   const [restored, setRestored] = useState<string | null>(null)
@@ -227,16 +238,20 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   }
   // true nur, wenn die Unterlage gespeichert ist (U19: „Speichern und schließen“ wechselt erst dann die Seite).
   // leaving: nur Anzeige, das Fenster „Als Entwurf gespeichert“ entfällt beim Verlassen; gespeichert wird dasselbe.
-  async function save(status: DocStatus, why?: string, force = false, view: { leaving?: boolean } = {}): Promise<boolean> {
+  async function save(status: DocStatus, why?: Why, force = false, view: { leaving?: boolean } = {}): Promise<boolean> {
     if (locked) { useUiStore.getState().showToast(f.locked.blocked(year), 'error'); return false }
     if (!user) return false
-    setAsk(null); setConflict(null)
+    setAsk(null); setConflict(null); setChangeAsk(null)
     if (hrEdit && !why && reviewContentChanged(ctx.existing!, buildReviewDoc(ctx, s, status))) { setReason(''); setReasonFor(status); return false }
     setReasonFor(null)
     setSaving(true)
     try {
-      const saved = await saveDocument(buildReviewDoc(ctx, s, status, new Date(), why ? { reason: why, by: user.email || '' } : undefined, restored || undefined), user, { opened: ctx.existing, force, hrReason: !!why, topUpFromStored: !topUpEditable })
-      if (why) void logHrChange(user, saved, why, ctx.existing)
+      // Wird eine abgeschlossene Beurteilung wieder Entwurf, bleibt ihr Stand immer im Verlauf (keep): Beim nächsten
+      // Abschließen wird damit verglichen und nach dem Grund gefragt.
+      const keep = reshareOn() && status === 'draft' && ctx.existing?.status === 'completed'
+      const saved = await saveDocument(buildReviewDoc(ctx, s, status, new Date(), why ? { reason: why.reason, by: user.email || '', byName: displayNameOf(user) || '', role: why.hr ? 'hr' : 'manager' } : undefined, restored || undefined, keep), user,
+        { opened: ctx.existing, force, hrReason: !!why?.hr, topUpFromStored: !topUpEditable, share: why?.share ? { mode: why.share, reason: why.reason, member: ctx.employee } : undefined })
+      if (why?.hr) void logHrChange(user, saved, why.reason, ctx.existing)
       const keys = changedKeys(opened.current, s)
       if (keys.length > 0) {
         const next = nextAuthors(authors, keys, { email: user.email, name: displayNameOf(user) })
@@ -257,7 +272,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
         useUiStore.getState().showToast(f.savedDraft(f.reviewName, who, at), 'success')
         if (!view.leaving) setDraftInfo(true)
       } else {
-        useUiStore.getState().showToast(f.completed(f.reviewName, who), 'success')
+        const a = t.reshare.ask, released = !!why?.share && !!saved.sharedSnapshot
+        useUiStore.getState().showToast(!why?.share ? f.completed(f.reviewName, who) : !released ? a.notShared(who) : why.share === 'inform' ? a.doneInform(who) : a.doneShare(who), why?.share && !released ? 'info' : 'success')
         router.push(teamHref)
       }
       return true
@@ -272,6 +288,18 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       useUiStore.getState().showToast(code === 'permission-denied' ? f.denied : code === 'unavailable' || (typeof navigator !== 'undefined' && navigator.onLine === false) ? f.offline : f.notSaved, 'error')
       return false
     } finally { setSaving(false) }
+  }
+
+  // Abschließen: Wer eine schon einmal abgeschlossene Beurteilung geändert hat, nennt im selben Schritt den Grund
+  // (22.12.2026, Schalter NEXT_PUBLIC_NW_NACHAENDERN). Ändert HR eine fremde abgeschlossene Beurteilung, bleibt es bei der
+  // Begründung für HR (save). Sonst fragt die App wie bisher nur „Beurteilung abschließen?“.
+  const empHasMail = !!String(ctx.employee.email || '').trim()
+  const complete = () => {
+    if (check.blockedTotal !== null) return setAsk('blocked')
+    if (topUpBlocked) return setAsk('topup')
+    const again = reshareOn() && !(hrEdit && !supervisor) && ctx.existing ? recompletion(savedDoc as AppraisalDoc, buildReviewDoc(ctx, s, 'completed'), { supervisor, email: empHasMail }) : null
+    if (again) setChangeAsk(again)
+    else setAsk('complete')
   }
 
   // „Speichern und schließen“ in der Rückfrage der Hülle (U19), nur im einfachen Entwurfsfall: nicht abgeschlossen (also
@@ -501,6 +529,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
                     {!locked && !readOnly && <button type="button" data-testid="version-restore" onClick={() => setRestoreAsk(v)} className="inline-flex min-h-6 items-center rounded-sm text-xs font-medium text-nw-blue underline-offset-2 hover:underline max-sm:min-h-11">{f.versions.restore}</button>}
                   </span>
                   {v.replacedByVersionOf ? <span className="block">{f.versions.replaced(day(v.replacedByVersionOf))}</span> : null}
+                  {leadNote(v) && <span className="block text-ink" data-testid="version-note">{f.versions.byLead(leadNote(v)!.byName || leadNote(v)!.by || '', leadNote(v)!.reason)}</span>}
                   {v.changeReason ? <span className="block text-ink" data-testid="version-reason">{f.versions.byHr(String(v.changedBy || ''), String(v.changeReason))}</span> : null}
                 </li>
               ))}
@@ -743,19 +772,21 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       </div>
       </ReadOnlyContext.Provider>
 
-      <FormBar readOnly={readOnly ? { note: locked ? f.read.locked : f.read.note, onEdit: locked ? undefined : unlock } : undefined} dirty={dirty} saving={saving} stateText={deleted ? f.deleted.state : undefined} savedText={savedAt ? t.selfForm.savedDraft(savedAt) : undefined} onDraft={() => (ctx.existing?.status === 'completed' ? setAsk('reopen') : save('draft'))} onComplete={() => setAsk(check.blockedTotal !== null ? 'blocked' : topUpBlocked ? 'topup' : 'complete')} onClose={() => leaveForm(dirty, teamHref, (h) => router.push(h))}
+      <FormBar readOnly={readOnly ? { note: locked ? f.read.locked : f.read.note, onEdit: locked ? undefined : unlock } : undefined} dirty={dirty} saving={saving} stateText={deleted ? f.deleted.state : undefined} savedText={savedAt ? t.selfForm.savedDraft(savedAt) : undefined} onDraft={() => (ctx.existing?.status === 'completed' ? setAsk('reopen') : save('draft'))} onComplete={complete} onClose={() => leaveForm(dirty, teamHref, (h) => router.push(h))}
         extra={linked?.self ? [{ label: t.form.selfPeek.open, icon: 'panel-right', onSelect: () => setPeek(true) }] : undefined} />
 
       {ask === 'blocked' && <Confirm title={f.check.blockedTitle} text={f.check.blockedText(check.blockedTotal ?? 0)} note={f.check.blockedNote} okLabel={f.check.understood} cancelLabel={f.check.keep} onOk={() => setAsk(null)} onCancel={() => setAsk(null)} />}
       {ask === 'topup' && <Confirm title={f.bonusCalc.blockTitle} text={f.bonusCalc.blockText(eur(topUpOf(s.formData)))} note={f.bonusCalc.blockNote} okLabel={f.check.understood} cancelLabel={f.check.keep} onOk={() => { setAsk(null); setTopUpAsked(true); revealField(2, '[data-testid="bonus-topup-reason"]') }} onCancel={() => { setAsk(null); setTopUpAsked(true) }} />}
       {ask === 'complete' && (() => { const gaps = gapTexts(check, f.check); return <Confirm title={f.check.title(f.reviewName)} text={gaps.length ? f.check.open : undefined} items={gaps} okLabel={gaps.length ? f.check.anyway : f.complete} cancelLabel={f.check.keep} onOk={() => save('completed')} onCancel={() => setAsk(null)} /> })()}
       {ask === 'reopen' && <Confirm danger title={f.reopen.title} text={f.reopen.text} okLabel={f.reopen.ok} onOk={() => save('draft')} onCancel={() => setAsk(null)} />}
+      {changeAsk && <ChangeDialog ask={changeAsk} name={who} noMail={supervisor && !changeAsk.shared && !empHasMail} gaps={gapTexts(check, f.check)} reason={note} onReason={setNote} onOk={(share) => save('completed', { reason: note.trim(), hr: false, share })} onCancel={() => setChangeAsk(null)} />}
       {reasonFor && (
         <Modal title={f.reason.title} onClose={() => setReasonFor(null)}>
           <p className="text-sm text-ink-60">{f.reason.text}</p>
+          {reshareOn() && isReleased(savedDoc) && <p className="mt-2 text-sm text-ink">{t.reshare.ask.later(who)}</p>}
           <label htmlFor="change-reason" className="dlg-label mt-3">{f.reason.label}</label>
           <textarea id="change-reason" rows={3} className="dlg-input w-full" value={reason} onChange={(e) => setReason(e.target.value)} />
-          <DialogButtons okLabel={f.reason.ok} okDisabled={!cleanReason(reason)} onOk={() => save(reasonFor, cleanReason(reason)!)} onCancel={() => setReasonFor(null)} />
+          <DialogButtons okLabel={f.reason.ok} okDisabled={!cleanReason(reason)} onOk={() => save(reasonFor, { reason: cleanReason(reason)!, hr: true })} onCancel={() => setReasonFor(null)} />
         </Modal>
       )}
       {conflict && <Confirm danger title={f.conflict.title} text={f.conflict.text(conflict.by, conflict.at)} okLabel={f.conflict.ok} cancelLabel={f.conflict.cancel} onOk={() => save(conflict.status, conflict.why, true)} onCancel={() => setConflict(null)} />}

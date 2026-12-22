@@ -22,7 +22,8 @@ export function ReviewHistory({ doc, onOpenPrev }: { doc: Record<string, unknown
             {e.reason && <p className="mt-1 whitespace-pre-wrap break-words text-sm text-ink"><span className="text-xs font-medium text-ink-60">{c.reasonLabel}: </span>{e.reason}</p>}
             <div className="mt-2"><ChangeList changes={e.changes} /></div>
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <Button size="sm" variant="ghost" icon="file-text" className="-ml-2 text-nw-blue" onClick={() => onOpenPrev(e)}>{c.openPrev(day(e.prevAt || e.at))}</Button>
+              {/* Kam die Änderung mit der ersten Freigabe, gibt es keine frühere freigegebene Fassung zu öffnen (22.12.2026) */}
+              {Object.keys(e.prev).length > 0 && <Button size="sm" variant="ghost" icon="file-text" className="-ml-2 text-nw-blue" onClick={() => onOpenPrev(e)}>{c.openPrev(day(e.prevAt || e.at))}</Button>}
               {e.prevAcknowledgedAt && <span className="text-xs text-ink-60">{c.prevAck(day(e.prevAcknowledgedAt))}</span>}
             </div>
           </li>

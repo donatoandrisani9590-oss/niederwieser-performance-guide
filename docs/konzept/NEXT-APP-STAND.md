@@ -2451,3 +2451,51 @@ Bei Unterlagen aus früheren Jahren kann damals jemand anderes zuständig gewese
 - Produktion (22.12.2026): Freigabe des Auftraggebers, Deploy `dpl_738T1cozQYSbbYVeZp7rnZL66f8K` von Commit `58b98ca`,
   Seiten erreichbar, KI ohne Anmeldung abgewiesen, keine Laufzeitfehler. Rückweg: `dpl_pSrkGpm7qJyrL8UX4NX3NqczuXfi`.
 - Zurücknehmen: diesen Commit rückgängig machen und neu ausrollen.
+
+## Änderung begründen und informieren, direkt beim Abschließen (22.12.2026, freigegeben: „So bauen“, noch nicht in Produktion)
+
+**Wunsch:** Wird eine schon abgeschlossene Beurteilung geändert, soll die App sofort fragen, was geändert wurde und warum,
+und der Mitarbeiter soll informiert werden. Entwurf, Tabelle der Fälle und verglichene Wege: `AENDERUNG-BEGRUENDEN.md`.
+
+**So geht es:** Wer eine schon einmal abgeschlossene Beurteilung geändert wieder abschließt, sieht das Fenster „Was hast du
+geändert?“: Liste alt und neu, Begründung (Pflicht, mindestens 10 Zeichen).
+
+- Freigegeben: „Abschließen und informieren“. Der Mitarbeiter sieht sofort die neue Fassung, die Änderung und die
+  Begründung und bekommt eine Mitteilung in der Glocke, HR ebenfalls. Ein zweiter Schritt in der Team-Liste entfällt.
+- Noch nicht freigegeben: Die Führungskraft entscheidet zwischen „Nur abschließen“ und „Abschließen und freigeben“.
+- Mitbeurteilende: Begründung ja, informiert wird erst durch die zuständige Führungskraft. Deren Fenster „Änderung
+  freigeben“ in der Team-Liste ist mit der Begründung vorbelegt.
+- Ohne inhaltliche Änderung kommt keine Frage. Abbrechen speichert nichts, der getippte Grund bleibt stehen.
+- HR bei fremden abgeschlossenen Beurteilungen: Fenster wie bisher, neu nur ein Hinweis, wann der Mitarbeiter informiert wird.
+
+**Schalter:** derselbe wie bei der nachträglichen Änderung, `NEXT_PUBLIC_NW_NACHAENDERN`. Aus: alles wie vorher.
+
+**Datenmodell (nur Ergänzungen):**
+
+| Feld | Wo | Wer schreibt | Zweck |
+|---|---|---|---|
+| `versionHistory[].changeNote` `{ reason, by, byName }` | `teamAppraisals` | wer mit Begründung abschließt | Grund der Änderung bei der früheren Fassung; sichtbar für Führungskraft und HR |
+| `sharedHistory[]` mit leerem `prev` | `teamAppraisals` | zuständige Führungskraft bei „Abschließen und freigeben“ | Änderung und Grund für den Mitarbeiter; die nie freigegebene ältere Fassung wird nicht mitgegeben |
+
+- Beurteilung und Freigabe gehen in einem Vorgang in die Datenbank: alles oder nichts.
+- Wird eine abgeschlossene Beurteilung wieder Entwurf, kommt ihr Stand jetzt immer in den Versionsverlauf.
+- Protokoll wie bisher: `review_reshared` oder `share_with_employee`, mit Begründung und Zahl der Änderungen.
+- Datenbankregeln unverändert, geprüft mit den eingespielten Regeln und mit dem Regel-Vorschlag.
+
+**Mitbehoben im Vergleich alt und neu:** Eine geänderte Zielerreichung zeigte zusätzlich „Weitere Angaben geändert“, und bei
+alten Unterlagen zählten Vorgabewerte des Bogens als Änderung. An der Sicherung gezählt (nur Zahlen): Von 49 abgeschlossenen
+Beurteilungen löst unverändertes Abschließen noch bei einer eine Frage aus; dort ergibt die Neuberechnung einen anderen
+GPS als gespeichert, die Liste nennt genau das.
+
+**Grenzen:** Der Versionsverlauf fasst 15 Einträge. Wird eine wieder geöffnete Beurteilung mehr als 15 Mal geändert als
+Entwurf gespeichert, fällt die abgeschlossene Fassung heraus und die App fragt nicht mehr. Das Gleiche gilt für Entwürfe,
+deren abgeschlossener Stand schon vor dieser Änderung nicht im Verlauf stand. Die App verschickt keine E-Mail.
+
+**Tests:** `recompletion.test.ts` (10), Ergänzung in `reviewChanges.test.ts`, `tests/web/aenderung-begruenden.spec.mjs` (8).
+
+**Geprüft (22.12.2026):** `npm run check` ohne Fehler (339 Rechen- und Texttests grün, 4 übersprungen); 490 Browser-Tests der
+neuen App grün, 1 übersprungen; 184 Tests der bisherigen App grün, zwei davon erst in der Wiederholung ohne Last
+(`audit:261`, `zugaenge:38`, je dreimal wiederholt); Schutzbereich unverändert; Platz-Prüfung gegen die Sicherung bestanden.
+`bogen-fuehrung:10` war auch am Stand davor rot: Vorjahr und Zielvereinbarung kommen kurz nach dem Öffnen nach und schieben
+die Seite. Wer genau davor im Inhaltsverzeichnis klickt, landet etwas zu hoch. Der Test wartet jetzt das Nachladen ab
+(sechsmal grün), die Anzeige selbst ist unverändert.

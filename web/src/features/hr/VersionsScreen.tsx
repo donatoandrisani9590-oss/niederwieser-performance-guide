@@ -68,6 +68,7 @@ export function VersionsScreen() {
                                         {Array.isArray(v.goals) && v.goals.length > 0 && <span className="text-xs text-ink-60">{h.goals(v.goals.length)}</span>}
                                         {v.coreScores && Object.keys(v.coreScores).length > 0 && <span className="text-xs text-ink-60">{h.comps(Object.keys(v.coreScores).length)}</span>}
                                         {(v.changedBy || v.changeReason) && <span className="text-xs font-semibold text-warn">{h.changedByHr(String(v.changedBy || ''))}{v.changeReason ? ` · ${h.reason}: ${v.changeReason}` : ''}</span>}
+                                        {v.changeNote?.reason && <span className="text-xs font-semibold text-nw-blue">{h.changedByLead(v.changeNote.byName || v.changeNote.by || '')} · {h.reason}: {v.changeNote.reason}</span>}
                                       </span>
                                       <Button size="sm" icon="eye" aria-label={h.detailsFor(nameOf(d), when(v.savedAt))} onClick={() => setOpen({ doc: d, v, index: i })}>{h.details}</Button>
                                     </li>

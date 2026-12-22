@@ -168,8 +168,15 @@ export function reviewScores(s: Pick<ReviewState, 'goals' | 'core' | 'lead' | 'i
   return { was, wieCore, wieLead, gps: g.gps }
 }
 
-/** Versionsverlauf: Der bisherige Stand wird vor dem Überschreiben vorn angefügt, höchstens 15 Einträge. */
-export function nextVersionHistory(ex: AppraisalDoc | null, now = new Date(), change?: { reason: string; by: string }, restoredFrom?: string): unknown[] {
+/** Begründung einer Änderung. role 'manager' (22.12.2026): Führungskraft oder Mitbeurteilende; ohne Angabe HR wie bisher. */
+export interface ChangeInfo { reason: string; by: string; byName?: string; role?: 'hr' | 'manager' }
+
+/**
+ * Versionsverlauf: Der bisherige Stand wird vor dem Überschreiben vorn angefügt, höchstens 15 Einträge.
+ * keep (22.12.2026): den bisherigen Stand immer festhalten, auch wenn er dem letzten Eintrag gleicht. So bleibt die
+ * abgeschlossene Fassung erkennbar, wenn eine Beurteilung wieder Entwurf wird.
+ */
+export function nextVersionHistory(ex: AppraisalDoc | null, now = new Date(), change?: ChangeInfo, restoredFrom?: string, keep = false): unknown[] {
   let history = (Array.isArray(ex?.versionHistory) ? ex.versionHistory : []) as Record<string, unknown>[]
   if (!ex) return history
   const hasContent = Number(ex.gpsScore) > 0 || (Array.isArray(ex.goals) && ex.goals.length > 0) || !!ex.coreScores
@@ -188,14 +195,16 @@ export function nextVersionHistory(ex: AppraisalDoc | null, now = new Date(), ch
   const changed = !last || Math.abs((Number(last.gpsScore) || 0) - (Number(previous.gpsScore) || 0)) > 0.01 ||
     JSON.stringify(last.goals) !== JSON.stringify(previous.goals) || JSON.stringify(last.coreScores) !== JSON.stringify(previous.coreScores)
   // Mit Begründung (HR ändert eine abgeschlossene Beurteilung) wird der bisherige Stand immer gesichert
-  if (change?.reason) { previous.changeReason = change.reason; previous.changedBy = change.by; previous.changedByRole = 'hr' }
+  // Begründung der Führungskraft: eigenes Feld changeNote, denn die bisherige App zeigt changeReason als „von HR geändert“
+  if (change?.reason && change.role === 'manager') previous.changeNote = { reason: change.reason, by: change.by, byName: change.byName || '' }
+  else if (change?.reason) { previous.changeReason = change.reason; previous.changedBy = change.by; previous.changedByRole = 'hr' }
   // Wird eine frühere Fassung zurückgeholt, bleibt der Stand davor immer erhalten (auch wenn sich nur Texte unterscheiden)
   if (restoredFrom) previous.replacedByVersionOf = restoredFrom
-  if (changed || change?.reason || restoredFrom) history = [previous, ...history].slice(0, 15)
+  if (changed || change?.reason || restoredFrom || keep) history = [previous, ...history].slice(0, 15)
   return history
 }
 
-export function buildReviewDoc(ctx: FormContext, s: ReviewState, status: DocStatus, now = new Date(), change?: { reason: string; by: string }, restoredFrom?: string): AppraisalDoc {
+export function buildReviewDoc(ctx: FormContext, s: ReviewState, status: DocStatus, now = new Date(), change?: ChangeInfo, restoredFrom?: string, keep = false): AppraisalDoc {
   const ex = ctx.existing
   const iso = now.toISOString()
   const sc = reviewScores(s)
@@ -218,7 +227,7 @@ export function buildReviewDoc(ctx: FormContext, s: ReviewState, status: DocStat
     formData: s.formData,
     careerChecks: s.careerChecks,
     devPlan: s.devPlan,
-    versionHistory: nextVersionHistory(ex, now, change, restoredFrom),
+    versionHistory: nextVersionHistory(ex, now, change, restoredFrom, keep),
     managerId: (ex?.managerId as string | undefined) || ctx.managerId || null,
     managerName: str(ex?.managerName) || ctx.managerName || s.formData.manager || '',
   }

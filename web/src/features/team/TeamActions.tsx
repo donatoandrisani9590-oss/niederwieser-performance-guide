@@ -6,6 +6,7 @@ import type { TeamMember } from '@/data/team'
 import { addMember, clearSchedule, NothingToReshare, removeMember, reshareReview, saveMemberEmail, setMeeting, setSchedule, shareReview, shareWithManager, unshareAll, unshareManager } from '@/data/members'
 import { reshareOn } from '@/data/reshareFlag'
 import { canReshare, changeReasonOk, reviewChanges } from '@/domain/reviewChanges'
+import { pendingReason } from '@/domain/recompletion'
 import { ChangeList } from '@/features/reader/ChangeList'
 import { deletePdf, pdfViewUrl, uploadPdf } from '@/data/pdf'
 import { isEmail, mailName, nameConfirmed } from '@/domain/memberActions'
@@ -188,7 +189,7 @@ export function RowActions({ m, s, year, docs, inFile = false, onChanged }: { m:
       ? { label: a.unshare, icon: 'lock', groupLabel: a.groups.review, onSelect: () => setDialog('unshare') }
       : { label: a.share, icon: 'eye', groupLabel: a.groups.review, disabled: !ready || !String(m.email || '').trim(), title: !ready ? a.shareNeedsDone : !String(m.email || '').trim() ? a.shareNeedsEmail(name) : undefined, onSelect: () => setDialog('share') })
     // Nachträgliche Änderung (Schalter NEXT_PUBLIC_NW_NACHAENDERN): nur wenn seit der Freigabe etwas geändert wurde
-    if (shared && reshareOn() && canReshare(review)) items.push({ label: t.reshare.menu, icon: 'send', onSelect: () => { setValue(''); setDialog('reshare') } })
+    if (shared && reshareOn() && canReshare(review)) items.push({ label: t.reshare.menu, icon: 'send', onSelect: () => { setValue(pendingReason(review)); setDialog('reshare') } })
   }
 
   // Akte und Zwischenstand verlassen die Liste: Die Person wird gemerkt, damit sie beim Zurückkommen wieder im Blick steht.

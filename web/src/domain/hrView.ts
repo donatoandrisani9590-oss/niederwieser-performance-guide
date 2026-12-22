@@ -149,7 +149,7 @@ export function docRows(members: MemberDoc[], appraisals: AppraisalDoc[], manage
 }
 
 /** Eine frühere Fassung einer Beurteilung (teamAppraisals.versionHistory, die neueste zuerst). */
-export interface DocVersion { savedAt?: string; savedStatus?: string; gpsScore?: number; wasScore?: number; wieCoreScore?: number; wieLeaderScore?: number; goals?: Record<string, unknown>[]; coreScores?: Record<string, unknown>; coreComments?: Record<string, unknown>; leaderScores?: Record<string, unknown>; leaderComments?: Record<string, unknown>; formData?: Record<string, unknown>; changedBy?: string; changeReason?: string; [key: string]: unknown }
+export interface DocVersion { changeNote?: { reason?: string; by?: string; byName?: string }; savedAt?: string; savedStatus?: string; gpsScore?: number; wasScore?: number; wieCoreScore?: number; wieLeaderScore?: number; goals?: Record<string, unknown>[]; coreScores?: Record<string, unknown>; coreComments?: Record<string, unknown>; leaderScores?: Record<string, unknown>; leaderComments?: Record<string, unknown>; formData?: Record<string, unknown>; changedBy?: string; changeReason?: string; [key: string]: unknown }
 export const versionsOf = (d: AppraisalDoc): DocVersion[] => (Array.isArray(d.versionHistory) ? (d.versionHistory as DocVersion[]) : [])
 /** Versionen-Übersicht: alle Beurteilungen (zuletzt geänderte zuerst) mit ihren früheren Fassungen; nur lesen. */
 export function versionOverview(appraisals: AppraisalDoc[]) {

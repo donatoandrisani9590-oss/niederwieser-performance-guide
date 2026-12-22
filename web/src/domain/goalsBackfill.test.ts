@@ -199,9 +199,10 @@ test('Besitzer Beurteilung B1: KI-Namen der Beurteilung', () => {
 // Besitzer Beurteilung B1, Nachbesserung nach Prüfung: Die Builder speichern managerName = gespeicherter Name || Name im
 // Bogen (ctx) || Feld „Führungskraft“. Öffnet HR (bei der ZV auch ein Mitbeurteilender) später eine VORHANDENE Unterlage
 // mit leerem managerName, bleibt der Name im Bogen leer, sonst käme beim Speichern der eigene Name hinein.
+// Seit 22.12.2026 (Auftrag des Auftraggebers) ohne Schalter und auch für Mitbeurteilende bei Beurteilungen.
 type KeepInput = Parameters<typeof keepEmptyManagerName>[0]
 const keep = (extra: Partial<KeepInput> = {}): KeepInput => ({
-  kind: 'review', on: true, userUid: 'uidHR', isHr: true, isCoAssessor: false, member: { id: 'tm-ohne' }, existing: { id: 'appr_1', managerName: '' }, ...extra,
+  kind: 'review', userUid: 'uidHR', isHr: true, isCoAssessor: false, member: { id: 'tm-ohne' }, existing: { id: 'appr_1', managerName: '' }, ...extra,
 })
 
 test('Besitzer Beurteilung B1: vorhandene Unterlage mit leerem Namen bekommt beim Speichern nie den eigenen Namen', () => {
@@ -212,16 +213,13 @@ test('Besitzer Beurteilung B1: vorhandene Unterlage mit leerem Namen bekommt bei
   assert.equal(keepEmptyManagerName(keep({ member: { id: 'tm-clara', userId: 'uidA' } })), true)
   // fehlender, leerer, nur aus Leerzeichen bestehender oder fremd typisierter Name zählt als leer
   for (const managerName of [undefined, null, '', '   ', 0]) assert.equal(keepEmptyManagerName(keep({ existing: { id: 'appr_1', managerName } })), true, String(managerName))
-  // Mitbeurteilende: bei der Zielvereinbarung leer, bei der Beurteilung wie heute
+  // Mitbeurteilende (Person nur geteilt): bei Zielvereinbarung und Beurteilung leer
   const co = { isHr: false, isCoAssessor: true, userUid: 'uidA', member: { id: 'tm-frieda', userId: 'uidB', sharedWith: [ANNA] } }
   assert.equal(keepEmptyManagerName(keep({ ...co, kind: 'goals' })), true)
-  assert.equal(keepEmptyManagerName(keep({ ...co, kind: 'review' })), false)
+  assert.equal(keepEmptyManagerName(keep({ ...co, kind: 'review' })), true)
 })
 
 test('Besitzer Beurteilung B1: vorhandene Unterlage mit leerem Namen, alle Fälle wie heute', () => {
-  // Schalter aus
-  assert.equal(keepEmptyManagerName(keep({ on: false })), false)
-  assert.equal(keepEmptyManagerName(keep({ on: false, kind: 'goals' })), false)
   // neue Unterlage: das regelt ownerForNewDoc
   assert.equal(keepEmptyManagerName(keep({ existing: null })), false)
   // gespeicherter Name vorhanden: bleibt ohnehin (Builder), der Bogen wie heute
@@ -241,7 +239,7 @@ test('Besitzer Beurteilung B1: erneut geöffnet speichern Beurteilung und Zielve
   const emp = { id: 'tm-ohne', name: 'Olga Ohneleitung', position: 'Lageristin' }
   const nameFor = (kind: 'goals' | 'review', existing: AppraisalDoc, on = true) => {
     const owner = ownerForNewDoc({ kind, on, userUid: 'uidHR', isHr: true, isCoAssessor: false, isNew: false, member: { id: 'tm-ohne' }, profile: null, docs: [], fallbackName: 'HR Test' })
-    return keepEmptyManagerName({ kind, on, userUid: 'uidHR', isHr: true, isCoAssessor: false, member: { id: 'tm-ohne' }, existing }) ? '' : owner.managerName
+    return keepEmptyManagerName({ kind, userUid: 'uidHR', isHr: true, isCoAssessor: false, member: { id: 'tm-ohne' }, existing }) ? '' : owner.managerName
   }
   const ctxOf = (existing: AppraisalDoc, managerName: string): FormContext => ({ employee: emp, period: '2026', appraisalId: existing.id, existing, managerId: 'uidHR', managerName })
   const rev: AppraisalDoc = { id: 'appr_1', type: 'review', status: 'draft', period: '2026', employeeId: 'tm-ohne', userId: 'uidHR', managerId: 'uidHR', managerName: '', goals: [], formData: { manager: '' } }
@@ -256,9 +254,9 @@ test('Besitzer Beurteilung B1: erneut geöffnet speichern Beurteilung und Zielve
   const cg = ctxOf(zv, nameFor('goals', zv))
   const dg = withSaveMeta(buildGoalsDoc(cg, goalsStateFrom(cg, NOW), 'draft', NOW), zv, hr, NOW)
   assert.deepEqual([dg.userId, dg.managerName, (dg.formData as Record<string, unknown>).manager], ['uidHR', '', ''])
-  // ohne Schalter genau wie heute: der eigene Name landet in managerName (bisheriges Verhalten, bleibt so)
+  // auch ohne Schalter (seit 22.12.2026, vorher landete der eigene Name in managerName)
   const off = ctxOf(rev, nameFor('review', rev, false))
-  assert.equal(withSaveMeta(buildReviewDoc(off, reviewStateFrom(off, NOW), 'draft', NOW), rev, hr, NOW).managerName, 'HR Test')
+  assert.equal(withSaveMeta(buildReviewDoc(off, reviewStateFrom(off, NOW), 'draft', NOW), rev, hr, NOW).managerName, '')
 })
 
 test('Besitzer Beurteilung B1: KI-Namen ersetzen den eigenen Namen auch, wenn der Name der Führungskraft leer bleibt', () => {

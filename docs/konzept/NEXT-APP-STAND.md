@@ -1697,9 +1697,9 @@ der Akte, für jedes Jahr (heutige Führungskraft).
   Schalter“).
 - Vorhandene Unterlagen werden nie umgeschrieben: Wer eine vorhandene Zielvereinbarung öffnet und speichert, ändert
   `userId`, `managerId` und `managerName` nicht (unverändertes `withSaveMeta`, gespeicherte Werte gehen vor). Einzige
-  Ausnahme ist ein leerer `managerName`: Den füllte das Speichern schon bisher; seit der Nachbesserung zu B1 kommt mit
-  Schalter dort für HR und Mitbeurteilende der Text im Feld hinein statt des eigenen Namens (Abschnitt B1, „Erneut
-  öffnen“).
+  Ausnahme ist ein leerer `managerName`: Den füllte das Speichern schon bisher; seit der Nachbesserung zu B1 (seit
+  22.12.2026 auch ohne Schalter) kommt dort für HR und Mitbeurteilende der Text im Feld hinein statt des eigenen Namens
+  (Abschnitt B1, „Erneut öffnen“).
 - Die Führungskraft selbst legt wie bisher an, ohne Infozeile. Beurteilungen blieben in Z1 unverändert; seit B1 gilt
   die Korrektur dort nur für HR (Abschnitt „Besitzer bei Beurteilungen, die HR anlegt“). ZV-Wege hängen nie an
   `onBehalf` allein, sondern an `kind === 'goals'`.
@@ -2011,7 +2011,8 @@ Die bisherige App bleibt unverändert. Umgesetzt in den Schritten B1 bis B3; die
   (`review-owner-note`) kommen mit B2 (Abschnitt B2 unten).
 - Erneut öffnen (Nachbesserung nach Prüfung): Öffnet HR später eine VORHANDENE Beurteilung oder Zielvereinbarung, deren
   `managerName` leer ist (Altbestand oben, leere Namenskette beim Anlegen), bleibt der Name im Bogen leer; bei
-  Zielvereinbarungen gilt das auch für Mitbeurteilende. Gespeichert wird dann der Text im Feld „Führungskraft“ (leer
+  Zielvereinbarungen gilt das auch für Mitbeurteilende. (Seit 22.12.2026 ohne Schalter und für Mitbeurteilende auch bei
+  Beurteilungen, siehe Abschnitt „Name der Führungskraft“ am Ende.) Gespeichert wird dann der Text im Feld „Führungskraft“ (leer
   oder der eingetragene Name), nie der eigene Name. Die Führungskraft selbst, ein gespeicherter Name, Mitbeurteilende
   bei Beurteilungen und alles ohne Schalter bleiben wie heute; der Besitz (`userId`, `managerId`) ändert sich nie.
   Grund: `buildReviewDoc` und `buildGoalsDoc` speichern `managerName` = gespeicherter Name || Name im Bogen || Feld;
@@ -2426,3 +2427,25 @@ sind keine Daten betroffen.
 
 **Gut zu wissen:** „Änderung freigeben“ erscheint nur bei Beurteilungen, die vorher schon einmal für den Mitarbeiter
 freigegeben wurden. Ohne erste Freigabe gibt es nichts nachzureichen; dann gilt der normale Eintrag zum Freigeben.
+
+## Name der Führungskraft: nie der eigene Name bei fremden Unterlagen (22.12.2026, Fehlerbehebung, Auftrag des Auftraggebers)
+
+**Fehler:** Fehlt in einer vorhandenen Beurteilung oder Zielvereinbarung der Name der Führungskraft (`managerName`,
+Altbestand) und speicherte jemand anderes als die zuständige Führungskraft (Mitbeurteilende, HR), trug die App deren
+eigenen Namen ein. Besitz, Bewertungen und Zuordnung waren nie betroffen, nur der angezeigte Name.
+
+**Jetzt:** Der Name bleibt leer, bis die zuständige Führungskraft selbst speichert (dann wird ihr Name wie bisher ergänzt)
+oder jemand das Feld „Führungskraft“ ausfüllt. Ein gespeicherter Name bleibt immer, wie er ist. Die App rät keinen Namen:
+Bei Unterlagen aus früheren Jahren kann damals jemand anderes zuständig gewesen sein.
+
+- Eine Stelle: `keepEmptyManagerName` in `domain/goalsBackfill.ts` (angewandt in `useFormContext`). Die Regel gab es
+  schon, sie hing aber am Schalter `NEXT_PUBLIC_NW_ZIELE_NACHTRAG` (in Produktion aus) und nahm Mitbeurteilende bei
+  Beurteilungen aus. Beides ist entfallen; der Schalter regelt weiter nur neu angelegte Unterlagen.
+- Daten: keine neuen Felder, keine Umstellung. Es wird nur geschrieben, wenn jemand die Unterlage selbst speichert.
+- Die bisherige App ist unverändert und trägt in diesem Fall weiter den eigenen Namen ein.
+- Tests: `tests/web/name-fuehrungskraft.spec.mjs` (5, vorher 3 davon rot), `goalsBackfill.test.ts` angepasst (die alten
+  Erwartungen „ohne Schalter wie heute“ und „Mitbeurteilende bei Beurteilungen wie heute“ entsprachen dem Fehler).
+- Geprüft (22.12.2026): `npm run check` ohne Fehler; Browser-Tests der neuen App 482 bestanden, 1 übersprungen, bisherige
+  App 184 bestanden (drei Tests erst in der Wiederholung ohne Last); Schutzbereich unverändert; Platz-Prüfung Selbsttest
+  bestanden. Noch nicht in Produktion.
+- Zurücknehmen: diesen Commit rückgängig machen und neu ausrollen.

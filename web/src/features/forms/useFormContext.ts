@@ -19,8 +19,8 @@ import { fetchOwnerProfile, findGoalsOnServer } from '@/data/goalsBackfill'
 // Führungskraft der Person (ownerForNewDoc in domain/goalsBackfill.ts); ohne Schalter und bei vorhandenen Unterlagen wie bisher.
 // Besitzer Beurteilung B1: ebenso eine NEUE Beurteilung, die HR anlegt (nur HR, Mitbeurteilende wie heute). Derselbe
 // Zweig, dieselben Unterlagen; onBehalf löst im Beurteilungsbogen nur Name und KI-Namen aus, keinen ZV-Weg. Bei einer
-// VORHANDENEN Unterlage mit leerem managerName bleibt der Name im Bogen für HR (ZV: auch Mitbeurteilende) leer
-// (keepEmptyManagerName), sonst schriebe das Speichern den eigenen Namen hinein.
+// VORHANDENEN Unterlage mit leerem managerName bleibt der Name im Bogen für HR und Mitbeurteilende leer
+// (keepEmptyManagerName, seit 22.12.2026 ohne Schalter), sonst schriebe das Speichern den eigenen Namen hinein.
 // Ziele-Nachtrag Z2: Nur im Zielvereinbarungsbogen ohne Kennung, nur mit Schalter und nur, wenn im Namen der
 // Führungskraft angelegt würde (goalsServerCheck), kommen die Unterlagen vom Server statt aus fetchMemberDocs. Eine
 // vorhandene digitale Zielvereinbarung wird geöffnet (hint 'goals-opened'); liegt nur ein PDF vor, bleibt das Anlegen
@@ -73,8 +73,8 @@ export function useFormContext(kind: 'goals' | 'review'): FormLoad {
       const ownerInput = { kind, on, userUid: user.uid, isHr, isCoAssessor, isNew: !existing, member: employee, docs, fallbackName: displayNameOf(user) }
       let owner = ownerForNewDoc({ ...ownerInput, profile: null })
       if (owner.onBehalf && !owner.noOwner) owner = ownerForNewDoc({ ...ownerInput, profile: await fetchOwnerProfile(owner.managerId) })
-      // Besitzer Beurteilung B1 (Nachbesserung): vorhandene Unterlage mit leerem managerName, geöffnet von HR (bei der ZV
-      // auch von Mitbeurteilenden): Name im Bogen leer, damit beim Speichern nie der eigene Name hineinkommt
+      // Besitzer Beurteilung B1 (Nachbesserung): vorhandene Unterlage mit leerem managerName, geöffnet von HR oder
+      // Mitbeurteilenden, auch ohne Schalter: Name im Bogen leer, damit beim Speichern nie der eigene Name hineinkommt
       const managerName = keepEmptyManagerName({ ...ownerInput, existing }) ? '' : owner.managerName
       done({
         status: 'ready', stamp: Date.now(), ...(hint ? { hint } : {}),

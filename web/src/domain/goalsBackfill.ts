@@ -22,7 +22,7 @@ export type OwnerKind = 'goals' | 'review'
  * Auftraggebers vom 08.12.2026, Antwort 1). Gleiche Regel, gleicher Name; ZV-Wege hängen nie an onBehalf allein.
  */
 export const OWNER_FIX_KINDS: readonly OwnerKind[] = ['goals', 'review']
-/** Mitbeurteilende (member.sharedWith) nur bei Zielvereinbarungen (Interview Runde 1, Antwort 3); bei Beurteilungen bleibt es wie heute. */
+/** NEUE Unterlage von Mitbeurteilenden (member.sharedWith) nur bei Zielvereinbarungen (Interview Runde 1, Antwort 3); bei Beurteilungen bleibt es wie heute. */
 export const CO_ASSESSOR_FIX_KINDS: readonly OwnerKind[] = ['goals']
 
 export interface OwnerProfile { fullName?: unknown; name?: unknown; email?: unknown }
@@ -105,15 +105,16 @@ export function ownerForNewDoc(o: OwnerInput): Owner {
 /**
  * Besitzer Beurteilung B1 (Nachbesserung nach Prüfung): Bleibt der Name der Führungskraft im Bogen bei einer VORHANDENEN
  * Unterlage leer? Die Builder speichern managerName = gespeicherter Name || Name im Bogen || Feld „Führungskraft“. Ist
- * der gespeicherte Name leer (Altbestand ohne verknüpfte Führungskraft, leere Namenskette beim Anlegen) und öffnet HR
- * (bei Zielvereinbarungen auch ein Mitbeurteilender) statt der Führungskraft selbst, bleibt der Name im Bogen leer.
- * Gespeichert wird dann der Text im Feld, nie der eigene Name. Ohne Schalter, bei neuen Unterlagen (ownerForNewDoc),
- * mit gespeichertem Namen und für die Führungskraft selbst wie heute. Ändert nur den Namen im Bogen, nie den Besitz.
+ * der gespeicherte Name leer (Altbestand, leere Namenskette beim Anlegen) und öffnet HR oder ein Mitbeurteilender statt
+ * der Führungskraft selbst, bleibt der Name im Bogen leer. Gespeichert wird dann der Text im Feld, nie der eigene Name.
+ * Bei neuen Unterlagen (ownerForNewDoc), mit gespeichertem Namen und für die Führungskraft selbst wie bisher. Ändert nur
+ * den Namen im Bogen, nie den Besitz. Seit 22.12.2026 (Fehlerbehebung, Auftrag des Auftraggebers) ohne Schalter und auch
+ * für Mitbeurteilende bei Beurteilungen: Vorher trug das Speichern dort den eigenen Namen ein.
  */
-export function keepEmptyManagerName(o: Pick<OwnerInput, 'kind' | 'on' | 'userUid' | 'isHr' | 'isCoAssessor' | 'member'> & { existing: AppraisalDoc | null }): boolean {
-  if (!o.on || !o.existing || !OWNER_FIX_KINDS.includes(o.kind) || text(o.existing.managerName)) return false
+export function keepEmptyManagerName(o: Pick<OwnerInput, 'kind' | 'userUid' | 'isHr' | 'isCoAssessor' | 'member'> & { existing: AppraisalDoc | null }): boolean {
+  if (!o.existing || !OWNER_FIX_KINDS.includes(o.kind) || text(o.existing.managerName)) return false
   if (String(o.member.userId ?? '').trim() === o.userUid) return false
-  return o.isHr || (o.isCoAssessor && CO_ASSESSOR_FIX_KINDS.includes(o.kind))
+  return o.isHr || o.isCoAssessor
 }
 
 /**

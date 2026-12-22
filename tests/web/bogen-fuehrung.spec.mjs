@@ -12,6 +12,11 @@ test('Rechner: Inhaltsverzeichnis springt zum Abschnitt; Ergebnis erst nach eine
   await open(page);
   const outline = page.getByTestId('flow-outline');
   await expect(outline.getByRole('button')).toHaveCount(6, { timeout: 20000 });
+  // Zielvereinbarung und Vorjahr kommen kurz nach dem Bogen und schieben die Abschnitte nach unten. Erst danach springen,
+  // sonst landet der Klick zu hoch und der Test misst das Nachladen statt des Sprungs.
+  await expect(page.getByTestId('take-goals')).toBeVisible({ timeout: 20000 });
+  let height = 0;
+  await expect.poll(async () => { const h = await page.evaluate(() => document.documentElement.scrollHeight); const same = h === height; height = h; return same; }, { intervals: [500] }).toBe(true);
   await outline.getByRole('button', { name: 'Kompetenzen' }).click();
   await expect(page.getByTestId('comp-core')).toBeInViewport();
   await expect(outline.getByRole('button', { name: 'Kompetenzen' })).toHaveAttribute('aria-current', 'step');

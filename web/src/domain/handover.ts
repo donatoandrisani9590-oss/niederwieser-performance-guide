@@ -10,13 +10,14 @@ import { reviewScores, type Goal, type Rated } from './documents.ts'
 import { CORE_IDS, LEAD_IDS } from './gps.ts'
 import { csvCell } from './hrCsv.ts'
 import { cycleYear, docYear, selfCycleYear, type AppraisalDoc, type MemberDoc } from './placement.ts'
+import { isReleased, reviewChanges } from './reviewChanges.ts'
 import { isCompanyEmail } from './roles.ts'
 
 export type HandoverKind = 'goals' | 'review' | 'self'
 /** Gründe, aus denen eine Unterlage noch nicht übergeben werden kann. */
-export type Gap = 'noPerson' | 'noEmail' | 'foreignEmail' | 'emailTwice' | 'docTwice' | 'noGps' | 'coreMissing' | 'leadMissing' | 'noGoals' | 'weights' | 'achievement' | 'topUpText'
+export type Gap = 'noPerson' | 'noEmail' | 'foreignEmail' | 'emailTwice' | 'docTwice' | 'noGps' | 'coreMissing' | 'leadMissing' | 'noGoals' | 'weights' | 'achievement' | 'topUpText' | 'notShared' | 'changedSinceShared'
 /** Auffälligkeiten, die nicht sperren. */
-export type Hint = 'notShared' | 'gpsDiffers' | 'moneyText' | 'extraCompetence' | 'weights' | 'noManager'
+export type Hint = 'gpsDiffers' | 'moneyText' | 'extraCompetence' | 'weights' | 'noManager'
 
 export interface HandoverEntry {
   documentId: string
@@ -158,13 +159,15 @@ export function handoverRows({ docs, members, users, names }: { docs: AppraisalD
     if (off && kind !== 'self') gaps.push('weights')
     if (rated && e.goals.some((g) => g.achievement === null)) gaps.push('achievement')
     if (TOPUP_TEXT.test(text)) gaps.push('topUpText')
+    // Übergeben wird nur, was die beurteilte Person selbst lesen kann: freigegeben und seitdem nicht geändert
+    if (kind === 'review' && !isReleased(d)) gaps.push('notShared')
+    else if (kind === 'review' && reviewChanges(rec(d.sharedSnapshot), d).length > 0) gaps.push('changedSinceShared')
 
     // Vergleichswert wie im Bogen (reviewScores), nur wenn alle Stufen da sind
     const rate = (area: string, ids: readonly string[]): Rated[] => ids.map((id) => ({ id, rating: e.competences.find((c) => c.area === area && c.id === id)?.level || 0, comment: '' }))
     const recalculated = kind === 'review' && !gaps.includes('coreMissing') && !gaps.includes('leadMissing')
       ? reviewScores({ goals: recs(d.goals) as unknown as Goal[], core: rate('core', CORE_IDS), lead: rate('leadership', LEAD_IDS), isLeader: withLead }).gps : null
     const hints: Hint[] = []
-    if (kind === 'review' && d.sharedWithEmployee !== true) hints.push('notShared')
     if (recalculated !== null && e.overall && Math.abs(recalculated - e.overall) > 0.01) hints.push('gpsDiffers')
     if (MONEY_TEXT.test(text)) hints.push('moneyText')
     if (e.competences.some((c) => !c.name)) hints.push('extraCompetence')

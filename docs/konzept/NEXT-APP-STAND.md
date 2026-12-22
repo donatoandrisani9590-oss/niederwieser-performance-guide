@@ -2531,6 +2531,10 @@ erstellen“ lädt die bereiten Unterlagen der Auswahl (Jahr, Art) als Tabelle f
   heruntergeladenen Datei. Steht „Sonderaufstockung“ in einem Freitext, sperrt das die Unterlage; andere Wörter zu Geld
   geben einen Hinweis.
 - Der Gesamtwert wird übergeben, wie er gespeichert ist; weicht die Neuberechnung ab, steht ein Hinweis dabei.
+- **Korrektur vom 22.12.2026 („Anzeige korrigieren“):** Eine Beurteilung ist erst bereit, wenn die Person genau diese
+  Fassung lesen kann (`isReleased` und `reviewChanges` wie beim erneuten Freigeben). Nicht freigegeben, Freigabe
+  zurückgenommen oder danach geändert heißt „Es fehlt etwas“ mit Grund und nicht in der Datei. Vorher war „nicht
+  freigegeben“ nur ein Hinweis, eine spätere Änderung fiel gar nicht auf. Keine neuen Felder, es wird nichts geschrieben.
 
 **Grenzen:** Kein gespeicherter Übergabe-Stand („übergeben“, „angekommen“), keine automatische Übertragung und keine
 Zuordnung zu Feldern des Personalsystems. Freitexte kann die App nicht vollständig beurteilen, deshalb die Vorschau.
@@ -2538,6 +2542,8 @@ Zuordnung zu Feldern des Personalsystems. Freitexte kann die App nicht vollstän
 **Zählung gegen die Sicherung vom 08.12.2026 (nur Zahlen):** 126 abgeschlossene digitale Unterlagen, davon 114 bereit. Es
 fehlt etwas bei 12: mehrere Unterlagen derselben Art im selben Jahr (7), keine Adresse (3), Gewichte nicht 100 % (2), kein
 Ziel (1); eine davon hat zwei Gründe. Dazu 9 Unterlagen nur als PDF. Die Zählung hat keine Unterlage verändert.
+Mit der Freigabe-Regel sind es 67 bereite (53 Selbstreflexionen, 14 Zielvereinbarungen, keine Beurteilung) und 59 mit
+fehlenden Angaben: An diesem Tag war noch keine Beurteilung freigegeben (49).
 
 **Geprüft (22.12.2026):** neue App 494 Browser-Tests grün, 1 bewusst übersprungen; 355 Rechen- und Texttests; Schutzbereich
 unverändert; Platz-Prüfung gegen die Sicherung ohne Abweichung. Nach dem vollständigen Lauf kamen noch die Angaben zur
@@ -2546,6 +2552,13 @@ erneut. Bisherige App 184 Tests: zwei waren rot und schwankten auch ohne Last, b
 des Knopfs wechselt nach 120 ms von „Löschen“ zu „Entfernen“; `zugaenge`: Datensatz gelesen, bevor der Server ihn bestätigt
 hat). Beide Tests warten jetzt richtig und waren sechsmal hintereinander grün; `index.html` ist unverändert. Mit einem echten
 Konto ist die Seite nicht ausprobiert.
+
+**Geprüft nach der Freigabe-Regel (22.12.2026):** neue App 495 Browser-Tests, davon zwei erst im zweiten Anlauf grün, und 356
+Rechen- und Texttests; bisherige App 184 von 184; Schutzbereich unverändert; Platz-Prüfung gegen die Sicherung ohne
+Abweichung. Die zwei Tests hatten nichts mit dieser Seite zu tun und waren zu schnell für die App: `besitzer-beurteilung` T10
+klickte auf „Abmelden“, während noch gespeichert wurde (die App fragt dann richtig nach), `klick-pruefung` K10 drückte Escape,
+bevor das Fenster den Fokus hatte. Beide warten jetzt darauf und waren unter Last zehnmal hintereinander grün. Die
+Freigabe-Regel ist noch nicht veröffentlicht.
 
 **Produktion (22.12.2026):** Freigabe des Auftraggebers („Deploy mit Übergabe an“), Schalter `NEXT_PUBLIC_NW_UEBERGABE=on` in
 Production gesetzt, Deploy `dpl_CpEBLYN5zNtBdmpoJZ8qoaVVXCCN` von Commit `831693d`, Status READY, auf

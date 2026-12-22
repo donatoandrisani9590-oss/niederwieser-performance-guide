@@ -545,9 +545,10 @@ export const de = {
       gaps: {
         noPerson: 'Zu dieser Unterlage gibt es keinen Eintrag der Person mehr.', noEmail: 'Bei der Person fehlt die Firmen-Adresse.', foreignEmail: 'Die Adresse der Person ist keine Firmen-Adresse.', emailTwice: 'Diese Adresse steht bei mehreren Personen.', docTwice: 'Für dieses Jahr gibt es mehrere abgeschlossene Unterlagen dieser Art.',
         noGps: 'Der Gesamtwert (GPS) fehlt.', coreMissing: 'Bei mindestens einer Kompetenz fehlt die Stufe.', leadMissing: 'Bei mindestens einer Führungskompetenz fehlt die Stufe.', noGoals: 'Es ist kein Ziel eingetragen.', weights: 'Die Gewichte der Ziele ergeben zusammen nicht 100 %.', achievement: 'Bei mindestens einem Ziel fehlt die Zielerreichung.', topUpText: 'In einem Text steht etwas zur Sonderaufstockung. Das darf nicht übergeben werden.',
+        notShared: 'Die Beurteilung ist noch nicht für die Person freigegeben.', changedSinceShared: 'Die Beurteilung wurde nach der Freigabe geändert. Die Person sieht noch die frühere Fassung.',
       },
       hints: {
-        notShared: 'Die Beurteilung ist noch nicht für die Person freigegeben.', gpsDiffers: (a: string, b: string) => `Gespeichert ist GPS ${a}, neu gerechnet wären es ${b}. Übergeben wird der gespeicherte Wert.`, moneyText: 'In einem Text geht es vielleicht um Geld. Bitte in der Vorschau prüfen.',
+        gpsDiffers: (a: string, b: string) => `Gespeichert ist GPS ${a}, neu gerechnet wären es ${b}. Übergeben wird der gespeicherte Wert.`, moneyText: 'In einem Text geht es vielleicht um Geld. Bitte in der Vorschau prüfen.',
         extraCompetence: 'Eine zusätzliche Kompetenz aus einer älteren Fassung hat keinen Namen.', weights: 'Die Gewichte in der Selbstreflexion ergeben nicht 100 %.', noManager: 'Zur Führungskraft ist keine Adresse bekannt.',
       },
       preview: 'Vorschau', previewFor: (doc: string, n: string) => `Vorschau: ${doc} von ${n}`, previewLead: 'Genau diese Angaben kämen in die Datei.', previewOpen: 'Diese Unterlage kommt noch nicht in die Datei.',

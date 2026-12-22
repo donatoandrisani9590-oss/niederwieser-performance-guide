@@ -1,7 +1,7 @@
 # Seite „Übergabe“: abgeschlossene Unterlagen für das Personalsystem vorbereiten (22.12.2026)
 
 Freigegeben vom Auftraggeber am 22.12.2026 („Seite Übergabe bauen“). Nur neue App (`web/`), hinter dem Schalter
-`NEXT_PUBLIC_NW_UEBERGABE`, der ausgeschaltet ist. Live geht die Seite erst nach einem eigenen Ja.
+`NEXT_PUBLIC_NW_UEBERGABE` (Standard aus, in Production seit 22.12.2026 an). Stand der Umsetzung: `NEXT-APP-STAND.md`.
 
 ## Warum
 
@@ -19,10 +19,14 @@ vollständig und einer Person eindeutig zugeordnet sind und was genau übergeben
 
 ## Regeln
 
+- **Freigabe (ergänzt am 22.12.2026, „Anzeige korrigieren“):** Eine Beurteilung ist erst bereit, wenn die beurteilte Person
+  genau diese Fassung lesen kann. Nie freigegeben, Freigabe zurückgenommen oder nach der Freigabe geändert heißt: nicht
+  bereit und nicht in der Datei. Zielvereinbarung und Selbstreflexion brauchen keine Freigabe.
 - Eine Person wird über ihre Firmen-Adresse erkannt, nie über den Namen. Fehlt die Adresse, ist sie fremd oder steht sie
   in mehreren Einträgen, ist die Unterlage nicht bereit.
 - Jede Unterlage trägt ihre Kennung und eine Version. Die Version ist ein Prüfwert über den Inhalt der Übergabe: gleicher
-  Inhalt, gleiche Version; geänderter Inhalt, neue Version. Der Empfänger kann dieselbe Version so nie doppelt anlegen.
+  Inhalt, gleiche Version; geänderter Inhalt, neue Version. Damit kann der Empfänger Doppeltes erkennen, wenn er Kennung
+  und Version speichert und prüft. Ob er das tut, ist noch nicht geklärt.
 - Der Gesamtwert (GPS) wird übergeben, wie er gespeichert ist. Weicht eine Neuberechnung ab, steht ein Hinweis dabei.
 - **Nie in Vorschau und Datei:** geplanter Bonus, Auszahlung, Sonderaufstockung und ihre Begründung, das Feedback an die
   Führungskraft und die Antworten auf die Fragen zur Zusammenarbeit, interne Notizen, Versionsverlauf, Zugangscodes.
@@ -34,12 +38,13 @@ vollständig und einer Person eindeutig zugeordnet sind und was genau übergeben
 
 | Sperrt | Hinweis |
 |---|---|
-| kein Eintrag zur Person | noch nicht für die Person freigegeben (Beurteilung) |
-| keine E-Mail, keine Firmen-Adresse, Adresse mehrfach | gespeicherter GPS weicht von der Neuberechnung ab |
-| mehrere abgeschlossene Unterlagen derselben Art und desselben Jahres | Wörter zu Geld im Freitext |
-| kein Gesamtwert, fehlende Kompetenzstufe | zusätzliche Kompetenz ohne Namen (ältere Unterlagen) |
-| kein Ziel in der Zielvereinbarung, Gewichte nicht 100 %, Zielerreichung fehlt | Gewichte der Selbstreflexion nicht 100 % |
-| Sonderaufstockung im Freitext | Führungskraft ohne bekannte Adresse |
+| kein Eintrag zur Person | gespeicherter GPS weicht von der Neuberechnung ab |
+| keine E-Mail, keine Firmen-Adresse, Adresse mehrfach | Wörter zu Geld im Freitext |
+| mehrere abgeschlossene Unterlagen derselben Art und desselben Jahres | zusätzliche Kompetenz ohne Namen (ältere Unterlagen) |
+| kein Gesamtwert, fehlende Kompetenzstufe | Gewichte der Selbstreflexion nicht 100 % |
+| kein Ziel in der Zielvereinbarung, Gewichte nicht 100 %, Zielerreichung fehlt | Führungskraft ohne bekannte Adresse |
+| Sonderaufstockung im Freitext | |
+| Beurteilung nicht freigegeben oder nach der Freigabe geändert | |
 
 ## Verglichene Wege
 

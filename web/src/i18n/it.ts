@@ -534,9 +534,10 @@ export const it: Texts = {
       gaps: {
         noPerson: 'Per questo documento non esiste più la voce della persona.', noEmail: 'Manca l’indirizzo aziendale della persona.', foreignEmail: 'L’indirizzo della persona non è un indirizzo aziendale.', emailTwice: 'Questo indirizzo è usato da più persone.', docTwice: 'Per quest’anno ci sono più documenti conclusi di questo tipo.',
         noGps: 'Manca il valore complessivo (GPS).', coreMissing: 'Per almeno una competenza manca il livello.', leadMissing: 'Per almeno una competenza di leadership manca il livello.', noGoals: 'Non è inserito nessun obiettivo.', weights: 'I pesi degli obiettivi non danno in totale il 100 %.', achievement: 'Per almeno un obiettivo manca il raggiungimento.', topUpText: 'Un testo parla dell’integrazione straordinaria. Non può essere consegnato.',
+        notShared: 'La valutazione non è ancora condivisa con la persona.', changedSinceShared: 'La valutazione è stata modificata dopo la condivisione. La persona vede ancora la versione precedente.',
       },
       hints: {
-        notShared: 'La valutazione non è ancora condivisa con la persona.', gpsDiffers: (a: string, b: string) => `Il GPS salvato è ${a}, ricalcolato sarebbe ${b}. Viene consegnato il valore salvato.`, moneyText: 'Un testo parla forse di denaro. Controlla l’anteprima.',
+        gpsDiffers: (a: string, b: string) => `Il GPS salvato è ${a}, ricalcolato sarebbe ${b}. Viene consegnato il valore salvato.`, moneyText: 'Un testo parla forse di denaro. Controlla l’anteprima.',
         extraCompetence: 'Una competenza aggiuntiva di una versione precedente non ha un nome.', weights: 'I pesi nell’autovalutazione non danno il 100 %.', noManager: 'Non è noto nessun indirizzo della o del responsabile.',
       },
       preview: 'Anteprima', previewFor: (doc: string, n: string) => `Anteprima: ${doc} di ${n}`, previewLead: 'Nel file ci sarebbero esattamente questi dati.', previewOpen: 'Questo documento non va ancora nel file.',

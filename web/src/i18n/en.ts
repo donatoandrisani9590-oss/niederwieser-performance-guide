@@ -534,9 +534,10 @@ export const en: Texts = {
       gaps: {
         noPerson: 'There is no longer an entry for the person of this document.', noEmail: 'The person has no company address.', foreignEmail: 'The person’s address is not a company address.', emailTwice: 'This address is used by more than one person.', docTwice: 'There is more than one completed document of this kind for this year.',
         noGps: 'The overall value (GPS) is missing.', coreMissing: 'At least one competency has no level.', leadMissing: 'At least one leadership competency has no level.', noGoals: 'No goal has been entered.', weights: 'The weights of the goals do not add up to 100 %.', achievement: 'At least one goal has no achievement.', topUpText: 'A text mentions the special top-up. That must not be handed over.',
+        notShared: 'The review has not been shared with the person yet.', changedSinceShared: 'The review was changed after it was shared. The person still sees the earlier version.',
       },
       hints: {
-        notShared: 'The review has not been shared with the person yet.', gpsDiffers: (a: string, b: string) => `The stored GPS is ${a}, recalculated it would be ${b}. The stored value is handed over.`, moneyText: 'A text may be about money. Please check the preview.',
+        gpsDiffers: (a: string, b: string) => `The stored GPS is ${a}, recalculated it would be ${b}. The stored value is handed over.`, moneyText: 'A text may be about money. Please check the preview.',
         extraCompetence: 'An additional competency from an older version has no name.', weights: 'The weights in the self-reflection do not add up to 100 %.', noManager: 'No address is known for the manager.',
       },
       preview: 'Preview', previewFor: (doc: string, n: string) => `Preview: ${doc} of ${n}`, previewLead: 'Exactly these details would go into the file.', previewOpen: 'This document does not go into the file yet.',

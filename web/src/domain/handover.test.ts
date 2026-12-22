@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { handoverCsv, handoverFile, handoverRows, type HandoverRow } from './handover.ts'
 import type { AppraisalDoc, MemberDoc } from './placement.ts'
+import { readCopy } from './reviewChanges.ts'
 
 const NAMES = { core: ['Fach', 'Komm', 'Problem', 'Anpassung', 'Orga'], lead: ['Führen', 'Strategie', 'Entscheiden', 'Umsetzen', 'Beteiligte'], career: ['Zufrieden', 'Fachkarriere', 'Führungskarriere'] }
 const D = 'niederwiesergroup.com'
@@ -11,9 +12,11 @@ const CORE = { fach: 4, komm: 3, prob: 4, adapt: 3, orga: 5 }
 const LEAD = { lead: 4, strat: 3, decide: 4, exec: 3, stake: 4 }
 
 // Alles, was nie hinausgehen darf, trägt in den Testdaten das Wort VERBOTEN oder die Zahl 77123
-const review = (x: Record<string, unknown> = {}): AppraisalDoc => ({
+// Freigegeben heißt: Die Lese-Fassung der Person (sharedSnapshot) ist der Stand der Unterlage
+const review = (x: Record<string, unknown> = {}): AppraisalDoc => { const d = unreleased(x); return { ...d, sharedWithEmployee: true, sharedSnapshot: readCopy(d), ...x } }
+const unreleased = (x: Record<string, unknown> = {}): AppraisalDoc => ({
   id: 'r1', type: 'review', status: 'completed', period: '2026', employeeId: 'm1', employeeName: 'Clara Beispiel', position: 'Einkauf', managerId: 'u1', managerName: 'Anna Leitung', userId: 'u1',
-  createdAt: '2026-11-01T08:00:00.000Z', updatedAt: '2026-11-20T09:00:00.000Z', sharedWithEmployee: true,
+  createdAt: '2026-11-01T08:00:00.000Z', updatedAt: '2026-11-20T09:00:00.000Z',
   goals: [{ id: 1, name: 'Lieferanten', weight: 60, target: '3 neue', achievement: 110, comment: 'übertroffen', privateNote: 'VERBOTEN' }, { id: 2, name: 'Durchlauf', weight: '40', achievement: '90' }, { id: 3, name: ' ', weight: 0 }],
   coreScores: CORE, coreComments: { fach: 'sehr sicher' }, leaderScores: LEAD, leaderComments: { lead: 'klar' }, includeLeadership: false,
   wasScore: 3.6, wieCoreScore: 3.8, gpsScore: 3.7, totalBonus: 77123, totalPayout: 77123,
@@ -22,7 +25,7 @@ const review = (x: Record<string, unknown> = {}): AppraisalDoc => ({
     plannedBonus: '77123', bonusTopUp: 77123, bonusTopUpReason: 'VERBOTEN Begründung', feedbackQ1: 'VERBOTEN 1', feedbackQ2: 'VERBOTEN 2', feedbackQ6: 'VERBOTEN 6', feedbackQ7: 77123, feedbackManager: 'VERBOTEN Feedback', futureField: 'VERBOTEN künftig',
   },
   careerChecks: [false, true], devPlan: [{ id: 1, measure: 'Schulung', responsible: 'HR', deadline: '2027-03-31', cost: 77123 }, { id: 2, measure: '' }],
-  versionHistory: [{ formData: { bonusTopUpReason: 'VERBOTEN' } }], sharedSnapshot: { formData: { plannedBonus: '77123' } }, internalNote: 'VERBOTEN', ...x,
+  versionHistory: [{ formData: { bonusTopUpReason: 'VERBOTEN' } }], internalNote: 'VERBOTEN', ...x,
 })
 const goalsDoc = (x: Record<string, unknown> = {}): AppraisalDoc => ({
   id: 'g1', type: 'goals', status: 'completed', period: '2027', employeeId: 'm1', employeeName: 'Clara Beispiel', position: 'Einkauf', managerId: 'u1', updatedAt: '2026-12-01T09:00:00.000Z', createdAt: '2026-12-01T09:00:00.000Z',
@@ -126,9 +129,27 @@ test('Fehlender Gesamtwert, fehlende Kompetenzstufe, fehlende Zielerreichung spe
   assert.deepEqual(one(review({ goals: [] })).gaps, [])
 })
 
-test('Hinweise: nicht freigegeben, abweichender GPS, Führungskraft ohne Adresse, Kompetenz ohne Namen (sie geht nicht verloren)', () => {
-  assert.deepEqual(one(review({ sharedWithEmployee: undefined })).hints.includes('notShared'), true)
-  assert.deepEqual(one(selfDoc()).hints.includes('notShared'), false)
+test('Freigabe: Eine Beurteilung ist erst bereit, wenn die Person genau diese Fassung lesen kann', () => {
+  const state = (d: AppraisalDoc) => { const r = one(d); return [r.state, r.gaps, handoverFile([r]).documents.length] }
+  assert.deepEqual(state(review()), ['ready', [], 1])
+  // Nie freigegeben, Freigabe zurückgenommen, „freigegeben“ ohne Lese-Fassung (die Person sieht dann nichts)
+  assert.deepEqual(state(unreleased()), ['open', ['notShared'], 0])
+  assert.deepEqual(state(review({ sharedWithEmployee: false, sharedRevokedAt: '2026-12-01T08:00:00.000Z' })), ['open', ['notShared'], 0])
+  assert.deepEqual(state(review({ sharedSnapshot: null })), ['open', ['notShared'], 0])
+  // Nach der Freigabe geändert: Die Person kennt eine andere Fassung. Erneut freigegeben: wieder bereit
+  const changed = { ...review(), gpsScore: 3.2 }
+  assert.deepEqual(state(changed), ['open', ['changedSinceShared'], 0])
+  assert.deepEqual(state({ ...changed, sharedSnapshot: readCopy(changed) }), ['ready', [], 1])
+  // Nur neu gespeichert, ohne Änderung am Inhalt: bleibt bereit
+  assert.deepEqual(state({ ...review(), updatedAt: '2026-12-10T08:00:00.000Z', lastModifiedBy: 'x' }), ['ready', [], 1])
+  // Ältere Beurteilung ohne Art: dieselbe Regel
+  assert.deepEqual(state(unreleased({ type: undefined })), ['open', ['notShared'], 0])
+  // Fehlt noch etwas, stehen alle Gründe da. Zielvereinbarung und Selbstreflexion brauchen keine Freigabe
+  assert.deepEqual(one(unreleased({ gpsScore: 0 })).gaps, ['noGps', 'notShared'])
+  assert.deepEqual([one(goalsDoc()).gaps, one(selfDoc()).gaps], [[], []])
+})
+
+test('Hinweise: abweichender GPS, Führungskraft ohne Adresse, Kompetenz ohne Namen (sie geht nicht verloren)', () => {
   assert.deepEqual(one(review({ gpsScore: 2 })).hints.includes('gpsDiffers'), true)
   assert.deepEqual(one(review({ managerId: 'weg' })).hints.includes('noManager'), true)
   const x = one(review({ coreScores: { ...CORE, '0.12': 4 }, coreComments: { '0.12': 'eigene' } }))

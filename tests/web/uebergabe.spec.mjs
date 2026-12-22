@@ -1,6 +1,6 @@
 // Übergabe an das Personalsystem vorbereiten (docs/konzept/UEBERGABE.md, 22.12.2026): HR sieht, welche abgeschlossenen
 // Unterlagen bereit sind, was übergeben würde, und lädt eine Datei herunter. Ohne Schalter gibt es die Seite nicht. Sie
-// schreibt nichts. Bonus, Sonderaufstockung und Feedback an die Führungskraft kommen nie vor.
+// schreibt nichts. Eine Beurteilung ist erst bereit, wenn die Person genau diese Fassung lesen kann. Bonus, Sonderaufstockung und Feedback an die Führungskraft kommen nie vor.
 import { readFileSync } from 'node:fs';
 import { test, expect, seed, USERS, nav, login, axe, readDoc, patchDoc } from './helpers.mjs';
 import { listDocs, YEAR, PREV_YEAR, NEXT_YEAR } from '../e2e/seed.mjs';
@@ -21,6 +21,11 @@ const search = async (page) => {
   await page.getByTestId('search-open').click();
   await page.getByRole('dialog', { name: 'Suchen' }).getByRole('combobox').fill('Übergabe');
 };
+/** Beurteilung freigeben wie die App: Die Lese-Fassung der Person ist der Stand von jetzt. */
+const share = async (id) => {
+  const { id: _, versionHistory, sharedSnapshot, ...copy } = await readDoc(`teamAppraisals/${id}`);
+  await patchDoc(`teamAppraisals/${id}`, { sharedWithEmployee: true, sharedWithEmployeeAt: new Date().toISOString(), sharedSnapshot: copy });
+};
 const SECRET = ['77123', 'Geheime Begründung', 'Geheimes Feedback', 'Geheime Antwort', 'TESTCODE'];
 
 test.beforeEach(async () => {
@@ -30,6 +35,8 @@ test.beforeEach(async () => {
   await patchDoc('teamMembers/tm-emil', { email: `test.e.probe@${D}` });
   const r = await readDoc('teamAppraisals/ap-clara-review');
   await patchDoc('teamAppraisals/ap-clara-review', { formData: { ...r.formData, plannedBonus: '77123', bonusTopUp: 77123, bonusTopUpReason: 'Geheime Begründung', feedbackQ1: 'Geheime Antwort' } });
+  await share('ap-clara-review');
+  await share('ap-clara-review-prev');
   const s = await readDoc('teamAppraisals/ap-clara-self');
   await patchDoc('teamAppraisals/ap-clara-self', { finalGPS: 3.8, formData: { ...s.formData, feedbackManager: 'Geheimes Feedback', feedbackQ2: 'Geheime Antwort' } });
 });
@@ -65,7 +72,7 @@ test('Prüfen, Vorschau und beide Dateien: richtige Gründe, nur bereite Unterla
   await expect(row(page, 'ap-david-draft')).toHaveCount(0);
   await expect(row(page, 'ap-clara-review')).toHaveAttribute('data-state', 'ready');
   await expect(row(page, 'ap-clara-review')).toContainText(`Beurteilung ${YEAR}`);
-  await expect(row(page, 'ap-clara-review')).toContainText('noch nicht für die Person freigegeben');
+  await expect(row(page, 'ap-clara-review')).not.toContainText('freigegeben');
   await expect(row(page, 'ap-clara-review')).toContainText(/Gespeichert ist GPS 3,9, neu gerechnet wären es \d/);
   await expect(row(page, 'ap-clara-review-prev')).toContainText(`Beurteilung ${PREV_YEAR}`);
   await expect(row(page, 'ap-emil-goals-next')).toContainText(`Zielvereinbarung ${NEXT_YEAR}`);
@@ -126,6 +133,27 @@ test('Prüfen, Vorschau und beide Dateien: richtige Gründe, nur bereite Unterla
   await page.getByRole('button', { name: 'Alle anzeigen' }).click();
   await expect(page.getByTestId('handover-list').locator('tbody tr')).toHaveCount(8);
   expect(await all()).toBe(before);
+  expect(guard.errors).toEqual([]);
+});
+
+test('Freigabe: nicht freigegeben oder danach geändert ist nicht bereit und fehlt in der Datei; mit der Freigabe wird die Beurteilung sofort bereit', async ({ page, guard }) => {
+  await patchDoc('teamAppraisals/ap-clara-review', { sharedWithEmployee: false });
+  await patchDoc('teamAppraisals/ap-clara-review-prev', { gpsScore: 2.9 });
+  await open(page);
+  await expect(page.getByTestId('handover-create')).toHaveText('Datei erstellen (3)');
+  await expect(row(page, 'ap-clara-review')).toHaveAttribute('data-state', 'open');
+  await expect(row(page, 'ap-clara-review').locator('[data-gap="notShared"]')).toHaveText('Die Beurteilung ist noch nicht für die Person freigegeben.');
+  await expect(row(page, 'ap-clara-review-prev')).toHaveAttribute('data-state', 'open');
+  await expect(row(page, 'ap-clara-review-prev').locator('[data-gap="changedSinceShared"]')).toContainText('nach der Freigabe geändert');
+  expect(await axe(page)).toEqual([]);
+  await page.getByTestId('handover-create').click();
+  const [json] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Datei für die Technik (JSON)' }).click()]);
+  expect(JSON.parse(readFileSync(await json.path(), 'utf8')).documents.map((d) => d.documentId).sort()).toEqual(['ap-clara-self', 'ap-emil-goals', 'ap-emil-goals-next']);
+  await share('ap-clara-review');
+  await share('ap-clara-review-prev');
+  await expect(row(page, 'ap-clara-review')).toHaveAttribute('data-state', 'ready');
+  await expect(row(page, 'ap-clara-review-prev')).toHaveAttribute('data-state', 'ready');
+  await expect(page.getByTestId('handover-create')).toHaveText('Datei erstellen (5)');
   expect(guard.errors).toEqual([]);
 });
 

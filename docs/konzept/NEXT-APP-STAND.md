@@ -2557,11 +2557,16 @@ Konto ist die Seite nicht ausprobiert.
 Rechen- und Texttests; bisherige App 184 von 184; Schutzbereich unverändert; Platz-Prüfung gegen die Sicherung ohne
 Abweichung. Die zwei Tests hatten nichts mit dieser Seite zu tun und waren zu schnell für die App: `besitzer-beurteilung` T10
 klickte auf „Abmelden“, während noch gespeichert wurde (die App fragt dann richtig nach), `klick-pruefung` K10 drückte Escape,
-bevor das Fenster den Fokus hatte. Beide warten jetzt darauf und waren unter Last zehnmal hintereinander grün. Die
-Freigabe-Regel ist noch nicht veröffentlicht.
+bevor das Fenster den Fokus hatte. Beide warten jetzt darauf und waren unter Last zehnmal hintereinander grün.
 
 **Produktion (22.12.2026):** Freigabe des Auftraggebers („Deploy mit Übergabe an“), Schalter `NEXT_PUBLIC_NW_UEBERGABE=on` in
 Production gesetzt, Deploy `dpl_CpEBLYN5zNtBdmpoJZ8qoaVVXCCN` von Commit `831693d`, Status READY, auf
 nw-performance-next.vercel.app. Lesend geprüft: Seiten erreichbar, Schalter im ausgelieferten Stand an, KI ohne Anmeldung
 abgewiesen, keine Laufzeitfehler. Nur ausschalten: Variable in Vercel löschen und neu veröffentlichen. Zurücknehmen: in Vercel
 auf `dpl_3wmyj7iHk7t6i4z5Et9r5quweVf9` (Commit `cbddb91`) zurückgehen; Daten sind in beiden Fällen nicht betroffen.
+
+**Produktion mit Freigabe-Regel (23.12.2026):** Freigabe des Auftraggebers („Deploy in Produktion“), Deploy
+`dpl_ELwHwptknUic8HtuuiNtSsJfbJfd` von Commit `b8272f5`, Status READY, auf nw-performance-next.vercel.app. Lesend geprüft:
+Seiten erreichbar, Schalter an und neue Regel im ausgelieferten Stand, KI ohne Anmeldung abgewiesen, keine Laufzeitfehler.
+Mit einem echten Konto nicht ausprobiert. Zurücknehmen: in Vercel auf `dpl_CpEBLYN5zNtBdmpoJZ8qoaVVXCCN` (Commit `831693d`)
+zurückgehen; Daten sind nicht betroffen.

@@ -1,5 +1,5 @@
 rules_version = '2';
-// Stufe 1b – NOCH NICHT EINGESPIELT (Stand 24.11.2026). Eingespielt ist seit 23.11.2026 die Fassung in
+// Stufe 1b – EINGESPIELT am 02.12.2026 (laut Meldung des Auftraggebers). Vorher live: die Fassung in
 // tests/rules/eingespielt-2026-11-23.rules. Stufe 1b ergänzt (Premium-UX, PR #6): HR-Rechte nur für die Adresse aus
 // HR_ADMIN_EMAILS; Mitarbeiter ändern nur durch den bisherigen Besitzer, HR oder – nur Termin/Gesprächs-Haken – die
 // eingeladene Führungskraft; Vermerk „eingetragen von“ gegen Fälschung abgesichert.

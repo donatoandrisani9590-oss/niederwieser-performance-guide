@@ -5,7 +5,7 @@
 // Inzwischen gelöscht G1: Erkennung in saveDocument. G2: Hinweis „Inzwischen gelöscht“ im Bogen (Dialog mit Weg zurück,
 // „Erneut speichern“, Drucken als Sicherung, Stand in der Fußleiste) statt der allgemeinen Meldung „Nicht gespeichert“.
 // G3: dasselbe für die Selbstreflexion in „Mein Bereich“ und über den Link; das automatische Speichern meldet es einmal.
-import { test, expect, seed, USERS, nav, login, axe, readDoc, patchDoc } from './helpers.mjs';
+import { test, expect, seed, USERS, nav, login, axe, readDoc, patchDoc, erstAbStufe2 } from './helpers.mjs';
 import { YEAR, PROJECT, listDocs, setDoc, createUser } from '../e2e/seed.mjs';
 
 test.beforeEach(async () => { await seed(); });
@@ -717,7 +717,7 @@ test.describe('Selbstreflexion', () => {
   });
 
   test('d) Vorhanden, aber keine Rechte: bisherige Meldung „Dir fehlt die Berechtigung“, kein Hinweis', async ({ page, guard }) => {
-    test.skip(!process.env.NW_RULES, 'Unter den eingespielten Regeln darf jedes Konto jede Unterlage ändern');
+    erstAbStufe2('vorher darf jedes Konto jede Unterlage ändern');
     await account(DAVID_SELF);
     await openSelf(page, DAVID_SELF);
     // Die Unterlage gehört jetzt zu einem anderen Eintrag: Schreiben und Lesen lehnen die Regeln ab (gewollt, der geprüfte Fall)

@@ -72,10 +72,12 @@ Zwei Wege, beide gelten:
 
 1. Sicherung erstellen wie in Teil B.
 2. **Zuerst deine eigene HR-Adresse bestätigen** (sonst sperrst du dich selbst aus).
-3. Regeln aus `tests/rules/vorschlag-1c.rules` einfügen → **Veröffentlichen** (wie Teil B, Schritt 2 bis 4).
-4. Firebase-Konsole → Firestore → **Daten** → Sammlung `appConfig` (anlegen, falls sie fehlt) → Dokument mit der
-   Kennung `access` → Feld `requireVerifiedEmail`, Typ boolean, Wert `true`.
-5. Prüfen wie Teil B, Schritt 5. Zusätzlich: Ein Konto ohne Bestätigung sieht die Seite „Bitte bestätige deine
+3. Firebase-Konsole → Firestore → **Daten** → Sammlung `appConfig` (anlegen, falls sie fehlt) → Dokument mit der
+   Kennung `access` → Feld `requireVerifiedEmail`, Typ boolean, Wert `true`. Der Schalter wirkt erst mit den neuen
+   Regeln; steht er vorher, sieht niemand Fehlermeldungen.
+4. Regeln aus `tests/rules/vorschlag-1c.rules` (Fassung vom 23.12.2026 oder neuer, Datum in Zeile 2) einfügen →
+   **Veröffentlichen** (wie Teil B, Schritt 2 bis 4).
+5. Prüfen wie Teil B, Schritt 5, aber nur ansehen und nichts speichern. Zusätzlich: Ein Konto ohne Bestätigung sieht die Seite „Bitte bestätige deine
    E-Mail-Adresse“.
 
 Zurück: Regeln aus `tests/rules/vorschlag.rules` einfügen, Feld `requireVerifiedEmail` auf `false`.

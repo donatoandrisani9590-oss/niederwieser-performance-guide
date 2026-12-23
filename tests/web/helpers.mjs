@@ -66,4 +66,7 @@ export const oldMemberRow = (page, name) => page.getByRole('row').filter({ hasTe
 const plain = (v) => { const [k, x] = Object.entries(v)[0]; return k === 'mapValue' ? Object.fromEntries(Object.entries(x.fields || {}).map(([a, b]) => [a, plain(b)])) : k === 'arrayValue' ? (x.values || []).map(plain) : k === 'nullValue' ? null : k === 'integerValue' || k === 'doubleValue' ? Number(x) : x; };
 export const readDoc = async (path) => { const d = await getDoc(path); return d && d.fields ? Object.fromEntries(Object.entries(d.fields).map(([k, v]) => [k, plain(v)])) : null; };
 export const patchDoc = async (path, changes) => setDoc(path, { ...(await readDoc(path)), ...changes });
+// Regel-Stand des Laufs: ohne NW_RULES die eingespielte Stufe 1b, '1c', '2' (Standard von npm run test:web) oder '2b'.
+// Für Kommentare und Zugangs-Links kommt die Datenbank-Regel erst mit Stufe 2; bis dahin blendet die App sie still aus.
+export const erstAbStufe2 = (was) => test.skip(!['2', '2b'].includes(process.env.NW_RULES), `Erst ab Regel-Stufe 2: ${was}`);
 export { expect, seed, USERS };

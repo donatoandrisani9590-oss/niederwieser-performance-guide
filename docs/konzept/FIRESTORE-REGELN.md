@@ -1,12 +1,16 @@
 # Firestore-Regeln: Befund und Vorschlag (Stufe 1)
 
-Stand 23.11.2026. Grundlage: die in der Firebase-Konsole eingespielten Regeln, Kopie in `tests/rules/aktuell.rules`.
-**Was ist live?** Seit 23.11.2026 die Fassung `tests/rules/eingespielt-2026-11-23.rules` (Stufe 1).
-**Nächste Fassung:** `tests/rules/vorschlag.rules` (Stufe 1b, noch nicht eingespielt, Änderungen siehe Kopf der Datei).
-**Danach:** `tests/rules/vorschlag-1c.rules` (Stufe 1c, Konten nur mit bestätigter Firmen-Adresse; Abschnitt unten).
-**Vor dem 23.11.2026:** `tests/rules/aktuell.rules` (alte Regeln, nur zum Vergleich).
+Stand 23.12.2026.
+**Was ist live?** Seit 02.12.2026 die Fassung `tests/rules/vorschlag.rules` (Stufe 1b), laut Meldung des Auftraggebers;
+die Firebase-Konsole ist von hier aus nicht einsehbar.
+**Nächste Fassung:** `tests/rules/vorschlag-1c.rules` (Stufe 1c, Konten nur mit bestätigter Firmen-Adresse; Abschnitt
+unten). Am 23.12.2026 korrigiert und mit beiden Apps geprüft, noch nicht eingespielt.
+**Danach:** Stufe 2 und Stufe 2b (Abschnitte unten).
+**Früher:** `tests/rules/eingespielt-2026-11-23.rules` (Stufe 1, live vom 23.11. bis 02.12.2026) und
+`tests/rules/aktuell.rules` (alte Regeln, nur zum Vergleich). Die beiden folgenden Abschnitte beschreiben diesen
+Übergang und sind erledigt.
 
-## Befund der aktuellen Regeln
+## Befund der Regeln vor dem 23.11.2026
 
 Geprüft mit `npm run rules:aktuell` (im Ordner `tests`, nur Emulator und Testdaten). 14 Abweichungen vom Sollzustand:
 
@@ -60,8 +64,17 @@ cd tests && npm run rules:vorschlag   # Sicherheitsprüfung + alle App-Tests unt
 
 ## Stufe 1c: Konten nur mit bestätigter Firmen-Adresse (Vorschlag vom 29.11.2026)
 
-Datei: `tests/rules/vorschlag-1c.rules`. Geprüft mit `cd tests && npm run rules:1c` (66 direkte Anfragen und alle
-App-Tests unter diesen Regeln, nur Emulator und Testdaten).
+Datei: `tests/rules/vorschlag-1c.rules`. Geprüft mit `cd tests && npm run rules:1c` (direkte Anfragen und alle Tests der
+bisherigen App) und `cd tests && npm run test:web:1c` (alle Tests der neuen App), nur Emulator und Testdaten.
+
+**Korrektur vom 23.12.2026.** Die Datei stammte vom 29.11. und war älter als die eingespielte Stufe 1b:
+
+- „Teilen mit mir beenden“ (seit 02.12. in der neuen App) fehlte und wäre nach dem Einspielen abgewiesen worden. Die
+  Regel ist jetzt wortgleich mit Stufe 1b enthalten.
+- Eine Ausnahme in `allowedAccounts` gilt nur noch, wenn das Feld `email` im Dokument zur Adresse des Kontos passt. Der
+  Schlüssel allein reicht nicht, weil ähnliche Adressen denselben Schlüssel ergeben. Gilt auch in Stufe 2 und 2b.
+
+Sonst unterscheidet sich die Datei von Stufe 1b nur in dem, was Stufe 1c schließen soll.
 
 ### Was Stufe 1c schließt
 
@@ -92,20 +105,24 @@ App-Tests unter diesen Regeln, nur Emulator und Testdaten).
 4. **Ausnahmen anlegen** für Personen ohne Firmen-Adresse, die weiter arbeiten sollen (Stand der Sicherung vom
    08.11.2026: 6 Konten ohne Firmen-Domain, davon 3 mit `example.com`). Firebase-Konsole → Firestore → Sammlung
    `allowedAccounts` → Dokument-ID = E-Mail-Adresse klein geschrieben, jedes Sonderzeichen durch `_` ersetzt
-   (aus `max.muster@web.de` wird `max_muster_web_de`), Feld `email` mit der Adresse. Die Person muss ihre Adresse
+   (aus `max.muster@web.de` wird `max_muster_web_de`), Feld `email` mit der Adresse (Pflicht, sonst wirkt die Ausnahme
+   nicht). Die Person muss ihre Adresse
    ebenfalls bestätigen. Hinweis: Lesen kann die App diese Ausnahmen erst unter Stufe 1c; bis dahin bleibt die
    Sperrseite stehen.
-5. **Regeln einspielen:** ganzen Inhalt von `tests/rules/vorschlag-1c.rules` in der Konsole einfügen → Veröffentlichen.
-6. **Schalter setzen:** Sammlung `appConfig` → Dokument `access` → Feld `requireVerifiedEmail` = `true` (Typ boolean).
-   Wer dann noch nicht bestätigt hat, sieht statt Fehlermeldungen die Seite „Bitte bestätige deine E-Mail-Adresse“.
-7. **Kurz prüfen:** als Führungskraft anmelden und Team sehen; einen Mitarbeiter-Link öffnen und einen Entwurf speichern;
+5. **Schalter setzen:** Sammlung `appConfig` → Dokument `access` → Feld `requireVerifiedEmail` = `true` (Typ boolean).
+   Er wirkt erst mit den neuen Regeln. Wer dann noch nicht bestätigt hat, sieht von der ersten Minute an die Seite
+   „Bitte bestätige deine E-Mail-Adresse“ statt Fehlermeldungen.
+6. **Regeln einspielen:** ganzen Inhalt von `tests/rules/vorschlag-1c.rules` in der Konsole einfügen → Veröffentlichen.
+7. **Kurz prüfen, nur ansehen:** als Führungskraft anmelden und Team sehen; einen Mitarbeiter-Link ohne Anmeldung öffnen;
    als HR das HR-Dashboard öffnen.
 
 **Zurück:** den Text der vorher eingespielten Fassung einfügen und veröffentlichen, das Feld `requireVerifiedEmail`
 auf `false` setzen. Daten werden dabei nie verändert.
 
-**Stärkere Alternative, jederzeit zusätzlich möglich:** In der Firebase-Konsole unter Authentication → Einstellungen →
-Nutzeraktionen die Selbstregistrierung abschalten. Dann legt nur noch HR Konten an.
+**Vorsicht, Selbstregistrierung nicht einfach abschalten.** Der Schalter in der Firebase-Konsole (Authentication →
+Einstellungen → Nutzeraktionen) sperrt jedes Anlegen eines Kontos aus dem Browser. Damit ginge „Konto anlegen“ durch HR
+nicht mehr, und sehr wahrscheinlich auch kein Mitarbeiter-Link: Er beginnt mit einer Anmeldung ohne Konto, die jedes Mal
+ein Anmelde-Konto anlegt. Vorher im Testsystem prüfen.
 
 
 ## Stufe 2: Unterlagen nur für Berechtigte (Vorschlag vom 02.12.2026, freigegeben am 02.12.2026)

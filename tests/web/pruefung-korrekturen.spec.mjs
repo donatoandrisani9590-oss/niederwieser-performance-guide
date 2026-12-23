@@ -1,7 +1,7 @@
 // Neue App: Korrekturen aus der Nutzer-Simulation vom 01.12.2026 (docs/audit/NUTZER-SIMULATION-2026-12-01.md).
 // S-01 Bögen nur für Berechtigte · D-01 kein Doppel · D-07 Jahr · D-03 zwei Fenster · D-04 Entfernen nimmt alles mit ·
 // D-05/D-06 Protokoll · D-02 Grenzen der Zahlenfelder · deutsche Fehlerseite.
-import { test, expect, seed, USERS, login, readDoc, patchDoc } from './helpers.mjs';
+import { test, expect, seed, USERS, login, readDoc, patchDoc, erstAbStufe2 } from './helpers.mjs';
 import { YEAR, NEXT_YEAR, listDocs, createUser } from '../e2e/seed.mjs';
 
 const EMIL = { email: 'test.e.probe@niederwiesergroup.com', password: 'Test-1234', name: 'Emil Probe' };
@@ -209,6 +209,7 @@ test('Zahlenfelder halten ihre Grenzen; unbekannte Adresse zeigt eine deutsche S
 });
 
 test('Zugangs-Link: neues Dokument je Code beim Anlegen und nachträglich; der Link öffnet darüber nur den eigenen Bogen', async ({ page, guard }) => {
+  erstAbStufe2('ein Dokument je Zugangs-Link');
   // Eintrag mit einem Code, zu dem es noch kein Dokument gibt (wie aus der bisherigen App)
   await patchDoc('teamMembers/tm-david', { accessCode: 'ALT-CODE-4711' });
   const before = JSON.stringify(await listDocs('teamMembers'));

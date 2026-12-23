@@ -3,7 +3,7 @@
 // (Selbstreflexion und Vorjahr) lassen sich je Kompetenz einzeln aufklappen, der Knopf im Abschnitt und der Schalter oben
 // klappen alle auf. Alles nur Anzeige: Beim Auf- und Zuklappen wird nichts geschrieben, der Bogen gilt nicht als geändert.
 // Alle Personen sind synthetische Testdaten.
-import { test, expect, seed, USERS, nav, login, axe, readDoc, patchDoc } from './helpers.mjs';
+import { test, expect, seed, USERS, nav, login, axe, readDoc, patchDoc, erstAbStufe2 } from './helpers.mjs';
 import { YEAR, PREV_YEAR, listDocs, createUser, setDoc } from '../e2e/seed.mjs';
 
 test.beforeEach(async () => { await seed(); });
@@ -370,6 +370,7 @@ test.describe('Lesemodus', () => {
   // Sichtbares (leere Begründung fehlt im Lesemodus, nichts aufzuklappen, kein Vermerk, noch kein Kommentar), entfallen
   // Trennlinie und Abstand; der Platz der Marke bleibt, damit beim Erscheinen nichts springt. Sie erscheint bei Zeiger oder Fokus (E4).
   test('T5 Lesemodus: „Kommentieren“ am Ende jeder Karte; ohne sichtbaren Inhalt darüber keine Trennlinie, beim Erscheinen springt nichts', async ({ page, guard }) => {
+    erstAbStufe2('Kommentare zur Beurteilung');
     await claraThread('k8-lese', 'core:adapt', 'Anpassungsfähigkeit', 'open');
     const before = await snapshot();
     await openReview(page);
@@ -426,6 +427,7 @@ test.describe('Lesemodus', () => {
 test.describe('Lesemodus Handy', () => {
   test.use({ readMode: 'keep', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   test('T5 Lesemodus Handy: „Kommentieren“ immer sichtbar am Ende der Karte, Tippfläche 44 px, die Trennlinie darüber bleibt', async ({ page, guard }) => {
+    erstAbStufe2('Kommentare zur Beurteilung');
     const before = await snapshot();
     await login(page, USERS.managerA);
     await page.goto(`/team/beurteilung?m=tm-clara&jahr=${YEAR}&id=ap-clara-review`);
@@ -1009,6 +1011,7 @@ const claraThread = (id, key, label, status) => setDoc(`reviewComments/${id}`, {
 });
 
 test('T10 U6: „Kommentieren“ leise in der Fußzeile, erscheint bei Zeiger oder Fokus in der Karte; Name sagt, wer Kommentare sieht', async ({ page, guard }) => {
+  erstAbStufe2('Kommentare zur Beurteilung');
   await claraThread('k8-offen', 'core:komm', 'Kommunikation & Zusammenarbeit', 'open');
   await claraThread('k8-erledigt', 'core:prob', 'Problemlösekompetenz', 'resolved');
   const before = await snapshot();
@@ -1098,6 +1101,7 @@ test('T10 U6: „Kommentieren“ leise in der Fußzeile, erscheint bei Zeiger od
 test.describe('T10 U6 Handy', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   test('T10 U6 Handy: ohne Zeiger steht „Kommentieren“ immer da, Tippfläche mindestens 44 px', async ({ page, guard }) => {
+    erstAbStufe2('Kommentare zur Beurteilung');
     const before = await snapshot();
     await login(page, USERS.managerA);
     await page.goto(`/team/beurteilung?m=tm-clara&jahr=${YEAR}&id=ap-clara-review`);

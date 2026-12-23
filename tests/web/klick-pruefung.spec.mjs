@@ -1,5 +1,5 @@
 // Klick-Prüfung 19.12.2026: Knöpfe tun, was ihre Beschriftung verspricht. Je behobenem Fund ein Test.
-import { test, expect, seed, USERS, nav, login, patchDoc, readDoc } from './helpers.mjs';
+import { test, expect, seed, USERS, nav, login, patchDoc, readDoc, erstAbStufe2 } from './helpers.mjs';
 import { PREV_YEAR, createUser, listDocs } from '../e2e/seed.mjs';
 
 test.beforeEach(async () => { await seed(); });
@@ -31,6 +31,7 @@ test('K1: „Abbrechen“ ist gesperrt, solange „Konten anlegen“ läuft; dan
 test.describe('K2 Lesemodus', () => {
   test.use({ readMode: 'keep' });
   test('K2: Kommentar an einer abgeschlossenen Beurteilung: Stufe vorschlagen geht, der Bogen bleibt gesperrt', async ({ page, guard }) => {
+    erstAbStufe2('Kommentare zur Beurteilung');
     await patchDoc('teamAppraisals/ap-david-draft', { status: 'completed' });
     await login(page, USERS.managerA);
     await page.goto('/team');

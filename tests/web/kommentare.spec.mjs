@@ -1,7 +1,7 @@
 // Neue App: Kommentare zur Beurteilung (wie in einem Word-Dokument). Führungskräfte, die sich eine Person teilen,
 // schreiben an eine Stelle des Bogens, was sie anders sehen, antworten einander und erledigen den Kommentar.
 // Die Beurteilung selbst bleibt dabei Feld für Feld unverändert; wer die Person nicht führt, kommt nicht heran.
-import { test, expect, seed, USERS, login, readDoc } from './helpers.mjs';
+import { test, expect, seed, USERS, login, readDoc, erstAbStufe2 } from './helpers.mjs';
 import { listDocs, PROJECT } from '../e2e/seed.mjs';
 
 test.beforeEach(async () => { await seed(); });
@@ -19,6 +19,7 @@ const s = (v) => ({ stringValue: v });
 const stored = async () => Promise.all((await listDocs('reviewComments')).map(async (d) => ({ id: d.name.split('/').pop(), ...(await readDoc('reviewComments/' + d.name.split('/').pop())) })));
 
 test('Kommentar an einer Kompetenz: sehe ich anders mit Vorschlag, Antwort, erledigt; der Bogen bleibt unverändert', async ({ page, guard }) => {
+  erstAbStufe2('Kommentare zur Beurteilung');
   const reviewId = 'ap-david-draft';
   const before = JSON.stringify(await readDoc('teamAppraisals/' + reviewId));
 

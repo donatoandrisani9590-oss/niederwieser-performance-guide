@@ -2570,3 +2570,27 @@ auf `dpl_3wmyj7iHk7t6i4z5Et9r5quweVf9` (Commit `cbddb91`) zurückgehen; Daten si
 Seiten erreichbar, Schalter an und neue Regel im ausgelieferten Stand, KI ohne Anmeldung abgewiesen, keine Laufzeitfehler.
 Mit einem echten Konto nicht ausprobiert. Zurücknehmen: in Vercel auf `dpl_CpEBLYN5zNtBdmpoJZ8qoaVVXCCN` (Commit `831693d`)
 zurückgehen; Daten sind nicht betroffen.
+
+## Zugriffsregeln Stufe 1c fertig vorbereitet (23.12.2026)
+
+Auftrag: „Regeldatei fertig machen“. **Eingespielt ist nichts**, das macht der Auftraggeber in der Firebase-Konsole. An
+beiden Apps, am Datenmodell und an den Daten ändert sich dadurch nichts.
+
+- `tests/rules/vorschlag-1c.rules`: Die Regel für „Teilen mit mir beenden“ ist nachgetragen, wortgleich mit der
+  eingespielten Stufe 1b. Eine Ausnahme in `allowedAccounts` gilt nur noch, wenn das Feld `email` zur Adresse des Kontos
+  passt (auch in Stufe 2 und 2b). Die Apps schreiben diese Sammlung nicht, Ausnahmen legt nur HR in der Konsole an.
+- `tests/rules/pruefen.mjs`: neue direkte Anfragen zum Beenden des Teilens, zu ähnlich geschriebenen Adressen und zu
+  allen übrigen Sammlungen mit unbestätigten und fremden Konten.
+- `tests/web/stufe-1c.spec.mjs` und `tests/e2e/stufe-1c.spec.mjs`: die Umstellung selbst (altes Konto ohne Bestätigung,
+  bestätigte Konten, Mitarbeiter-Link). Neuer Befehl `npm run test:web:1c`.
+
+**Geprüft unter Stufe 1c (Emulator, erfundene Daten):** 112 direkte Anfragen wie erwartet; bisherige App 184 Tests grün, 2
+bewusst übersprungen; neue App (gleicher Code wie in Produktion) 490 Tests grün, 1 bewusst übersprungen, 8 rot. Die acht
+brauchen eine Regel, die es erst ab Stufe 2 gibt: Kommentare (6), ein Dokument je Zugangs-Link (1), Sperre für fremde
+Unterlagen (1). Gegenprobe mit den eingespielten Regeln: die ersten sieben sind dort genauso rot, der achte war dort schon
+übersprungen. Diese acht laufen jetzt nur ab Stufe 2 (`erstAbStufe2` in `tests/web/helpers.mjs`), also weiter in
+`npm run test:web`.
+
+**Üblicher voller Lauf danach (23.12.2026):** neue App unter Stufe 2 495 Browser-Tests grün, 4 bewusst übersprungen (drei davon
+laufen nur unter 1c); direkte Anfragen unter Stufe 2 und 2b wie erwartet; bisherige App 184 von 184; Rechen- und Texttests
+grün; Schutzbereich unverändert; Platz-Prüfung (Selbsttest) bestanden.

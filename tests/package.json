@@ -16,6 +16,7 @@
     "rules:2b": "firebase emulators:exec --project demo-nw-test --config firebase.rules-2b.json --only auth,firestore \"node rules/pruefen.mjs 2b\"",
     "vorschau": "firebase emulators:exec --project demo-nw-test --config firebase.rules-vorschlag.json --only auth,firestore \"node vorschau/start.mjs\"",
     "test:web": "NW_RULES=2 firebase emulators:exec --project demo-nw-test --config firebase.rules-2.json --only auth,firestore \"playwright test --config playwright.web.config.mjs --trace off\"",
+    "test:web:1c": "NW_RULES=1c firebase emulators:exec --project demo-nw-test --config firebase.rules-1c.json --only auth,firestore \"playwright test --config playwright.web.config.mjs --trace off\"",
     "test:web:2b": "NW_RULES=2b firebase emulators:exec --project demo-nw-test --config firebase.rules-2b.json --only auth,firestore \"playwright test --config playwright.web.config.mjs --trace off\""
   },
   "devDependencies": {

@@ -4,6 +4,9 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useAuth } from '@/features/auth/auth'
 import { useMyArea } from '@/data/myArea'
+import { meetingDateOn } from '@/data/januaryFlags'
+import { myMeeting, type MyMeeting } from '@/domain/myMeeting'
+import { MeetingWhen } from '@/features/common/MeetingWhen'
 import { acknowledgeReview } from '@/data/documents'
 import { DocReader, type ReaderKind } from '@/features/reader/DocReader'
 import { ReviewHistory } from '@/features/reader/ReviewHistory'
@@ -87,7 +90,7 @@ function Line({ label, testid, chip, children }: { label: string; testid: string
   )
 }
 
-function YearPane({ y, current, t, view, lights, pct, unverified, onOpen }: { y: MyAreaYear; current: boolean; unverified: boolean; t: Texts['me']; view: string; lights: Texts['progress']['lights']; pct: (n: number) => string; onOpen: (doc: AppraisalDoc, kind: ReaderKind, year: string) => void }) {
+function YearPane({ y, current, t, view, lights, pct, unverified, meeting, onOpen }: { y: MyAreaYear; current: boolean; meeting: MyMeeting | null; unverified: boolean; t: Texts['me']; view: string; lights: Texts['progress']['lights']; pct: (n: number) => string; onOpen: (doc: AppraisalDoc, kind: ReaderKind, year: string) => void }) {
   const [goalsOpen, setGoalsOpen] = useState(false)
   const open = (doc: AppraisalDoc, kind: ReaderKind, label: string) => <button type="button" aria-label={`${label}: ${view}`} onClick={() => onOpen(doc, kind, y.year)} className="inline-flex min-h-6 items-center rounded-sm font-medium text-nw-blue underline-offset-2 hover:underline">{view}</button>
   const goals = namedGoals(y.goals)
@@ -139,6 +142,8 @@ function YearPane({ y, current, t, view, lights, pct, unverified, onOpen }: { y:
               ? (y.selfPdf ? t.self.pdf : current ? t.self.notStarted : t.self.none)
               : <><span className="text-ink">{selfDone ? t.self.submitted(selfWhen) : current ? t.self.draft(selfWhen) : t.self.oldDraft(selfWhen)}</span>{y.selfOthers > 0 && <span className="text-xs"> · {t.self.others(y.selfOthers)}</span>}<span className="ml-4">{open(y.self, 'self', t.rows.self)}</span></>}
           </Line>
+          {/* Gesprächstermin (24.12.2026, M7): nur, wenn jemand einen eingetragen hat und das Gespräch noch nicht geführt ist */}
+          {meeting && <Line label={t.rows.meeting} testid="row-meeting" chip={{ tone: 'neutral', icon: 'calendar' }}><MeetingWhen m={meeting} /></Line>}
           <Line label={t.rows.review} testid="row-review" chip={y.review ? { tone: 'ok', icon: 'check' } : { tone: 'neutral' }}>
             {!y.review ? (unverified ? t.needsVerify : t.review.none) : (
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -159,6 +164,7 @@ export function MyAreaScreen() {
   const { user } = useAuth()
   const area = useMyArea(user)
   const cur = currentCycleYear()
+  const meeting = meetingDateOn() ? myMeeting(area.members, cur) : null
   const years = myAreaYears(area.docs, cur)
   const curSelf = years.find((y) => y.year === cur)?.self || null
   // Verweis von der Startseite (Rollen-Durchgang M1): /ich?beurteilung=2026 öffnet gleich die freigegebene Beurteilung dieses
@@ -242,7 +248,7 @@ export function MyAreaScreen() {
             </div>
             <h2 className="eyebrow mb-2">{t.docsHead}</h2>
             <YearBar years={years.map((y) => y.year)} value={year} current={cur} onChange={setPicked} hint={all.yearBar.me(year)} />
-            <YearPane key={shownYear.year} y={shownYear} current={shownYear.year === cur} unverified={area.unverified} t={t} view={all.reader.view} lights={all.progress.lights} pct={all.progress.pct} onOpen={(doc, kind, y) => openDoc({ doc, kind, year: y })} />
+            <YearPane key={shownYear.year} y={shownYear} current={shownYear.year === cur} unverified={area.unverified} meeting={shownYear.year === cur ? meeting : null} t={t} view={all.reader.view} lights={all.progress.lights} pct={all.progress.pct} onOpen={(doc, kind, y) => openDoc({ doc, kind, year: y })} />
             <h2 className="eyebrow mb-2 mt-8" data-testid="my-account-head">{t.accountHead}</h2>
             <AccountPane />
             <p className="mt-4 text-xs text-ink-60">{t.readOnly}</p>

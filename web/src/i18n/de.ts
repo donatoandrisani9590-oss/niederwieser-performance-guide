@@ -190,7 +190,8 @@ export const de = {
       errors: { current: 'Das bisherige Passwort stimmt nicht.', same: 'Das neue Passwort muss sich vom bisherigen unterscheiden.', tooMany: 'Zu viele Versuche. Bitte warte ein paar Minuten und versuch es dann erneut.', network: 'Keine Verbindung. Prüfe dein Internet und versuch es erneut.', other: 'Das hat nicht geklappt. Bitte versuch es erneut.' } },
     title: 'Mein Bereich', lead: 'Deine Ziele, deine Selbstreflexion und deine Beurteilung, Jahr für Jahr.',
     current: 'Laufendes Jahr', yearLabel: (y: string) => `Jahr ${y}`,
-    rows: { goals: 'Zielvereinbarung', self: 'Selbstreflexion', review: 'Beurteilung' },
+    rows: { goals: 'Zielvereinbarung', self: 'Selbstreflexion', meeting: 'Gespräch', review: 'Beurteilung' },
+    meeting: { at: (d: string, h: string) => `${d}, ${h} Uhr`, past: (d: string, h: string) => `War für ${d}, ${h} Uhr eingetragen`, by: (n: string) => `Eingetragen von ${n}`, card: (y: string) => `Dein Gespräch zum Jahr ${y}`, open: 'Ansehen' },
     goals: {
       none: 'Noch keine Zielvereinbarung', pdf: 'Liegt als PDF vor',
       some: (n: number, when: string) => `${n === 1 ? '1 Ziel' : `${n} Ziele`}${when ? `, vereinbart am ${when}` : ''}`,

@@ -188,7 +188,8 @@ export const it: Texts = {
       errors: { current: 'La password attuale non è corretta.', same: 'La nuova password deve essere diversa da quella attuale.', tooMany: 'Troppi tentativi. Attendi qualche minuto e riprova.', network: 'Nessuna connessione. Controlla Internet e riprova.', other: 'Non ha funzionato. Riprova.' } },
     title: 'La mia area', lead: 'I tuoi obiettivi, la tua autovalutazione e la tua valutazione, anno per anno.',
     current: 'Anno in corso', yearLabel: (y: string) => `Anno ${y}`,
-    rows: { goals: 'Accordo sugli obiettivi', self: 'Autovalutazione', review: 'Valutazione' },
+    rows: { goals: 'Accordo sugli obiettivi', self: 'Autovalutazione', meeting: 'Colloquio', review: 'Valutazione' },
+    meeting: { at: (d: string, h: string) => `${d}, ore ${h}`, past: (d: string, h: string) => `Era previsto per ${d}, ore ${h}`, by: (n: string) => `Inserito da ${n}`, card: (y: string) => `Il tuo colloquio sull’anno ${y}`, open: 'Vedi' },
     goals: {
       none: 'Ancora nessun accordo sugli obiettivi', pdf: 'Disponibile come PDF',
       some: (n: number, when: string) => `${n === 1 ? '1 obiettivo' : `${n} obiettivi`}${when ? `, concordati il ${when}` : ''}`,

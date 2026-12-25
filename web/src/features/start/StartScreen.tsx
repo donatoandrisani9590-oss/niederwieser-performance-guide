@@ -6,6 +6,9 @@ import { useUiStore } from '@/state/uiStore'
 import Link from 'next/link'
 import { useAuth } from '@/features/auth/auth'
 import { useMyArea } from '@/data/myArea'
+import { meetingDateOn } from '@/data/januaryFlags'
+import { myMeeting } from '@/domain/myMeeting'
+import { MeetingWhen } from '@/features/common/MeetingWhen'
 import { useTeam } from '@/data/team'
 import { isSubmitted, myAreaYears, reviewsToRead } from '@/domain/myArea'
 import { currentCycleYear, memberStatus } from '@/domain/placement'
@@ -50,6 +53,8 @@ export function StartScreen() {
   const mySelf = myYear?.self || null
   const selfDue = area.status === 'ready' && !(mySelf && isSubmitted(mySelf))
   const loading = team.loading || area.status === 'loading'
+  // Eigener Gesprächstermin (24.12.2026): nur ein kommender. Er ist keine Aufgabe und zählt nicht bei „steht für dich an“
+  const meeting = meetingDateOn() && area.status === 'ready' ? myMeeting(area.members, year) : null
   // Rollen-Durchgang M1: eine freigegebene Beurteilung, die noch niemand bestätigt hat, steht an (auch nach einer Änderung)
   const toRead = area.status === 'ready' ? reviewsToRead(myYears, year) : []
   const readHref = (y: string) => `/ich?beurteilung=${y}`
@@ -103,6 +108,15 @@ export function StartScreen() {
             <div className="mt-3"><Button variant="primary" loading={claiming} disabled={claiming} onClick={claim}>{t.start.pending.claim(pending.length)}</Button></div>
           </div>
         </Pane>
+      )}
+
+      {meeting && !meeting.past && (
+        <Link href="/ich" data-testid="my-meeting" className="group mb-5 flex items-center gap-3 rounded-card border border-line bg-white px-4 py-3 shadow-card transition-colors duration-150 hover:border-nw-blue-25 hover:bg-nw-blue-06">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-nw-blue-06 text-nw-blue"><Icon name="calendar" size={18} /></span>
+          <span className="min-w-0 flex-1 text-sm"><span className="block font-semibold text-ink">{t.me.meeting.card(year)}</span><MeetingWhen m={meeting} /></span>
+          <span className="hidden shrink-0 text-sm font-medium text-nw-blue sm:inline">{t.me.meeting.open}</span>
+          <Icon name="chevron-right" size={16} className="shrink-0 text-ink-60 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none" />
+        </Link>
       )}
 
       <Pane className="mb-5" dataTour="now">

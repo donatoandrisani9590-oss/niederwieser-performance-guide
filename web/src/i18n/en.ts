@@ -188,7 +188,8 @@ export const en: Texts = {
       errors: { current: 'The current password is not correct.', same: 'The new password must differ from the current one.', tooMany: 'Too many attempts. Please wait a few minutes and try again.', network: 'No connection. Check your internet and try again.', other: 'That did not work. Please try again.' } },
     title: 'My area', lead: 'Your goals, your self-reflection and your review, year by year.',
     current: 'Current year', yearLabel: (y: string) => `Year ${y}`,
-    rows: { goals: 'Goal agreement', self: 'Self-reflection', review: 'Review' },
+    rows: { goals: 'Goal agreement', self: 'Self-reflection', meeting: 'Meeting', review: 'Review' },
+    meeting: { at: (d: string, h: string) => `${d}, ${h}`, past: (d: string, h: string) => `Was entered for ${d}, ${h}`, by: (n: string) => `Entered by ${n}`, card: (y: string) => `Your meeting about ${y}`, open: 'View' },
     goals: {
       none: 'No goal agreement yet', pdf: 'Available as PDF',
       some: (n: number, when: string) => `${n === 1 ? '1 goal' : `${n} goals`}${when ? `, agreed on ${when}` : ''}`,

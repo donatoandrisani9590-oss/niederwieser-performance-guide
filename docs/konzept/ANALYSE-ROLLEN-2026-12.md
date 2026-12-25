@@ -21,7 +21,7 @@ Legende Stand: **umgesetzt** (in diesem Durchgang), **offen** (gebaut werden kan
 | M4 | Bei der Work-Life-Balance gibt es dieselbe Auswahl zweimal (U7). | Eine Liste, die man direkt anklickt | umgesetzt |
 | M5 | Was in einem Abschnitt noch fehlt, erfährt man erst beim Abschicken (U15). | Im Kopf des Abschnitts sagen, was fehlt | umgesetzt |
 | M6 | „(optional)“ und „noch offen“ widersprechen sich beim Kommentar zur Kompetenz (U18). | Wort ändern in „noch leer“ | Entscheidung |
-| M7 | Der geplante Gesprächstermin ist gespeichert, der Mitarbeiter sieht ihn aber nicht. | In „Mein Bereich“ zeigen | Entscheidung |
+| M7 | Der geplante Gesprächstermin ist gespeichert, der Mitarbeiter sieht ihn aber nicht. | In „Mein Bereich“ zeigen | gebaut 24.12.2026 (`JANUAR-PAKET.md`, Schalter) |
 | M8 | Das Feld „Führungskraft“ im Bogen ist leer, obwohl bekannt ist, wer die Selbstreflexion bekommt. | Vorbelegen | Entscheidung (neuer Inhalt in der Unterlage) |
 | M9 | Bonus und abgeschlossene Zielvereinbarung: Was der Mitarbeiter sehen darf, ist in `MEIN-BEREICH.md` noch offen. | Entscheiden, dann bauen | Entscheidung |
 
@@ -39,7 +39,7 @@ Legende Stand: **umgesetzt** (in diesem Durchgang), **offen** (gebaut werden kan
 | F8 | „Keine Zielvereinbarung“ bleibt gelb, auch wenn die Ziele eingetragen sind (U19). | Neutrale Zeile | umgesetzt |
 | F9 | „Kommentieren“ ist bei Zielen und Stärken so laut wie die Bewertung (Rest U6). | Leise wie bei den Kompetenzen | umgesetzt |
 | F10 | Fehlende Ziele, Entwicklungsziele oder Erreichungen meldet erst der Abschluss-Dialog (U15). | Im Kopf des Abschnitts | umgesetzt |
-| F11 | Kompetenzen stehen von Anfang an auf Stufe 3, das Ergebnis zeigt trotzdem „–“. Es ist nicht zu erkennen, ob 3 gewählt oder nur vorbelegt ist. | Entscheiden, ob „noch nicht bewertet“ sichtbar werden soll | Entscheidung (Bewertungslogik) |
+| F11 | Kompetenzen stehen von Anfang an auf Stufe 3, das Ergebnis zeigt trotzdem „–“. Es ist nicht zu erkennen, ob 3 gewählt oder nur vorbelegt ist. | Entscheiden, ob „noch nicht bewertet“ sichtbar werden soll | gebaut 24.12.2026 (`JANUAR-PAKET.md`, Schalter), Rechnung unverändert |
 
 ## 3. People & Culture
 
@@ -50,7 +50,7 @@ Legende Stand: **umgesetzt** (in diesem Durchgang), **offen** (gebaut werden kan
 | H3 | Die Zuordnung zur Führungskraft wird Person für Person von Hand geändert. Bei einer Umstrukturierung fällt nicht auf, wer falsch hängt. | Abgleich mit dem Personalsystem: Liste einlesen, Unterschiede zeigen, nach Auswahl übernehmen | umgesetzt, Schalter aus |
 | H4 | „Jahr abschließen“ steht mitten in der täglichen Übersicht. | Eigener Platz unter Einstellungen (HR-BEREICH Etappe 7) | offen |
 | H5 | Personen, Konten und Zuordnung liegen auf drei Seiten. | Eine Liste (HR-BEREICH Etappe 6) | offen |
-| H6 | Einen Überblick über alle Führungskräfte mit Zahlen je Team und eine Liste „Alle Personen“ gibt es nur als Konzept. | HR-BEREICH Etappen 3 bis 5 | offen |
+| H6 | Einen Überblick über alle Führungskräfte mit Zahlen je Team und eine Liste „Alle Personen“ gibt es nur als Konzept. | HR-BEREICH Etappen 3 bis 5 | „Alle Personen“ gebaut 24.12.2026 (`JANUAR-PAKET.md`, Schalter), der Rest offen |
 | H7 | Protokoll: Einträge sind technisch, Namen fehlen teils. | HR-BEREICH Etappe 1 | offen |
 | H8 | Personalnummer, Gesellschaft und Abteilung fehlen in der App. Sie sind der Schlüssel für jede Verbindung. | Erst mit den engeren Datenbankregeln (Stufe 1c) oder einer eigenen Ablage nur für HR | offen |
 | H9 | Unterlagen lassen sich nur einzeln über den Druck als PDF speichern. | Sammel-PDF für die Übergabe in die Personalakte | wartet (Format mit dem Anbieter klären) |
@@ -77,6 +77,6 @@ laufende Stand steht in `NEXT-APP-STAND.md`, Abschnitt „Rollen-Durchgang und A
 
 ## 6. Reihenfolge danach
 
-1. Entscheidungen M6 bis M9 und F11 einholen.
+1. Entscheidungen M6, M8 und M9 einholen (M7 und F11: Januar-Paket, 24.12.2026).
 2. HR-Bereich Etappe 1 (Protokoll) und 3 bis 5 (Überblick), weil People & Culture im Januar die Gespräche nachhalten muss.
 3. Übergabe der Runde 2026 in die Personalakte, sobald das Format feststeht.

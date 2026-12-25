@@ -2594,3 +2594,29 @@ Unterlagen (1). Gegenprobe mit den eingespielten Regeln: die ersten sieben sind 
 **Üblicher voller Lauf danach (23.12.2026):** neue App unter Stufe 2 495 Browser-Tests grün, 4 bewusst übersprungen (drei davon
 laufen nur unter 1c); direkte Anfragen unter Stufe 2 und 2b wie erwartet; bisherige App 184 von 184; Rechen- und Texttests
 grün; Schutzbereich unverändert; Platz-Prüfung (Selbsttest) bestanden.
+
+## Januar-Paket: „Noch nicht bewertet“, Gesprächstermin, Alle Personen (24.12.2026, freigegeben: „Januar-Paket bauen“)
+
+Beschreibung und Regeln: `JANUAR-PAKET.md`. Drei Schalter, Standard aus, nur neue App:
+`NEXT_PUBLIC_NW_NICHT_BEWERTET`, `NEXT_PUBLIC_NW_GESPRAECHSTERMIN`, `NEXT_PUBLIC_NW_ALLE_PERSONEN` (`data/januaryFlags.ts`).
+
+**Datenmodell, eine Ergänzung:** `ratedLevels` (optional) in `teamAppraisals`, nur bei Beurteilungen.
+
+- Inhalt: Liste der Kompetenzen, bei denen jemand eine Stufe gewählt hat (`core:fach`, `lead:…`).
+- Geschrieben wird es beim Speichern des Beurteilungsbogens, von der Person, die speichert, und nur bei Beurteilungen, die mit
+  eingeschaltetem Schalter neu angelegt wurden. Bestehende Unterlagen bekommen es nie nachträglich.
+- `coreScores`, `leaderScores` und alle Kennzahlen bleiben unverändert (nicht gewählt zählt wie bisher als 3).
+- Nicht in der freigegebenen Fassung (`sharedSnapshot`) und nicht im Vergleich „Was wurde geändert“.
+- Der Vermerk, wer was eingetragen hat (`appraisalAuthors`), nennt auch eine bewusst gewählte 3.
+- Die geltenden Zugriffsregeln und Stufe 1c und 2 lassen das Feld zu, eine Regeländerung ist nicht nötig.
+
+Gesprächstermin und „Alle Personen“ lesen nur vorhandene Felder und schreiben nichts.
+
+**Neue Adresse:** `/hr/personen` mit `jahr`, `fk`, `schritt`, `nur=ueberfaellig`. Bestehende Adressen sind unverändert.
+
+**Umsetzung:** `domain/ratedLevels.ts`, `domain/myMeeting.ts`, `domain/peopleOverview.ts` (je mit Tests),
+`features/hr/PeopleScreen.tsx`, `features/common/MeetingWhen.tsx`. Die Plaketten für Stand und Gespräch liegen jetzt in
+`features/common/StatusChips.tsx` und werden von „Mein Team“ und „Alle Personen“ gemeinsam benutzt (unverändert herausgelöst).
+
+**Browser-Tests:** `noch-nicht-bewertet.spec.mjs`, `gespraechstermin.spec.mjs`, `alle-personen.spec.mjs`, grün unter den heute
+geltenden Regeln, unter Stufe 1c und unter Stufe 2.

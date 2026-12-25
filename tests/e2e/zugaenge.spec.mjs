@@ -50,8 +50,9 @@ test('Adresse bestätigen, Konto anlegen, einladen: die Person meldet sich mit e
   await expect(page.getByRole('dialog').locator('input')).toHaveValue(`c.beispiel@${D}`);
   await confirm(page, 'Speichern');
   await expect(row(page, 'tm-clara')).toContainText('Bereit');
+  // Die Anzeige zeigt die Änderung schon, bevor der Server sie bestätigt hat: deshalb warten statt einmal lesen
+  await expect.poll(async () => field(await getDoc('teamMembers/tm-clara'), 'email')).toBe(`c.beispiel@${D}`);
   const clara = await getDoc('teamMembers/tm-clara');
-  expect(field(clara, 'email')).toBe(`c.beispiel@${D}`);
   expect(field(clara, 'emailAddedBy')).toBe(USERS.hr.email);
 
   // 2. Dieselbe Adresse bei zwei verschiedenen Personen: kein Konto möglich, wird benannt
@@ -67,8 +68,8 @@ test('Adresse bestätigen, Konto anlegen, einladen: die Person meldet sich mit e
   await expect(row(page, 'tm-david')).toContainText('Konto vorhanden');
   expect((await oob('PASSWORD_RESET')).length).toBe(resetBefore);
   await expect(page.getByTestId('user-card')).toContainText(USERS.hr.name);
-  let david = await getDoc('teamMembers/tm-david');
-  expect(field(david, 'accountExists')).toBe(true);
+  await expect.poll(async () => field(await getDoc('teamMembers/tm-david'), 'accountExists')).toBe(true);
+  const david = await getDoc('teamMembers/tm-david');
   expect(field(david, 'accountCreatedBy')).toBe(USERS.hr.email);
   await expect.poll(async () => (await audit('account_created')).length).toBe(1); // das Protokoll folgt nach der Markierung
 
@@ -78,8 +79,7 @@ test('Adresse bestätigen, Konto anlegen, einladen: die Person meldet sich mit e
   await expect(row(page, 'tm-david')).toContainText('Eingeladen am');
   const codes = (await oob('PASSWORD_RESET')).filter((c) => c.email === `test.d.muster@${D}`);
   expect((await oob('PASSWORD_RESET')).length).toBe(resetBefore + 1); // der Emulator behält Codes früherer Läufe, deshalb vorher/nachher
-  david = await getDoc('teamMembers/tm-david');
-  expect(field(david, 'accountInvitedBy')).toBe(USERS.hr.email);
+  await expect.poll(async () => field(await getDoc('teamMembers/tm-david'), 'accountInvitedBy')).toBe(USERS.hr.email);
   await expect.poll(async () => (await audit('account_invited')).length).toBe(1); // das Protokoll folgt nach der Markierung
 
   // Unterlagen bleiben unberührt; HR ist nach dem Neuladen weiter HR

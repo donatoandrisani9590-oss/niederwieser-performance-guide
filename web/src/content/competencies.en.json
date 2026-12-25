@@ -1,0 +1,501 @@
+{
+ "standard": [
+  {
+   "id": "c1",
+   "category": "core",
+   "title": "Technical Expertise & Application",
+   "definition": "Evaluates specific professional knowledge and its application. It's not just about theoretical ability, but the contribution to process safety and quality.",
+   "levels": [
+    {
+     "level": 1,
+     "text": "The employee lacks the necessary knowledge to perform core tasks. Regular errors jeopardize quality or safety. Requires constant monitoring and correction. Does not independently recognize when to seek help, leading to hidden problems that later have expensive consequences. Instructions are often misunderstood or forgotten. Mistakes are repeated, learning curve remains flat.",
+     "example": "Machine operator: Repeatedly sets wrong parameters despite standard procedure. | Accounting: Doesn't understand VAT system, repeatedly books incorrectly (standard vs reduced rate), tax notices must be corrected. | HR: Doesn't know notice periods, creates faulty employment contracts requiring correction. | Procurement: Doesn't understand Incoterms, orders with wrong delivery terms (DDP instead of EXW), causing unexpected costs."
+    },
+    {
+     "level": 2,
+     "text": "The employee reliably handles standard tasks with established knowledge. When procedures deviate (new products, machine changes, special requests), insecurity arises and support is necessary. Recognizes own limits, but often too late. Learns slowly and needs time with new topics. Work can usually be used, but occasionally requires corrections.",
+     "example": "Shift worker: Routine runs; struggles with new recipes. | Accounting: Books standard transactions correctly but uncertain with intercompany or foreign currency. | HR: Creates standard references from template, helpless with special cases (termination agreement). | Controlling: Creates standard reports but cannot explain figures in depth."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: Solid and continuously current professional knowledge. Works independently and quality-consciously; delivers consistently reliable work. Proactively fills gaps and stays up-to-date in their field. Actively shares experience with colleagues and asks targeted questions when needed. Acts as a reliable element in daily operations. Contributes good ideas based on practical experience.",
+     "example": "Maintenance: Identifies cause for repeat failure – proposes preventive schedule. | Accounting: Performs month-end close independently and on time, proactively clarifies open items. | HR: Handles personnel cases from hiring to exit legally correct and complete. | Procurement: Negotiates terms within guidelines, keeps supplier master data current, escalates shortages timely."
+    },
+    {
+     "level": 4,
+     "text": "Deep specialist knowledge that goes beyond the role. Understands complex connections and draws preventive conclusions. Is frequently consulted by colleagues for support and is considered a mentor. Can translate new technical requirements (e.g., new materials, certifications) quickly into practice. Thinks in processes, not isolated tasks.",
+     "example": "Quality: Anticipates customer objection before audit by initiating corrective action proactively. | Accounting: Identifies tax optimization potential, proposes restructuring of intercompany relationships. | HR: Develops new onboarding checklist reducing induction time by 30%. | Controlling: Builds dashboard alerting management early to margin decline."
+    },
+    {
+     "level": 5,
+     "text": "Recognized across departments as expert and reference. Initiates and leads training measures; develops internal standards. Represents the company externally as technical authority (customer discussions, certifications, trade fairs). Drives innovations and improvements that demonstrably strengthen competitiveness or quality. Shapes the specialized knowledge of the entire area.",
+     "example": "Process Engineer: Develops recognized procedure for complex laminate; trains colleagues at all locations. | Accounting: Introduces group-wide IFRS reporting, valued by auditors as key contact. | HR: Develops Performance Management System for all locations, becomes internal expert. | Controlling: Establishes Rolling Forecast adopted by management as steering instrument."
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "category": "core",
+   "title": "Communication & Collaboration",
+   "definition": "Covers information sharing, knowledge exchange, feedback culture, and cross-departmental cooperation. Essential for breaking down silos.",
+   "levels": [
+    {
+     "level": 1,
+     "text": "Actively refuses to share information or works in a \"protective mentality.\" Colleagues are surprised by important developments because the person didn't inform them. In team situations, an oppressive or dismissive atmosphere arises. Uses language that excludes or attacks others. Ignores requests or gives delayed, incomplete answers. Own performance is prioritized while team needs are neglected.",
+     "example": "Production: Conceals machine problems, causes delays downstream. | Accounting: Doesn't inform colleagues about changed booking rules, errors accumulate. | HR: Doesn't communicate resignations timely, replacement plans fail. | Procurement: Hides supplier problems, production stops unexpectedly."
+    },
+    {
+     "level": 2,
+     "text": "Passes information only upon request or sporadically. Occasionally forgets to inform relevant parties. Uses inefficient channels (e.g., informal instead of written), leading to misunderstandings. May become defensive when receiving feedback or dismisses criticism as personal attacks. Team cooperation depends heavily on mood or is perceived as extra effort.",
+     "example": "Shift worker: Forgot shift handover entry. | Accounting: Responds to inquiries only after days, blocks approval processes. | HR: Informs about new policies only via circular email without explanation. | Controlling: Delivers numbers without context, recipients don't understand message."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: Proactively informs all relevant people – timely, in appropriate form. Gives and receives constructive feedback respectfully. Actively shares knowledge within the team. Uses existing channels (meetings, ticket systems, emails) reliably. Contributes actively in team situations and takes colleagues' perspectives into account. Cooperates appreciatively and smoothly within and outside own team.",
+     "example": "Maintenance: Emails shift leaders after repair, logs action. | Accounting: Announces month-end deadlines early, coordinates interfaces. | HR: Communicates labor law changes understandably to all managers. | Assistant: Keeps everyone informed about schedule changes."
+    },
+    {
+     "level": 4,
+     "text": "Creates understanding across departments and roles: explains backgrounds, invites dialogue, asks for input. Recognizes silos and actively works to break them down. Builds bridges in conflicts and finds constructive solutions. Is a valued sparring partner for ideas. Promotes transparent culture by sharing information broadly and voluntarily.",
+     "example": "Team Lead: Organizes weekly cross-department briefing. | Accounting: Explains finance topics so non-accountants understand and can decide. | HR: Mediates in team conflict, finds solution both sides accept. | Controlling: Prepares numbers for management enabling direct decisions."
+    },
+    {
+     "level": 5,
+     "text": "Establishes new standards for collaboration (processes, tools, meetings) that are adopted by other teams. Recognized mediator for complex interpersonal tensions. Builds a network of trust across all locations. Maintains a feedback culture that promotes continuous improvement and strengthens trust. Represents \"Fast, Fair, Personal\" in every interaction.",
+     "example": "Manager: Introduces cross-location video standup. | Accounting: Establishes monthly Finance Call with all locations, creates transparency. | Assistant: Introduces uniform communication protocol for executive area. | Controlling: Creates reporting standard enabling group-wide comparability."
+    }
+   ]
+  },
+  {
+   "id": "c3",
+   "category": "core",
+   "title": "Problem-Solving Skills",
+   "definition": "Systematic analysis of problems, development of sustainable solutions, and self-responsible action. No passing the buck.",
+   "levels": [
+    {
+     "level": 1,
+     "text": "The employee blocks at the first hurdle. Complains about problems but shows no initiative to solve them. Either does nothing or escalates everything immediately without own contribution. Reacts passively-aggressively when asked to contribute to solutions. Work remains unfinished. At best, fixes symptoms but not root causes. Appears overwhelmed by even minor changes or obstacles.",
+     "example": "Production: Stops work, waits hours instead of seeking solution. | Accounting: Ignores reminders for weeks until collection agency threatens. | HR: Overlooks fixed-term contract end, employee works illegally. | Procurement: Doesn't notice price deviation, pays too much for months."
+    },
+    {
+     "level": 2,
+     "text": "Addresses only symptoms, not root causes – problems recur. Escalates too early without own solution attempts or too late so that the situation worsens. Applies known patterns schematically even when inadequate. Does not transfer solutions to other contexts. Requires guidance to analyze situations. Ideas remain superficial.",
+     "example": "Operator: Replaces same part repeatedly, fails to recognize underlying defect. | Accounting: Books difference to clearing account instead of clarifying cause. | HR: Fixes symptom (approve overtime) instead of addressing cause (understaffing). | Controlling: Corrects numbers manually instead of reporting system error."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: Analyzes problems structurally, identifies causes. Develops independent, pragmatic solutions within own area. Uses existing escalation paths when necessary, but not prematurely. Documents problems and solutions so they remain traceable. Distinguishes urgent from important and acts accordingly. Accepts responsibility for failures and works on their improvement.",
+     "example": "Shift Lead: Reduces setup time through structured analysis. | Accounting: Clarifies open items independently with customers, documents solution. | HR: Finds pragmatic solution for vacation conflict in team. | Procurement: Quickly organizes alternative for delivery failure, informs all affected."
+    },
+    {
+     "level": 4,
+     "text": "Recognizes patterns across cases and derives improvements that go beyond a single incident. Develops alternative solutions and weighs them against each other. Leads team-wide problem analyses (root cause analysis, retrospectives). Makes complex technical or organizational problems understandable. Provides impulses for process optimization.",
+     "example": "Quality: Leads 5-Why workshop, closes systematic complaints. | Accounting: Analyzes recurring booking errors, proposes process change eliminating error source. | HR: Investigates high turnover in department, identifies leadership problem, initiates measures. | Controlling: Finds cause of margin decline, develops countermeasure concept."
+    },
+    {
+     "level": 5,
+     "text": "Solves strategically relevant problems (e.g., cross-location process, major customer complaints, investment decisions). Acts as a role model in crisis situations: remains calm, establishes structure, leads others out of chaos. Recognizes systemic weaknesses that others overlook and initiates structural changes that contribute to sustainable development.",
+     "example": "Ops Manager: Leads turnaround in failing project, becomes mentor. | Accounting: Uncovers systematic billing error costing group 50k EUR/year, implements control. | HR: Recognizes structural qualification deficit, develops training program for all locations. | Controlling: Identifies hidden cost drivers, saves 100k EUR/year through process change."
+    }
+   ]
+  },
+  {
+   "id": "c4",
+   "category": "core",
+   "title": "Adaptability",
+   "definition": "Willingness to embrace new processes, technologies, responsibilities. Openness to feedback and personal development.",
+   "levels": [
+    {
+     "level": 1,
+     "text": "Actively resists changes or new processes. Expresses openly negative attitudes: \"That's how we've always done it.\" Shows no interest in own development, ignores training offerings. Stays in comfort zone and avoids learning experiences. Refuses to transfer tasks and behaves in a way that makes change more difficult.",
+     "example": "Veteran: Refuses to learn new software, blocks colleagues. | Accounting: Actively blocks ERP transition, complains loudly about every change. | HR: Categorically rejects digital personnel file, insists on paper. | Office: Refuses to learn new booking system, sabotages introduction."
+    },
+    {
+     "level": 2,
+     "text": "Goes along with changes only under pressure and often half-heartedly. New knowledge is learned slowly; interest in further development is low. Uses training but shows little initiative for independent learning. Sometimes passive when priorities shift. Waits for instructions instead of adapting proactively.",
+     "example": "Technician: Uses new tool only when forced, needs repeated reminders. | Accounting: Uses new software reluctantly, reverts to old method at first problem. | HR: Accepts new recruiting platform only after months of persuasion. | Controlling: Creates reports in parallel in old and new system, double work."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: Is curious about new topics and approaches. Reflects on own work style and accepts constructive criticism. Responds flexibly to priority changes and adapts without loss of motivation. Uses offered training and implements what was learned. Contributes to continuous improvement, such as suggestions that make daily work easier.",
+     "example": "Warehouse: Proposes new labeling after logistics training. | Accounting: Trains on D365 Business Central, uses standard functions reliably. | HR: Implements new privacy requirements (GDPR) on schedule. | Assistant: Takes on new tasks from restructuring without complaint."
+    },
+    {
+     "level": 4,
+     "text": "Actively seeks new knowledge, recognizes trends, and brings them to the team. Acts as a catalyst for change: convinces skeptics and supports implementation. Creates learning opportunities for self and others. Adapts quickly to fundamental changes without drop in motivation.",
+     "example": "Team Lead: Introduces new production method from trade fair. | Accounting: Actively tests new ERP features, gives constructive IT feedback, becomes Key-User. | HR: Tries AI recruiting tools independently, evaluates usefulness for team. | Controlling: Builds Power BI skills independently, creates first dashboards on own initiative."
+    },
+    {
+     "level": 5,
+     "text": "Anticipates future trends or challenges and prepares the organization. Builds structures that increase adaptability (cross-training, modular processes). Shapes cultural change by embodying openness and learning orientation. Inspires others to embrace change.",
+     "example": "Plant Manager: Initiates Transformation Workshop, equips plant for Industry 4.0. | Accounting: Drives E-Invoicing introduction for group, becomes internal expert. | HR: Introduces Performance Management System supporting cultural change. | Controlling: Implements Predictive Analytics, revolutionizes forecasting for all locations."
+    }
+   ]
+  },
+  {
+   "id": "c5",
+   "category": "core",
+   "title": "Self-Organization",
+   "definition": "Time management, prioritization, reliability, resource management. Ensures personal contribution is plannable and predictable.",
+   "levels": [
+    {
+     "level": 1,
+     "text": "Is chaotic: deadlines are frequently missed, tasks are forgotten or handled only partially. Work can hardly be planned for others. No visible priorities – works on random items. Commits to things but doesn't keep commitments, causing domino effects. Meetings and work start late, materials are not found.",
+     "example": "Admin: Forgot important deadline – customer loses order. | Accounting: Forgets payment deadlines, reminders pile up. Documents disappear in paper chaos. | HR: Misses probation period ends, forgets contract conversions. Personnel files incomplete. | Office: Appointments double-booked, important emails unanswered for days."
+    },
+    {
+     "level": 2,
+     "text": "Requires external structure and guidance to stay organized. Works reasonably well with clear instructions but has difficulties managing own time when given more autonomy. Re-prioritizes only when pointed out. Occasionally shows reactivity in case of overload but no forward-looking capacity management.",
+     "example": "Assistant: Needs reminders for recurring tasks; forgets follow-ups. | Accounting: Handles standard tasks but struggles under year-end stress, doesn't communicate delays. | HR: Processes applications by arrival order instead of urgency, top candidate withdraws. | Procurement: No overview of open orders, delivery dates checked only when asked."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: Plans work reliably, keeps appointments and deadlines. Prioritizes sensibly and identifies time-critical tasks. Keeps commitments and communicates early when obstacles arise. Works with clear focus and avoids unnecessary distractions. Has a transparent overview of current projects and contributes personal share to team success.",
+     "example": "Controller: Prepares monthly closing on time, communicates bottleneck proactively."
+    },
+    {
+     "level": 4,
+     "text": "Plans ahead, anticipates bottlenecks, and reserves buffers. Relieves others by taking over coordination tasks. Continuously optimizes own ways of working (tools, routines) and shares improvements. Can successfully manage multiple work streams simultaneously without loss of quality.",
+     "example": "Planner: Synchronizes three parallel projects, avoids bottleneck through early resource coordination."
+    },
+    {
+     "level": 5,
+     "text": "Coordinates complex projects across departments or locations and brings them to a successful conclusion on schedule. Establishes standards for self-organization that others adopt (templates, checklists, work principles). Is trusted for particularly complex or ambiguous tasks. Acts as role model for organized and structured work.",
+     "example": "Project Lead: Coordinates major investment across all locations, delivers on time and under budget."
+    }
+   ]
+  },
+  {
+   "id": "l1",
+   "category": "leadership",
+   "title": "Employee Management & Development",
+   "definition": "Leadership through development – motivation, coaching, feedback, personnel development in the team.",
+   "levels": [
+    {
+     "level": 1,
+     "text": "The manager shows no interest in the professional or personal development of their team. Team discussions are avoided or only superficial; annual conversations (if held at all) are formalistic and without value. There's constant micromanagement, creating a climate of distrust and leading to high turnover. High performers leave. Conflicts in the team are ignored or made worse. No succession planning or talent development visible.",
+     "example": "Shift Lead: Criticizes only, never praises. Demotivates team, increases sick leave."
+    },
+    {
+     "level": 2,
+     "text": "The manager holds mandatory conversations but avoids clear, uncomfortable feedback (\"uncomfortable conversations\"). High performers are insufficiently challenged, low performers not addressed. Development is left to HR or chance. The manager tends to reward loyalty or personal sympathy rather than performance. Team dynamics are hardly shaped, impulses for development are lacking. Little structured follow-up on coaching discussions.",
+     "example": "Team Lead: Holds annual reviews superficially; forgets development agreements."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: Regular, prepared team discussions with specific feedback (strengths, development areas). Coaching approach: promotes independent solutions instead of just prescribing. Addresses performance differences early and follows up on agreements. Delegates consciously, transfers responsibility for development. Interested in individual career aspirations and promotes appropriate measures (training, projects, mentoring).",
+     "example": "Manager: Implements monthly feedback loops, prepares successors targeted."
+    },
+    {
+     "level": 4,
+     "text": "The manager has a strategic development plan for their team: knows potentials, identifies and develops high performers, supports lateral moves for stagnating employees. Holds difficult conversations (low performance, conflicts) with clear outcome. Creates a learning environment where mistakes are allowed. Attracts and retains talents. Engages personally in mentoring and is valued for it.",
+     "example": "Department Head: Promotes talent visibly, makes own team diverse and resilient."
+    },
+    {
+     "level": 5,
+     "text": "Creates a sustainable leadership culture: the manager develops successors who themselves become excellent leaders. Exports best practices for people development to other locations. Has an outstanding record for talent retention and employee satisfaction. Is internally and externally known as employer of choice advocate. Leaves behind a sustainably strong team.",
+     "example": "Director: Builds talent factory – team members develop into successful leaders."
+    }
+   ]
+  },
+  {
+   "id": "l2",
+   "category": "leadership",
+   "title": "Strategic Thinking",
+   "definition": "Thinking ahead: understands competitive environment, develops foresight, initiates strategically.",
+   "levels": [
+    {
+     "level": 1,
+     "text": "The manager is trapped in tunnel vision. Works purely reactively, always on the next acute fire without understanding context. Strategic topics (strategy 2035, market changes, competitive position) are ignored or not even understood. Sees neither risks nor opportunities at the horizon. Decisions are short-term and not aligned with the bigger picture. Doesn't communicate company goals to the team.",
+     "example": "Manager: Focuses only on delivery pressure; ignores changing customer requirements."
+    },
+    {
+     "level": 2,
+     "text": "The manager understands strategic guidelines but hardly translates them into own area. Operational day-to-day dominates thinking. Rarely links decisions to the strategic context or larger goals. Reacts to external changes (customer requirements, market shifts) only with delay. Rarely brings own ideas for strategic improvement.",
+     "example": "Sales Lead: Focuses on ongoing business; misses emerging product trend."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: The manager translates company strategy into tangible goals for their team. Shows connections to the bigger picture. Recognizes strategic developments (e.g., sustainability, automation) and aligns own planning accordingly. Actively informs themselves about customer, market, and industry trends. Makes strategic statements comprehensible for the team.",
+     "example": "Production: Aligns shift planning to known plant strategy, takes capacity reserves."
+    },
+    {
+     "level": 4,
+     "text": "The manager anticipates developments (technology, customer, competitive situation) and proactively builds competencies or capacities. Challenges the status quo (\"What if...?\") and brings substantiated proposals for improvement or innovation. Thinks in scenarios and prepares alternatives. Continuously brings external impulses (trade fairs, networks, publications) into the team.",
+     "example": "Operations: Initiates automation pilot before cost pressure occurs."
+    },
+    {
+     "level": 5,
+     "text": "The manager shapes strategic direction for their area or beyond – develops new business models, negotiates partnerships, or leads M&A projects. Is involved in strategic decision-making of the group. Has a broad overview of the competitive situation and contributes recognized impulses. Is a thought leader who influences direction inside and outside the organization.",
+     "example": "Division Lead: Develops new service offering, opens new revenue stream."
+    }
+   ]
+  },
+  {
+   "id": "l3",
+   "category": "leadership",
+   "title": "Decision-Making",
+   "definition": "Deciding under uncertainty, courage for risky decisions, transparency about what and why.",
+   "levels": [
+    {
+     "level": 1,
+     "text": "The manager chronically avoids decisions. Every somewhat significant question is escalated upward. Employees remain in limbo, initiative is blocked. If decisions are made, they are reversed at the smallest resistance. Taking responsibility is refused; in case of failures, blame is shifted to others. Decisions are not communicated transparently – the team doesn't know what applies and why.",
+     "example": "Manager: Keeps everything in limbo, escalates everything. Team frustrated."
+    },
+    {
+     "level": 2,
+     "text": "The manager makes decisions when information situation is almost perfect, but hesitates when data are ambiguous. Avoids politically sensitive decisions. Sticks too long to wrong decisions because of loss aversion or not to appear inconsistent. Doesn't always communicate decisions clearly or justifies them insufficiently. Risk considerations are superficial.",
+     "example": "Team Lead: Holds back project budget until last minute; misses deadline."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: The manager makes decisions within their mandate in a timely and transparent manner. Weighs risks and opportunities, documents considerations, and stands by results. Communicates decisions clearly – everyone knows what applies and why. Accepts that some decisions turn out wrong and draws learnings from this.",
+     "example": "Shift Lead: Decides on overtime with clear reasoning, stands by when questioned."
+    },
+    {
+     "level": 4,
+     "text": "The manager makes uncomfortable decisions (layoffs, reprioritization, investment stop) when necessary, even if these are unpopular. Intelligently manages risk: takes calculated risks for improvement without gambling. Shows courage to decide without full consensus when time is of the essence. Weighs costs of delaying decisions.",
+     "example": "Plant Manager: Decides on shift restructuring – communicates personally, accompanies change."
+    },
+    {
+     "level": 5,
+     "text": "The manager makes strategic, far-reaching decisions with courage and clarity – including in ambiguous situations or under high political pressure. Is known for principled decision-making that is later validated. Maintains decision quality even in crisis mode (no panic decisions). Actively seeks feedback on decision quality.",
+     "example": "Director: Decides on fundamental reorientation during market downturn – leads restructuring successfully."
+    }
+   ]
+  },
+  {
+   "id": "l4",
+   "category": "leadership",
+   "title": "Execution & Performance Management",
+   "definition": "Achieving results, consistent follow-through, demanding and supporting. Getting things done.",
+   "levels": [
+    {
+     "level": 1,
+     "text": "The manager neither sets clear goals nor follows up on them. Expectations are unclear, performance is neither measured nor addressed. Promises to customers, management, or other stakeholders are frequently broken or missed – without consequences. No prioritization recognizable. In the team, anything goes; low performers run with no response. Meetings end without clear actions.",
+     "example": "Manager: Tolerates delay after delay; customer loses trust."
+    },
+    {
+     "level": 2,
+     "text": "Goals are stated but not consistently followed up. The manager remembers agreements only when already off track. Feedback on performance gaps is superficial or avoided. Requires only under pressure, then too harshly; no balance. Responds to performance problems too late or not at all. Tracking in meetings is unstructured.",
+     "example": "Team Lead: Lets quota slip, only notices at month end."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: The manager sets clear, understandable goals for their team. Expectations are transparent, performance is regularly discussed. Requires adherence to agreements and addresses deviations early. Supports team in goal achievement but doesn't take over responsibility. Distinguishes conscious goal adjustment from failure. Establishes a reliable progress tracking.",
+     "example": "Production: Visualizes weekly targets, follows up on deviations, supports team."
+    },
+    {
+     "level": 4,
+     "text": "The manager is rigorously consistent but without demotivating. Balances pressure and support. Establishes a performance culture where everyone gives their best. Reduces KPI blind spots through targeted measurement concepts. Proactively identifies risks for goal achievement and initiates countermeasures. Can simultaneously track multiple important initiatives.",
+     "example": "Operations: Drives cost optimization, celebrates milestones, maintains team morale."
+    },
+    {
+     "level": 5,
+     "text": "The manager establishes a cross-site performance culture that sets standards for the group. Leads major initiatives with strategic significance and track record of success. Is known for delivering what is promised. Shapes improvement practices (OKR, KPIs, retros) that are adopted by other areas. Develops leaders who bring the same rigor.",
+     "example": "VP: Drives group-wide Lean initiative; measurable productivity gains."
+    }
+   ]
+  },
+  {
+   "id": "l5",
+   "category": "leadership",
+   "title": "Stakeholder & Conflict Resolution",
+   "definition": "Cultivating relationships, moderating political interests. Bridge builder between silos.",
+   "levels": [
+    {
+     "level": 1,
+     "text": "The manager completely ignores the interests of other departments or locations. Doesn't communicate with important stakeholders, leading to surprises and resistance. In conflicts behaves destructively: searches for culprits instead of solutions, speaks badly about other areas (\"Those up/down there\") or carries out conflicts aggressively and non-objectively. Alternatively, conflicts are ignored or waited out until they escalate. Behavior massively damages trust and cooperation in the group.",
+     "example": "Prod Manager: Curses about 'incompetent sales' instead of clarifying feasibility directly."
+    },
+    {
+     "level": 2,
+     "text": "The manager cultivates relationships only when acutely needing something (transactional). Frequently forgets to involve relevant partners (e.g., HR, IT, other locations) in time, delaying projects. Recognizes political faux pas often too late. In case of conflicts reacts defensively or withdraws to \"keep the peace\" even when clarification would be necessary. Solutions are often weak compromises that satisfy no one. Struggles to take the counterpart's perspective.",
+     "example": "Project Lead: Forgets to inform works council. Withdraws project offended at veto."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: The manager knows their most important stakeholders and keeps them regularly informed. Coordinates proactively to avoid misunderstandings. Meets partners – internal or external – with respect and on equal footing. Conflicts are addressed in a timely manner (\"Fast\") and discussed objectively. Represents the interests of their area, but is ready to listen to counterarguments and find fair solutions. Ensures cooperation runs smoothly.",
+     "example": "Service/Supply: Shows figures, agrees objectively on minimum stock (Compromise)."
+    },
+    {
+     "level": 4,
+     "text": "The manager actively builds a resilient network beyond department boundaries. Anticipates potential conflicts (e.g., resource bottlenecks between projects) and moderates them preventively before they escalate. Understands the constraints and goals of the other side and offers solutions that help both (\"Win-Win\"). Is appreciated by other departments as a reliable partner who not only asks but also supports. Can communicate even difficult messages diplomatically and respectfully.",
+     "example": "Quality: Travels to locations, moderates workshop for common standard."
+    },
+    {
+     "level": 5,
+     "text": "The manager resolves complex, stuck conflicts (e.g., cultural tensions between locations or historical turf wars) where others have failed. Succeeds in aligning diverse interests toward the common strategic goal (\"One Niederwieser\"). Establishes committees or formats that structurally improve exchange and stakeholder management. Enjoys highest trust with management and employee representatives and uses this capital for the company's good. Transforms adversaries into partners.",
+     "example": "Manager: Breaks old silos, integrates hostile teams into successful unit."
+    }
+   ]
+  }
+ ],
+ "production": [
+  {
+   "id": "pc1",
+   "category": "core",
+   "title": "Technical Competence & Quality",
+   "definition": "Safe machine operation, work according to instructions, compliance with hygiene and safety standards, quality awareness.",
+   "levels": [
+    {
+     "level": 1,
+     "text": "Works repeatedly incorrectly or unsafely and causes avoidable scrap or quality problems. Does not consistently follow safety regulations (PPE, protective devices) despite reminders. Does not recognize quality deviations or fails to report them. Does not operate the equipment according to instructions and causes machine damage or stoppages through misuse.",
+     "example": "Extrusion: Ignores temperature warnings, film tears repeatedly. | Printing: Starts production despite visible color deviation. | Heat sealing: Seal not airtight, only discovered at final inspection. | General: Does not wear hearing protection in noisy areas despite reminders."
+    },
+    {
+     "level": 2,
+     "text": "Masters standard procedures on assigned equipment and works safely according to instructions. Performs prescribed quality checks (visual inspection, dimensional control, seal inspection) diligently and documents results. Produces in normal operation with acceptable scrap rate within targets. For deviations from standard (material change, product changeover, unusual faults) seeks support from shift leader or experienced colleagues. The difference to Level 3: Works safely in NORMAL OPERATION, still needs SUPPORT for deviations.",
+     "example": "Extrusion: Performs thickness measurement correctly, calls technician for deviations. | Printing: Checks color sample against reference, stops and calls shift leader for deviations. | Heat sealing: Performs seal inspection according to instructions. | Difference to Level 3: Level 3 employee corrects standard deviations independently."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: Operates assigned equipment safely, independently and efficiently. Performs all prescribed quality checks autonomously and reliably recognizes deviations. Corrects standard deviations (temperature, speed, tension) independently according to parameters. Scrap rate is consistently at or below target. Performs product changes and setups independently according to instructions, meeting setup time targets. Documents all relevant data completely and correctly. Recognizes when technical support is needed and then informs precisely.",
+     "example": "Extrusion: Corrects thickness deviation by parameter adjustment within allowed range. Completes material change within target time. | Printing: Performs color correction for minor deviations independently. Registration consistently accurate. | Heat sealing: Recognizes seal problems immediately, adjusts temperature/pressure. | Logistics: Picks without errors, system bookings up to date."
+    },
+    {
+     "level": 4,
+     "text": "Works very precisely and proactively on equipment. Recognizes emerging quality problems early (before scrap occurs) through careful observation of process parameters, sounds or appearance. Understands the relationships between settings and product quality (the 'why' behind instructions). Optimizes setup times through good preparation and efficient procedures. Delivers reliable quality even with difficult materials or products. Recognizes wear signs and proactively reports maintenance needs before failures occur.",
+     "example": "Extrusion: Hears slight change in extruder sound, reports bearing wear before failure. | Printing: Recognizes from minimal color drift that doctor blade condition should be checked. | Heat sealing: Notices sealing bar needs reheating before first seal defect occurs. | Regularly beats setup time targets."
+    },
+    {
+     "level": 5,
+     "text": "Is technical authority in the area and is consulted by colleagues and supervisors for difficult questions. Masters multiple machines (multi-skilled) and can be deployed flexibly. Trains new colleagues competently and systematically transfers knowledge. Independently develops improvement suggestions that demonstrably improve quality or reduce scrap. Actively contributes to process optimization and works constructively with technicians and QC. Independently starts up new products or recipes.",
+     "example": "Extrusion: Is go-to person for difficult materials. Submitted improvement suggestion that reduced scrap by 15%. | Printing: Masters all printing machines, called for startup problems. | Heat sealing: Can run all bag types, independently optimizes new products. | Gets contacted by other shifts for problems."
+    }
+   ]
+  },
+  {
+   "id": "pc2",
+   "category": "core",
+   "title": "Communication & Collaboration",
+   "definition": "Quality of shift handover, information sharing, helpfulness, constructive tone.",
+   "levels": [
+    {
+     "level": 1,
+     "text": "Does not communicate important information or communicates incompletely. Leaves workplace at shift end without proper handover, so successor is not informed about ongoing orders, problems or machine status. Does not pass on relevant observations. Works in isolation and does not support colleagues even when obviously needed. Reacts negatively to criticism or suggestions.",
+     "example": "Shift handover: Leaves on time without info about ongoing fault - successor produces scrap. | Teamwork: Sees colleague needs material but does not help. | Fault: Does not report machine problem, waits until shift end. | Safety: Notices oil puddle, informs no one."
+    },
+    {
+     "level": 2,
+     "text": "Performs shift handover and passes on essential information (current order, machine status, known problems). For details, successor sometimes has to ask. Documents production data completely. Is friendly and helpful when colleagues ask for support. Works constructively in team. Reports faults and quality problems to shift leader. Proactive information without explicit request is still developing. The difference to Level 3: Passes on info IF ASKED or when obviously relevant - not yet consistently proactive and complete.",
+     "example": "Shift handover: Core info passed on; successor must ask for special topics. | Teamwork: Gladly helps when approached. | Documentation: Production data entries complete and timely. | Difference to Level 3: Level 3 hands over so completely that no questions are needed."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: Makes punctual, complete shift handover: current orders, machine status, problems occurred, open items - successor is fully informed and does not need to ask. Documents all relevant data completely, correctly and timely. Is friendly and helpful. Supports colleagues in own area also unprompted when seeing help is needed. Proactively informs shift leader and QC about relevant observations. Communicates respectfully and constructively.",
+     "example": "Shift handover: Successor can continue immediately, all info is there. | Teamwork: Sees colleague needs material, fetches it unprompted. | Documentation: Production data always current, QC protocols complete. | Communication: Stays objective on problems, no blame."
+    },
+    {
+     "level": 4,
+     "text": "Recognizes support needs also outside own direct area and offers help. Actively and systematically transfers knowledge to colleagues (shows techniques, explains relationships). Verbally informs next shift about important specifics beyond standard handover. Proactively communicates with other departments when cross-functional topics arise. Is point of contact for new colleagues and supports their integration.",
+     "example": "Shift handover: For critical topics even calls successor when off duty. | Knowledge transfer: Explains to colleagues WHY certain settings are important. | Networking: Coordinates with QC before limits are reached. | New colleagues: Takes them under wing, answers questions patiently."
+    },
+    {
+     "level": 5,
+     "text": "Actively promotes team cohesion and ensures positive working atmosphere. Mediates in conflicts between colleagues and finds constructive solutions. Quickly integrates new colleagues into the team. Actively drives information exchange between shifts and areas. Is seen as trusted person by colleagues and approached for difficult topics. Gives constructive feedback and openly accepts feedback.",
+     "example": "Team building: Resolves disputes between colleagues objectively and fairly. | Integration: New colleagues feel part of team after few days. | Cross-shift: Has improved communication routine between shifts. | Trust: Colleagues come with problems, even personal ones."
+    }
+   ]
+  },
+  {
+   "id": "pc3",
+   "category": "core",
+   "title": "Problem Solving",
+   "definition": "Handling of malfunctions and errors, independent solution finding, systematic root cause analysis, contribution to continuous improvement.",
+   "levels": [
+    {
+     "level": 1,
+     "text": "Ignores problems or does not report them, even when obvious. Waits passively during faults without acting or getting help. Hides own mistakes instead of reporting and learning from them. Makes the same errors repeatedly for recurring problems without learning from experience. Gives up quickly when facing difficulties or shifts responsibility to others.",
+     "example": "Machine fault: Machine is down - waits without acting or reporting until shift leader notices. | Quality problem: Continues producing despite obvious deviation. | Own errors: Hides scrap instead of reporting. | Repetition: Makes same operating error repeatedly."
+    },
+    {
+     "level": 2,
+     "text": "Reliably recognizes problems and faults and reports them promptly to shift leader or technicians - an important first contribution to problem solving. Describes the problem precisely: What happened? When? What was already tried? For known, documented faults tries to fix according to checklist or instructions. For uncertainty or more complex problems, gets support. The difference to Level 3: Solves known problems according to INSTRUCTIONS, for unknown problems primarily REPORTING and getting support.",
+     "example": "Material jam: Recognizes jam, attempts fix per checklist. If that does not work: calls technician with info. | Quality problem: Recognizes deviation, informs shift leader precisely. | Difference to Level 3: Level 3 also analyzes unknown problems independently."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: Solves everyday production and machine problems independently and promptly (clearing jams, parameter adjustments, minor faults). Systematically analyzes possible causes before acting. Reliably distinguishes what can be solved alone and when technicians or shift leader are needed - then informs precisely and solution-oriented. Documents problems and solutions for shift handover.",
+     "example": "Machine fault: Analyzes systematically, fixes independently or escalates with clear diagnosis. | Quality problem: Finds cause (e.g. temperature deviation), corrects parameters. | Documentation: Records problem and solution in shift log."
+    },
+    {
+     "level": 4,
+     "text": "Does not just seek quick fixes but root causes to prevent recurrence. Recognizes patterns in recurring problems and documents observations for systematic analysis. Works constructively with technicians and QC to find sustainable solutions. Thinks beyond immediate solution. Shares insights from problem solving with colleagues.",
+     "example": "Root cause analysis: Notices fault always occurs with certain material - documents and reports to technicians for structural solution. | Prevention: Suggests maintenance interval adjustment after wear caused problems. | Knowledge transfer: Explains to colleagues how problem was solved."
+    },
+    {
+     "level": 5,
+     "text": "Systematically analyzes stubborn, complex problems (e.g. with 5-Why, Ishikawa) and finds lasting solutions. Submits improvement suggestions that demonstrably eliminate problems permanently or improve processes. Is consulted as expert for difficult faults. Proactively contributes to improving work instructions and checklists based on practical experience. Systematically shares problem-solving knowledge.",
+     "example": "Improvement: Submitted suggestion that permanently fixed recurring fault. | Expertise: Gets consulted by technicians as practical expert for complex problems. | Documentation: Improved troubleshooting checklist based on own experience."
+    }
+   ]
+  },
+  {
+   "id": "pc4",
+   "category": "core",
+   "title": "Adaptability & Flexibility",
+   "definition": "Handling of changes, willingness to take on new tasks, learning readiness.",
+   "levels": [
+    {
+     "level": 1,
+     "text": "Actively rejects changes and repeatedly expresses negativity about new requirements, processes or systems. Refuses to take on tasks other than usual or to help at other workstations. Shows no interest in training or learning new skills. Blocks improvements through resistance or passive refusal. Insists on 'We have always done it this way.'",
+     "example": "Change: Repeatedly negative about new software/processes, demotivates colleagues. | Flexibility: Refuses to help at other line during staff shortage. | Training: Declines training offer. | Attitude: 'That is not my job.'"
+    },
+    {
+     "level": 2,
+     "text": "Is fundamentally open to new things and implements new instructions. For training on new procedures, machines or systems, needs INSTRUCTION from shift leader or experienced colleagues - independent learning from written documentation alone is still difficult. After instruction, implements changes reliably and correctly. For short-term changes shows understanding for operational needs. The difference to Level 3: Needs INSTRUCTION for new things; does not yet learn independently.",
+     "example": "New machine: Needs instruction from shift leader; just reading documentation is not enough yet. Then: reliable operation. | Shift plan: Helps during staff shortage when shift leader asks. | Difference to Level 3: Level 3 reads new instruction and implements after brief check independently."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: Is open and constructive toward changes. Learns new instructions, processes or systems independently after documentation and brief instruction. Helps at other workstations in same area when needed and covers absences. Implements new requirements promptly without much discussion. Attends training and applies what is learned. Adapts flexibly to changing requirements.",
+     "example": "Learning: Reads new instruction, tries under supervision, then works independently. | Flexibility: Covers at neighboring machine during sickness after brief instruction. | Changes: Accepts short-term order changes without complaint. | Training: Applies new knowledge from training in daily work."
+    },
+    {
+     "level": 4,
+     "text": "Proactively takes on new tasks and responsibilities without being asked. Actively asks for learning opportunities and training to develop. Adapts very quickly to new situations and is immediately productive even with unforeseen changes. Is willing to learn and qualify in other areas. Supports colleagues in adapting to new things and helps with acceptance of changes.",
+     "example": "Proactivity: Asks unprompted for training on new equipment. | Quick adaptation: Productively deployable after one day of instruction. | Cross-functional: Voluntarily qualifies for other area. | Support: Helps skeptical colleagues see benefits of new processes."
+    },
+    {
+     "level": 5,
+     "text": "Is qualified as multi-skilled on several machines/in several areas and productively deployable everywhere. Is specifically deployed during startups, new products or critical situations. Actively drives improvements and changes and is multiplier for new methods and processes. Helps colleagues overcome change skepticism. Is open to completely new tasks even outside previous scope.",
+     "example": "Multi-skilled: Can work independently on 3+ different machines. | Startup: Gets deployed for new product/recipe startups. | Multiplier: Colleagues lose skepticism through them. | Flexibility: Temporarily takes on tasks in other departments."
+    }
+   ]
+  },
+  {
+   "id": "pc5",
+   "category": "core",
+   "title": "Self-Organization",
+   "definition": "Compliance with 5S standards, punctuality, workplace cleanliness, forward-looking work preparation.",
+   "levels": [
+    {
+     "level": 1,
+     "text": "Workplace is regularly messy and does not meet 5S standard. Tools and materials are not in place, causing work delays and accident risks. Repeatedly arrives late to shift or is not ready at shift start. Exceeds breaks without agreement, causing machine downtime or colleagues having to cover. Does not prepare material, causing stoppages from shortages.",
+     "example": "Order: Successor must first clean up before working. Tools lying around. | Punctuality: Arrives late multiple times per month without warning. | Breaks: Exceeds break by 15 minutes, colleague must stay at machine longer. | Preparation: Material out - machine stops."
+    },
+    {
+     "level": 2,
+     "text": "Is punctual and keeps workplace basically tidy - 5S standard is MOSTLY maintained, with occasional reminders from shift leader. Material and tools are prepared for work. Keeps to break times. During high workload or stress, preparation may sometimes be tighter or order may suffer slightly. The difference to Level 3: Maintains order with OCCASIONAL REMINDERS; at Level 3 INDEPENDENTLY and also under stress.",
+     "example": "Order: Workplace mostly tidy; occasional notes at 5S audits. | Preparation: Material prepared; sometimes tight during peaks. | Punctuality: Reliably punctual and ready. | Difference to Level 3: Level 3 maintains 5S without reminders and under stress."
+    },
+    {
+     "level": 3,
+     "text": "BASELINE: Is punctual, prepared and immediately ready at shift start. Maintains 5S standard independently and consistently - even without supervision and under time pressure. Tools and materials are always in place, work area is safe and tidy. Prepares material proactively so no stoppages from shortages. Reliably organizes break coverage. Documents completely and currently. Workplace is handover-ready at shift end.",
+     "example": "5S: Workplace meets standard at every check. | Preparation: Material for next order ready, tools checked. | Break coverage: Arranges coverage himself, machine never stops for break. | Handover: Successor finds tidy, documented workplace."
+    },
+    {
+     "level": 4,
+     "text": "Uses idle times sensibly for preparation, order or documentation. Organizes material resupply so proactively that shortages never occur. Workplace stays tidy and safe even after stressful phases. Plans own work ahead considering dependencies. Continuously optimizes own workflows for more efficiency.",
+     "example": "Idle time use: Prepares material for next order during machine run. | Foresight: Reorders material before it runs low. | Stress resistance: Workplace tidy even after 12-hour shift. | Efficiency: Has optimized own setup routine, saves time."
+    },
+    {
+     "level": 5,
+     "text": "Has optimized own workplace to be model example for 5S and efficient organization. Is mentioned as role model in 5S audits. Develops ideas for workplace organization that help other colleagues too. Shares organizational methods with colleagues. Thinks beyond own workplace and supports continuous improvement across the area.",
+     "example": "Role model: Workplace shown as best practice in 5S training. | Improvement: Developed tool board that everyone now uses. | Knowledge transfer: Shows new colleagues efficient work organization. | Area optimization: Made suggestion for better material provision implemented across area."
+    }
+   ]
+  }
+ ]
+}

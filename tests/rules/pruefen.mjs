@@ -16,7 +16,7 @@ const anonToken = async () => {
   const r = await fetch(`${AUTH}/accounts:signUp?key=fake-api-key`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ returnSecureToken: true }) });
   return (await r.json()).idToken;
 };
-const val = (v) => typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'number' ? { integerValue: String(v) } : { stringValue: String(v) };
+const val = (v) => Array.isArray(v) ? { arrayValue: { values: v.map(val) } } : typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'number' ? { integerValue: String(v) } : { stringValue: String(v) };
 const fields = (o) => ({ fields: Object.fromEntries(Object.entries(o).map(([k, v]) => [k, val(v)])) });
 const call = async (tok, method, path, body, mask) => {
   const q = mask ? '?' + mask.map((m) => 'updateMask.fieldPaths=' + encodeURIComponent(m)).join('&') : '';
@@ -34,6 +34,16 @@ const fremdHr = await signUp('hr@niederwiesergroup.com');
 // Irgendjemand registriert sich mit einer beliebigen Adresse (die App prüft weder Domain noch E-Mail-Bestätigung)
 const fremd = await signUp('irgendwer@example.org');
 const t = { anon: await anonToken(), a: await token(USERS.managerA), b: await token(USERS.managerB), hr: await token(USERS.hr) };
+
+// Teilen beenden (tm-frieda gehört Bernd): HR stellt die Teilen-Liste her, dann der Versuch, danach wieder der Ausgangsstand
+const DRITTE = 'test.fk.dritte@niederwiesergroup.com';
+const share = (tok, list, extra = {}) => call(tok, 'PATCH', 'teamMembers/tm-frieda', fields({ sharedWith: list, ...extra }), ['sharedWith', ...Object.keys(extra)]);
+const leave = (tok, before, after, extra) => async () => {
+  if (!(await share(t.hr, before))) throw new Error('Teilen-Liste nicht vorbereitet');
+  const ok = await share(tok, after, extra);
+  if (!(await share(t.hr, [USERS.managerA.email]))) throw new Error('Teilen-Liste nicht zurückgesetzt');
+  return ok;
+};
 
 // [Beschreibung, erwartet im Vorschlag (true = erlaubt), Aufruf]
 const checks = [
@@ -77,6 +87,14 @@ const checks = [
   ['Mitarbeiter-Link (anonym) übernimmt einen Mitarbeiter', false, () => call(t.anon, 'PATCH', 'teamMembers/tm-clara', fields({ userId: 'anon' }), ['userId'])],
   ['Besitzer ändert den eigenen Mitarbeiter', true, () => call(t.a, 'PATCH', 'teamMembers/tm-clara', fields({ position: 'Sachbearbeiterin Einkauf' }), ['position'])],
   ['Fremde FK trägt bei nicht geteiltem Mitarbeiter einen Termin ein', false, () => call(t.b, 'PATCH', 'teamMembers/tm-clara', fields({ scheduledAt: '2026-12-01T09:00:00.000Z', scheduledByName: 'Bernd Testmann' }), ['scheduledAt', 'scheduledByName'])],
+  // „Teilen mit mir beenden“ (seit 02.12.2026 live): nur sich selbst, sonst nichts
+  ['Eingeladene FK beendet das Teilen für sich', true, leave(t.a, [USERS.managerA.email, DRITTE], [DRITTE])],
+  ['Eingeladene FK beendet das Teilen als letzte eingeladene Person', true, leave(t.a, [USERS.managerA.email], [])],
+  ['Eingeladene FK trägt eine andere eingeladene Person aus', false, leave(t.a, [USERS.managerA.email, DRITTE], [USERS.managerA.email])],
+  ['Eingeladene FK lädt beim Beenden jemand anderen ein', false, leave(t.a, [USERS.managerA.email], [DRITTE])],
+  ['Eingeladene FK beendet das Teilen und ändert dabei die Position', false, leave(t.a, [USERS.managerA.email], [], { position: 'Geändert' })],
+  ['Nicht eingeladenes Konto leert die Teilen-Liste', false, leave(t.a, [DRITTE], [])],
+  ['Mitarbeiter-Link (anonym) leert die Teilen-Liste', false, leave(t.anon, [USERS.managerA.email], [])],
   // Audit 28.11.2026: Umgehungsversuche über den Mitarbeiter-Link
   ['Mitarbeiter-Link (anonym) ändert eine bestehende Beurteilung', false, () => call(t.anon, 'PATCH', 'teamAppraisals/ap-clara-review', fields({ status: 'draft' }), ['status'])],
   ['Mitarbeiter-Link (anonym) macht aus einer Selbstreflexion eine Beurteilung', false, () => call(t.anon, 'PATCH', 'teamAppraisals/self-neu', fields({ type: 'review' }), ['type'])],
@@ -110,6 +128,8 @@ if (strict) {
   const fremdOk = await token({ email: 'bestaetigt@example.org', password: 'Irgendwas-1234' });  // fremde Adresse, bestätigt
   await createUser({ email: 'ausnahme@example.org', password: 'Irgendwas-1234', name: 'Ausnahme Person' });
   const ausnahme = await token({ email: 'ausnahme@example.org', password: 'Irgendwas-1234' });
+  await createUser({ email: 'max-muster@example.org', password: 'Irgendwas-1234', name: 'Ähnliche Adresse' });
+  const aehnlich = await token({ email: 'max-muster@example.org', password: 'Irgendwas-1234' });
   const probe = (tok, id) => () => call(tok, 'PATCH', 'teamAppraisals/ap-emil-goals', fields({ ['probe1c' + id]: 'x' }), ['probe1c' + id]);
   checks.push(
     ['(1c) Unbestätigtes Konto mit Firmen-Adresse ändert eine Beurteilung', false, probe(unbest, 'a')],
@@ -122,6 +142,12 @@ if (strict) {
     ['(1c) HR legt eine Ausnahme an', true, () => call(t.hr, 'PATCH', 'allowedAccounts/ausnahme_example_org', fields({ email: 'ausnahme@example.org' }))],
     ['(1c) Mit Ausnahme: dieselbe Adresse ändert eine Beurteilung', true, probe(ausnahme, 'd')],
     ['(1c) Person mit Ausnahme liest ihren eigenen Ausnahme-Eintrag', true, () => call(ausnahme, 'GET', 'allowedAccounts/ausnahme_example_org')],
+    // Schlüssel der Ausnahme ersetzt Punkt und Bindestrich durch _: Eine ähnlich geschriebene Adresse hat denselben Schlüssel
+    ['(1c) Ähnlich geschriebene Adresse nutzt die Ausnahme einer anderen Person', false, async () => {
+      if (!(await call(t.hr, 'PATCH', 'allowedAccounts/max_muster_example_org', fields({ email: 'max.muster@example.org' })))) throw new Error('Ausnahme nicht vorbereitet');
+      return probe(aehnlich, 'e')();
+    }],
+    ['(1c) Unbestätigtes, eingeladenes Konto beendet das Teilen für sich', false, leave(unbest, ['test.unbestaetigt@niederwiesergroup.com'], [])],
     ['(1c) Andere Person liest einen fremden Ausnahme-Eintrag', false, () => call(fremdOk, 'GET', 'allowedAccounts/ausnahme_example_org')],
     ['(1c) Mitarbeiter-Link (anonym) liest eine einzelne Beurteilung', false, () => call(t.anon, 'GET', 'teamAppraisals/ap-clara-review')],
     ['(1c) Mitarbeiter-Link (anonym) liest eine Zielvereinbarung', false, () => call(t.anon, 'GET', 'teamAppraisals/ap-david-goals')],
@@ -130,6 +156,13 @@ if (strict) {
     ['(1c) HR setzt den App-Schalter', true, () => call(t.hr, 'PATCH', 'appConfig/access', fields({ requireVerifiedEmail: true }))],
     ['(1c) Jede Anmeldung liest den App-Schalter', true, () => call(t.anon, 'GET', 'appConfig/access')],
     ['(1c) Bestätigte Führungskraft liest weiter die Beurteilungen', true, () => call(t.a, 'GET', 'teamAppraisals/ap-clara-review')],
+    // Die übrigen Sammlungen: ohne bestätigte Firmen-Adresse bleibt alles zu, für bestätigte Konten geht es weiter
+    ...[['Unbestätigtes Konto mit Firmen-Adresse', unbest], ['Bestätigtes Konto mit fremder Adresse', fremdOk], ['Mitarbeiter-Link (anonym)', t.anon]].flatMap(([wer, tok]) => [
+      ...['registeredUsers', 'salaryReviewAccess', 'salaryReviewHistory', 'cycleLocks', 'appraisals', 'auditLog', 'trash', 'managerNotes', 'mail'].map((c) => [`(1c) ${wer} liest ${c}`, false, () => call(tok, 'GET', c)]),
+      [`(1c) ${wer} schreibt eine interne Notiz`, false, async () => call(tok, 'PATCH', 'managerNotes/probe1c', fields({ userId: JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).user_id, text: 'x' }))],
+    ]),
+    ['(1c) Bestätigte Führungskraft liest weiter die Rundensperre', true, () => call(t.a, 'GET', 'cycleLocks')],
+    ['(1c) Bestätigte Führungskraft liest weiter ihren eigenen Konto-Eintrag', true, () => call(t.a, 'GET', `registeredUsers/${ids.uidA}`)],
   );
 }
 

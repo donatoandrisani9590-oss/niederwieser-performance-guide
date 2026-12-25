@@ -1,12 +1,14 @@
 rules_version = '2';
-// Stufe 1c – VORSCHLAG, NOCH NICHT EINGESPIELT (Stand 29.11.2026, Freigabe „nur Firmen-Adresse“ vom 28.11.2026).
-// Baut auf Stufe 1b (tests/rules/vorschlag.rules) auf. Neu gegenüber 1b:
+// Stufe 1c – VORSCHLAG, NOCH NICHT EINGESPIELT (Stand 23.12.2026, Freigabe „nur Firmen-Adresse“ vom 28.11.2026).
+// Baut auf Stufe 1b (tests/rules/vorschlag.rules, live seit 02.12.2026) auf, einschließlich „Teilen mit mir beenden“
+// (am 23.12.2026 nachgetragen). Neu gegenüber 1b:
 //  1. Ein Konto zählt nur, wenn die E-Mail-Adresse BESTÄTIGT ist und zur Firmen-Domain gehört
 //     (@niederwiesergroup.com) oder von HR als Ausnahme freigegeben wurde (Dokument in allowedAccounts).
 //     Damit kann sich niemand mehr mit einer beliebigen Adresse registrieren und über direkte Anfragen
 //     Beurteilungen lesen oder ändern (Befund X1 im Auditbericht).
 //  2. Ausnahmen: allowedAccounts/<Schlüssel> (E-Mail klein, Sonderzeichen → _, wie bei salaryReviewAccess).
-//     Anlegen und löschen darf nur HR; lesen darf jede Person nur ihren eigenen Eintrag.
+//     Anlegen und löschen darf nur HR; lesen darf jede Person nur ihren eigenen Eintrag. Das Feld email im Dokument
+//     muss zur Adresse des Kontos passen, weil ähnliche Adressen (a.b@, a-b@) denselben Schlüssel haben.
 //  3. appConfig/access: Schalter requireVerifiedEmail für die App (lesen: jede Anmeldung, schreiben: nur HR).
 //  4. Den eigenen Eintrag in registeredUsers darf jede Person lesen (auch vor der Bestätigung).
 //  5. Der Mitarbeiter-Link (anonym) liest von den Unterlagen nur noch Selbstreflexionen, keine Beurteilungen und
@@ -14,7 +16,8 @@ rules_version = '2';
 // VOR DEM EINSPIELEN (sonst sperrst du Bestandskonten aus): siehe docs/konzept/FIRESTORE-REGELN.md, Abschnitt
 // „Stufe 1c einspielen“. Kurz: App mit dem Bestätigungs-Hinweis live, eigene HR-Adresse bestätigt, Führungskräfte
 // haben bestätigt, Ausnahmen angelegt, appConfig/access.requireVerifiedEmail = true gesetzt.
-// Der Mitarbeiter-Link (anonym) ist nicht betroffen. Stufe 2 (Lesen nur für Berechtigte) bleibt offen.
+// Der Mitarbeiter-Link (anonym) öffnet und speichert die Selbstreflexion weiter; vereinbarte Ziele liest er nicht mehr
+// (Punkt 5). Stufe 2 (Lesen nur für Berechtigte) bleibt offen.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -32,7 +35,9 @@ service cloud.firestore {
       return request.auth.token.email.lower().matches('.*@niederwiesergroup[.]com');
     }
     function allowedException() {
-      return exists(/databases/$(database)/documents/allowedAccounts/$(emailKey()));
+      // Der Schlüssel macht a.b@ und a-b@ gleich, deshalb zählt zusätzlich die Adresse im Dokument
+      return exists(/databases/$(database)/documents/allowedAccounts/$(emailKey())) &&
+             get(/databases/$(database)/documents/allowedAccounts/$(emailKey())).data.get('email', '').lower() == request.auth.token.email.lower();
     }
     // Stufe 1c: bestätigte E-Mail-Adresse UND (Firmen-Domain ODER von HR freigegebene Ausnahme)
     function isAccount() {
@@ -83,6 +88,16 @@ service cloud.firestore {
                  'goalMeetingDone', 'goalMeetingDoneAt', 'goalMeetingDoneByName',
                  'meetingsByYear']);
       }
+      // Berichtslinien ändern sich: Die eingeladene Führungskraft darf sich selbst austragen. Erlaubt ist genau das:
+      // nur die Teilen-Liste ändert sich, und der neue Stand ist der alte ohne die eigene Adresse.
+      function sharedManagerLeaves() {
+        return isAccount() && request.auth.token.email != null &&
+               resource.data.sharedWith is list &&
+               request.auth.token.email.lower() in resource.data.sharedWith &&
+               request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sharedWith']) &&
+               request.resource.data.sharedWith is list &&
+               request.resource.data.sharedWith == resource.data.sharedWith.removeAll([request.auth.token.email.lower()]);
+      }
       // Vermerk „eingetragen von“: Der Name kommt aus der App. Damit niemand einen fremden Namen einträgt, muss ein
       // geänderter Vermerk leer sein oder dem Namen im Anmelde-Token entsprechen. Hat das Token (noch) keinen Namen,
       // etwa direkt nach der Registrierung, bleibt der Eintrag erlaubt, sonst würde das Speichern scheitern.
@@ -112,7 +127,7 @@ service cloud.firestore {
                (isAccount() && (!('userId' in resource.data) || resource.data.userId == null));
       }
       allow update: if isAuthenticated() &&
-        (isHRAdmin() || (byNamesOk() && ((ownsOrAdoptsOrphan() && request.resource.data.userId == request.auth.uid) || sharedManagerSetsMeeting())));
+        (isHRAdmin() || (byNamesOk() && ((ownsOrAdoptsOrphan() && request.resource.data.userId == request.auth.uid) || sharedManagerSetsMeeting())) || sharedManagerLeaves());
       allow delete: if isAuthenticated() &&
         (resource.data.userId == request.auth.uid || isHRAdmin());
     }

@@ -122,6 +122,7 @@ Screenshots: `docs/screenshots/before/` (Ausgangslage) und `docs/screenshots/aft
 |---|---|---|---|
 | Eyebrows und Metatext | `ink-40` (3,2:1) | `ink-60` (6,1:1) | Vorgabe WCAG AA |
 | Warn-Chips | `bg-warn-bg text-warn` (4,45:1) | weiß mit Amber-Rahmen | WCAG AA |
+| Schalter-Schiene im Aus-Zustand (neue App) | `#D2CCC3` (1,6:1) | `ink-40` (3,2:1 gegen Weiß, nur auf weißen Flächen) | WCAG 1.4.11 Nicht-Text-Kontrast (U22) |
 | Assistent | nur Seitenleiste | Seitenleiste + bisheriger runder Knopf unten rechts | bestehende Nutzer kennen den Knopf, nichts entfernen |
 | Suche ⌘K, Rückgängig-Verlauf, Start/Zurück-Pillen | vorhanden | nicht eingebaut | bräuchten neue Logik bzw. einen Verlauf/Router, also kein reines Design |
 | PDF-Vorlagen | – | Inhalt und Aufbau unverändert, nur Logo im Kopf | Export-Formate geschützt |

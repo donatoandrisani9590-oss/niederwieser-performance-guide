@@ -1,0 +1,284 @@
+{
+ "de": {
+  "strengthsProfessional": "Fachliche Stärken (Was gelingt besonders gut?):",
+  "strengthsPersonal": "Persönliche Stärken (Welche Verhaltenskompetenzen zeichnen besonders aus?):",
+  "devIntro": "Welche Kompetenzen sollen gestärkt werden?",
+  "careerIntro": "Welche Zielvorstellungen hat der/die Mitarbeiter:in?",
+  "comments": "Erläuterung:",
+  "feedbackIntro": "Bitte teile deine Einschätzung zur Zusammenarbeit, den Arbeitsbedingungen und Entwicklungsmöglichkeiten mit.",
+  "feedbackQ1": "1. Fühlst du dich ausreichend unterstützt und gefördert?",
+  "feedbackQ2": "2. Welche Verbesserungsvorschläge hast du (Prozesse, Tools, Arbeitsbedingungen)?",
+  "feedbackQ3": "3. Auf welche größeren Schwierigkeiten bist du dieses Jahr gestoßen?",
+  "feedbackQ4": "4. Was war dein größter persönlicher Erfolgsmoment?",
+  "feedbackQ5": "5. Wie nimmst du die Änderung der Unternehmensstrategie wahr?",
+  "feedbackQ6": "6. Welche Projekte würdest du für deine Abteilung vorschlagen?",
+  "feedbackQ7": "7. Wie bewertest du deine Work-Life-Balance? (1=sehr schlecht, 5=sehr gut)",
+  "careerOptions": [
+   "Zufrieden mit aktueller Position",
+   "Strebe Fachkarriere an",
+   "Strebe Führungskarriere an",
+   "Offen für Abteilungswechsel",
+   "Offen für Standortwechsel"
+  ],
+  "anchors": {
+   "fach": [
+    "Erfüllt nicht – Fehlerhaft, kein fachliches Fundament",
+    "Verbesserungsbedarf – Standardprozesse okay, bei Abweichungen überfordert",
+    "Baseline – Souverän, selbstständig, qualitativ hochwertig",
+    "Übertrifft – Durchdringt komplexe Zusammenhänge, agiert präventiv",
+    "Herausragend – Fachliche Autorität, standortübergreifend anerkannt"
+   ],
+   "komm": [
+    "Erfüllt nicht – Kapselt sich ab, Absicherungs-Mentalität",
+    "Verbesserungsbedarf – Reaktiv, ineffiziente Kanäle",
+    "Baseline – Proaktiv, wertschätzend, teilt Wissen bereitwillig",
+    "Übertrifft – Schafft Verständnis, baut Silos ab, vermittelt bei Konflikten",
+    "Herausragend – Etabliert neue Standards, Netzwerk des Vertrauens"
+   ],
+   "prob": [
+    "Erfüllt nicht – Blockiert, wartet passiv auf Lösung von außen",
+    "Verbesserungsbedarf – Bearbeitet Symptome, eskaliert zu früh",
+    "Baseline – Analysiert strukturiert, findet pragmatische Lösungen",
+    "Übertrifft – Erkennt Muster, denkt in Lösungsalternativen",
+    "Herausragend – Löst strategische Probleme, Vorbild bei Krisen"
+   ],
+   "adapt": [
+    "Erfüllt nicht – Sträubt sich gegen Veränderungen",
+    "Verbesserungsbedarf – Wenig Eigeninitiative zur Weiterbildung",
+    "Baseline – Neugierig, reflektiert, passt sich zügig an",
+    "Übertrifft – Sucht aktiv Wissen, Katalysator für Neues",
+    "Herausragend – Antizipiert Trends, bereitet Organisation vor"
+   ],
+   "orga": [
+    "Erfüllt nicht – Chaotisch, hält Fristen nicht ein",
+    "Verbesserungsbedarf – Funktioniert unter Führung, bei Autonomie unsicher",
+    "Baseline – Organisiert, priorisiert, hält Commitments ein",
+    "Übertrifft – Vorausschauend, optimiert Prozesse, entlastet andere",
+    "Herausragend – Koordiniert komplexe Vorhaben, setzt Maßstäbe"
+   ],
+   "lead": [
+    "Erfüllt nicht – Kein Commitment zum Team, Mikromanagement",
+    "Verbesserungsbedarf – Führt nur 'gefällige' Gespräche",
+    "Baseline – Gibt klare Richtung, fördert individuell, coacht",
+    "Übertrifft – Strategisches Teamdesign, entwickelt High Performer",
+    "Herausragend – Baut standortübergreifende Führungskultur auf"
+   ],
+   "strat": [
+    "Erfüllt nicht – Tunnelblick, keine Weitsicht",
+    "Verbesserungsbedarf – Tagesgeschäft dominiert, wenig Bezug zur Strategie",
+    "Baseline – Übersetzt Strategie in Bereichsziele, zeigt Zusammenhänge",
+    "Übertrifft – Antizipiert Entwicklungen, fordert Status quo heraus",
+    "Herausragend – Prägt strategische Ausrichtung, M&A-Kompetenz"
+   ],
+   "decide": [
+    "Erfüllt nicht – Vermeidet Entscheidungen, delegiert ständig nach oben",
+    "Verbesserungsbedarf – Entscheidet nur bei perfekter Info-Lage",
+    "Baseline – Entscheidet zügig, transparent, steht zu Entscheidungen",
+    "Übertrifft – Trifft auch unbequeme Entscheidungen, dosiert Risiko klug",
+    "Herausragend – Entscheidet strategisch mit Mut, bei Unsicherheit souverän"
+   ],
+   "exec": [
+    "Erfüllt nicht – Plant nicht, keine Verbindlichkeit",
+    "Verbesserungsbedarf – Nachverfolgung inkonsistent, lässt nachsichtig durchgehen",
+    "Baseline – Klare Ziele, nachvollziehbare Erwartungen, fordert ein",
+    "Übertrifft – Stringent, balanciert Druck & Förderung, denkt in KPIs",
+    "Herausragend – Performance-Kultur über Standorte hinweg"
+   ],
+   "stake": [
+    "Erfüllt nicht – Ignoriert Stakeholder, provoziert Konflikte",
+    "Verbesserungsbedarf – Reagiert nur auf Eskalationen",
+    "Baseline – Pflegt proaktiv Beziehungen, moderiert sachlich",
+    "Übertrifft – Orchestriert Stakeholder, findet Win-Win-Lösungen",
+    "Herausragend – Diplomatie auf Executive-Level, verhindert Eskalationen"
+   ]
+  }
+ },
+ "it": {
+  "strengthsProfessional": "Punti di forza tecnici (Cosa riesce particolarmente bene?):",
+  "strengthsPersonal": "Punti di forza personali (Quali competenze comportamentali si distinguono?):",
+  "devIntro": "Quali competenze devono essere rafforzate?",
+  "careerIntro": "Quali obiettivi di carriera ha il collaboratore?",
+  "comments": "Spiegazione:",
+  "feedbackIntro": "Condividi la tua valutazione sulla collaborazione, le condizioni di lavoro e le opportunità di sviluppo.",
+  "feedbackQ1": "1. Ti senti sufficientemente supportato e incoraggiato?",
+  "feedbackQ2": "2. Quali suggerimenti di miglioramento hai (processi, strumenti, condizioni di lavoro)?",
+  "feedbackQ3": "3. Quali difficoltà maggiori hai incontrato quest'anno?",
+  "feedbackQ4": "4. Qual è stato il tuo più grande momento di successo personale?",
+  "feedbackQ5": "5. Come percepisci il cambiamento della strategia aziendale?",
+  "feedbackQ6": "6. Quali progetti proporresti per il tuo reparto?",
+  "feedbackQ7": "7. Come valuti il tuo equilibrio vita-lavoro? (1=molto scarso, 5=molto buono)",
+  "careerOptions": [
+   "Soddisfatto/a della posizione attuale",
+   "Aspiro a carriera tecnica",
+   "Aspiro a carriera manageriale",
+   "Aperto/a a cambio reparto",
+   "Aperto/a a cambio sede"
+  ],
+  "anchors": {
+   "fach": [
+    "Non soddisfa – Lacune evidenti, nessuna base tecnica",
+    "Necessita miglioramento – Processi standard ok, in difficoltà con deviazioni",
+    "Baseline – Autonomo, affidabile, alta qualità",
+    "Supera – Padroneggia contesti complessi, agisce preventivamente",
+    "Eccezionale – Autorità tecnica, riconosciuto tra sedi"
+   ],
+   "komm": [
+    "Non soddisfa – Si isola, mentalità difensiva",
+    "Necessita miglioramento – Reattivo, canali inefficienti",
+    "Baseline – Proattivo, rispettoso, condivide conoscenze",
+    "Supera – Crea comprensione, abbatte silos, media conflitti",
+    "Eccezionale – Stabilisce nuovi standard, rete di fiducia"
+   ],
+   "prob": [
+    "Non soddisfa – Blocca, attende passivamente soluzioni esterne",
+    "Necessita miglioramento – Tratta sintomi, escalation prematura",
+    "Baseline – Analizza strutturalmente, trova soluzioni pragmatiche",
+    "Supera – Riconosce pattern, pensa in alternative",
+    "Eccezionale – Risolve problemi strategici, modello nelle crisi"
+   ],
+   "adapt": [
+    "Non soddisfa – Resiste ai cambiamenti",
+    "Necessita miglioramento – Poca iniziativa per formazione",
+    "Baseline – Curioso, riflette, si adatta rapidamente",
+    "Supera – Cerca attivamente conoscenza, catalizzatore per novità",
+    "Eccezionale – Anticipa trend, prepara organizzazione"
+   ],
+   "orga": [
+    "Non soddisfa – Caotico, non rispetta scadenze",
+    "Necessita miglioramento – Funziona sotto guida, insicuro in autonomia",
+    "Baseline – Organizzato, prioritizza, mantiene impegni",
+    "Supera – Previdente, ottimizza processi, alleggerisce altri",
+    "Eccezionale – Coordina progetti complessi, stabilisce standard"
+   ],
+   "lead": [
+    "Non soddisfa – Nessun impegno per team, micromanagement",
+    "Necessita miglioramento – Conduce solo conversazioni 'comode'",
+    "Baseline – Direzione chiara, sviluppo individuale, coaching",
+    "Supera – Design strategico team, sviluppa high performer",
+    "Eccezionale – Costruisce cultura leadership cross-site"
+   ],
+   "strat": [
+    "Non soddisfa – Visione tunnel, nessuna lungimiranza",
+    "Necessita miglioramento – Domina operatività, poco legame strategico",
+    "Baseline – Traduce strategia in obiettivi, mostra connessioni",
+    "Supera – Anticipa sviluppi, sfida status quo",
+    "Eccezionale – Plasma direzione strategica, competenza M&A"
+   ],
+   "decide": [
+    "Non soddisfa – Evita decisioni, delega sempre verso l'alto",
+    "Necessita miglioramento – Decide solo con informazioni perfette",
+    "Baseline – Decide rapidamente, trasparente, sostiene decisioni",
+    "Supera – Prende decisioni scomode, dosa rischio intelligentemente",
+    "Eccezionale – Decide strategicamente con coraggio, sovrano nell'incertezza"
+   ],
+   "exec": [
+    "Non soddisfa – Non pianifica, nessuna affidabilità",
+    "Necessita miglioramento – Follow-up incoerente, troppo indulgente",
+    "Baseline – Obiettivi chiari, aspettative comprensibili, richiede risultati",
+    "Supera – Rigoroso, bilancia pressione & supporto, pensa in KPI",
+    "Eccezionale – Cultura performance cross-site"
+   ],
+   "stake": [
+    "Non soddisfa – Ignora stakeholder, provoca conflitti",
+    "Necessita miglioramento – Reagisce solo a escalation",
+    "Baseline – Coltiva relazioni proattivamente, modera oggettivamente",
+    "Supera – Orchestra stakeholder, trova soluzioni win-win",
+    "Eccezionale – Diplomazia executive-level, previene escalation"
+   ]
+  }
+ },
+ "en": {
+  "strengthsProfessional": "Professional Strengths (What works particularly well?):",
+  "strengthsPersonal": "Personal Strengths (Which behavioral competencies stand out?):",
+  "devIntro": "Which competencies should be strengthened?",
+  "careerIntro": "What career goals does the employee have?",
+  "comments": "Explanation:",
+  "feedbackIntro": "Please share your assessment of collaboration, working conditions, and development opportunities.",
+  "feedbackQ1": "1. Do you feel sufficiently supported and encouraged?",
+  "feedbackQ2": "2. What improvement suggestions do you have (processes, tools, working conditions)?",
+  "feedbackQ3": "3. What major difficulties did you encounter this year?",
+  "feedbackQ4": "4. What was your greatest personal moment of success?",
+  "feedbackQ5": "5. How do you perceive the change in company strategy?",
+  "feedbackQ6": "6. What projects would you propose for your department?",
+  "feedbackQ7": "7. How do you rate your work-life balance? (1=very poor, 5=very good)",
+  "careerOptions": [
+   "Satisfied with current position",
+   "Seeking technical career",
+   "Seeking management career",
+   "Open to department change",
+   "Open to location change"
+  ],
+  "anchors": {
+   "fach": [
+    "Does Not Meet – Faulty, no professional foundation",
+    "Needs Improvement – Standard processes okay, overwhelmed with deviations",
+    "Baseline – Confident, independent, high quality",
+    "Exceeds – Masters complex contexts, acts preventively",
+    "Outstanding – Professional authority, recognized across locations"
+   ],
+   "komm": [
+    "Does Not Meet – Isolates themselves, defensive mentality",
+    "Needs Improvement – Reactive, inefficient channels",
+    "Baseline – Proactive, respectful, shares knowledge willingly",
+    "Exceeds – Creates understanding, breaks down silos, mediates conflicts",
+    "Outstanding – Establishes new standards, network of trust"
+   ],
+   "prob": [
+    "Does Not Meet – Blocks, passively waits for external solutions",
+    "Needs Improvement – Addresses symptoms, escalates too early",
+    "Baseline – Analyzes structurally, finds pragmatic solutions",
+    "Exceeds – Recognizes patterns, thinks in solution alternatives",
+    "Outstanding – Solves strategic problems, role model in crises"
+   ],
+   "adapt": [
+    "Does Not Meet – Resists changes",
+    "Needs Improvement – Little initiative for further training",
+    "Baseline – Curious, reflective, adapts quickly",
+    "Exceeds – Actively seeks knowledge, catalyst for new things",
+    "Outstanding – Anticipates trends, prepares organization"
+   ],
+   "orga": [
+    "Does Not Meet – Chaotic, misses deadlines",
+    "Needs Improvement – Functions under guidance, insecure with autonomy",
+    "Baseline – Organized, prioritizes, keeps commitments",
+    "Exceeds – Forward-thinking, optimizes processes, relieves others",
+    "Outstanding – Coordinates complex projects, sets standards"
+   ],
+   "lead": [
+    "Does Not Meet – No team commitment, micromanagement",
+    "Needs Improvement – Only conducts 'comfortable' conversations",
+    "Baseline – Clear direction, individual development, coaching",
+    "Exceeds – Strategic team design, develops high performers",
+    "Outstanding – Builds cross-site leadership culture"
+   ],
+   "strat": [
+    "Does Not Meet – Tunnel vision, no foresight",
+    "Needs Improvement – Dominated by operations, little strategic connection",
+    "Baseline – Translates strategy into goals, shows connections",
+    "Exceeds – Anticipates developments, challenges status quo",
+    "Outstanding – Shapes strategic direction, M&A competence"
+   ],
+   "decide": [
+    "Does Not Meet – Avoids decisions, always delegates upward",
+    "Needs Improvement – Only decides with perfect information",
+    "Baseline – Decides quickly, transparent, stands by decisions",
+    "Exceeds – Makes uncomfortable decisions, intelligently manages risk",
+    "Outstanding – Decides strategically with courage, sovereign in uncertainty"
+   ],
+   "exec": [
+    "Does Not Meet – No planning, no reliability",
+    "Needs Improvement – Inconsistent follow-up, too lenient",
+    "Baseline – Clear goals, understandable expectations, demands results",
+    "Exceeds – Rigorous, balances pressure & support, thinks in KPIs",
+    "Outstanding – Cross-site performance culture"
+   ],
+   "stake": [
+    "Does Not Meet – Ignores stakeholders, provokes conflicts",
+    "Needs Improvement – Only reacts to escalations",
+    "Baseline – Proactively cultivates relationships, moderates objectively",
+    "Exceeds – Orchestrates stakeholders, finds win-win solutions",
+    "Outstanding – Executive-level diplomacy, prevents escalations"
+   ]
+  }
+ }
+}

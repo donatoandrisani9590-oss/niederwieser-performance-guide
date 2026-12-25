@@ -263,7 +263,8 @@ test('Zielbogen: nach Löschen eines Entwicklungsziels fragt der Wechsel nach, g
   await openClaraGoals(page);
   await expect(devGoalRows(page)).toHaveCount(1);
   const log = []; dismissDialogs(page, log);
-  await devGoalRows(page).first().getByRole('button', { name: 'Löschen' }).click();
+  // Der Knopf heißt zuerst wie sein Symbol („Löschen“); die Bedienhilfe der App benennt ihn nach 120 ms in „Entfernen“ um
+  await devGoalRows(page).first().getByRole('button', { name: /^(Löschen|Entfernen)$/ }).click();
   await expect(devGoalRows(page)).toHaveCount(0);
   await nav(page).getByText('Kompetenzen', { exact: true }).click();
   await expect.poll(() => log.join(' ')).toContain('Formular verlassen?');

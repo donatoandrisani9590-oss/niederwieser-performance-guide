@@ -32,7 +32,9 @@ service cloud.firestore {
       return request.auth.token.email.lower().matches('.*@niederwiesergroup[.]com');
     }
     function allowedException() {
-      return exists(/databases/$(database)/documents/allowedAccounts/$(emailKey()));
+      // Der Schlüssel macht a.b@ und a-b@ gleich, deshalb zählt zusätzlich die Adresse im Dokument
+      return exists(/databases/$(database)/documents/allowedAccounts/$(emailKey())) &&
+             get(/databases/$(database)/documents/allowedAccounts/$(emailKey())).data.get('email', '').lower() == request.auth.token.email.lower();
     }
     // Stufe 1c: bestätigte E-Mail-Adresse UND (Firmen-Domain ODER von HR freigegebene Ausnahme)
     function isAccount() {

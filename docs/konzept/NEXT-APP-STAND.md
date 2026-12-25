@@ -2620,3 +2620,8 @@ Gesprächstermin und „Alle Personen“ lesen nur vorhandene Felder und schreib
 
 **Browser-Tests:** `noch-nicht-bewertet.spec.mjs`, `gespraechstermin.spec.mjs`, `alle-personen.spec.mjs`, grün unter den heute
 geltenden Regeln, unter Stufe 1c und unter Stufe 2.
+
+**Produktion (25.12.2026):** Freigabe des Auftraggebers („Ja“ auf die Frage nach der Veröffentlichung mit allen drei Schaltern).
+Stand `191b27f`, die drei Schalter in Production auf `on`. Nach dem Ausrollen: Schalter im ausgelieferten Programm geprüft,
+Hauptseiten antworten, keine Konsolen- und keine Laufzeitfehler. Nicht mit einem echten Konto geprüft. Rückweg: Schalter
+löschen und neu veröffentlichen, oder zurück auf den Stand `b8272f5`.

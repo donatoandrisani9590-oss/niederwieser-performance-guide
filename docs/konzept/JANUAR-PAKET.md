@@ -1,7 +1,7 @@
 # Januar-Paket (24.12.2026)
 
 Freigegeben vom Auftraggeber am 24.12.2026 („Januar-Paket bauen“). Nur neue App (`web/`). Drei Teile, jeder hinter einem
-eigenen Schalter (Standard aus). Anlass: Die Frist für Beurteilung und Gespräch ist der 31.01. Grundlage sind die Punkte
+eigenen Schalter (Standard aus, in Production seit 25.12.2026 an). Anlass: Die Frist für Beurteilung und Gespräch ist der 31.01. Grundlage sind die Punkte
 F11, M7 und H6 aus `ANALYSE-ROLLEN-2026-12.md`. Stand der Umsetzung: `NEXT-APP-STAND.md`.
 
 ## 1. „Noch nicht bewertet“ in der Beurteilung (`NEXT_PUBLIC_NW_NICHT_BEWERTET`)

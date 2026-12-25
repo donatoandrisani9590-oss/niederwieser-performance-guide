@@ -554,18 +554,20 @@ export function gapTexts(c: CompletionCheck, t: Texts['form']['check']): string[
   if (c.noGoals) out.push(t.noGoals)
   if (c.unnamedWeighted > 0) out.push(t.unnamed(c.unnamedWeighted))
   if (c.noAchievement > 0) out.push(t.noAch(c.noAchievement, c.named))
+  if (c.unrated) out.push(t.unrated(c.unrated))
   if (c.noDevelopment) out.push(t.noDev)
   return out
 }
 
-/** UX U15: dieselben offenen Punkte je Abschnitt (1 Gesprächsdaten, 2 Ziele, dann die Entwicklungsmaßnahmen im Abschnitt dev).
+/** UX U15: dieselben offenen Punkte je Abschnitt (1 Gesprächsdaten, 2 Ziele, dann die Entwicklungsmaßnahmen im Abschnitt dev;
+ *  in der Beurteilung dazwischen 3 Kompetenzen ohne gewählte Stufe, domain/ratedLevels).
  *  topUp: Satz zur fehlenden Begründung der Sonderaufstockung (nur Beurteilung). */
 export function sectionGaps(c: CompletionCheck, t: Texts['form']['check'], dev: 3 | 4, topUp?: string): (string | null)[] {
   const line = (parts: string[]) => (parts.length ? `${t.open} ${parts.join('; ')}` : null)
-  const goals = gapTexts({ ...c, noDevelopment: false }, t)
+  const goals = gapTexts({ ...c, noDevelopment: false, unrated: 0 }, t)
   if (c.blockedTotal !== null) goals.push(t.blockedText(c.blockedTotal))
   if (topUp) goals.push(topUp)
-  return Array.from({ length: dev }, (_, i) => line(i === 1 ? goals : i === dev - 1 && c.noDevelopment ? [t.noDev] : []))
+  return Array.from({ length: dev }, (_, i) => line(i === 1 ? goals : i === dev - 1 && c.noDevelopment ? [t.noDev] : i === 2 && c.unrated ? [t.unrated(c.unrated)] : []))
 }
 
 /** Merkt ungespeicherte Eingaben: Der Browser fragt beim Schließen des Fensters, die Hülle beim Seitenwechsel. */

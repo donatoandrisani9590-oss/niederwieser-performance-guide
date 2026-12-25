@@ -5,6 +5,7 @@
 import { CORE_IDS, LEAD_IDS, gpsScore, wasScore, wieScore } from './gps.ts'
 import { currentCycleYear, docCycle, type AppraisalDoc, type MemberDoc } from './placement.ts'
 import { keepTopUp, withTopUpOf } from './bonusTopUp.ts'
+import { storedLevels } from './ratedLevels.ts'
 
 export type DocStatus = 'draft' | 'completed'
 
@@ -112,6 +113,8 @@ export interface Rated { id: string; rating: number; comment: string }
 export interface ReviewState {
   formData: ReviewFormData; goals: Goal[]; core: Rated[]; lead: Rated[]; isLeader: boolean
   careerChecks: boolean[]; devPlan: DevMeasure[]
+  /** „Noch nicht bewertet“: gewählte Stufen (ratedLevels). Fehlt bei alten Unterlagen und ohne Schalter, dann gilt alles wie bisher. */
+  chosen?: string[]
 }
 
 const rated = (ids: readonly string[], scores: unknown, comments: unknown): Rated[] => {
@@ -120,7 +123,8 @@ const rated = (ids: readonly string[], scores: unknown, comments: unknown): Rate
   return ids.map((id) => ({ id, rating: sc && sc[id] !== undefined ? (sc[id] as number) : 3, comment: sc ? str(co[id]) : '' }))
 }
 
-export function reviewStateFrom(ctx: FormContext, now = new Date()): ReviewState {
+/** trackLevels: „Noch nicht bewertet“ ist eingeschaltet (data/januaryFlags). Neue Beurteilungen beginnen dann mit leerer Liste. */
+export function reviewStateFrom(ctx: FormContext, now = new Date(), trackLevels = false): ReviewState {
   const base: ReviewFormData = {
     employee: '', position: '', manager: '', date: today(now), strengths1: '', strengths2: '', careerComment: '',
     feedbackQ1: '', feedbackQ2: '', feedbackQ3: '', feedbackQ4: '', feedbackQ5: '', feedbackQ6: '', feedbackQ7: 0, plannedBonus: '',
@@ -149,7 +153,9 @@ export function reviewStateFrom(ctx: FormContext, now = new Date()): ReviewState
   } else {
     formData = { ...base, employee: str(ctx.employee.name), position: str(ctx.employee.position), manager: ctx.managerName || '' }
   }
+  const chosen = !trackLevels ? undefined : ex ? storedLevels(ex.ratedLevels) : []
   return {
+    ...(chosen ? { chosen } : {}),
     formData,
     goals: ex && Array.isArray(ex.goals) ? (ex.goals as Goal[]) : [],
     core: rated(CORE_IDS, ex?.coreScores, ex?.coreComments),
@@ -223,6 +229,7 @@ export function buildReviewDoc(ctx: FormContext, s: ReviewState, status: DocStat
     coreScores: map(s.core, 'rating'), coreComments: map(s.core, 'comment'),
     leaderScores: map(s.lead, 'rating'), leaderComments: map(s.lead, 'comment'),
     includeLeadership: s.isLeader,
+    ...(s.chosen ? { ratedLevels: s.chosen } : {}),
     wasScore: sc.was, wieCoreScore: sc.wieCore, wieLeaderScore: sc.wieLead, gpsScore: sc.gps,
     formData: s.formData,
     careerChecks: s.careerChecks,
@@ -246,6 +253,7 @@ export function reviewStateFromVersion(ctx: FormContext, current: ReviewState, v
   const next = reviewStateFrom({ ...ctx, existing: ex })
   return {
     ...next,
+    ...(current.chosen ? { chosen: current.chosen } : {}),
     isLeader: current.isLeader,
     goals: has('goals') ? next.goals : current.goals,
     core: has('coreScores') ? next.core : current.core,
@@ -278,6 +286,8 @@ export interface CompletionCheck {
   noAchievement: number
   named: number
   noDevelopment: boolean
+  /** nur Beurteilung mit gemerkter Wahl (ratedLevels): Kompetenzen ohne gewählte Stufe. Nur ein Hinweis, sperrt nichts. */
+  unrated?: number
 }
 
 export function completionCheck(kind: 'review' | 'goals', goals: Goal[], devItems: { measure?: unknown; name?: unknown }[] | null): CompletionCheck {

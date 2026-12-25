@@ -39,7 +39,7 @@ export interface ReviewChange {
 export const TEXT_FIELDS = ['strengths1', 'strengths2', 'development1', 'development2', 'careerComment', 'wishesNextYear', 'feedbackQ1', 'feedbackQ2', 'feedbackQ3', 'feedbackQ4', 'feedbackQ5', 'feedbackQ6', 'feedbackQ7', 'feedbackManager'] as const
 const LIST_FIELDS = ['devPlan', 'devGoals', 'careerChecks'] as const
 /** Verwaltungsfelder, die keine inhaltliche Änderung sind */
-const META = new Set(['id', 'updatedAt', 'lastModified', 'lastModifiedAt', 'lastModifiedBy', 'lastModifiedByName', 'versionHistory', 'sharedSnapshot', 'sharedHistory', 'sharedWithEmployee', 'sharedWithEmployeeAt', 'sharedWithEmployeeBy', 'sharedEmployeeEmail', 'sharedRevokedAt', 'sharedRevokedBy', 'sharedChangedAt', 'sharedChangedBy', 'sharedChangedByName', 'employeeAcknowledgedAt', 'employeeAcknowledgedBy', 'completedAt', 'completedBy', 'hrChangeReason', 'hrChangedAt', 'hrChangedBy', 'lastEditedAt', 'lastEditedBy', 'savedAt', 'createdAt', 'status', 'type', 'userId', 'managerId'])
+const META = new Set(['id', 'updatedAt', 'lastModified', 'lastModifiedAt', 'lastModifiedBy', 'lastModifiedByName', 'versionHistory', 'sharedSnapshot', 'sharedHistory', 'sharedWithEmployee', 'sharedWithEmployeeAt', 'sharedWithEmployeeBy', 'sharedEmployeeEmail', 'sharedRevokedAt', 'sharedRevokedBy', 'sharedChangedAt', 'sharedChangedBy', 'sharedChangedByName', 'employeeAcknowledgedAt', 'employeeAcknowledgedBy', 'completedAt', 'completedBy', 'hrChangeReason', 'hrChangedAt', 'hrChangedBy', 'lastEditedAt', 'lastEditedBy', 'savedAt', 'createdAt', 'status', 'type', 'userId', 'managerId', 'ratedLevels'])
 
 // Vorgabewerte des Bogens (22.12.2026): Fehlt in einer alten Unterlage ein Feld, trägt der Bogen beim Speichern seinen
 // Vorgabewert ein (Bewertung 3, leere Maßnahme, „nein“, Name der Führungskraft). Das hat niemand geändert und zählt nicht.
@@ -104,7 +104,7 @@ export function acknowledgedCurrent(doc: AppraisalDoc | Rec | null | undefined):
 /** Die Lese-Fassung eines Stands (wie bei der ersten Freigabe): ohne Verlauf, frühere Fassungen und Kennung. */
 export function readCopy(doc: AppraisalDoc | Rec): Rec {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- gehören nicht in die Lese-Fassung
-  const { versionHistory, sharedSnapshot, sharedHistory, id, ...rest } = doc as Rec
+  const { versionHistory, sharedSnapshot, sharedHistory, id, ratedLevels, ...rest } = doc as Rec
   return JSON.parse(JSON.stringify(rest))
 }
 

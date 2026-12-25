@@ -42,7 +42,7 @@ function useWide() {
   return [wide, ref] as const
 }
 
-export function CompetencyCard({ group, compId, name, anchors, value, onChange, pickerLabel, self = 0, selfLabel, last = 0, lastLabel, rows = [], alert, field, note, mark }: {
+export function CompetencyCard({ group, compId, name, anchors, value, onChange, pickerLabel, self = 0, selfLabel, last = 0, lastLabel, rows = [], alert, field, note, mark, unrated = false }: {
   group: 'core' | 'lead'; /** Kennung der Kompetenz (fach, komm, …) */ compId: string; name: string; anchors: readonly string[] | undefined
   value: number; onChange: (n: number) => void; pickerLabel: string
   /** nur Beurteilung: Stufe aus der Selbstreflexion (0 = keine) */
@@ -57,13 +57,16 @@ export function CompetencyCard({ group, compId, name, anchors, value, onChange, 
   field: ReactNode
   /** Vermerk und „Kommentieren“ (nur Beurteilung), beide in der Fußzeile */
   note?: ReactNode; mark?: ReactNode
+  /** nur Beurteilung: noch keine Stufe gewählt (domain/ratedLevels). Dann ist keine markiert, und ein Satz sagt, dass sie bis dahin als 3 zählt. */
+  unrated?: boolean
 }) {
-  const g = useTexts().form.levelGuide
+  const f = useTexts().form, g = f.levelGuide
   const { comp, set, choose } = useLevelComp(group, compId)
   const [guideOpen, setGuideOpen] = useState(false)
   const [wide, measure] = useWide()
   const uid = useId()
-  const panelId = `${uid}-guide`, legendId = `${uid}-legend`
+  const panelId = `${uid}-guide`, legendId = `${uid}-legend`, unratedId = `${uid}-unrated`
+  const shown = unrated ? 0 : value
   const short = (n: number) => anchors?.[n - 1] || ''
   const ro = useReadOnly()
   const icon = compIcon(compId)
@@ -108,16 +111,17 @@ export function CompetencyCard({ group, compId, name, anchors, value, onChange, 
                 <Icon name={guideOpen ? 'chevron-up' : 'chevron-down'} size={12} />
               </button>
             </div>
-            <p data-testid="anchor" className="mt-1 text-sm text-ink-60">{short(value || 3)}</p>
+            {unrated ? <p id={unratedId} data-testid="unrated" className="mt-1 text-sm text-ink-60">{f.unrated.card}</p>
+              : <p data-testid="anchor" className="mt-1 text-sm text-ink-60">{short(value || 3)}</p>}
           </div>
         </div>
 
         <div className={wide ? 'self-stretch border-l border-line-2 pl-6' : 'mt-3.5'}>
           {/* Beschreibung je Stufe als Tooltip (Radix): bleibt im Bild, hält beim Hinüberfahren offen, Esc schließt */}
           <Tooltip.Provider delayDuration={120} skipDelayDuration={400}>
-            <div role="group" aria-label={pickerLabel} aria-describedby={legend ? legendId : undefined} className={wide ? 'inline-flex items-center gap-1.5' : 'flex w-full gap-1.5'}>
+            <div role="group" aria-label={pickerLabel} aria-describedby={[unrated ? unratedId : '', legend ? legendId : ''].filter(Boolean).join(' ') || undefined} className={wide ? 'inline-flex items-center gap-1.5' : 'flex w-full gap-1.5'}>
               {[1, 2, 3, 4, 5].map((n) => {
-                const on = value === n
+                const on = shown === n
                 return (
                   <Tooltip.Root key={n}>
                     {/* Kompetenz-Karte, Feinschliff: Im Lesemodus (aria-disabled) reagieren die Stufen nicht auf Zeiger oder Fokus;
@@ -156,7 +160,7 @@ export function CompetencyCard({ group, compId, name, anchors, value, onChange, 
       {/* Abweichung von der Selbsteinschätzung: eine ruhige Live-Hülle je Karte, nur hierfür */}
       {alert !== undefined && <div aria-live="polite">{alert}</div>}
       {/* Kompetenz-Karte K4, Nachbesserung: „Stufen erklärt“ nie im Druck, das Panel markiert die Vorjahresstufe (E5, Plan 13) */}
-      {guideOpen && <div className="no-print"><LevelGuidePanel id={panelId} group={group} comp={comp} set={set} choose={choose} value={value} onChange={onChange} short={short} self={self} last={last} lastLabel={lastLabel} /></div>}
+      {guideOpen && <div className="no-print"><LevelGuidePanel id={panelId} group={group} comp={comp} set={set} choose={choose} value={shown} onChange={onChange} short={short} self={self} last={last} lastLabel={lastLabel} /></div>}
 
       {/* Unterteil: ohne Inhalt (Lesemodus, leeres Feld, nichts aufzuklappen) entfällt es samt Linie.
           Kompetenz-Karte K8, Nachbesserung: Steht darin nur die leise Marke ohne Kommentar und ohne Vermerk, ist am Rechner

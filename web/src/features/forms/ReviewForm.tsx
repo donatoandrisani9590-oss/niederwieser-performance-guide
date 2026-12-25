@@ -6,6 +6,8 @@ import { isSupervisorOf } from '@/domain/roles'
 import { isReleased, reviewChanges } from '@/domain/reviewChanges'
 import { recompletion, type Recompletion, type ReleaseMode } from '@/domain/recompletion'
 import { reshareOn } from '@/data/reshareFlag'
+import { unratedOn } from '@/data/januaryFlags'
+import { chooseLevel, isUnrated, newlyChosen, unratedCount } from '@/domain/ratedLevels'
 import { topUpInputOn } from '@/data/bonusTopUp'
 import { BonusTopUp } from './BonusTopUp'
 import { DialogButtons, Modal } from '@/ui/components/Modal'
@@ -92,7 +94,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const teamHref = useTeamHref()
   const { user, roles } = useAuth()
   const [ctx, setCtx] = useState(initial)
-  const [s, setS] = useState<ReviewState>(() => reviewStateFrom(initial))
+  const [s, setS] = useState<ReviewState>(() => reviewStateFrom(initial, new Date(), unratedOn()))
   // Sonderaufstockung P2: eintragen und ändern darf nur die Führungskraft (Besitzer des Team-Eintrags, teamMembers.userId).
   // HR und Mitbeurteilende (sharedWith) sehen sie nur lesend; auch beim Speichern bleibt für sie das gespeicherte Paar.
   const supervisor = isSupervisorOf(ctx.employee, user?.uid)
@@ -186,9 +188,12 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const leaderOnFromHint = () => { setLeader(true); requestAnimationFrame(() => leaderBlock.current?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.focus()) }
   const fd = (patch: Partial<ReviewState['formData']>) => change({ formData: { ...s.formData, ...patch } })
   const rate = (key: 'core' | 'lead', i: number, patch: Partial<Rated>) => change({ [key]: s[key].map((c, k) => (k === i ? { ...c, ...patch } : c)) } as Partial<ReviewState>)
+  // „Noch nicht bewertet“ (24.12.2026): Ein Klick auf eine Stufe, auch auf die 3, merkt sich die Kompetenz als bewertet
+  const pickLevel = (key: 'core' | 'lead', i: number, rating: number) => change({ [key]: s[key].map((c, k) => (k === i ? { ...c, rating } : c)), chosen: chooseLevel(s.chosen, key, s[key][i].id) } as Partial<ReviewState>)
   const measure = (i: number, patch: Partial<DevMeasure>) => change({ devPlan: s.devPlan.map((d, k) => (k === i ? { ...d, ...patch } : d)) })
   const scores = reviewScores(s)
-  const check = completionCheck('review', s.goals, s.devPlan)
+  const unrated = unratedCount(s)
+  const check = { ...completionCheck('review', s.goals, s.devPlan), unrated }
   const history = Array.isArray(ctx.existing?.versionHistory) ? ctx.existing.versionHistory.length : 0
 
   // Vorschlag der Zielerreichung aus dem letzten gemessenen Zwischenstand (nur messbare Ziele; nur solange der
@@ -252,7 +257,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
       const saved = await saveDocument(buildReviewDoc(ctx, s, status, new Date(), why ? { reason: why.reason, by: user.email || '', byName: displayNameOf(user) || '', role: why.hr ? 'hr' : 'manager' } : undefined, restored || undefined, keep), user,
         { opened: ctx.existing, force, hrReason: !!why?.hr, topUpFromStored: !topUpEditable, share: why?.share ? { mode: why.share, reason: why.reason, member: ctx.employee } : undefined })
       if (why?.hr) void logHrChange(user, saved, why.reason, ctx.existing)
-      const keys = changedKeys(opened.current, s)
+      const keys = [...new Set([...changedKeys(opened.current, s), ...newlyChosen(opened.current.chosen, s.chosen)])]
       if (keys.length > 0) {
         const next = nextAuthors(authors, keys, { email: user.email, name: displayNameOf(user) })
         if (await saveAuthors(saved.id, String(ctx.employee.id || ''), next)) setAuthors(next)
@@ -439,7 +444,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   // Stand des Bogens als Text für Copilot und Coach. Ohne Bonus und ohne Kennungen; Namen ersetzt der Server.
   const kiDraft = () => {
     const p = t.ki.coach.parts, line = (label: string, v: unknown) => (String(v ?? '').trim() ? `${label}: ${String(v).trim()}` : '')
-    const comps = (key: 'core' | 'lead', names: string[]) => s[key].map((c, i) => `- ${names[i]}: ${p.level} ${c.rating}${c.comment.trim() ? `. ${p.comment}: ${c.comment.trim()}` : ''}`)
+    const comps = (key: 'core' | 'lead', names: string[]) => s[key].map((c, i) => `- ${names[i]}: ${isUnrated(s.chosen, key, c) ? p.unrated : `${p.level} ${c.rating}`}${c.comment.trim() ? `. ${p.comment}: ${c.comment.trim()}` : ''}`)
     return [
       line(p.person, who), line(p.position, ctx.employee.position), line(p.year, year),
       `\n${p.goals}:`, ...s.goals.filter((g) => String(g.name || '').trim()).map((g) => `- ${String(g.name)}: ${p.achievement} ${String(g.achievement ?? '-')} %${String(g.comment || '').trim() ? `. ${p.comment}: ${String(g.comment).trim()}` : ''}`),
@@ -466,7 +471,9 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
         const d = prevFor(key)
         const last = d ? Number(scoreOf(d, key)[c.id]) || 0 : 0
         const lastNote = d ? textOf(noteOf(d, key)[c.id]) : ''
-        const dev = self > 0 ? Math.abs(c.rating - self) : 0
+        // Noch keine Stufe gewählt: keine markiert und kein Hinweis auf eine Abweichung, es gibt noch nichts zu vergleichen
+        const open = isUnrated(s.chosen, key, c)
+        const dev = self > 0 && !open ? Math.abs(c.rating - self) : 0
         // Kompetenz-Karte K9 (U17): leere Begründung bei Stufe 3 ohne große Abweichung eingeklappt (ohne Selbsteinschätzung
         // keine Abweichung); eine andere Stufe öffnet sie, am Rechner wie am Handy. Wert, Speichern und Prüfungen bleiben.
         const fold = c.rating === 3 && dev < 2
@@ -477,12 +484,12 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
           children: <LastYear label={`${prevTag}: ${t.form.lastYear.level(last)}`} text={lastNote} testid="last-comp" /> })
         return (
           <CompetencyCard key={c.id} group={key} compId={c.id} name={names[i]} anchors={labels.anchors[c.id as keyof typeof labels.anchors]}
-            value={c.rating} onChange={(n) => rate(key, i, { rating: n })} pickerLabel={r.rating(names[i])}
+            value={c.rating} unrated={open} onChange={(n) => pickLevel(key, i, n)} pickerLabel={r.rating(names[i])}
             self={self} selfLabel={t.form.levelGuide.self} last={last} lastLabel={cc.lastReview} rows={rows}
             alert={dev >= 2 ? <p className="mt-3 text-xs text-warn" data-testid="deviation">{f.deviation(dev)}</p> : null}
             field={<Field foldable fold={fold} context={names[i]} className="mt-1" label={r.comment} optional={f.fields.optional} rows={2} value={c.comment} onChange={(v) => rate(key, i, { comment: v })} />}
             note={by(id, `${key}Note:${c.id}`)}
-            mark={cm(id, names[i], c.rating ? f.comments.anchors.level(c.rating) : '', true, true)} />
+            mark={cm(id, names[i], c.rating && !open ? f.comments.anchors.level(c.rating) : '', true, true)} />
         )
       })}
     </ol>
@@ -500,7 +507,8 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
   const resultMid = !stepping || (resultStep && flow.current <= 3)
   const resultEnd = resultStep && flow.current > 3
   // Ergebnis erst zeigen, wenn ein Ziel oder eine Kompetenz eingeschätzt ist (vorher wäre es der Rechenwert leerer Felder)
-  const rated = s.goals.some((g) => String(g.name || '').trim() && Number(g.achievement) > 0) || [...s.core, ...(s.isLeader ? s.lead : [])].some((c) => Number(c.rating) !== 3 || String(c.comment || '').trim() !== '')
+  const comps = [...s.core, ...(s.isLeader ? s.lead : [])]
+  const rated = s.goals.some((g) => String(g.name || '').trim() && Number(g.achievement) > 0) || comps.some((c) => Number(c.rating) !== 3 || String(c.comment || '').trim() !== '') || (!!s.chosen && unrated < comps.length)
   const result = (
     <Pane>
       <PaneHeader title={r.sections.result} />
@@ -516,6 +524,7 @@ function Form({ ctx: initial }: { ctx: FormContext }) {
           <div className="flex items-baseline justify-between gap-3"><dt className="text-ink-60">{t.gps.wie}</dt><dd className="font-semibold tnum text-ink"><FlowNumber value={scores.wieCore} testid="review-wie" /></dd></div>
           {s.isLeader && <div className="flex items-baseline justify-between gap-3"><dt className="text-ink-60">{t.gps.wieLead}</dt><dd className="font-semibold tnum text-ink">{fmt(scores.wieLead)}</dd></div>}
         </dl>)}
+        {rated && unrated > 0 && <p className="mt-3 text-xs font-medium text-ink" data-testid="result-unrated">{f.unrated.result(unrated)}</p>}
         <ResultHint empty={!rated} />
         <Link href="/wissen/gps" className="mt-2 inline-flex items-center gap-1 rounded-sm text-sm font-medium text-nw-blue underline-offset-2 hover:underline">{t.knowledge.gps.title}<Icon name="arrow-right" size={14} /></Link>
         {history > 0 && (

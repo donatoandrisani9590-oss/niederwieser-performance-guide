@@ -51,8 +51,8 @@ export const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
 export function shareUpdate(member: MemberDoc, doc: AppraisalDoc, share: boolean, by: string, now = new Date()): Record<string, unknown> {
   const iso = now.toISOString()
   if (!share) return { sharedWithEmployee: false, sharedRevokedAt: iso, sharedRevokedBy: by }
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Verlauf, frühere Fassung und Kennung gehören nicht in die Lese-Fassung
-  const { versionHistory, sharedSnapshot, id, ...rest } = doc
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Verlauf, frühere Fassung, Kennung und gewählte Stufen (domain/ratedLevels) gehören nicht in die Lese-Fassung
+  const { versionHistory, sharedSnapshot, id, ratedLevels, ...rest } = doc
   return { sharedWithEmployee: true, sharedWithEmployeeAt: iso, sharedWithEmployeeBy: by, sharedEmployeeEmail: String(member.email).toLowerCase(), sharedSnapshot: JSON.parse(JSON.stringify(rest)) }
 }
 

@@ -22,9 +22,10 @@ export function selfOpenSteps(open: ReturnType<typeof selfOpenPoints>, extra: { 
   ]
 }
 
-/** Beurteilung, sechs Abschnitte: nur 2 (Ziele) und 4 (Stärken und Entwicklung) haben eine Prüfung. */
+/** Beurteilung, sechs Abschnitte: 2 (Ziele) und 4 (Stärken und Entwicklung) haben eine Prüfung, 3 (Kompetenzen) nur, wenn
+ *  sich die Beurteilung die gewählten Stufen merkt (unrated, domain/ratedLevels). */
 export function reviewOpenSteps(c: CompletionCheck): boolean[] {
-  return [false, c.noGoals || c.unnamedWeighted > 0 || c.noAchievement > 0 || c.blockedTotal !== null, false, c.noDevelopment, false, false]
+  return [false, c.noGoals || c.unnamedWeighted > 0 || c.noAchievement > 0 || c.blockedTotal !== null, (c.unrated || 0) > 0, c.noDevelopment, false, false]
 }
 
 /** Zielvereinbarung, drei Abschnitte: 2 (Ziele) und 3 (Entwicklungsziele) haben eine Prüfung. */

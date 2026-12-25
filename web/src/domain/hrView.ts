@@ -19,7 +19,7 @@ export function dueDates(year: string): Record<DueStep, string> {
 }
 
 /** Welche Frist zum nächsten Schritt einer Person gehört. Das Gespräch zählt zur Beurteilung (siehe dueDates). */
-const DUE_OF: Record<NextStep, DueStep | null> = { self: 'self', reviewStart: 'review', reviewFinish: 'review', meeting: 'review', goalsStart: 'goals', goalsFinish: 'goals', done: null }
+export const DUE_OF: Record<NextStep, DueStep | null> = { self: 'self', reviewStart: 'review', reviewFinish: 'review', meeting: 'review', goalsStart: 'goals', goalsFinish: 'goals', done: null }
 export interface DueInfo { due: string; days: number; overdue: boolean }
 /** So viele Kalendertage vor dem eingetragenen Gesprächstermin ist die Selbstreflexion fällig (wie in den Einladungs-Mails). */
 const SELF_BEFORE_MEETING = 2
@@ -84,7 +84,8 @@ export function mostUrgentSelfDue<T>(rows: { who: T; scheduledAt?: string | null
   return best
 }
 
-const done = (d: AppraisalDoc | undefined) => !!d && (d.status === 'completed' || d.isPdfUpload === true || /_pdf$/.test(String(d.type || '')))
+/** Unterlage liegt vor (abgeschlossen, abgeschickt oder als PDF); dieselbe Zählung für „Stand je Führungskraft“ und „Alle Personen“. */
+export const docDone = (d: AppraisalDoc | undefined) => !!d && (d.status === 'completed' || d.isPdfUpload === true || /_pdf$/.test(String(d.type || '')))
 
 /** Je Führungskraft: Teamgröße, wie viele Selbstreflexionen, Beurteilungen und Zielvereinbarungen vorliegen. Wo am meisten offen ist, steht oben. */
 export function managerRows(members: MemberDoc[], appraisals: AppraisalDoc[], users: RegisteredUser[], year: string, unassigned: string, now = new Date()): ManagerRow[] {
@@ -104,11 +105,11 @@ export function managerRows(members: MemberDoc[], appraisals: AppraisalDoc[], us
     const reg = users.find((u) => (u.uid || u.id) === uid)
     // Überfällig: Frist vorbei und der Schritt liegt nicht abgeschlossen vor
     const overdue = (['self', 'review', 'goals'] as const).filter((k) => today > due[k])
-      .map((k) => ({ step: k, due: due[k], names: names(st.filter((x) => !done(x.s[k]))) })).filter((o) => o.names.length > 0)
+      .map((k) => ({ step: k, due: due[k], names: names(st.filter((x) => !docDone(x.s[k]))) })).filter((o) => o.names.length > 0)
     return {
       uid, name: nameOf(uid, ms), email: String((reg && reg.email) || ms[0]?.ownerEmail || '').toLowerCase(), n: ms.length, overdue,
-      self: st.filter((x) => done(x.s.self)).length, review: st.filter((x) => done(x.s.review)).length, goals: st.filter((x) => done(x.s.goals)).length,
-      open: names(st.filter((x) => !done(x.s.review))),
+      self: st.filter((x) => docDone(x.s.self)).length, review: st.filter((x) => docDone(x.s.review)).length, goals: st.filter((x) => docDone(x.s.goals)).length,
+      open: names(st.filter((x) => !docDone(x.s.review))),
     }
   }).sort((a, b) => a.review / a.n - b.review / b.n || a.name.localeCompare(b.name, 'de'))
 }

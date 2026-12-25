@@ -527,6 +527,12 @@ export const it: Texts = {
       address: 'Stessa persona, aggiungi indirizzo', addressFor: (n: string, a: string) => `${n}: stessa persona, aggiungi l’indirizzo ${a}`, addressTitle: (n: string) => `Aggiungere l’indirizzo per ${n}?`, addressText: (a: string) => `Nella voce ci sarà poi ${a}. Con questo indirizzo la persona vede i suoi obiettivi concordati e le valutazioni condivise. Aggiungilo solo se è davvero la stessa persona.`, addressOk: 'Aggiungi indirizzo', addressDone: (n: string) => `Indirizzo aggiunto per ${n}`, addressFailed: 'Non è stato possibile salvare l’indirizzo. Riprova.',
       toLines: 'Vai alle linee di riporto', toAccess: 'Vai agli accessi', notInAppHint: 'Queste persone sono nell’elenco, ma nell’app non c’è una voce. Qui l’app non crea nessuno.', notInListHint: 'Queste persone sono nell’app ma non nell’elenco. Non viene rimosso nulla.', ledBy: (n: string) => `Responsabile: ${n}`,
     },
+    people: {
+      title: 'Tutte le persone', open: 'Tutte le persone', lead: 'A che punto è ogni persona nell’anno di valutazione e qual è il prossimo passo.', off: 'Questa pagina non è ancora attiva.', all: 'Vedi tutte le persone',
+      list: 'Stato per persona', summary: (done: number, n: number, late: number) => `Per ${done} persone su ${n} è tutto concluso. ${late === 0 ? 'Niente è in ritardo.' : late === 1 ? 'Per 1 persona qualcosa è in ritardo.' : `Per ${late} persone qualcosa è in ritardo.`}`,
+      person: 'Persona', search: 'Cerca per nome o posizione', allManagers: 'Tutti i responsabili', allSteps: 'Tutti i passi', onlyLate: (n: number) => `Solo in ritardo (${n})`, empty: 'Ancora nessuna persona nell’app.', noMatch: 'Nessuna persona corrisponde a questa selezione.',
+      selfStep: 'Compilare l’autovalutazione', late: (what: string) => `In ritardo: ${what}`, lateKinds: { self: 'Autovalutazione', review: 'Valutazione', meeting: 'Colloquio', goals: 'Accordo obiettivi' }, shared: { no: 'Non ancora condivisa', yes: 'Condivisa, non ancora confermata', read: 'Condivisa e confermata' },
+    },
     handover: {
       title: 'Consegna', open: 'Consegna', lead: 'Vedi quali documenti conclusi sono completi e che cosa verrebbe consegnato al sistema del personale.', off: 'Questa pagina non è ancora attiva.',
       readOnly: 'Questa pagina legge soltanto. Non modifica nessun documento e non invia nulla.', never: 'Mai compresi: bonus previsto, importo pagato, integrazione straordinaria, il feedback alla responsabile o al responsabile e le risposte alle domande sulla collaborazione.',

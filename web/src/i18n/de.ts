@@ -538,6 +538,12 @@ export const de = {
       address: 'Dieselbe Person, Adresse ergänzen', addressFor: (n: string, a: string) => `${n}: dieselbe Person, Adresse ${a} ergänzen`, addressTitle: (n: string) => `Adresse bei ${n} ergänzen?`, addressText: (a: string) => `Beim Eintrag steht danach ${a}. Über diese Adresse sieht die Person ihre vereinbarten Ziele und freigegebenen Beurteilungen. Ergänze sie nur, wenn es wirklich dieselbe Person ist.`, addressOk: 'Adresse ergänzen', addressDone: (n: string) => `Adresse bei ${n} ergänzt`, addressFailed: 'Die Adresse konnte nicht gespeichert werden. Bitte versuch es erneut.',
       toLines: 'Zu den Berichtslinien', toAccess: 'Zu den Zugängen', notInAppHint: 'Diese Personen stehen in der Liste, aber in der App gibt es keinen Eintrag. Die App legt hier niemanden an.', notInListHint: 'Diese Personen stehen in der App, aber nicht in der Liste. Es wird nichts entfernt.', ledBy: (n: string) => `Führungskraft: ${n}`,
     },
+    people: {
+      title: 'Alle Personen', open: 'Alle Personen', lead: 'Der Stand jeder Person im Beurteilungsjahr und was als Nächstes ansteht.', off: 'Diese Seite ist noch nicht freigeschaltet.', all: 'Alle Personen ansehen',
+      list: 'Stand je Person', summary: (done: number, n: number, late: number) => `Bei ${done} von ${n} Personen ist alles erledigt. ${late === 0 ? 'Nichts ist überfällig.' : late === 1 ? 'Bei 1 Person ist etwas überfällig.' : `Bei ${late} Personen ist etwas überfällig.`}`,
+      person: 'Person', search: 'Nach Name oder Position suchen', allManagers: 'Alle Führungskräfte', allSteps: 'Alle Schritte', onlyLate: (n: number) => `Nur Überfällige (${n})`, empty: 'Noch keine Personen in der App.', noMatch: 'Keine Person passt zu dieser Auswahl.',
+      selfStep: 'Selbstreflexion ausfüllen', late: (what: string) => `Überfällig: ${what}`, lateKinds: { self: 'Selbstreflexion', review: 'Beurteilung', meeting: 'Gespräch', goals: 'Zielvereinbarung' }, shared: { no: 'Noch nicht freigegeben', yes: 'Freigegeben, noch nicht bestätigt', read: 'Freigegeben und bestätigt' },
+    },
     handover: {
       title: 'Übergabe', open: 'Übergabe', lead: 'Sieh, welche abgeschlossenen Unterlagen vollständig sind und was davon an das Personalsystem übergeben würde.', off: 'Diese Seite ist noch nicht freigeschaltet.',
       readOnly: 'Diese Seite liest nur. Sie ändert keine Unterlage und sendet nichts.', never: 'Nie enthalten: geplanter Bonus, Auszahlung, Sonderaufstockung, das Feedback an die Führungskraft und die Antworten auf die Fragen zur Zusammenarbeit.',

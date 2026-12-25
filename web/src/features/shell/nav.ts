@@ -25,12 +25,12 @@ export interface SubPageGroup { group: string; items: SubPage[] }
 /** HR-Unterseiten in drei Gruppen (auswerten, Personen, Daten): eine Quelle für die Werkzeug-Karten auf /hr und für
  *  die Unter-Navigation der Seitenleiste (U08). Der Knopf „Sicherung erstellen“ ist eine Aktion, keine Seite, und
  *  steht deshalb nur bei den Karten. `sync`: der Abgleich mit dem Personalsystem ist eingeschaltet (data/syncFlag);
- *  `handover`: die Seite „Übergabe“ ist eingeschaltet (data/handoverFlag). */
-export function hrPages(t: Texts, sync = false, handover = false): SubPageGroup[] {
+ *  `handover`: die Seite „Übergabe“ ist eingeschaltet (data/handoverFlag); `people`: „Alle Personen“ (data/januaryFlags). */
+export function hrPages(t: Texts, sync = false, handover = false, people = false): SubPageGroup[] {
   const h = t.hr
   return [
     { group: h.toolGroups.analyse, items: [{ href: '/hr/auswertungen', label: h.stats.open, icon: 'sliders' }, { href: '/hr/versionen', label: h.versions.open, icon: 'history' }, { href: '/hr/protokoll', label: h.audit.open, icon: 'shield-check' }] },
-    { group: h.toolGroups.people, items: [{ href: '/hr/benutzer', label: h.users.open, icon: 'users' }, { href: '/hr/zugaenge', label: h.access.open, icon: 'user-plus' }, { href: '/hr/zuordnung', label: h.lines.open, icon: 'network' }, { href: '/hr/teams', label: h.teams.open, icon: 'users' }, ...(sync ? [{ href: '/hr/abgleich', label: h.sync.open, icon: 'compare' as const }] : [])] },
+    { group: h.toolGroups.people, items: [...(people ? [{ href: '/hr/personen', label: h.people.open, icon: 'users' as const }] : []), { href: '/hr/benutzer', label: h.users.open, icon: 'users' }, { href: '/hr/zugaenge', label: h.access.open, icon: 'user-plus' }, { href: '/hr/zuordnung', label: h.lines.open, icon: 'network' }, { href: '/hr/teams', label: h.teams.open, icon: 'users' }, ...(sync ? [{ href: '/hr/abgleich', label: h.sync.open, icon: 'compare' as const }] : [])] },
     { group: h.toolGroups.data, items: [{ href: '/hr/sicherung', label: h.backupPage.open, icon: 'upload' }, { href: '/hr/papierkorb', label: h.trash.open, icon: 'trash' }, ...(handover ? [{ href: '/hr/uebergabe', label: h.handover.open, icon: 'send' as const }] : [])] },
   ]
 }
@@ -43,14 +43,14 @@ export const isCurrent = (href: string, pathname: string): boolean => pathname =
 
 /** Namen der Unterseiten für den Wegweiser (Hauptseiten kommen aus navEntries). */
 export function pageTitles(t: Texts): Record<string, string> {
-  return { '/wissen/gps': t.knowledge.gps.title, '/wissen/stufen': t.knowledge.levels.title, '/wissen/kompetenzen': t.knowledge.competencies.title, '/wissen/ablauf': t.knowledge.cycle.title, '/wissen/glossar': t.knowledge.glossary.title, '/ich/selbstreflexion': t.selfForm.name, '/hr/papierkorb': t.hr.trash.title, '/hr/protokoll': t.hr.audit.title, '/hr/zuordnung': t.hr.lines.title, '/hr/teams': t.hr.teams.title, '/hr/abgleich': t.hr.sync.title, '/hr/uebergabe': t.hr.handover.title, '/hr/zugaenge': t.hr.access.title, '/hr/auswertungen': t.hr.stats.title, '/hr/sicherung': t.hr.backupPage.title, '/hr/versionen': t.hr.versions.title, '/hr/benutzer': t.hr.users.title, '/team/kalibrierung': t.cal.title, '/team/selbst': t.reader.kinds.self, '/team/ziele': t.form.goalsName, '/team/zwischenstand': t.progress.title, '/team/akte': t.file.title, '/team/beurteilung': t.form.reviewName }
+  return { '/wissen/gps': t.knowledge.gps.title, '/wissen/stufen': t.knowledge.levels.title, '/wissen/kompetenzen': t.knowledge.competencies.title, '/wissen/ablauf': t.knowledge.cycle.title, '/wissen/glossar': t.knowledge.glossary.title, '/ich/selbstreflexion': t.selfForm.name, '/hr/papierkorb': t.hr.trash.title, '/hr/protokoll': t.hr.audit.title, '/hr/zuordnung': t.hr.lines.title, '/hr/teams': t.hr.teams.title, '/hr/abgleich': t.hr.sync.title, '/hr/uebergabe': t.hr.handover.title, '/hr/personen': t.hr.people.title, '/hr/zugaenge': t.hr.access.title, '/hr/auswertungen': t.hr.stats.title, '/hr/sicherung': t.hr.backupPage.title, '/hr/versionen': t.hr.versions.title, '/hr/benutzer': t.hr.users.title, '/team/kalibrierung': t.cal.title, '/team/selbst': t.reader.kinds.self, '/team/ziele': t.form.goalsName, '/team/zwischenstand': t.progress.title, '/team/akte': t.file.title, '/team/beurteilung': t.form.reviewName }
 }
 
-/** Unterseiten, die diese Person ohne weitere Angabe in der Adresse öffnen kann: HR-Seiten nur für HR (Abgleich und
- *  Übergabe nur mit eingeschaltetem Schalter), Team-Seiten nur mit Team-Bereich. Für Suche und KI-Assistent. */
-export const openSubPages = (titles: Record<string, string>, may: { hr: boolean; team: boolean; sync: boolean; handover: boolean }): string[] =>
+/** Unterseiten, die diese Person ohne weitere Angabe in der Adresse öffnen kann: HR-Seiten nur für HR (Abgleich,
+ *  Übergabe und Alle Personen nur mit eingeschaltetem Schalter), Team-Seiten nur mit Team-Bereich. Für Suche und KI-Assistent. */
+export const openSubPages = (titles: Record<string, string>, may: { hr: boolean; team: boolean; sync: boolean; handover: boolean; people?: boolean }): string[] =>
   Object.keys(titles).filter((href) => !/^\/team\/(selbst|ziele|beurteilung|zwischenstand|akte)$/.test(href) && href !== '/ich/selbstreflexion')
-    .filter((href) => (href === '/hr/abgleich' ? may.hr && may.sync : href === '/hr/uebergabe' ? may.hr && may.handover : href.startsWith('/hr/') ? may.hr : href.startsWith('/team/') ? may.team : true))
+    .filter((href) => (href === '/hr/abgleich' ? may.hr && may.sync : href === '/hr/uebergabe' ? may.hr && may.handover : href === '/hr/personen' ? may.hr && !!may.people : href.startsWith('/hr/') ? may.hr : href.startsWith('/team/') ? may.team : true))
 
 /** Der Menüpunkt, zu dem eine Adresse gehört (auch für Unterseiten). */
 export function activeEntry(entries: NavEntry[], pathname: string): NavEntry | undefined {

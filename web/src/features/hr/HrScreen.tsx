@@ -1,5 +1,6 @@
 'use client'
 import { handoverOn } from '@/data/handoverFlag'
+import { peopleOn } from '@/data/januaryFlags'
 import { syncOn } from '@/data/syncFlag'
 import { KiFeedbackCard } from '@/features/ki/Ki'
 import { Icon } from '@/ui/components/Icon'
@@ -9,7 +10,7 @@ import Link from 'next/link'
 import { useAuth } from '@/features/auth/auth'
 import { buildBackup, downloadJson } from '@/data/backup'
 import { useHrData } from '@/data/hr'
-import { Button } from '@/ui/components/Button'
+import { Button, linkButton } from '@/ui/components/Button'
 import { useUiStore } from '@/state/uiStore'
 import { docRows, managerRows, reminderText, shareCandidates, type DocKind, type ManagerRow } from '@/domain/hrView'
 import { listState } from '@/domain/listView'
@@ -185,7 +186,7 @@ export function HrScreen() {
             </nav>
             <div id="hr-werkzeuge" className="mb-5 grid scroll-mt-20 gap-3 md:grid-cols-3" data-testid="hr-tools">
               {/* Liste aus shell/nav (hrPages): dieselbe Quelle wie die Unter-Navigation der Seitenleiste (U08) */}
-              {hrPages(t, syncOn(), handoverOn()).map(({ group: title, items: links }, g) => (
+              {hrPages(t, syncOn(), handoverOn(), peopleOn()).map(({ group: title, items: links }, g) => (
                 <div key={title} className="rounded-card border border-line bg-white p-2 shadow-card">
                   <div className="eyebrow px-2 pb-1 pt-1.5">{title}</div>
                   <ul>
@@ -215,7 +216,7 @@ export function HrScreen() {
             </div>
             <div id="hr-stand" className="scroll-mt-20" />
             <Pane className="mb-5">
-              <PaneHeader title={h.process.title} hint={t.team.yearOf(year)} />
+              <PaneHeader title={h.process.title} hint={t.team.yearOf(year)}>{peopleOn() && <Link href={year === currentCycleYear() ? '/hr/personen' : `/hr/personen?jahr=${year}`} data-testid="hr-people-link" className={linkButton('secondary', 'sm')}>{h.people.all}</Link>}</PaneHeader>
               <p className="px-4 pt-3 text-sm text-ink-60" data-testid="hr-summary">{h.process.summary(total.review, total.n)}</p>
               <div className="flex flex-wrap items-center gap-2 px-4 pt-2" data-testid="year-lock">
                 {yearClosed && <Chip tone="neutral" icon="lock">{h.yearLock.closed(year)}</Chip>}

@@ -18,6 +18,7 @@ import { Modal } from '@/ui/components/Modal'
 import { useIsMac } from '@/ui/components/shortcut'
 import { entriesFor, openSubPages, pageTitles } from './nav'
 import { handoverOn } from '@/data/handoverFlag'
+import { peopleOn } from '@/data/januaryFlags'
 import { syncOn } from '@/data/syncFlag'
 
 // Suche über die ganze App (Strg K oder Cmd K): Seiten, Personen des eigenen Teams (HR: alle), deren Unterlagen
@@ -37,6 +38,7 @@ const KEYWORDS: Record<string, string> = {
   '/hr/zugaenge': 'einladung import zugang liste excel csv',
   '/hr/abgleich': 'liste csv vergleich personalsystem führungskraft vorgesetzter hr system sistema personale',
   '/hr/uebergabe': 'export datei personalsystem bereit vollständig hr system sistema personale handover consegna',
+  '/hr/personen': 'liste alle mitarbeiter stand nächster schritt überfällig offen fortschritt status employees overview dipendenti',
   '/hr/zuordnung': 'führungskraft wechsel vorgesetzter berichtslinie neu zuordnen',
   '/hr/teams': 'team führungskraft wer führt wen teilen dazunehmen zuordnen',
   '/hr/versionen': 'verlauf historie fassung änderung',
@@ -94,7 +96,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
   const entries = entriesFor(t, roles, { salary, goals: goalsBoard })
   const titles = pageTitles(t)
   const hasTeam = entries.some((e) => e.href === '/team')
-  const sub = openSubPages(titles, { hr: isHr, team: hasTeam, sync: syncOn(), handover: handoverOn() })
+  const sub = openSubPages(titles, { hr: isHr, team: hasTeam, sync: syncOn(), handover: handoverOn(), people: peopleOn() })
   const people = (isHr && everyone ? everyone.members : team.members) as MemberDoc[]
   const docs = isHr && everyone ? everyone.docs : team.appraisals
   const year = currentCycleYear()

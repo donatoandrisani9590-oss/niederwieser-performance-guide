@@ -527,6 +527,12 @@ export const en: Texts = {
       address: 'Same person, add address', addressFor: (n: string, a: string) => `${n}: same person, add address ${a}`, addressTitle: (n: string) => `Add the address for ${n}?`, addressText: (a: string) => `The entry will then have ${a}. Through this address the person sees their agreed goals and shared reviews. Only add it if it really is the same person.`, addressOk: 'Add address', addressDone: (n: string) => `Address added for ${n}`, addressFailed: 'The address could not be saved. Please try again.',
       toLines: 'Go to reporting lines', toAccess: 'Go to access', notInAppHint: 'These people are in the list, but there is no entry in the app. The app does not create anyone here.', notInListHint: 'These people are in the app but not in the list. Nothing is removed.', ledBy: (n: string) => `Manager: ${n}`,
     },
+    people: {
+      title: 'All people', open: 'All people', lead: 'Where each person stands in the review year and what comes next.', off: 'This page has not been activated yet.', all: 'See all people',
+      list: 'Status per person', summary: (done: number, n: number, late: number) => `Everything is done for ${done} of ${n} people. ${late === 0 ? 'Nothing is overdue.' : late === 1 ? 'Something is overdue for 1 person.' : `Something is overdue for ${late} people.`}`,
+      person: 'Person', search: 'Search by name or position', allManagers: 'All managers', allSteps: 'All steps', onlyLate: (n: number) => `Only overdue (${n})`, empty: 'No people in the app yet.', noMatch: 'No person matches this selection.',
+      selfStep: 'Complete self-reflection', late: (what: string) => `Overdue: ${what}`, lateKinds: { self: 'Self-reflection', review: 'Review', meeting: 'Meeting', goals: 'Goal agreement' }, shared: { no: 'Not shared yet', yes: 'Shared, not confirmed yet', read: 'Shared and confirmed' },
+    },
     handover: {
       title: 'Handover', open: 'Handover', lead: 'See which completed documents are complete and what would be handed over to the HR system.', off: 'This page has not been enabled yet.',
       readOnly: 'This page only reads. It changes no document and sends nothing.', never: 'Never included: planned bonus, payout, special top-up, the feedback to the manager and the answers to the questions about working together.',

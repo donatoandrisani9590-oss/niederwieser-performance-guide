@@ -78,3 +78,15 @@ test('Übergabe: nur mit Schalter, dann als letzter Punkt bei „Daten sichern�
     assert.deepEqual([open(true, true), open(true, false), open(false, true)], [true, false, false])
   }
 })
+
+test('Alle Personen: nur mit Schalter, dann als erster Punkt bei „Personen und Zugänge“; Suche und KI-Assistent nennen sie nur HR', () => {
+  for (const t of [de, it, en]) {
+    assert.deepEqual(hrPages(t, false, false, false), hrPages(t))
+    const groups = hrPages(t, false, false, true)
+    assert.equal(groups[1].items[0].href, '/hr/personen')
+    assert.equal(groups[1].items[0].label, pageTitles(t)['/hr/personen'])
+    assert.deepEqual(groups.flatMap((g) => g.items.map((p) => p.href)).filter((h) => h !== '/hr/personen'), HREFS)
+    const open = (hr: boolean, people?: boolean) => openSubPages(pageTitles(t), { hr, team: true, sync: false, handover: false, people }).includes('/hr/personen')
+    assert.deepEqual([open(true, true), open(true, false), open(true), open(false, true)], [true, false, false, false])
+  }
+})

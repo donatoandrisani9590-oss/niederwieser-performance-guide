@@ -7,18 +7,18 @@ import { Icon } from '@/ui/components/Icon'
 import { useAuth } from '@/features/auth/auth'
 import { useTeam, type TeamMember } from '@/data/team'
 import { currentCycleYear, memberStatus, reviewYears, type AppraisalDoc, type MemberStatus } from '@/domain/placement'
-import { cellState, formHref, inviteCandidates, nextStep, nextTarget, readTeamView, sortTeamRows, storedGps, teamStats, teamViewQuery, TEAM_FILTERS, type TeamFilter, type TeamSort, type TeamView } from '@/domain/teamView'
+import { formHref, inviteCandidates, nextStep, nextTarget, readTeamView, sortTeamRows, storedGps, teamStats, teamViewQuery, TEAM_FILTERS, type TeamFilter, type TeamSort, type TeamView } from '@/domain/teamView'
 import { gpsText } from '@/domain/gpsText'
 import { locale, useTexts } from '@/i18n'
 import type { Texts } from '@/i18n/de'
-import { Chip, Tag, type Tone } from '@/ui/components/Badge'
-import type { IconName } from '@/ui/components/Icon'
+import { Tag } from '@/ui/components/Badge'
 import { EmptyState, PageHeader, Pane, ShownCount, Skeleton, StatCard } from '@/ui/components/Layout'
 import { TableScroll } from '@/ui/components/TableScroll'
 import { AddMember, BulkInvite, MEETING_TRIGGER, MeetingMenu, RowActions, SharedWith } from './TeamActions'
 import { YearBar } from '@/features/common/YearBar'
 import { PersonLink } from '@/features/common/PersonLink'
 import { DueNote } from '@/features/common/DueNote'
+import { DocChip, MeetingChip } from '@/features/common/StatusChips'
 import { Button, linkButton } from '@/ui/components/Button'
 import { SearchField } from '@/ui/components/Field'
 import { SortHeader } from '@/ui/components/SortHeader'
@@ -49,25 +49,6 @@ const rememberOnLink = (id: string) => (e: MouseEvent<HTMLElement>) => {
 const fmtGps = (n: number) => gpsText(n, locale())
 const day = (iso: string) => { const d = new Date(iso); return isNaN(d.getTime()) ? '' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) }
 
-// Selbstreflexion (U26): Ein Entwurf des Mitarbeiters heißt für die Führungskraft „Begonnen“, nicht „Entwurf“ wie ihre
-// eigenen Bögen. Ton und Symbol bleiben; Vorleser hören dazu „noch nicht abgeschickt“ (steht sonst nur im title).
-function DocChip({ doc, done, t, isSelf }: { doc: AppraisalDoc | undefined; done: string; t: Texts['team']; isSelf?: boolean }) {
-  const state = cellState(doc)
-  const look: Record<typeof state, { tone: Tone; icon?: IconName; label: string }> = {
-    open: { tone: 'neutral', label: t.state.open },
-    draft: { tone: 'warn', icon: 'pencil', label: isSelf ? t.state.selfDraft : t.state.draft },
-    done: { tone: 'ok', icon: 'check', label: done },
-    pdf: { tone: 'ok', icon: 'file-text', label: t.state.pdf },
-  }
-  const l = look[state]
-  return <Chip tone={l.tone} icon={l.icon}>{l.label}{isSelf && state === 'draft' && <span className="sr-only">, {t.state.selfDraftSr}</span>}</Chip>
-}
-
-function MeetingChip({ s, t }: { s: MemberStatus; t: Texts['team'] }) {
-  if (s.meetingDone) return <Chip tone="ok" icon="check">{t.state.meetingDone}</Chip>
-  const planned = s.scheduledAt ? day(s.scheduledAt) : ''
-  return planned ? <Chip tone="brand" icon="calendar">{t.state.planned(planned)}</Chip> : <Chip tone="neutral">{t.state.open}</Chip>
-}
 // Sichtbarer Text der Gesprächs-Plakette (wie MeetingChip). Steht im Namen ihres Knopfs (U11), damit der Name das
 // enthält, was man sieht (WCAG 2.5.3).
 const meetingText = (s: MemberStatus, t: Texts['team']) => {
